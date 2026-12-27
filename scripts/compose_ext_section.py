@@ -21,6 +21,7 @@ from engine_ab_space import measure as page_space  # pyrefly: ignore[missing-imp
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.pack import PackError
+from app.curated.contracts.presentation import unsupported_presentation_features
 from app.curated.flow.section_engine import compose_sections
 from app.curated.flow.section_resolve import resolve_section
 from app.curated.style_packs import read_section_pack
@@ -110,6 +111,59 @@ def section_findings(
                 "required sources cannot be dropped during fit.",
             )
         )
+    if contract.presentation is not None and style is not None:
+        selected = contract.presentation
+        for family, feature in unsupported_presentation_features(style.presentation, selected):
+            out.append(
+                (
+                    "presentation_recipe_unsupported",
+                    shown,
+                    f"presentation selection names {family} {feature!r}, unsupported in Slice A",
+                    "Add the named presentation row in presentation.json or disable the "
+                    "Slice B/C feature; Slice A implements the quiet sheet only.",
+                )
+            )
+        sheet = style.presentation.sheets.get(selected.sheet)
+        if sheet is not None:
+            for frame_id in preview.frames:
+                if frame_id not in sheet.frames:
+                    out.append(
+                        (
+                            "sheet.frame_missing",
+                            shown,
+                            f"preview frame {frame_id!r} has no slot boxes in {selected.sheet}",
+                            "Author per-frame slot boxes for every preview frame; Slice A never "
+                            "scales A4 to phone.",
+                        )
+                    )
+        furniture_roles = {"masthead", "folio", "swatch"}
+        roles = selected.roles.model_dump()
+        frames_by_id = {frame.frame_id: frame for frame in style.frames}
+        for key, role_name in roles.items():
+            if role_name not in style.types:
+                out.append(
+                    (
+                        "section_contract_invalid",
+                        shown,
+                        f"presentation role {key} names missing style role {role_name!r}",
+                        "Add the generic role in tokens.json or name a role the pack states.",
+                    )
+                )
+                continue
+            furniture = key in furniture_roles or role_name in ("label", "kicker")
+            floor = style.tokens.furniture_floor_px if furniture else style.tokens.floor_px
+            for frame_id, frame in frames_by_id.items():
+                spec = frame.type_scale.spec(role_name, style.types[role_name])
+                if float(spec.size_px) < float(floor):
+                    out.append(
+                        (
+                            "section_contract_invalid",
+                            shown,
+                            f"role {role_name!r} is {spec.size_px} px on {frame_id}, below "
+                            f"the {floor} px floor",
+                            "Raise the token size to the house floor; Slice A has no waiver.",
+                        )
+                    )
     resolved = resolve_section(contract, preview.input)
     if resolved.status != "ok":
         code = resolved.reasons[-1].code if resolved.reasons else "refused"

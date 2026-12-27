@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1464,
-  "inline": 1873,
-  "total": 3337
+  "shared": 1471,
+  "inline": 1900,
+  "total": 3371
  },
  "concepts": [
   {
@@ -1884,8 +1884,8 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 250,
-   "lines": 291
+   "consumers": 254,
+   "lines": 292
   },
   {
    "name": "load_style",
@@ -1894,7 +1894,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 247,
+   "consumers": 248,
    "lines": 9
   },
   {
@@ -1904,7 +1904,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 239,
+   "consumers": 240,
    "lines": 32
   },
   {
@@ -1924,7 +1924,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 125,
+   "consumers": 126,
    "lines": 77
   },
   {
@@ -1934,7 +1934,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 115,
+   "consumers": 117,
    "lines": 349
   },
   {
@@ -1944,7 +1944,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 104,
+   "consumers": 105,
    "lines": 45
   },
   {
@@ -1964,7 +1964,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 69,
+   "consumers": 70,
    "lines": 3
   },
   {
@@ -1974,7 +1974,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 67,
+   "consumers": 69,
    "lines": 4
   },
   {
@@ -2308,6 +2308,16 @@
    "lines": 16
   },
   {
+   "name": "SectionOffer",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionOffer",
+   "area": "backend/curated",
+   "purpose": "One material offer from any source plugin; kind is open, routing uses capabilities.",
+   "consumers": 17,
+   "lines": 31
+  },
+  {
    "name": "lead_picture",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -2348,16 +2358,6 @@
    "lines": 31
   },
   {
-   "name": "SectionOffer",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionOffer",
-   "area": "backend/curated",
-   "purpose": "One material offer from any source plugin; kind is open, routing uses capabilities.",
-   "consumers": 15,
-   "lines": 31
-  },
-  {
    "name": "resolve_fact",
    "kind": "function",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -2376,6 +2376,16 @@
    "purpose": "What one source states about one item, before the shared rules apply.",
    "consumers": 14,
    "lines": 50
+  },
+  {
+   "name": "SectionContract",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionContract",
+   "area": "backend/curated",
+   "purpose": "The data a section pack ships: capability blocks, forms, ordering and obligations.",
+   "consumers": 14,
+   "lines": 25
   },
   {
    "name": "body_items",
@@ -2458,6 +2468,26 @@
    "lines": 29
   },
   {
+   "name": "SectionInput",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionInput",
+   "area": "backend/curated",
+   "purpose": "One section request: its identity, intent, mode, seed and source offers.",
+   "consumers": 12,
+   "lines": 14
+  },
+  {
+   "name": "ShapeGeometry",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "ShapeGeometry",
+   "area": "backend/curated",
+   "purpose": "One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.",
+   "consumers": 12,
+   "lines": 65
+  },
+  {
    "name": "When",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2496,6 +2526,16 @@
    "purpose": "Return the item's desk and the one rule that chose it.",
    "consumers": 12,
    "lines": 85
+  },
+  {
+   "name": "pack_style",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "pack_style",
+   "area": "backend/curated",
+   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
+   "consumers": 12,
+   "lines": 3
   },
   {
    "name": "render_primitives",
@@ -2538,6 +2578,16 @@
    "lines": 73
   },
   {
+   "name": "PrimitiveRef",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "PrimitiveRef",
+   "area": "backend/curated",
+   "purpose": "A primitive's address in the plan, used to state the document order.",
+   "consumers": 11,
+   "lines": 5
+  },
+  {
    "name": "RundownGroup",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2546,16 +2596,6 @@
    "purpose": "One of the paper's sections, in the order the paper prints them.",
    "consumers": 11,
    "lines": 15
-  },
-  {
-   "name": "ShapeGeometry",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "ShapeGeometry",
-   "area": "backend/curated",
-   "purpose": "One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.",
-   "consumers": 11,
-   "lines": 65
   },
   {
    "name": "compile_effects",
@@ -2648,14 +2688,14 @@
    "lines": 15
   },
   {
-   "name": "PrimitiveRef",
+   "name": "Provenance",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "PrimitiveRef",
+   "symbol": "Provenance",
    "area": "backend/curated",
-   "purpose": "A primitive's address in the plan, used to state the document order.",
+   "purpose": "Which engine drew this plan, from which facts, style and contracts (§2.10).",
    "consumers": 10,
-   "lines": 5
+   "lines": 10
   },
   {
    "name": "_real_days",
@@ -2666,6 +2706,16 @@
    "purpose": "Each captured day as the legacy plan, poured through the facts builder and the editor.",
    "consumers": 10,
    "lines": 5
+  },
+  {
+   "name": "reason",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "reason",
+   "area": "backend/curated",
+   "purpose": "One structured reason from scalar params, never prose.",
+   "consumers": 10,
+   "lines": 3
   },
   {
    "name": "row",
@@ -2718,14 +2768,14 @@
    "lines": 6
   },
   {
-   "name": "Provenance",
+   "name": "OrderedRow",
    "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "Provenance",
+   "path": "backend/app/curated/contracts/ordered_rows.py",
+   "symbol": "OrderedRow",
    "area": "backend/curated",
-   "purpose": "Which engine drew this plan, from which facts, style and contracts (§2.10).",
+   "purpose": "One stated row of ordered material, in the source's own order.",
    "consumers": 9,
-   "lines": 10
+   "lines": 11
   },
   {
    "name": "Refusal",
@@ -2736,16 +2786,6 @@
    "purpose": "The engine refuses this input.",
    "consumers": 9,
    "lines": 2
-  },
-  {
-   "name": "SectionContract",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionContract",
-   "area": "backend/curated",
-   "purpose": "The data a section pack ships: capability blocks, forms, ordering and obligations.",
-   "consumers": 9,
-   "lines": 24
   },
   {
    "name": "fixture_editions",
@@ -2768,6 +2808,16 @@
    "lines": 8
   },
   {
+   "name": "read_section_pack",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "read_section_pack",
+   "area": "backend/curated",
+   "purpose": "One section pack's manifest, typed contract and preview fixture.",
+   "consumers": 9,
+   "lines": 40
+  },
+  {
    "name": "subject_trust",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -2778,6 +2828,16 @@
    "lines": 17
   },
   {
+   "name": "Clip",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "Clip",
+   "area": "backend/curated",
+   "purpose": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.",
+   "consumers": 8,
+   "lines": 44
+  },
+  {
    "name": "EligibilityRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/eligibility.py",
@@ -2786,6 +2846,16 @@
    "purpose": "The closed set of rows a style states, in rule order.",
    "consumers": 8,
    "lines": 8
+  },
+  {
+   "name": "Filter",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "Filter",
+   "area": "backend/curated",
+   "purpose": "One tone treatment, taking its inks from the picture's own measured palette.",
+   "consumers": 8,
+   "lines": 62
   },
   {
    "name": "FormatSpec",
@@ -2818,6 +2888,16 @@
    "lines": 28
   },
   {
+   "name": "SectionConstraints",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionConstraints",
+   "area": "backend/curated",
+   "purpose": "The editorial request: capability eligibility, assignments, feature, optional and palette.",
+   "consumers": 8,
+   "lines": 12
+  },
+  {
    "name": "_lines",
    "kind": "function",
    "path": "backend/app/curated/flow/form_primitives.py",
@@ -2826,6 +2906,16 @@
    "purpose": "Break on the font's metrics, never on a guessed character share.",
    "consumers": 8,
    "lines": 28
+  },
+  {
+   "name": "compose_section",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_engine.py",
+   "symbol": "compose_section",
+   "area": "backend/curated",
+   "purpose": "Resolve the request, audition coverage across forms, and emit a PagePlan.",
+   "consumers": 8,
+   "lines": 162
   },
   {
    "name": "cover_page",
@@ -2898,24 +2988,14 @@
    "lines": 7
   },
   {
-   "name": "pack_style",
+   "name": "stated",
    "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "pack_style",
+   "path": "backend/app/curated/contracts/picture_scale.py",
+   "symbol": "stated",
    "area": "backend/curated",
-   "purpose": "One pack folder's style, read fresh from disk and validated by the house loader.",
+   "purpose": "One scale fact from a source's stated pixels and, when measured, its drawn box.",
    "consumers": 8,
-   "lines": 3
-  },
-  {
-   "name": "reason",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "reason",
-   "area": "backend/curated",
-   "purpose": "One structured reason from scalar params, never prose.",
-   "consumers": 8,
-   "lines": 3
+   "lines": 39
   },
   {
    "name": "Ask",
@@ -2938,16 +3018,6 @@
    "lines": 11
   },
   {
-   "name": "Clip",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "Clip",
-   "area": "backend/curated",
-   "purpose": "What cuts a primitive's drawing, stated by the plan: a shape, a mask, or a cut-out.",
-   "consumers": 7,
-   "lines": 44
-  },
-  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/curated/flow/choices.py",
@@ -2966,16 +3036,6 @@
    "purpose": "How many items print where.",
    "consumers": 7,
    "lines": 5
-  },
-  {
-   "name": "OrderedRow",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/ordered_rows.py",
-   "symbol": "OrderedRow",
-   "area": "backend/curated",
-   "purpose": "One stated row of ordered material, in the source's own order.",
-   "consumers": 7,
-   "lines": 11
   },
   {
    "name": "Pairing",
@@ -3016,26 +3076,6 @@
    "purpose": "Where the subject is: its box, its share of the frame, and the mask it came from.",
    "consumers": 7,
    "lines": 24
-  },
-  {
-   "name": "SectionConstraints",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionConstraints",
-   "area": "backend/curated",
-   "purpose": "The editorial request: capability eligibility, assignments, feature, optional and palette.",
-   "consumers": 7,
-   "lines": 12
-  },
-  {
-   "name": "SectionInput",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionInput",
-   "area": "backend/curated",
-   "purpose": "One section request: its identity, intent, mode, seed and source offers.",
-   "consumers": 7,
-   "lines": 14
   },
   {
    "name": "TextRun",
@@ -3158,16 +3198,6 @@
    "lines": 41
   },
   {
-   "name": "stated",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_scale.py",
-   "symbol": "stated",
-   "area": "backend/curated",
-   "purpose": "One scale fact from a source's stated pixels and, when measured, its drawn box.",
-   "consumers": 7,
-   "lines": 39
-  },
-  {
    "name": "AlsoLine",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3268,16 +3298,6 @@
    "lines": 19
   },
   {
-   "name": "Filter",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "Filter",
-   "area": "backend/curated",
-   "purpose": "One tone treatment, taking its inks from the picture's own measured palette.",
-   "consumers": 6,
-   "lines": 62
-  },
-  {
    "name": "FormRouteError",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -3328,6 +3348,16 @@
    "lines": 19
   },
   {
+   "name": "SectionResult",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_result.py",
+   "symbol": "SectionResult",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 10
+  },
+  {
    "name": "blocks_of",
    "kind": "function",
    "path": "backend/app/curated/critic/piece.py",
@@ -3348,14 +3378,14 @@
    "lines": 28
   },
   {
-   "name": "compose_section",
+   "name": "compose_sections",
    "kind": "function",
    "path": "backend/app/curated/flow/section_engine.py",
-   "symbol": "compose_section",
+   "symbol": "compose_sections",
    "area": "backend/curated",
-   "purpose": "Resolve the request, audition coverage across forms, and emit a PagePlan.",
+   "purpose": "Compose the same section in every requested frame (or every style frame).",
    "consumers": 6,
-   "lines": 141
+   "lines": 14
   },
   {
    "name": "content_size",
@@ -3436,16 +3466,6 @@
    "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
    "consumers": 6,
    "lines": 7
-  },
-  {
-   "name": "read_section_pack",
-   "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "read_section_pack",
-   "area": "backend/curated",
-   "purpose": "One section pack's manifest, typed contract and preview fixture.",
-   "consumers": 6,
-   "lines": 40
   },
   {
    "name": "rhythm",
@@ -3696,6 +3716,16 @@
    "purpose": "Every cut the style draws must have a metrics table (§2.6).",
    "consumers": 5,
    "lines": 20
+  },
+  {
+   "name": "clock_text",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/minutes.py",
+   "symbol": "clock_text",
+   "area": "backend/curated",
+   "purpose": "A stated running time in the words a film's edge print uses: `36:46`.",
+   "consumers": 5,
+   "lines": 11
   },
   {
    "name": "column_primitives",
@@ -3978,6 +4008,16 @@
    "lines": 41
   },
   {
+   "name": "word",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_text.py",
+   "symbol": "word",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 8
+  },
+  {
    "name": "BeatPool",
    "kind": "class",
    "path": "backend/app/curated/flow/beat/pool.py",
@@ -4188,14 +4228,24 @@
    "lines": 22
   },
   {
-   "name": "SectionResult",
+   "name": "SectionEvent",
    "kind": "class",
-   "path": "backend/app/curated/flow/section_result.py",
-   "symbol": "SectionResult",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionEvent",
    "area": "backend/curated",
-   "purpose": "",
+   "purpose": "One stated event: aware ISO start, optional stated end, venue, body and credits.",
    "consumers": 4,
    "lines": 10
+  },
+  {
+   "name": "SectionFacts",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/procedural_section.py",
+   "symbol": "SectionFacts",
+   "area": "backend/curated",
+   "purpose": "Generic material facts; a block procedure validates the facts it needs.",
+   "consumers": 4,
+   "lines": 17
   },
   {
    "name": "Sections",
@@ -4255,7 +4305,17 @@
    "area": "backend/curated",
    "purpose": "The whole sheet: one measurement a role, one owner a value.",
    "consumers": 4,
-   "lines": 192
+   "lines": 193
+  },
+  {
+   "name": "Transform",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_draw.py",
+   "symbol": "Transform",
+   "area": "backend/curated",
+   "purpose": "A transformed primitive's own box: the angles, the origin, and the bounds after them.",
+   "consumers": 4,
+   "lines": 9
   },
   {
    "name": "Variant",
@@ -4388,16 +4448,6 @@
    "lines": 41
   },
   {
-   "name": "clock_text",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/minutes.py",
-   "symbol": "clock_text",
-   "area": "backend/curated",
-   "purpose": "A stated running time in the words a film's edge print uses: `36:46`.",
-   "consumers": 4,
-   "lines": 11
-  },
-  {
    "name": "column_spans",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -4416,6 +4466,16 @@
    "purpose": "Whether a block is a picture's attribution and nothing else.",
    "consumers": 4,
    "lines": 12
+  },
+  {
+   "name": "cuts_for",
+   "kind": "function",
+   "path": "backend/app/curated/flow/cut_tables.py",
+   "symbol": "cuts_for",
+   "area": "backend/curated",
+   "purpose": "Every cut the style draws, loaded from its committed table (§2.6).",
+   "consumers": 4,
+   "lines": 3
   },
   {
    "name": "declared",
@@ -4518,6 +4578,16 @@
    "lines": 17
   },
   {
+   "name": "json_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "json_digest",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 3
+  },
+  {
    "name": "load_rules",
    "kind": "function",
    "path": "backend/app/curated/facts/chrome_pictures.py",
@@ -4536,6 +4606,16 @@
    "purpose": "One section of the edition, owned by the desk the builder is printing for.",
    "consumers": 4,
    "lines": 7
+  },
+  {
+   "name": "measure_text",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_text.py",
+   "symbol": "measure_text",
+   "area": "backend/curated",
+   "purpose": "One text run's lines, height, leading and cut, measured at the width.",
+   "consumers": 4,
+   "lines": 34
   },
   {
    "name": "minutes",
@@ -4618,6 +4698,16 @@
    "lines": 3
   },
   {
+   "name": "presentation_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/presentation.py",
+   "symbol": "presentation_digest",
+   "area": "backend/curated",
+   "purpose": "One normalized digest over the closed presentation rows and selected section recipes.",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
    "name": "previously_words",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page_words.py",
@@ -4686,6 +4776,16 @@
    "purpose": "Whole minutes the selector reserves for what the paper will show.",
    "consumers": 4,
    "lines": 15
+  },
+  {
+   "name": "read_pack",
+   "kind": "function",
+   "path": "backend/app/curated/style_packs.py",
+   "symbol": "read_pack",
+   "area": "backend/curated",
+   "purpose": "One pack folder's manifest, its row bytes and its parsed rows, with fix-bearing errors.",
+   "consumers": 4,
+   "lines": 89
   },
   {
    "name": "recorded_refusal",
@@ -4988,6 +5088,16 @@
    "lines": 14
   },
   {
+   "name": "PaletteResult",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_palette.py",
+   "symbol": "PaletteResult",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
    "name": "PictureAffordance",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -5036,6 +5146,16 @@
    "purpose": "The incumbent and every alternate form and lead of one edition.",
    "consumers": 3,
    "lines": 4
+  },
+  {
+   "name": "Presentation",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/presentation.py",
+   "symbol": "Presentation",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 17
   },
   {
    "name": "ReleaseRules",
@@ -5098,16 +5218,6 @@
    "lines": 6
   },
   {
-   "name": "SectionFacts",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionFacts",
-   "area": "backend/curated",
-   "purpose": "Generic material facts; a block procedure validates the facts it needs.",
-   "consumers": 3,
-   "lines": 17
-  },
-  {
    "name": "SectionGroup",
    "kind": "class",
    "path": "backend/app/curated/flow/section_types.py",
@@ -5126,6 +5236,16 @@
    "purpose": "What the editor asks the section to do; data names the form preference it selects.",
    "consumers": 3,
    "lines": 4
+  },
+  {
+   "name": "SectionPresentation",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/presentation.py",
+   "symbol": "SectionPresentation",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 22
   },
   {
    "name": "SectionRequirement",
@@ -5206,16 +5326,6 @@
    "purpose": "One stored version, as this scan reads it: its clock and its payload, never its text.",
    "consumers": 3,
    "lines": 8
-  },
-  {
-   "name": "Transform",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_draw.py",
-   "symbol": "Transform",
-   "area": "backend/curated",
-   "purpose": "A transformed primitive's own box: the angles, the origin, and the bounds after them.",
-   "consumers": 3,
-   "lines": 9
   },
   {
    "name": "TypeSpec",
@@ -5408,6 +5518,16 @@
    "lines": 22
   },
   {
+   "name": "build_section_identity",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "build_section_identity",
+   "area": "backend/curated",
+   "purpose": "One closed identity over style, presentation, words, composition, materials and engine.",
+   "consumers": 3,
+   "lines": 81
+  },
+  {
    "name": "by_name",
    "kind": "function",
    "path": "backend/app/curated/flow/page_templates.py",
@@ -5478,16 +5598,6 @@
    "lines": 161
   },
   {
-   "name": "compose_sections",
-   "kind": "function",
-   "path": "backend/app/curated/flow/section_engine.py",
-   "symbol": "compose_sections",
-   "area": "backend/curated",
-   "purpose": "Compose the same section in every requested frame (or every style frame).",
-   "consumers": 3,
-   "lines": 14
-  },
-  {
    "name": "computed_numbers",
    "kind": "function",
    "path": "backend/app/curated/critic/reading.py",
@@ -5506,16 +5616,6 @@
    "purpose": "The cover's edition words, plus the paper's own counts and its one furniture line.",
    "consumers": 3,
    "lines": 32
-  },
-  {
-   "name": "cuts_for",
-   "kind": "function",
-   "path": "backend/app/curated/flow/cut_tables.py",
-   "symbol": "cuts_for",
-   "area": "backend/curated",
-   "purpose": "Every cut the style draws, loaded from its committed table (§2.6).",
-   "consumers": 3,
-   "lines": 3
   },
   {
    "name": "deck_with_edits",
@@ -5998,16 +6098,6 @@
    "lines": 28
   },
   {
-   "name": "read_pack",
-   "kind": "function",
-   "path": "backend/app/curated/style_packs.py",
-   "symbol": "read_pack",
-   "area": "backend/curated",
-   "purpose": "One pack folder's manifest, its row bytes and its parsed rows, with fix-bearing errors.",
-   "consumers": 3,
-   "lines": 89
-  },
-  {
    "name": "readable",
    "kind": "function",
    "path": "backend/app/curated/facts/clean.py",
@@ -6188,6 +6278,16 @@
    "lines": 3
   },
   {
+   "name": "unsupported_presentation_features",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/presentation.py",
+   "symbol": "unsupported_presentation_features",
+   "area": "backend/curated",
+   "purpose": "Closed Slice A check: missing names and enabled Slice B/C rows refuse with a feature.",
+   "consumers": 3,
+   "lines": 51
+  },
+  {
    "name": "weights_for",
    "kind": "function",
    "path": "backend/app/curated/critic/badness.py",
@@ -6236,16 +6336,6 @@
    "purpose": "The blocks without the two the page's own frame needs the item to judge.",
    "consumers": 3,
    "lines": 50
-  },
-  {
-   "name": "word",
-   "kind": "function",
-   "path": "backend/app/curated/flow/section_text.py",
-   "symbol": "word",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 8
   },
   {
    "name": "words_of",
@@ -6356,6 +6446,16 @@
    "purpose": "What a row of page furniture is made of, and how long it may be.",
    "consumers": 2,
    "lines": 16
+  },
+  {
+   "name": "CompositionIdentity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "CompositionIdentity",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 21
   },
   {
    "name": "CoverageSink",
@@ -6718,6 +6818,16 @@
    "lines": 7
   },
   {
+   "name": "ReplayReason",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayReason",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
    "name": "Report",
    "kind": "class",
    "path": "backend/app/curated/critic/report.py",
@@ -6756,16 +6866,6 @@
    "purpose": "The numbers and turns a style declares.",
    "consumers": 2,
    "lines": 12
-  },
-  {
-   "name": "SectionEvent",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/procedural_section.py",
-   "symbol": "SectionEvent",
-   "area": "backend/curated",
-   "purpose": "One stated event start: exact aware ISO instant, id and label.",
-   "consumers": 2,
-   "lines": 6
   },
   {
    "name": "SectionRelation",
@@ -7645,7 +7745,7 @@
    "area": "backend/curated",
    "purpose": "Derive the page palette from the selected picture, or fall back to the house Look.",
    "consumers": 2,
-   "lines": 133
+   "lines": 138
   },
   {
    "name": "desk_items",
@@ -8228,16 +8328,6 @@
    "lines": 13
   },
   {
-   "name": "measure_text",
-   "kind": "function",
-   "path": "backend/app/curated/flow/section_text.py",
-   "symbol": "measure_text",
-   "area": "backend/curated",
-   "purpose": "One text run's lines, height, leading and cut, measured at the width.",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
    "name": "measured_day",
    "kind": "function",
    "path": "backend/app/curated/probes/day_source.py",
@@ -8276,6 +8366,16 @@
    "purpose": "Whether a list is the page's menu: mostly labels, one of them a control.",
    "consumers": 2,
    "lines": 25
+  },
+  {
+   "name": "merge_presentation_row",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/presentation.py",
+   "symbol": "merge_presentation_row",
+   "area": "backend/curated",
+   "purpose": "Merge one pack presentation row: additive names only, never a restated base row.",
+   "consumers": 2,
+   "lines": 37
   },
   {
    "name": "merged_more_entries",
@@ -8626,6 +8726,16 @@
    "purpose": "Whether a summary opens in the page's own furniture (\"Search Sign In Sign in dialog…\").",
    "consumers": 2,
    "lines": 15
+  },
+  {
+   "name": "preview_receipt",
+   "kind": "function",
+   "path": "backend/app/curated/flow/section_receipt.py",
+   "symbol": "preview_receipt",
+   "area": "backend/curated",
+   "purpose": "Compose twice and return one closed ReplayReceipt v1 for the preview fixture.",
+   "consumers": 2,
+   "lines": 129
   },
   {
    "name": "print_box",
@@ -10828,16 +10938,6 @@
    "lines": 93
   },
   {
-   "name": "jcs_bytes",
-   "kind": "function",
-   "path": "backend/app/services/jcs.py",
-   "symbol": "jcs_bytes",
-   "area": "backend/services",
-   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
-   "consumers": 8,
-   "lines": 5
-  },
-  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/services/composed.py",
@@ -10918,16 +11018,6 @@
    "lines": 13
   },
   {
-   "name": "sha256_digest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "sha256_digest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 7,
-   "lines": 2
-  },
-  {
    "name": "Cache",
    "kind": "class",
    "path": "backend/app/services/picture_cache.py",
@@ -10968,16 +11058,6 @@
    "lines": 13
   },
   {
-   "name": "CanonicalizationError",
-   "kind": "class",
-   "path": "backend/app/services/jcs.py",
-   "symbol": "CanonicalizationError",
-   "area": "backend/services",
-   "purpose": "A value outside the I-JSON subset this contract can serialize.",
-   "consumers": 5,
-   "lines": 2
-  },
-  {
    "name": "OwedStateStore",
    "kind": "class",
    "path": "backend/app/services/picture_owed_state.py",
@@ -11016,16 +11096,6 @@
    "purpose": "",
    "consumers": 5,
    "lines": 219
-  },
-  {
-   "name": "json_digest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "json_digest",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 3
   },
   {
    "name": "load_provider_apps",

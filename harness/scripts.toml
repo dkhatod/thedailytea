@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 215
+ceiling = 216
 measured = "2026-12-20"
 
 [scripts]
@@ -160,6 +160,7 @@ ops = { role = "probe", owner = "harness" }
 ops_page = { role = "library", owner = "harness" }
 ops_queue = { role = "library", owner = "harness" }
 ops_types = { role = "library", owner = "harness" }
+owned_section_fixtures = { role = "gate", owner = "composition" }
 owns = { role = "view", owner = "harness" }
 owns_index = { role = "library", owner = "harness" }
 page_end = { role = "view", owner = "composition" }
@@ -373,3 +374,7 @@ why = "scripts/land_obligations.py: the landing obligation ledger reader, PASSED
 [[raise]]
 date = "2026-12-20"
 why = "scripts/scratch_cleanup.py dead-lock-aware pytest tmp and capacity temp cleanup with dry-run default (dx-disk-scratch-cap-1 lane)"
+
+[[raise]]
+date = "2026-12-27"
+why = "scripts/owned_section_fixtures.py deterministic owned Slice A fixture generator and preview pin check (schema16 Slice A gate cleanup)"

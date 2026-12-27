@@ -1,0 +1,19 @@
+{
+  "schema_version": "16",
+  "labels": {
+    "section.meta_sep": " / ",
+    "section.credit_sep": " · ",
+    "section.rows": "TRACKS",
+    "section.read_minutes": "{n} min read",
+    "section.timeline_row": "{label} / {time}",
+    "section.masthead": "THE DAILY TEA · RELEASE ROOM",
+    "section.folio_left": "THE DAILY TEA",
+    "section.folio_right": "TIDE MARKS · 01",
+    "section.colophon.sheet": "Colophon / {sheet}",
+    "section.colophon.palette": "Palette {source} / {digest} / adjustments {adjustments}",
+    "section.colophon.credits": "Credits: {credits}",
+    "section.event.end_unstated": "end time not announced",
+    "section.event.venue_unstated": "venue not announced",
+    "section.event.undated": "date not announced"
+  }
+}
