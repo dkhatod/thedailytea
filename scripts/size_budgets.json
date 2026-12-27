@@ -2180,6 +2180,7 @@
   "scripts/tests/test_complement_walk.py": 116,
   "scripts/tests/test_compose_bench.py": 632,
   "scripts/tests/test_compose_ext.py": 687,
+  "scripts/tests/test_compose_ext_desk_scaffold.py": 179,
   "scripts/tests/test_compose_ext_schema16.py": 101,
   "scripts/tests/test_compose_ext_sections.py": 290,
   "scripts/tests/test_compose_ext_style.py": 224,
