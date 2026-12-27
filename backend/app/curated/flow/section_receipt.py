@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
+from app.curated.contracts.canonical import json_digest
 from app.curated.contracts.composition_identity import (
     CHECK_NAMES,
     STAGE_NAMES,
@@ -33,8 +34,6 @@ ReceiptStatus = Literal["match", "diverged", "unavailable"]
 
 
 def _plan_digest(results: Mapping[str, SectionResult]) -> str:
-    from app.services.artifact_contract import json_digest
-
     payload = {
         frame: result.plan.model_dump(mode="json")
         for frame, result in sorted(results.items())

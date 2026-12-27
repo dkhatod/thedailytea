@@ -1,7 +1,7 @@
 """CompositionIdentity v1 and ReplayReceipt v1: one identity for authoring and replay.
 
 The identity is a closed body digested once through the existing artifact-json owner
-(`artifact_contract.json_digest`, JCS bytes and `sha256:`). Schema16 Slice A exports it
+(`json_digest`, JCS bytes and `sha256:`). Schema16 Slice A exports it
 for preview compositions; a later stored edition reuses the same shape without a second
 digest implementation. The receipt vocabulary is closed and scalar; schema16 layout and
 refusal codes stay in the plan and never enter a receipt.
@@ -15,7 +15,9 @@ from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from .canonical import json_digest
 from .common import SCHEMA_VERSION, CuratedModel, JsonScalar
+from .engine_versions import PLAN_SCHEMA_VERSION, RENDERER_VERSION
 from .presentation import presentation_digest, words_digest
 from .procedural_section import SectionContract, SectionInput
 from .style import Style
@@ -253,8 +255,6 @@ class ReplayReceipt(CuratedModel):
 
 
 def _json_digest(value: object) -> str:
-    from app.services.artifact_contract import json_digest
-
     return json_digest(value)[0]
 
 
@@ -277,11 +277,6 @@ def build_section_identity(
     renditions: tuple[RenditionMaterial, ...] | None = None,
 ) -> CompositionIdentity:
     """One closed identity over style, presentation, words, composition, materials and engine."""
-    from app.services.artifact_contract import (
-        PLAN_SCHEMA_VERSION,
-        RENDERER_VERSION,
-    )
-
     selected = contract.presentation
     style_digest = _json_digest(style.model_dump(mode="json", exclude={"presentation"}))
     frames_digest = _json_digest([frame.model_dump(mode="json") for frame in style.frames])

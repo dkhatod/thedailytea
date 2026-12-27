@@ -11,24 +11,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from .canonical import json_digest
 from .common import SCHEMA_VERSION, CuratedModel, Px, Tone
 
 PRESENTATION_FILE = "presentation.json"
 RECIPE_NAME = r"^[a-z][a-z0-9_]*$"
 ROLE_NAME = r"^[a-z][a-z0-9_-]*$"
-SlotName = Literal[
-    "surface",
-    "masthead",
-    "title",
-    "meta",
-    "deck",
-    "plate",
-    "palette",
-    "rows",
-    "stats",
-    "colophon",
-    "folio",
-]
 SLOT_NAMES = (
     "surface",
     "masthead",
@@ -42,7 +30,6 @@ SLOT_NAMES = (
     "colophon",
     "folio",
 )
-FrameKey = Literal["a4", "phone"]
 
 
 def _check_names(mapping: dict[str, Any], where: str) -> None:
@@ -364,8 +351,6 @@ def merge_presentation_row(base: dict[str, Any], fragment: dict[str, Any]) -> di
 
 def presentation_digest(presentation: Presentation, selection: SectionPresentation | None) -> str:
     """One normalized digest over the closed presentation rows and selected section recipes."""
-    from app.services.artifact_contract import json_digest
-
     payload = {
         "presentation": presentation.model_dump(mode="json"),
         "selection": selection.model_dump(mode="json") if selection is not None else None,
@@ -375,8 +360,6 @@ def presentation_digest(presentation: Presentation, selection: SectionPresentati
 
 def words_digest(labels: dict[str, str]) -> str:
     """One normalized digest over the resolved reader words (base and pack)."""
-    from app.services.artifact_contract import json_digest
-
     return json_digest({"labels": {key: labels[key] for key in sorted(labels)}})[0]
 
 
