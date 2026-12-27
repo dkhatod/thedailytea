@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1438,
-  "inline": 1857,
-  "total": 3295
+  "shared": 1454,
+  "inline": 1865,
+  "total": 3319
  },
  "concepts": [
   {
@@ -35,7 +35,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 23,
-   "lines": 91
+   "lines": 93
   },
   {
    "name": "load_settings",
@@ -494,7 +494,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 40,
+   "consumers": 42,
    "lines": 5
   },
   {
@@ -504,7 +504,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 40,
+   "consumers": 42,
    "lines": 27
   },
   {
@@ -514,7 +514,7 @@
    "symbol": "current_user",
    "area": "backend/api",
    "purpose": "The user behind the `tdt_session` cookie, or 401.",
-   "consumers": 22,
+   "consumers": 24,
    "lines": 19
   },
   {
@@ -614,7 +614,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 43,
+   "consumers": 45,
    "lines": 5
   },
   {
@@ -624,7 +624,7 @@
    "symbol": "AuthenticatedUser",
    "area": "backend/core",
    "purpose": "The user behind a verified session.",
-   "consumers": 33,
+   "consumers": 35,
    "lines": 13
   },
   {
@@ -9434,8 +9434,8 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 13,
-   "lines": 35
+   "consumers": 14,
+   "lines": 43
   },
   {
    "name": "RenderError",
@@ -9444,7 +9444,7 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 7
   },
   {
@@ -9456,6 +9456,16 @@
    "purpose": "A recipe that could not be fetched or resolved.",
    "consumers": 6,
    "lines": 10
+  },
+  {
+   "name": "effective_policy",
+   "kind": "function",
+   "path": "backend/app/fetch/policy.py",
+   "symbol": "effective_policy",
+   "area": "backend/fetch",
+   "purpose": "Resolve a stored account policy defensively: no acknowledgement means safe.",
+   "consumers": 4,
+   "lines": 21
   },
   {
    "name": "read_document",
@@ -9478,6 +9488,16 @@
    "lines": 40
   },
   {
+   "name": "FetchPolicyDecision",
+   "kind": "class",
+   "path": "backend/app/fetch/policy.py",
+   "symbol": "FetchPolicyDecision",
+   "area": "backend/fetch",
+   "purpose": "The effective mode for one fetch and the reason recorded with it.",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
    "name": "ScrapeService",
    "kind": "class",
    "path": "backend/app/fetch/scrape.py",
@@ -9486,6 +9506,36 @@
    "purpose": "Resolve one recipe against one page, through the host's fetch layer.",
    "consumers": 3,
    "lines": 35
+  },
+  {
+   "name": "ScraplingBackend",
+   "kind": "class",
+   "path": "backend/app/fetch/stealth.py",
+   "symbol": "ScraplingBackend",
+   "area": "backend/fetch",
+   "purpose": "Scrapling's browser renderer, imported only when a render runs.",
+   "consumers": 3,
+   "lines": 35
+  },
+  {
+   "name": "system_resolver",
+   "kind": "function",
+   "path": "backend/app/fetch/address.py",
+   "symbol": "system_resolver",
+   "area": "backend/fetch",
+   "purpose": "Every address `host` resolves to, through the OS resolver.",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
+   "name": "BlockedDestinationError",
+   "kind": "class",
+   "path": "backend/app/fetch/guard.py",
+   "symbol": "BlockedDestinationError",
+   "area": "backend/fetch",
+   "purpose": "The destination resolves to an address the fetch layer refuses to reach.",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "BudgetTransport",
@@ -9508,6 +9558,16 @@
    "lines": 10
   },
   {
+   "name": "GuardedTransport",
+   "kind": "class",
+   "path": "backend/app/fetch/guard.py",
+   "symbol": "GuardedTransport",
+   "area": "backend/fetch",
+   "purpose": "Checks the destination, then delegates and caps the body size.",
+   "consumers": 2,
+   "lines": 48
+  },
+  {
    "name": "HostBudget",
    "kind": "class",
    "path": "backend/app/fetch/budget.py",
@@ -9516,6 +9576,56 @@
    "purpose": "One run's per-host pacing, concurrency and deferral windows.",
    "consumers": 2,
    "lines": 79
+  },
+  {
+   "name": "ResponseTooLargeError",
+   "kind": "class",
+   "path": "backend/app/fetch/guard.py",
+   "symbol": "ResponseTooLargeError",
+   "area": "backend/fetch",
+   "purpose": "The response body exceeded the size cap.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "RobotsGuardTransport",
+   "kind": "class",
+   "path": "backend/app/fetch/robots.py",
+   "symbol": "RobotsGuardTransport",
+   "area": "backend/fetch",
+   "purpose": "Checks robots.txt before each safe request and enforces crawl pacing.",
+   "consumers": 2,
+   "lines": 61
+  },
+  {
+   "name": "StealthUnavailable",
+   "kind": "class",
+   "path": "backend/app/fetch/stealth.py",
+   "symbol": "StealthUnavailable",
+   "area": "backend/fetch",
+   "purpose": "The optional stealth backend is not installed or usable.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "build_client",
+   "kind": "function",
+   "path": "backend/app/fetch/client.py",
+   "symbol": "build_client",
+   "area": "backend/fetch",
+   "purpose": "The guarded client for one fetch policy and transport scope.",
+   "consumers": 2,
+   "lines": 50
+  },
+  {
+   "name": "is_provider_api",
+   "kind": "function",
+   "path": "backend/app/fetch/scope.py",
+   "symbol": "is_provider_api",
+   "area": "backend/fetch",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "is_public_address",
@@ -9538,14 +9648,14 @@
    "lines": 4
   },
   {
-   "name": "system_resolver",
+   "name": "provider_api_http",
    "kind": "function",
-   "path": "backend/app/fetch/address.py",
-   "symbol": "system_resolver",
+   "path": "backend/app/fetch/client.py",
+   "symbol": "provider_api_http",
    "area": "backend/fetch",
-   "purpose": "Every address `host` resolves to, through the OS resolver.",
+   "purpose": "Provider API/OAuth calls use the robots-exempt scope for one call.",
    "consumers": 2,
-   "lines": 5
+   "lines": 8
   },
   {
    "name": "append_guard_trigger_name",
@@ -9664,7 +9774,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 51,
+   "consumers": 52,
    "lines": 13
   },
   {
@@ -9674,7 +9784,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 40,
+   "consumers": 41,
    "lines": 7
   },
   {
@@ -9684,7 +9794,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 39,
+   "consumers": 40,
    "lines": 74
   },
   {
@@ -9704,7 +9814,7 @@
    "symbol": "RenderedPage",
    "area": "backend/plugins",
    "purpose": "The result of a stealth render (ADR-0036).",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 10
   },
   {
@@ -9724,7 +9834,7 @@
    "symbol": "parse_feed",
    "area": "backend/plugins",
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 13,
+   "consumers": 14,
    "lines": 65
   },
   {
@@ -9734,7 +9844,7 @@
    "symbol": "PluginManifest",
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 11,
+   "consumers": 13,
    "lines": 21
   },
   {
@@ -9744,8 +9854,18 @@
    "symbol": "load_manifest",
    "area": "backend/plugins",
    "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 74
+  },
+  {
+   "name": "FollowedArtist",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "FollowedArtist",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 9,
+   "lines": 4
   },
   {
    "name": "SearchQuery",
@@ -9776,16 +9896,6 @@
    "purpose": "Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty.",
    "consumers": 9,
    "lines": 9
-  },
-  {
-   "name": "FollowedArtist",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "FollowedArtist",
-   "area": "backend/plugins",
-   "purpose": "",
-   "consumers": 8,
-   "lines": 4
   },
   {
    "name": "ScrapeRecipe",
@@ -9826,6 +9936,16 @@
    "purpose": "Why a manifest failed validation.",
    "consumers": 5,
    "lines": 14
+  },
+  {
+   "name": "ProviderCapabilities",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "ProviderCapabilities",
+   "area": "backend/plugins",
+   "purpose": "Manifest-declared source-provider capabilities (docs/plugins.md §4).",
+   "consumers": 5,
+   "lines": 8
   },
   {
    "name": "SearchCandidate",
@@ -9935,7 +10055,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 15,
-   "lines": 447
+   "lines": 455
   },
   {
    "name": "rowcount",
@@ -10068,6 +10188,16 @@
    "lines": 59
   },
   {
+   "name": "AccountRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/account.py",
+   "symbol": "AccountRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 60
+  },
+  {
    "name": "EditionDetailReadRepo",
    "kind": "class",
    "path": "backend/app/repositories/edition_detail.py",
@@ -10168,16 +10298,6 @@
    "lines": 10
   },
   {
-   "name": "AccountRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/account.py",
-   "symbol": "AccountRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 30
-  },
-  {
    "name": "ConnectionRepository",
    "kind": "class",
    "path": "backend/app/repositories/connections.py",
@@ -10215,7 +10335,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 62
+   "lines": 77
   },
   {
    "name": "LibraryRepository",
@@ -10335,7 +10455,7 @@
    "area": "backend/schemas",
    "purpose": "One manifest-derived provider capability descriptor.",
    "consumers": 5,
-   "lines": 11
+   "lines": 12
   },
   {
    "name": "SourcePreviewRequest",
@@ -10588,6 +10708,16 @@
    "lines": 82
   },
   {
+   "name": "run_ingest",
+   "kind": "function",
+   "path": "backend/app/services/ingest.py",
+   "symbol": "run_ingest",
+   "area": "backend/services",
+   "purpose": "Fetch one source and write what changed.",
+   "consumers": 16,
+   "lines": 225
+  },
+  {
    "name": "PictureFactsStore",
    "kind": "class",
    "path": "backend/app/services/picture_facts_store.py",
@@ -10596,16 +10726,6 @@
    "purpose": "A directory of one JSON record per address.",
    "consumers": 15,
    "lines": 79
-  },
-  {
-   "name": "run_ingest",
-   "kind": "function",
-   "path": "backend/app/services/ingest.py",
-   "symbol": "run_ingest",
-   "area": "backend/services",
-   "purpose": "Fetch one source and write what changed.",
-   "consumers": 15,
-   "lines": 214
   },
   {
    "name": "DecodePasses",
@@ -10638,6 +10758,16 @@
    "lines": 9
   },
   {
+   "name": "resolve_now",
+   "kind": "function",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
+   "area": "backend/services",
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
+   "consumers": 10,
+   "lines": 3
+  },
+  {
    "name": "CutoutStore",
    "kind": "class",
    "path": "backend/app/services/cutout_store.py",
@@ -10646,16 +10776,6 @@
    "purpose": "A directory of cut-out plates and their facts, keyed by digest, with no database.",
    "consumers": 9,
    "lines": 54
-  },
-  {
-   "name": "resolve_now",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "resolve_now",
-   "area": "backend/services",
-   "purpose": "The caller's captured instant, or the system clock when none was passed.",
-   "consumers": 9,
-   "lines": 3
   },
   {
    "name": "build_artifact_manifest",
@@ -10855,7 +10975,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 5,
-   "lines": 218
+   "lines": 219
   },
   {
    "name": "json_digest",
@@ -10946,6 +11066,16 @@
    "purpose": "Keep each source's newest versions; record every excluded item without guessing its desk.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "capabilities_from_manifest",
+   "kind": "function",
+   "path": "backend/app/services/source_capabilities.py",
+   "symbol": "capabilities_from_manifest",
+   "area": "backend/services",
+   "purpose": "The API descriptor for a loaded plugin row; corrupt values degrade honestly.",
+   "consumers": 4,
+   "lines": 43
   },
   {
    "name": "compute_manifest_digest",
@@ -11228,16 +11358,6 @@
    "lines": 14
   },
   {
-   "name": "capabilities_from_manifest",
-   "kind": "function",
-   "path": "backend/app/services/source_capabilities.py",
-   "symbol": "capabilities_from_manifest",
-   "area": "backend/services",
-   "purpose": "The API descriptor for a loaded plugin row; corrupt values degrade honestly.",
-   "consumers": 3,
-   "lines": 42
-  },
-  {
    "name": "cheap_passes",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -11256,6 +11376,16 @@
    "purpose": "Refuse a version or plan that does not match the one current engine.",
    "consumers": 3,
    "lines": 23
+  },
+  {
+   "name": "check_rate",
+   "kind": "function",
+   "path": "backend/app/services/throttle.py",
+   "symbol": "check_rate",
+   "area": "backend/services",
+   "purpose": "Count one attempt for `subject` in `scope`.",
+   "consumers": 3,
+   "lines": 21
   },
   {
    "name": "ensure_renderer_supported",
@@ -11808,16 +11938,6 @@
    "lines": 6
   },
   {
-   "name": "check_rate",
-   "kind": "function",
-   "path": "backend/app/services/throttle.py",
-   "symbol": "check_rate",
-   "area": "backend/services",
-   "purpose": "Count one attempt for `subject` in `scope`.",
-   "consumers": 2,
-   "lines": 21
-  },
-  {
    "name": "clean_recipe_name",
    "kind": "function",
    "path": "backend/app/services/recipe_document.py",
@@ -11846,6 +11966,26 @@
    "purpose": "",
    "consumers": 2,
    "lines": 10
+  },
+  {
+   "name": "decision_for_source",
+   "kind": "function",
+   "path": "backend/app/services/fetch_policy.py",
+   "symbol": "decision_for_source",
+   "area": "backend/services",
+   "purpose": "Effective fetch policy for a source row, using its owner's account choice.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
+   "name": "discover_feeds",
+   "kind": "function",
+   "path": "backend/app/services/feed_discovery.py",
+   "symbol": "discover_feeds",
+   "area": "backend/services",
+   "purpose": "Discover and preview feed candidates without writing anything.",
+   "consumers": 2,
+   "lines": 128
   },
   {
    "name": "edition_header",
@@ -11945,7 +12085,7 @@
    "area": "backend/services",
    "purpose": "Read a page once, keep it open, and say what it offers.",
    "consumers": 2,
-   "lines": 27
+   "lines": 29
   },
   {
    "name": "item_rows",
@@ -12155,7 +12295,7 @@
    "area": "backend/services",
    "purpose": "Fetch a recipe once and return its first items, or raise PreviewError.",
    "consumers": 2,
-   "lines": 19
+   "lines": 21
   },
   {
    "name": "preview_routing",
@@ -12236,6 +12376,26 @@
    "purpose": "One picture at one width, as WebP.",
    "consumers": 2,
    "lines": 18
+  },
+  {
+   "name": "resolve_effective_policy",
+   "kind": "function",
+   "path": "backend/app/services/fetch_policy.py",
+   "symbol": "resolve_effective_policy",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
+   "name": "set_fetch_policy",
+   "kind": "function",
+   "path": "backend/app/services/fetch_policy.py",
+   "symbol": "set_fetch_policy",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 32
   },
   {
    "name": "slice_plan",
@@ -12355,7 +12515,7 @@
    "area": "backend/services",
    "purpose": "The config plus a fresh `access_token` for the source's connected account.",
    "consumers": 2,
-   "lines": 50
+   "lines": 51
   },
   {
    "name": "with_stored_facts",
