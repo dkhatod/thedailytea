@@ -1,21 +1,11 @@
 import { load as loadSourceWorkspace, actions as sourceWorkspaceActions } from '../../../sources/+page.server';
 import { sourceActions } from '../../../../lib/server/sourceActions';
-   
-                                                                         
-  
-                                                                             
-                                                                           
-                                                                            
-                                                                           
-                                                                          
-                                                                          
-   
+
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 import { parseScheduleForm, type PaperSchedule } from '../../../../lib/paper/schedule';
 import { changesFrom } from '../../../../lib/settingsV5/form';
-import { DESKS } from '../../../../lib/settingsV5/desks';
 import type { components } from '../../../../lib/api/generated/client';
 import type {
 	LibraryPage, MemoryReport, PaperSettingsData, SourceChange, Treatment
@@ -52,8 +42,6 @@ export const load: PageServerLoad = async (event) => {
 	}
 	if (!schedule.ok || !memory.ok || !paper.ok || !sections.ok) error(502, 'Something went wrong.');
 
-	                                                                         
-	                                                              
 	const allItems: LibraryPage['items'] = [];
 	let summary: LibraryPage['summary'] | null = null;
 	let nextName: string | null = null;
@@ -104,7 +92,7 @@ export const actions: Actions = {
 	fetchNow: sourceActions.fetchNow,
 	removeSource: sourceActions.removeSource,
 	saveSource: (event) => sourceWorkspaceActions.save(event as never),
-	                                                                                         
+
 	sourceChange: async (event) => {
 		const form = await event.request.formData();
 		const id = String(form.get('id') ?? '');
@@ -123,14 +111,18 @@ export const actions: Actions = {
 		const body: Record<string, string | boolean | null> = {};
 		if (form.has('desk')) {
 			const desk = String(form.get('desk') ?? '');
-			                                                                    
-			                                                                 
-			if (
-				desk !== '' &&
-				!DESKS.some((one) => one.id === desk) &&
-				!/^(reader_[a-z0-9][a-z0-9_]*|topic-[a-z0-9][a-z0-9-]*)$/.test(desk)
-			) {
-				return fail(400, { message: 'That section is not on this paper’s style.' });
+			if (desk !== '') {
+				const sections = await apiFetch<Schemas['SectionsOut']>(event, `${profile(event)}/sections`);
+				if (!sections.ok) {
+					if (sections.status === 401) redirect(303, '/login');
+					if (sections.status === 404 || sections.status === 422) error(404, 'Paper not found');
+					return fail(sections.status >= 500 ? 502 : sections.status, {
+						message: `That change was not saved: ${messageFor(sections.code)}`
+					});
+				}
+				if (!sections.data.sections.some((section) => section.id === desk)) {
+					return fail(400, { message: 'That section is not on this paper’s style.' });
+				}
 			}
 			body.desk = desk === '' ? null : desk;
 		}
@@ -145,7 +137,7 @@ export const actions: Actions = {
 		const result = await apiFetch(event, sourcePath, { method: 'PUT', body });
 		return guard(result.ok, result.status, result.ok ? '' : (result.code ?? 'unknown')) ?? { ok: true, id };
 	},
-	                                                       
+
 	tags: async (event) => {
 		const form = await event.request.formData();
 		const id = String(form.get('id') ?? '');
@@ -172,8 +164,7 @@ export const actions: Actions = {
 	},
 	save: async (event) => {
 		const form = await event.request.formData();
-		                                                                           
-		                                                                        
+
 		const hasArrival = form.has('day') || form.has('time');
 		const schedule = hasArrival ? parseScheduleForm(form) : null;
 		if (schedule && !schedule.ok) return fail(400, { message: schedule.message });
@@ -291,7 +282,7 @@ export const actions: Actions = {
 				message: `The paper was not started: ${messageFor(result.code)}`
 			});
 		}
-		                                                       
+
 		redirect(303, `/sources?build=${encodeURIComponent(String(result.data.job_id))}`);
 	},
 

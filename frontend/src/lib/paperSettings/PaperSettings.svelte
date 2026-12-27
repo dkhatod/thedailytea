@@ -547,7 +547,7 @@
 		return {
 			sections: sections.map((s) => ({ ...s })),
 			routes: extraRoutes.map((r) => ({ ...r })),
-			graph: graph ? structuredClone(graph) : undefined,
+			graph: graph ? $state.snapshot(graph) : undefined,
 			sources: sources.map((s) => ({ ...s }))
 		};
 	}

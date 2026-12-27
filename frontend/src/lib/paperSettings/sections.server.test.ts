@@ -146,3 +146,57 @@ describe('the preview action', () => {
 		expect(result).toMatchObject({ status: 422 });
 	});
 });
+
+describe('the sourceChange action', () => {
+	const customSection = {
+		id: 'blockbusters', name: 'Blockbusters', parent: 'news', position: 1, hidden: false, room: 'usual',
+		origin: 'custom', intent: { emphasis: 'image_first' }, mode: 'derived',
+		constraints, priority: 0, cap: null, fallback: false
+	};
+	const sectionsWithCustom = { ...sectionsOut, sections: [...sectionsOut.sections, customSection] };
+	const sourceEvent = (desk: string) => {
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('desk', desk);
+		return eventFor('POST', '/papers/paper-b/settings?/sourceChange', form);
+	};
+	const answerSource = () => {
+		fetchMock.mockReset();
+		fetchMock.mockImplementation(async (_event: unknown, path: string, init?: { method?: string }) => {
+			if (path === '/v1/papers/paper-b/sections') return { ok: true, data: sectionsWithCustom };
+			if (path === '/v1/papers/paper-b/sources/source-1' && init?.method === 'PUT') return { ok: true, data: null };
+			return { ok: false, status: 404, code: 'not_found' };
+		});
+	};
+
+	it('files a source into a paper-owned custom section from the paper’s /sections contract', async () => {
+		answerSource();
+		const result = await actions.sourceChange(sourceEvent('blockbusters') as never);
+		expect(result).toMatchObject({ ok: true, id: 'source-1' });
+		expect(fetchMock.mock.calls.map((call) => call[1])).toContain('/v1/papers/paper-b/sections');
+		const puts = fetchMock.mock.calls.filter((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT');
+		expect(puts).toHaveLength(1);
+		expect(puts[0]?.[1]).toBe('/v1/papers/paper-b/sources/source-1');
+		expect(puts[0]?.[2]).toMatchObject({ body: { desk: 'blockbusters' } });
+	});
+
+	it('still files a source into one of the paper’s style desks', async () => {
+		answerSource();
+		const result = await actions.sourceChange(sourceEvent('news') as never);
+		expect(result).toMatchObject({ ok: true, id: 'source-1' });
+		expect(fetchMock.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT')).toBe(true);
+	});
+
+	it.each(['blockbusters-other-paper', 'reader_legacy', 'topic-local', 'not-a-section'])(
+		'refuses %s without writing the source',
+		async (desk) => {
+			answerSource();
+			const result = await actions.sourceChange(sourceEvent(desk) as never);
+			expect(result).toMatchObject({
+				status: 400,
+				data: { message: 'That section is not on this paper’s style.' }
+			});
+			expect(fetchMock.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT')).toBe(false);
+		}
+	);
+});
