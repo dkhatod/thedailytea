@@ -6,7 +6,7 @@ import SourceSetupCard from './SourceSetupCard.svelte';
 import SourceSettingsCard from './SourceSettingsCard.svelte';
 
 type PluginFixture = PluginOut & {
-	capabilities: { url_extract: boolean; connect: boolean; auth_kind: string };
+	capabilities: { url_extract: boolean; connect: boolean; auth_kind: string; render: boolean };
 };
 
 /**
@@ -29,7 +29,7 @@ const plugin: PluginFixture = {
 	version: '1.0.0',
 	config_schema: schema as unknown as PluginOut['config_schema'],
 	timeout_s: 180,
-	capabilities: { url_extract: true, connect: false, auth_kind: 'none' }
+	capabilities: { url_extract: true, connect: false, auth_kind: 'none', render: false }
 };
 
 const setupHtml = () =>
@@ -96,7 +96,7 @@ describe('the AllEvents setup card, from its own schema', () => {
 			version: '1.0.0',
 			config_schema: youtube as unknown as PluginOut['config_schema'],
 			timeout_s: 60,
-			capabilities: { url_extract: true, connect: false, auth_kind: 'none' }
+			capabilities: { url_extract: true, connect: false, auth_kind: 'none', render: false }
 		};
 		const html = render(SourceSetupCard, {
 			props: {

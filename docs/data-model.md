@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-26
+verified: 2026-12-27
 ---
 
 # Data model
@@ -57,8 +57,9 @@ no network.
 ## 2. Accounts and instance
 
 - `users`: username (unique, lowercase pattern, `admin` reserved), password
-  hash, timezone, role (`user` | `admin`), onboarded/disabled instants. There
-  is no email column and no email feature.
+  hash, timezone, role (`user` | `admin`), onboarded/disabled instants, and the
+  account's `fetch_policy` (default `safe`) with the stealth acknowledgement
+  version and timestamp. There is no email column and no email feature.
 - `sessions`: hashed token, user, expiry, last seen. Logout deletes rows; there
   is no `revoked_at`.
 - `auth_throttle`: fixed-window counters keyed by hashed client/user keys; an
@@ -131,7 +132,8 @@ no network.
   user-data exception. `health`, `consecutive_failures`, `next_fetch_at` and
   opaque `state` live on the narrow row and never rewrite the config row.
 - `source_runs`: one ingest attempt per row; `finished_at` is NULL exactly when
-  `status = 'running'` and non-NULL otherwise.
+  `status = 'running'` and non-NULL otherwise. Each run records the effective
+  `fetch_policy` (`safe` | `stealth`) and structured `policy_reason`.
 - `recipes`: per-user saved extraction recipes, unique on `(user_id, name)`.
 - `items`: stable identity, unique on `(source_id, external_id)`, owned
   through `(source_id, user_id)` with `RESTRICT` on source deletion.
