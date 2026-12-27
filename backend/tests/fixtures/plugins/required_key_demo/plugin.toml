@@ -1,0 +1,18 @@
+id = "required_key_demo"
+name = "Required Key Demo"
+version = "1.0.0"
+sdk = ">=1.7,<2.0"
+produces = ["article@1"]
+
+[config]
+schema = "config.schema.json"
+
+[capabilities]
+setup_input = "name"
+
+[capabilities.name_search]
+mode = "name"
+requires = "api_key"
+
+[capabilities.preview]
+name = true

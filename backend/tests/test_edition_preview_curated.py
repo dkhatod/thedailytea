@@ -43,7 +43,7 @@ DESK = load_style().desks[0].id
 async def preview(
     client: httpx.AsyncClient, profile: uuid.UUID, body: dict[str, object]
 ) -> httpx.Response:
-    return await client.post(f"/v1/profiles/{profile}/editions/preview", json=body)
+    return await client.post(f"/v1/papers/{profile}/editions/preview", json=body)
 
 
 async def test_a_curated_paper_previews_the_paper_it_would_print(
@@ -64,7 +64,7 @@ async def test_a_curated_paper_previews_the_paper_it_would_print(
 
     assert response.headers["cache-control"] == "no-store"
     assert (body["id"], body["number"], body["status"]) == ("", 0, "preview")
-    assert body["profile_id"] == str(profile)
+    assert body["paper_id"] == str(profile)
     assert body["mode"] == "today"
     assert body["composer_version"].startswith("curated/")
     assert body["frozen_layout"]["engine"] == "curated"

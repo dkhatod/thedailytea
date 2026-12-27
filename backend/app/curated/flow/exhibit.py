@@ -15,9 +15,7 @@ the reader can match a detail to its story. Nothing is invented: every word come
 item's own facts. On the phone frame the plate linearizes: the anchor at the column's width,
 then the two details side by side, then the keyed index or the story's prose.
 
-The pictures the plate draws are recorded in the edition's registry (`pieces.src_key`), so
-the body they came from never prints one of them a second time. The module chooses no sizes
-and no words: the frame widths, the gutter and the badges' blocks come from the style.
+The plate's frames are recorded in the edition's registry (`pieces.src_key`).
 """
 
 from __future__ import annotations
@@ -33,6 +31,7 @@ from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_crop_rules import ExhibitRules
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Frame, Style, TypeScale
@@ -499,6 +498,7 @@ def _picture_part(
     a letterbox bar.
     """
     density = style.picture_density
+    measured = picture
     picture = negotiated(picture, Box(x_px, y_px, w_px, h_px), density=density)
     scale = stated((of(picture).capacity.px_w, of(picture).capacity.px_h), (w_px, h_px))
     # A picture whose mattering words no crop of this frame keeps prints its own rectangle inside
@@ -544,6 +544,8 @@ def _picture_part(
         y_px=y_px,
         alt=picture.label,
         src=picture.url,
+        credit=picture.credit,
+        picture_digest=source_digest(picture.url, measured),
         picture=picture,
         picture_item_id=item_id,
         item_id=item_id,
@@ -563,12 +565,7 @@ def _mat_part(
     desk_id: str,
     item_id: str,
 ) -> Part | None:
-    """The tint under a whole picture: furniture that takes the slack a crop would hide.
-
-    The frame is the picture's own box plus the mat's pad on every side (`picture_frame.box`),
-    drawn before the picture so the art stands on it. Only art whose marks are its meaning
-    gets a mat; a photograph fills its frame.
-    """
+    """The tint under a whole picture: only art whose marks are its meaning gets a mat."""
     if not matted(picture):
         return None
     return Part(

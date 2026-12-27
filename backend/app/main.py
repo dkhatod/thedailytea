@@ -32,16 +32,19 @@ from app.api.v1.highlights import router as highlights_router
 from app.api.v1.instance import router as instance_router
 from app.api.v1.item_search import router as item_search_router
 from app.api.v1.item_versions import router as item_versions_router
+from app.api.v1.music_follows import router as music_follows_router
 from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.paper_desks import router as paper_desks_router
 from app.api.v1.paper_library import router as paper_library_router
+from app.api.v1.paper_sections import router as paper_sections_router
 from app.api.v1.plugins import router as plugins_router
 from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
 from app.api.v1.recipes import router as recipes_router
 from app.api.v1.schedules import router as schedules_router
+from app.api.v1.source_preview import router as source_preview_router
 from app.api.v1.sources import router as sources_router
 from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
@@ -55,7 +58,9 @@ from app.logging_utils import safe_exception
 from app.openapi_contract import install_openapi_contract
 from app.platform.errors import install_error_handlers
 from app.request_ids import install_request_ids, request_id_var
+from app.schemas.health import ReadyzResponse
 from app.services.clock import SYSTEM_CLOCK, Clock
+from app.services.musicbrainz import MusicBrainzPacer
 
 
 class _RedactionFilter(logging.Filter):
@@ -123,6 +128,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.state.settings = settings
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.provider_http_factory = lambda: build_client(timeout_s=15.0)
+    app.state.musicbrainz_http_factory = lambda: build_client(timeout_s=15.0)
+    app.state.musicbrainz_pacer = MusicBrainzPacer()
     # The off-path session touch (TASK-DK0064): one shared scheduler, and a
     # set keeping the fire-and-forget tasks alive until they finish.
     app.state.session_toucher = SessionToucher()
@@ -137,6 +144,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.include_router(appearance_prefs_router)
     app.include_router(weather_prefs_router)
     app.include_router(sources_router)
+    app.include_router(source_preview_router)
     app.include_router(paper_library_router)
     app.include_router(connections_router)
     app.include_router(instance_router)
@@ -153,12 +161,18 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.include_router(reads_router)
     app.include_router(schedules_router)
     app.include_router(paper_desks_router)
+    app.include_router(music_follows_router)
+    app.include_router(paper_sections_router)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/readyz")
+    @app.get(
+        "/readyz",
+        response_model=ReadyzResponse,
+        responses={503: {"model": ReadyzResponse}},
+    )
     async def readyz():
         database = False
         current_head: str | None = None

@@ -74,6 +74,8 @@ def part_of(primitive: Primitive, *, origin_x: int = 0, origin_y: int = 0) -> Pa
         alt=primitive.alt,
         src=primitive.src,
         credit=primitive.credit,
+        picture_digest=primitive.picture_digest,
+        picture_placeholder=primitive.picture_placeholder,
         play=primitive.play,
         badge=primitive.badge,
         picture_item_id=primitive.picture_item_id,

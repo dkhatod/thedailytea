@@ -21,8 +21,8 @@ async def test_existing_onboarding_paper_keeps_only_its_own_sources(
         "/v1/sources/substack", json={"handle_or_url": "https://platformer.news", "verify": False}
     )
     assert old.status_code == 201, old.text
-    paper = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/onboarding/paper")).json()["paper_id"]
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [(source["alias"], source["plugin_id"]) for source in sources] == [
         ("platformer", "substack")
     ]
@@ -35,8 +35,8 @@ async def test_existing_onboarding_paper_keeps_only_its_own_sources(
         {"id": preserved["id"], "user_id": user_id},
     )
     await session.commit()
-    assert (await api.get("/v1/onboarding/paper")).json()["profile_id"] == paper
-    again = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    assert (await api.get("/v1/onboarding/paper")).json()["paper_id"] == paper
+    again = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [(source["alias"], source["plugin_id"]) for source in again] == [
         ("platformer", "substack")
     ]
@@ -50,7 +50,7 @@ async def test_existing_onboarding_paper_keeps_only_its_own_sources(
     assert failures == 2
     assert (await api.delete(f"/v1/sources/{preserved['id']}")).status_code == 204
     assert (await api.get("/v1/onboarding/paper")).status_code == 200
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
     rows = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user_id}
     )
@@ -64,7 +64,7 @@ async def test_restored_cleared_paper_is_not_reseeded_or_renamed(
     added = await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
     assert added.status_code == 201, added.text
     source_id = added.json()["source_id"]
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     custom = '{"schema": 1, "days": [1, 3, 5], "time": "09:30", "timezone": "UTC"}'
     await session.execute(
         text(
@@ -74,9 +74,9 @@ async def test_restored_cleared_paper_is_not_reseeded_or_renamed(
         {"schedule": custom, "p": paper, "u": user_id},
     )
     await session.commit()
-    assert (await api.delete(f"/v1/profiles/{paper}/sources/{source_id}")).status_code == 204
+    assert (await api.delete(f"/v1/papers/{paper}/sources/{source_id}")).status_code == 204
     assert (await api.delete(f"/v1/sources/{source_id}")).status_code == 204
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
     before_rows = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user_id}
     )
@@ -84,8 +84,8 @@ async def test_restored_cleared_paper_is_not_reseeded_or_renamed(
     prepared = await api.get("/v1/onboarding/paper")
 
     assert prepared.status_code == 200, prepared.text
-    assert prepared.json() == {"profile_id": paper, "name": "Restored paper"}
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert prepared.json() == {"paper_id": paper, "name": "Restored paper"}
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
     after_rows = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user_id}
     )
@@ -108,13 +108,13 @@ async def test_a_paper_cleared_during_onboarding_stays_cleared(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    paper = (await api.get("/v1/onboarding/paper")).json()["profile_id"]
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/onboarding/paper")).json()["paper_id"]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert listed
     for source in listed:
-        assert (await api.delete(f"/v1/profiles/{paper}/sources/{source['id']}")).status_code == 204
+        assert (await api.delete(f"/v1/papers/{paper}/sources/{source['id']}")).status_code == 204
         assert (await api.delete(f"/v1/sources/{source['id']}")).status_code == 204
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
     before_rows = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user_id}
     )
@@ -122,7 +122,7 @@ async def test_a_paper_cleared_during_onboarding_stays_cleared(
     prepared = await api.get("/v1/onboarding/paper")
 
     assert prepared.status_code == 200, prepared.text
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
     after_rows = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user_id}
     )
@@ -133,15 +133,15 @@ async def test_an_existing_empty_paper_is_not_seeded_or_renamed(
     api: httpx.AsyncClient, session: AsyncSession, users: list[str]
 ) -> None:
     user_id = await sign_up(api, users)
-    created = await api.post("/v1/profiles", json={"name": "Empty paper"})
+    created = await api.post("/v1/papers", json={"name": "Empty paper"})
     assert created.status_code == 201, created.text
     paper = created.json()["id"]
 
     prepared = await api.get("/v1/onboarding/paper")
 
     assert prepared.status_code == 200, prepared.text
-    assert prepared.json() == {"profile_id": paper, "name": "Empty paper"}
-    assert (await api.get(f"/v1/profiles/{paper}/sources")).json() == []
+    assert prepared.json() == {"paper_id": paper, "name": "Empty paper"}
+    assert (await api.get(f"/v1/papers/{paper}/sources")).json() == []
     rows = await session.scalar(
         text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user_id}
     )
@@ -154,13 +154,13 @@ async def test_a_foreign_restored_paper_does_not_block_a_new_users_first_run(
     owner = await sign_up(api, users)
     added = await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
     source_id = added.json()["source_id"]
-    owner_paper = (await api.get("/v1/profiles/default")).json()["id"]
+    owner_paper = (await api.get("/v1/papers/default")).json()["id"]
     await session.execute(
         text("UPDATE papers SET name = 'Restored paper' WHERE id = :p AND user_id = :u"),
         {"p": owner_paper, "u": owner},
     )
     await session.commit()
-    await api.delete(f"/v1/profiles/{owner_paper}/sources/{source_id}")
+    await api.delete(f"/v1/papers/{owner_paper}/sources/{source_id}")
     await api.delete(f"/v1/sources/{source_id}")
     owner_prepared = await api.get("/v1/onboarding/paper")
     assert owner_prepared.status_code == 200, owner_prepared.text
@@ -170,7 +170,7 @@ async def test_a_foreign_restored_paper_does_not_block_a_new_users_first_run(
     prepared = await api.get("/v1/onboarding/paper")
 
     assert prepared.status_code == 200, prepared.text
-    new_paper = prepared.json()["profile_id"]
+    new_paper = prepared.json()["paper_id"]
     assert new_paper != owner_paper
     names = await _source_names(api, new_paper)
     assert set(names) == EXPECTED_STARTER_NAMES

@@ -12,8 +12,13 @@ const paper = { id: "paper/a", name: "My Tea", timezone: "UTC", as_of: "2026-10-
 const edition = {
 	id: "edition",
 	number: 7,
+	local_date: "2026-10-26",
 	composed_at: "2026-10-26T12:00:00Z",
+	status: "ready",
 	item_count: 4,
+	cut_window_count: 0,
+	cut_seen_count: 0,
+	cut_count: 0,
 };
 function event(path = "/archive", session = "session") {
 	return {
@@ -54,8 +59,8 @@ describe("archive loader", () => {
 			error: null,
 		});
 		expect(api.mock.calls.map((call) => call[1])).toEqual([
-			"/v1/profiles/default",
-			"/v1/profiles/paper%2Fa/editions?limit=20",
+			"/v1/papers/default",
+			"/v1/papers/paper%2Fa/editions?limit=20",
 		]);
 		expect(request.setHeaders).toHaveBeenCalledWith({
 			"cache-control": "private, no-store",
@@ -73,7 +78,7 @@ describe("archive loader", () => {
 		});
 		expect(api).toHaveBeenLastCalledWith(
 			expect.anything(),
-			"/v1/profiles/paper%2Fa/editions?limit=20&cursor=a%2B%2F%3D",
+			"/v1/papers/paper%2Fa/editions?limit=20&cursor=a%2B%2F%3D",
 		);
 		success();
 		expect(await load(event("/archive?view=unknown"))).toMatchObject({

@@ -62,6 +62,7 @@ def desk_for(
     order: Mapping[str, int] | None = None,
     excluded: Collection[str] = (),
     muted_sources: Collection[str] = (),
+    reader_desks: Collection[DeskRecord] = (),
 ) -> tuple[str, Reason]:
     """Return the item's desk and the one rule that chose it.
 
@@ -78,7 +79,7 @@ def desk_for(
     """
     if _no_home(item, excluded, muted_sources):
         raise EditError("an excluded or muted item has no desk or home")
-    rows = open_desks(style, rooms, hidden=hidden, order=order)
+    rows = open_desks(style, rooms, hidden=hidden, order=order, reader_desks=reader_desks)
     ids = tuple(row.id for row in rows)
     residual = next(row for row in style.desks if row.fallback)
     refused_rows = tuple(row for row in style.desks if row.id in hidden and not row.fallback)
@@ -149,6 +150,7 @@ def desk_items(
     order: Mapping[str, int],
     excluded: Collection[str] = (),
     muted_sources: Collection[str] = (),
+    reader_desks: Collection[DeskRecord] = (),
 ) -> frozenset[str]:
     """The pool items one desk owns, so the desk's fullest view can drop their history.
 
@@ -163,9 +165,16 @@ def desk_items(
         item.item_id
         for item in pool
         if not _no_home(item, excluded, muted_sources)
-        and desk_for(item, source_desks, cut_rule, style, rooms=rooms, hidden=hidden, order=order)[
-            0
-        ]
+        and desk_for(
+            item,
+            source_desks,
+            cut_rule,
+            style,
+            rooms=rooms,
+            hidden=hidden,
+            order=order,
+            reader_desks=reader_desks,
+        )[0]
         == desk
     )
 

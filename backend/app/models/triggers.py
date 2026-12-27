@@ -4,6 +4,8 @@ SET_UPDATED_AT_TABLES: tuple[str, ...] = (
     "users",
     "papers",
     "paper_sections",
+    "paper_source_routes",
+    "paper_section_graphs",
     "sources",
     "source_state",
     "connections",

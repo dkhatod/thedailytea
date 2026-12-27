@@ -13,6 +13,7 @@ from collections.abc import Mapping
 
 from app.curated.contracts.editorial import Preset
 from app.curated.contracts.facts import ItemKind
+from app.curated.editor.coming_up import COMING_UP_KINDS as COMING_UP_KINDS
 
 #: The three sittings, in reading minutes (owner, plan §8.0: "5, 20 and 60").
 SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
@@ -94,9 +95,6 @@ RUNDOWN_GROUPS: Mapping[str, tuple[ItemKind, ...]] = {
     "listen": ("album", "track", "podcast"),
 }
 GROUP_ORDER: tuple[str, ...] = ("read", "watch", "listen")
-
-#: The kinds that print in the end panel's "Coming up", not in the rundown.
-COMING_UP_KINDS: tuple[ItemKind, ...] = ("upcoming",)
 
 #: The three named presets (design §6) and the paper's default. The owner chose
 #: Weekend as the default for now (plan §8.0), so a new reader gets a good paper

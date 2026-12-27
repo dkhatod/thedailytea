@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # The composition engine
@@ -53,4 +53,5 @@ The scheduler and worker take one UTC instant from `app.services.clock` per tick
 - Run, shoot and probe a paper: [operating](composition-engine-operating.md).
 - Picture records, refusals and crop law: [picture facts](picture-facts.md).
 - Style and art authoring: [style authoring](style-authoring.md), [art direction](art-direction.md), [drawing vocabulary](drawing-vocabulary.md).
+- Procedural section packs: [procedural sections](procedural-sections.md), [composition packs](composition-packs.md).
 - Current numbers live in `styles/magazine/*.json` and the code.

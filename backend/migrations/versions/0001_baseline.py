@@ -5,6 +5,7 @@ from migrations import (
     baseline_indexes,
     baseline_tables_a,
     baseline_tables_b,
+    baseline_tables_c,
 )
 
 revision = "0001_baseline"
@@ -16,6 +17,7 @@ depends_on = None
 def upgrade() -> None:
     baseline_tables_a.upgrade()
     baseline_tables_b.upgrade()
+    baseline_tables_c.upgrade()
     baseline_edition_pictures.upgrade()
     baseline_indexes.upgrade()
 

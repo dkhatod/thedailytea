@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/editor/ backend/app/curated/contracts/breaks.py backend/app/curated/facts/body_text.py backend/app/services/curated_compose.py
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # Composition decisions: inputs, stories, cuts and pictures

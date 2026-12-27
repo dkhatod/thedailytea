@@ -43,8 +43,8 @@ def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def _names(api: httpx.AsyncClient) -> list[str]:
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    return [s["name"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    return [s["name"] for s in (await api.get(f"/v1/papers/{paper}/sources")).json()]
 
 
 @pytest.mark.usefixtures("worker_alive")
@@ -62,8 +62,8 @@ async def test_a_link_that_reads_as_a_feed_is_kept_and_already_fetched(
     assert r.status_code == 201, r.text
     assert r.json()["checked"] is True
 
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [(s["name"], s["health"], s["last_run_status"]) for s in listed] == [
         ("feeds", "ok", "ok")
     ]

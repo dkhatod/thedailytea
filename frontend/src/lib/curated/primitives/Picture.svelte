@@ -95,6 +95,7 @@
 	data-hard-edge={borderWidth.includes('1px') ? hardEdges.join(' ') : undefined}
 	data-missing={missing ? 'true' : undefined}
 	data-stored-missing={storedMissing ? 'true' : undefined}
+	data-placeholder={primitive.picture_placeholder ? 'true' : undefined}
 	data-mask-missing={maskFailed ? (primitive.clip?.cutout_src ? 'cutout' : 'mask') : undefined}
 	use:watchImage={{ src: imageSrc, set: (value) => (broken = value) }}
 	use:watchMask={{ src: mask, set: (value) => (maskFailed = value) }}

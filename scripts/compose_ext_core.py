@@ -45,19 +45,14 @@ from compose_ext_scaffold import (  # pyrefly: ignore[missing-import]
     scaffold,
     validate_name,
 )
+from compose_ext_section import section_findings  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError
 
-from app.curated.contracts import block_rows
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.pack import DEFAULT_CHECKS, PackError
-from app.curated.contracts.rules import (
-    ContractError,
-    check_style_body_kinds,
-    check_style_fonts,
-    check_style_sections,
-)
 from app.curated.contracts.style import Style
 from app.curated.editor import PRESETS
+from app.curated.style_pack_checks import style_issues
 from app.curated.style_packs import (
     STYLES,
     pack_paths,
@@ -91,6 +86,7 @@ __all__ = (
     "inside",
     "render_recipe",
     "scaffold",
+    "style_findings",
     "validate_name",
 )
 
@@ -139,7 +135,7 @@ def read_preview(pack_dir: Path, manifest: Any, style: Style) -> tuple[dict[str,
 
 
 def provided_desks(manifest: Any, style: Style) -> tuple[list[str], list[str]]:
-    desks: list[str] = []
+    names: list[str] = []
     errors: list[str] = []
     if manifest.kind == "style":
         expected_style = f"style:{manifest.id}"
@@ -157,20 +153,31 @@ def provided_desks(manifest: Any, style: Style) -> tuple[list[str], list[str]]:
                 errors.append(
                     f"requires {requirement!r} is unsupported; this pack needs {expected!r}"
                 )
-        return desks, errors
+        return names, errors
     for capability in manifest.provides:
         kind, separator, name = capability.partition(":")
-        if not separator or kind != "desk" or not name:
+        if not separator or not name:
+            errors.append(f"provides {capability!r} must be <kind>:<id>")
+            continue
+        if manifest.kind == "section":
+            if kind != "section" or name != manifest.id:
+                errors.append(
+                    f"provides {capability!r} must name section:{manifest.id} for a section pack"
+                )
+            else:
+                names.append(name)
+            continue
+        if kind != "desk":
             errors.append(f"provides {capability!r} must be desk:<id> for a desk pack")
         elif style.desk_row(name) is None:
             errors.append(f"provides {capability!r} names no desk row in the loaded style")
         else:
-            desks.append(name)
+            names.append(name)
     expected = f"style:{manifest.base_style}@{manifest.schema_version}"
     for requirement in manifest.requires:
         if not requirement.startswith("style:") or requirement != expected:
             errors.append(f"requires {requirement!r} is unsupported; this pack needs {expected!r}")
-    return desks, errors
+    return names, errors
 
 
 def _read_manifest(pack_dir: Path, shown: str) -> tuple[Any, list[Finding]]:
@@ -218,29 +225,12 @@ def _check_style(pack_dir: Path, manifest: Any, shown: str) -> tuple[Style | Non
                 "Fix the pack row or base style named above; see docs/style-authoring.md.",
             )
         ]
-    for check in (check_style_fonts, check_style_body_kinds, check_style_sections):
-        try:
-            check(style)
-        except ContractError as error:
-            findings.append(
-                finding(
-                    "style_invalid",
-                    shown,
-                    str(error),
-                    "Fix the pack row or face/block/section it names; "
-                    "the house loaders own the shape.",
-                )
-            )
-    for reason in block_rows.check(style):
-        findings.append(
-            finding(
-                "block_contract",
-                shown,
-                f"{reason.kind} {reason.code} {dict(reason.params)}",
-                "Fix the block row named in the pack; the reader draws only declared primitives.",
-            )
-        )
+    findings.extend(style_findings(style, shown))
     return style, findings
+
+
+def style_findings(style: Style, shown: str) -> list[Finding]:
+    return [finding(one.code, shown, one.message, one.fix) for one in style_issues(style)]
 
 
 def _check_assets(
@@ -310,6 +300,43 @@ def _check_assets(
                     "State the font's licence in the asset row beside its sha256.",
                 )
             )
+        if asset.cutout is not None:
+            if not asset.licence.strip():
+                findings.append(
+                    finding(
+                        "missing_licence",
+                        shown,
+                        f"supplied cut-out asset {relative} states no licence",
+                        "Pin the asset's licence in the asset row beside its sha256.",
+                    )
+                )
+            from app.core.supplied_alpha import AlphaUnreadable, read_alpha
+
+            try:
+                supplied = read_alpha(path.read_bytes())
+            except AlphaUnreadable as error:
+                findings.append(
+                    finding(
+                        "cutout_asset_unreadable",
+                        shown,
+                        f"supplied cut-out asset {relative} is not a readable alpha: {error}",
+                        "Ship a same-frame RGBA PNG/WebP alpha or grayscale mask, then pin its "
+                        "sha256 in pack.json.",
+                    )
+                )
+            else:
+                if (supplied.px_w, supplied.px_h) != asset.cutout.frame_px:
+                    findings.append(
+                        finding(
+                            "cutout_alignment_mismatch",
+                            shown,
+                            f"supplied cut-out asset {relative} is "
+                            f"{supplied.px_w}x{supplied.px_h}, manifest frame is "
+                            f"{asset.cutout.frame_px[0]}x{asset.cutout.frame_px[1]}",
+                            "Supply the alpha in the source picture's same frame and update "
+                            "frame_px or the asset.",
+                        )
+                    )
     for licence in manifest.licences:
         relative = inside(licence)
         if relative is None or not (pack_dir / relative).is_file():
@@ -350,7 +377,7 @@ def _check_docs_preview(
                     f"Update {manifest.docs} to state the pack id and the check/preview commands.",
                 )
             )
-    if style is not None:
+    if style is not None and manifest.kind != "section":
         _value, why = read_preview(pack_dir, manifest, style)
         if why:
             findings.append(
@@ -470,12 +497,20 @@ def check_pack(pack_dir: Path, *, root: Path = ROOT) -> tuple[list[Finding], Sty
                     f"Provide style:{manifest.id} and require "
                     f"style:{manifest.base_style}@{SCHEMA_VERSION}."
                 )
+            elif manifest.kind == "section":
+                fix = (
+                    f"Provide section:{manifest.id} and require "
+                    f"style:{manifest.base_style}@{SCHEMA_VERSION}."
+                )
             else:
                 fix = (
                     "Provide desk:<added-desk-id> and require "
                     f"style:{manifest.base_style}@{SCHEMA_VERSION}."
                 )
             findings.append(finding("capability_unknown", shown, message, fix))
+    if manifest.kind == "section":
+        for code, path, message, fix in section_findings(pack_dir, manifest, style, shown):
+            findings.append(finding(code, path, message, fix))
     findings.extend(_check_assets(pack_dir, manifest, style, shown, root))
     findings.extend(_check_docs_preview(pack_dir, manifest, style, shown, root))
     findings.extend(_check_names(pack_dir, manifest, desks, root))

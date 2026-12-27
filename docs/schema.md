@@ -1,6 +1,6 @@
 # Database schema
 
-The concrete PostgreSQL catalog for the clean 40-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
+The concrete PostgreSQL catalog for the clean 43-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
@@ -15,7 +15,7 @@ The generated DDL in section 3 is the table catalog; there is no hand-maintained
 ### 3.1 Accounts
 
 Every reader-owned row hangs off `users`. Sessions, auth throttles and
-the four account preference rows live here.
+the five account preference rows live here.
 
 ``` sql
 CREATE TABLE users (
@@ -96,6 +96,19 @@ ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
 ```
 
 ``` sql
+CREATE TABLE music_follows (
+    user_id UUID NOT NULL,
+    schema_version INT DEFAULT 1 NOT NULL,
+    artists JSONB DEFAULT '[]' NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((jsonb_typeof(artists) = 'array'::text)),
+    CHECK ((schema_version = 1))
+);
+ALTER TABLE music_follows ADD CONSTRAINT music_follows_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
 CREATE TABLE reader_prefs (
     user_id UUID NOT NULL,
     pace TEXT DEFAULT 'paper' NOT NULL,
@@ -140,8 +153,8 @@ ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
 ### 3.2 Papers
 
 A paper is one configured newspaper. `papers` holds its schedule;
-`paper_sources` links account sources to it, and `paper_sections` holds each
-paper's section choices.
+`paper_sources` links account sources; `paper_sections`, `paper_source_routes`
+and `paper_section_graphs` hold its sections, source routes and routing graph.
 
 ``` sql
 CREATE TABLE papers (
@@ -197,14 +210,60 @@ CREATE TABLE paper_sections (
     room TEXT DEFAULT 'usual' NOT NULL,
     hidden BOOLEAN DEFAULT false NOT NULL,
     position SMALLINT,
+    name TEXT,
+    parent_section_key TEXT,
+    cloth TEXT,
+    custom BOOLEAN DEFAULT false NOT NULL,
+    intent JSONB,
+    capabilities JSONB,
+    required_capabilities JSONB,
+    priority SMALLINT,
+    cap SMALLINT,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (paper_id, section_key),
+    CHECK (((cap IS NULL) OR (cap >= 1))),
+    CHECK (((custom = false) OR (name IS NOT NULL))),
+    CHECK (((parent_section_key IS NULL) OR (parent_section_key <> section_key))),
     CHECK ((("position" IS NULL) OR ("position" >= 0))),
+    CHECK (((priority >= 0) AND (priority <= 99))),
     CHECK ((room = ANY (ARRAY['less'::text, 'usual'::text, 'more'::text])))
 );
 ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_paper_id_user_fkey
   FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_parent_fkey
+  FOREIGN KEY (paper_id, parent_section_key) REFERENCES paper_sections(paper_id, section_key) ON DELETE SET NULL (parent_section_key) DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX paper_sections_paper_user_idx ON paper_sections USING btree (paper_id, user_id);
+```
+
+``` sql
+CREATE TABLE paper_source_routes (
+    paper_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    section_key TEXT NOT NULL,
+    user_id UUID NOT NULL,
+    relation TEXT NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (paper_id, source_id, section_key),
+    CHECK ((relation = ANY (ARRAY['also'::text, 'never'::text])))
+);
+ALTER TABLE paper_source_routes ADD CONSTRAINT paper_source_routes_paper_id_source_id_fkey
+  FOREIGN KEY (paper_id, source_id) REFERENCES paper_sources(paper_id, source_id) ON DELETE CASCADE;
+ALTER TABLE paper_source_routes ADD CONSTRAINT paper_source_routes_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+CREATE INDEX paper_source_routes_paper_user_idx ON paper_source_routes USING btree (paper_id, user_id);
+```
+
+``` sql
+CREATE TABLE paper_section_graphs (
+    paper_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    graph JSONB NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (paper_id),
+    CHECK ((jsonb_typeof(graph) = 'object'::text))
+);
+ALTER TABLE paper_section_graphs ADD CONSTRAINT paper_section_graphs_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
 ```
 
 ### 3.3 Sources and ingest
@@ -522,37 +581,6 @@ CREATE TABLE edition_page_plans (
 ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
 CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
-```
-
-``` sql
-CREATE TABLE edition_pictures (
-    edition_id UUID NOT NULL,
-    user_id UUID NOT NULL,
-    digest TEXT NOT NULL,
-    source_digest TEXT NOT NULL,
-    input_digest TEXT NOT NULL,
-    transform TEXT NOT NULL,
-    source_transform TEXT,
-    source_url TEXT NOT NULL,
-    credit TEXT,
-    media_type TEXT NOT NULL,
-    width_px INT NOT NULL,
-    height_px INT NOT NULL,
-    bytes BYTEA NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (edition_id, digest),
-    CHECK ((octet_length(bytes) > 0)),
-    CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
-    CHECK ((input_digest ~ '^[0-9a-f]{64}$'::text)),
-    CHECK ((media_type = 'image/webp'::text)),
-    CHECK (((width_px > 0) AND (height_px > 0))),
-    CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
-    CHECK ((source_url <> ''::text)),
-    CHECK ((transform <> ''::text))
-);
-ALTER TABLE edition_pictures ADD CONSTRAINT edition_pictures_edition_id_user_fkey
-  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
-CREATE INDEX idx_edition_pictures_user ON edition_pictures USING btree (user_id, edition_id);
 ```
 
 ``` sql
@@ -909,7 +937,7 @@ Change the hand-reviewed single baseline migration (`backend/migrations/versions
 uv run python scripts/gen_schema_doc.py --check
 ```
 
-Require `up to date`; an unreachable database is not a match. [Migrations](migrations.md) and [data model](data-model.md) own the steps and invariants.
+Require `up to date`; the check is fail-closed (exit 2 NOT MEASURED when no database is reachable or it is not at this tree's Alembic head, exit 1 when stale), and `--fresh-db` checks against a disposable database migrated from this tree. [Migrations](migrations.md) and [data model](data-model.md) own the steps and invariants.
 
 ## 5. Extension rules
 

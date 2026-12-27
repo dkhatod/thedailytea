@@ -1,0 +1,122 @@
+{
+  "schema_version": "15",
+  "blocks": {
+    "index-row": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                84,
+                0
+              ],
+              "gap_px": 16,
+              "align_items": "start",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.length}",
+                  "tone": "accent"
+                },
+                {
+                  "type": "text",
+                  "style": "feature-title",
+                  "text": "{item.title}"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}",
+              "tone": "soft",
+              "glue": {
+                "min_px": 4,
+                "ideal_px": 4,
+                "max_px": 4
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              },
+              "tone": "hair"
+            }
+          ]
+        }
+      ]
+    },
+    "index-lead": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "label",
+              "text": "{item.length}",
+              "tone": "accent"
+            },
+            {
+              "type": "text",
+              "style": "cover-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}",
+              "tone": "soft",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "index-lead-narrow": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}",
+              "tone": "soft",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

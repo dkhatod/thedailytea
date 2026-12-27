@@ -18,6 +18,7 @@ So the tests here read sources outside the tool:
 from __future__ import annotations
 
 import sys
+from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar, get_args
@@ -159,7 +160,9 @@ def _moved_env_value(key: str, field: Any, tmp_path: Path) -> str:
     if annotation is int:
         return str(field.default + 1)
     if annotation is bool:
-        return "false"
+        return "false" if field.default else "true"
+    if isinstance(annotation, type) and issubclass(annotation, Enum):
+        return str(next(m.value for m in annotation if m != field.default))
     if annotation is Path or Path in get_args(annotation):
         return str(tmp_path)
     if annotation is str:
@@ -214,6 +217,7 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
             continue
         checked += 1
         moved = _moved_env_value(key, field, tmp_path)
+        companion = {"CREDIT_OPTOUT_ACKNOWLEDGED": "true"} if key == "credit_display" else {}
         expected = (
             not field.default
             if field.annotation is bool
@@ -223,10 +227,14 @@ def test_the_printed_env_names_are_the_ones_settings_reads(
         )
         for env_name in printed:
             monkeypatch.setenv(env_name, moved)
+            for name, value in companion.items():
+                monkeypatch.setenv(name, value)
             try:
                 settings = Settings(_env_file=None)
             finally:
                 restore(env_name)
+                for name in companion:
+                    restore(name)
             assert _value_of(settings, key) == expected, (
                 f"{key}: printed env name {env_name} did not set the field to {expected!r}"
             )

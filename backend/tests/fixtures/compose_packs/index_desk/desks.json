@@ -1,0 +1,41 @@
+{
+  "schema_version": "15",
+  "formats": {
+    "index": {
+      "row_block": "index-row",
+      "detail_key": "desk.detail.index",
+      "costs_minutes": false,
+      "rows_across": 1,
+      "printed_minutes": false,
+      "body_shape": "rows",
+      "module_block": "index-lead",
+      "module_block_narrow": "index-lead-narrow",
+      "group_count": false,
+      "prints_all": true,
+      "list_form": "rows"
+    }
+  },
+  "desks": [
+    {
+      "id": "index_desk",
+      "name": "Index Desk",
+      "format": "index",
+      "position": 19,
+      "claim": [
+        {
+          "path": "facts.kind",
+          "op": "eq",
+          "value": "article"
+        }
+      ],
+      "length_min_minutes": 10,
+      "templates": [],
+      "arrangements": [],
+      "form_routes": [],
+      "page_cap": 1,
+      "hidden": false,
+      "priority": 10,
+      "mute_when_quiet": true
+    }
+  ]
+}
