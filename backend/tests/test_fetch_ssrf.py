@@ -103,6 +103,8 @@ async def test_ipv4_mapped_ipv6_private_and_public_addresses() -> None:
     calls: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
         calls.append(request)
         return httpx.Response(200, text="ok")
 

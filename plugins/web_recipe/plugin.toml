@@ -16,6 +16,7 @@ schema = "config.schema.json"
 
 [capabilities]
 setup_input = "url"
+render = true
 
 [capabilities.preview]
 url = true
