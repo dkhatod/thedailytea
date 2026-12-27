@@ -29,11 +29,13 @@ WIRE_MEDIA_TYPE = "application/vnd.thedailytea.plan-wire+gzip"
 FONT_CSS_MEDIA_TYPE = "text/css; charset=utf-8"
 FONT_CSS_ENTRY = "assets/curated-fonts.css"
 FORBIDDEN_HTML = re.compile(
-    r"<\s*(script|link|img|iframe|object|embed|base|form|svg)\b|@import|"
+    r"<\s*(script|link|iframe|object|embed|base|form|svg)\b|@import|"
     r"javascript:|\son[a-z]+\s*=|url\(\s*['\"]?\s*(?:https?:)?//|"
     r"(?:src|href)\s*=\s*['\"]\s*(?:https?:)?//",
     re.IGNORECASE,
 )
+PICTURE_IMG = re.compile(r"<\s*img\b([^>]*)>", re.IGNORECASE)
+PICTURE_ATTR = re.compile(r'([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*"([^"]*)"')
 
 
 class CanonicalError(ValueError):
@@ -267,6 +269,33 @@ def _page_map(plan: Mapping[str, Any]) -> dict[int, Mapping[str, Any]]:
     return mapped
 
 
+def _image_src(tag_body: str) -> str | None:
+    """The img tag's one double-quoted src value, or None when malformed/obfuscated."""
+    body = tag_body.strip()
+    if body.endswith("/"):
+        body = body[:-1].rstrip()
+    position = 0
+    attributes: list[tuple[str, str]] = []
+    while position < len(body):
+        if attributes and not body[position].isspace():
+            return None
+        while position < len(body) and body[position].isspace():
+            position += 1
+        if position >= len(body):
+            break
+        match = PICTURE_ATTR.match(body, position)
+        if match is None:
+            return None
+        attributes.append((match.group(1).lower(), match.group(2)))
+        position = match.end()
+    sources = [value for name, value in attributes if name == "src"]
+    if len(sources) != 1:
+        return None
+    if any(name != "src" and "src" in name for name, _ in attributes):
+        return None
+    return sources[0]
+
+
 def _primitive_counts(page: Mapping[str, Any]) -> tuple[int, list[object]]:
     primitives = page.get("primitives")
     if not isinstance(primitives, list):
@@ -347,6 +376,7 @@ def verify_bundle(path: Path) -> dict[str, Any]:
     ):
         failures.append({"code": "manifest_invalid", "entry": "manifest.json"})
     expected: dict[str, tuple[str, int]] = {}
+    picture_entries: set[str] = set()
     plan_parts: dict[str, tuple[str, str, int]] = {}
     wire_parts: list[tuple[str, str, int, str, int]] = []
     for part in parts:
@@ -442,6 +472,18 @@ def verify_bundle(path: Path) -> dict[str, Any]:
             failures.append({"code": "manifest_invalid", "entry": "manifest.json"})
             continue
         expected[f"assets/licenses/{licence_name}"] = licence_described
+    for asset in manifest.get("assets") if isinstance(manifest.get("assets"), list) else []:
+        if not isinstance(asset, Mapping) or asset.get("reference_only") is not False:
+            continue
+        described = _describe_descriptor(asset, "image/webp", failures, "manifest.json")
+        digest = asset.get("digest")
+        if described is None or not isinstance(digest, str) or not digest.startswith("sha256:"):
+            failures.append({"code": "manifest_invalid", "entry": "manifest.json"})
+            continue
+        hex_digest = digest.removeprefix("sha256:")
+        entry = f"assets/pictures/{hex_digest}.webp"
+        expected[entry] = described
+        picture_entries.add(entry)
     asset_paths = (
         set(expected)
         - {"manifest.json", "index.html"}
@@ -600,10 +642,19 @@ def verify_bundle(path: Path) -> dict[str, Any]:
         except UnicodeDecodeError:
             failures.append({"code": "reading_copy_unsafe", "entry": "index.html"})
         else:
+            image_tags = PICTURE_IMG.findall(html_text)
+            unsafe_images = False
+            for tag_body in image_tags:
+                src = _image_src(tag_body)
+                if src is None or src not in picture_entries or src not in entries:
+                    unsafe_images = True
+                    break
             if (
                 not html_text.lower().startswith("<!doctype html>")
                 or FORBIDDEN_HTML.search(html_text)
+                or unsafe_images
                 or "default-src 'none'" not in html_text
+                or (image_tags and "img-src 'self'" not in html_text)
                 or "data:font/woff2;base64," not in html_text
             ):
                 failures.append({"code": "reading_copy_unsafe", "entry": "index.html"})

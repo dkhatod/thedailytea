@@ -453,7 +453,6 @@ _ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · v
 enlarged_transform = None
 _ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
 
-
 # why: FastAPI route handlers registered by decorator · music follows
 save_follows = None
 _ = save_follows
@@ -534,3 +533,8 @@ to_section_input = None
 _ = to_section_input  # why: shared section contract method used by routing consumers · vulture
 from_section = None
 _ = from_section  # why: serialized receipt field · paper sections
+
+get_edition_picture = None
+_ = get_edition_picture  # why: FastAPI edition picture route handler · vulture
+_edition_identity_matches_its_state = None
+_ = _edition_identity_matches_its_state  # why: pydantic model validator · vulture
