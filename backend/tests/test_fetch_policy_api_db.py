@@ -11,6 +11,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.fetch import FetchMode, build_client
+from app.fetch.scope import TransportScope
+from tests.feeds import feed
 from tests.fixtures_app import app_with_client
 from tests.support import make_user
 
@@ -108,6 +110,78 @@ async def test_fetch_policy_defaults_safe_and_requires_ack_for_stealth(database)
             assert back.status_code == 200
             assert back.json()["mode"] == "safe"
             assert back.json()["acknowledged_at"] is None
+
+
+async def test_source_preview_obeys_robots_through_the_real_http_factory(
+    database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, str]] = []
+    feed_bytes = feed(("one", "One story"))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.host, request.url.path))
+        if request.url.path == "/robots.txt":
+            if request.url.host == "tracker.test":
+                return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n")
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        if request.url.host == "tracker.test":
+            return httpx.Response(
+                200, content=feed_bytes, headers={"content-type": "application/rss+xml"}
+            )
+        if request.url.host == "api.spotify.com" and request.url.path == "/v1/me":
+            return httpx.Response(200, json={"id": "spotify-user"})
+        return httpx.Response(500)
+
+    async def resolver(host: str, port: int) -> list[str]:
+        return [PUBLIC]
+
+    def fake_build(
+        *, timeout_s: float = 15.0, scope: TransportScope = "content"
+    ) -> httpx.AsyncClient:
+        return build_client(
+            timeout_s=timeout_s,
+            scope=scope,
+            inner=httpx.MockTransport(handler),
+            resolver=resolver,
+        )
+
+    monkeypatch.setattr("app.main.build_client", fake_build)
+    async with app_with_client(database) as (app, client):
+        session = database.session_factory()
+        async with session:
+            await reader(client, session)
+            denied = await client.post(
+                "/v1/sources/preview",
+                json={"input": "https://tracker.test/private/feed.xml"},
+            )
+            assert denied.status_code == 200, denied.text
+            denied_body = denied.json()
+            assert denied_body["state"] == "forbidden"
+            assert denied_body["available"] is False
+            assert calls == [("tracker.test", "/robots.txt")]
+            allowed = await client.post(
+                "/v1/sources/preview",
+                json={"input": "https://tracker.test/public/feed.xml"},
+            )
+            assert allowed.status_code == 200, allowed.text
+            allowed_body = allowed.json()
+            assert allowed_body["state"] == "ok"
+            assert allowed_body["available"] is True
+            assert calls == [
+                ("tracker.test", "/robots.txt"),
+                ("tracker.test", "/robots.txt"),
+                ("tracker.test", "/public/feed.xml"),
+            ]
+            async with app.state.provider_http_factory() as http:
+                provider = await http.get("https://api.spotify.com/v1/me")
+            assert provider.status_code == 200
+            assert ("api.spotify.com", "/robots.txt") not in calls
+            async with app.state.provider_http_factory() as http:
+                blocked = await http.get("https://api.spotify.com/share/abc")
+            assert blocked.status_code == 403
+            assert blocked.headers["X-Tea-Fetch-Policy"] == "robots-disallowed"
+            assert ("api.spotify.com", "/robots.txt") in calls
+            assert ("api.spotify.com", "/share/abc") not in calls
 
 
 async def test_discovery_returns_candidates_without_creating_a_source(

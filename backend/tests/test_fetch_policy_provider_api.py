@@ -194,6 +194,27 @@ async def test_provider_api_scope_exempts_musicbrainz_from_robots() -> None:
     assert calls == ["/ws/2/artist/"]
 
 
+async def test_provider_api_scope_client_still_obeys_robots_on_arbitrary_urls() -> None:
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.host, request.url.path))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        raise AssertionError("a refused target was reached")
+
+    async with build_client(
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver({"api.spotify.com": [PUBLIC]}),
+        scope=PROVIDER_API,
+    ) as client:
+        response = await client.get("https://api.spotify.com/share/abc")
+
+    assert response.status_code == 403
+    assert response.headers["X-Tea-Fetch-Policy"] == "robots-disallowed"
+    assert calls == [("api.spotify.com", "/robots.txt")]
+
+
 async def test_rebuild_client_for_provider_api_skips_robots() -> None:
     calls: list[str] = []
 

@@ -43,7 +43,7 @@ def build_client(
     shared_budget = budget if budget is not None else HostBudget()
     guarded = GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes)
     transport: httpx.AsyncBaseTransport = BudgetTransport(guarded, budget=shared_budget)
-    if mode == SAFE and scope == CONTENT:
+    if mode == SAFE:
         transport = RobotsGuardTransport(transport)
     headers = (
         {"User-Agent": USER_AGENT}
