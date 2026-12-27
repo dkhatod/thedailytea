@@ -91,18 +91,17 @@ keeps every non-font static file referenced by product code, tests or docs.
 
 ## Screenshots and illustrative images
 
-The repository includes rendered screenshots in `docs/mockups/`.
-Some render real anime artwork,
-publisher content and video thumbnails. Ownership of a layout does not grant
-redistribution rights for its source material. Review each screenshot and its
-contents; replace or remove material without an appropriate permission or other
-basis for publication.
+The repository ships no rendered screenshots; the mockup pages under
+`docs/mockups/` are fictional HTML with drawn placeholders. Ownership of a layout
+does not grant redistribution rights for its source material. Review any image
+before committing it; replace or remove material without an appropriate
+permission or other basis for publication.
 
 ## Publication checklist
 
 - Verify the exact model files and conversion provenance, not only the projects.
 - Include the applicable copyright notices, license texts and any required
   attribution in source and container distributions.
-- Check modified font names and the rights in every published screenshot.
+- Check modified font names and the rights in every published image.
 - Review third-party fixtures, bundled dependencies and agent skills separately;
   this inventory does not certify them.

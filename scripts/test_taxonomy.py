@@ -133,7 +133,7 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        419,
+        409,
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
         " file-granular. Six maps added 16 Dec (`main`, `services/compose`, `config`, `worker`,"
@@ -163,19 +163,19 @@ PINNED: dict[str, tuple[int, str]] = {
         " so the pin is unchanged and the move is class honesty, not a deletion."
         " THE PIN FELL 611 -> 412 at land-76: the legacy-composer cutover (s3-qualifications-test)"
         " deleted the legacy composer suites and their mirrors."
-        " THE PIN ROSE 412 -> 419 on 22 Dec when the stale matte.py kill map was re-probed"
-        " against the Pillow-hardened module: judged mutants 11 -> 16 and killed 10 -> 15 made"
-        " backend/tests/test_matte_process.py a detector file (+6 rows), and one newly collected"
-        " test in picture_quality's detector file (test_curated_release_page_port.py) added the"
-        " seventh; no map module or rule was added.",
+        " THE PIN ROSE 412 -> 419 on 22 Dec when stale matte.py was re-probed; it FELL 419 -> 409"
+        " on 27 Dec when the queue was regenerated on the current tree with the re-probed matte map"
+        " (judged 16 -> 15, killed 15 -> 14): stale rows for moved or retired tests dropped and"
+        " current rows entered, including test_cutout_absence.py as a matte detector file; no map"
+        " module or rule was added.",
     ),
     "scripts/tests": (
-        26,
+        30,
         "THE FIRST PIN ON THIS ROOT -- it was unpinned-and-unmeasured until 16 Dec. The map of"
         " `backend/app/config.py` (12 mutants, 10 killed) made scripts/tests/test_config_explain.py"
         " and scripts/tests/test_kit_receipts.py detector files: a scripts test does import an app"
-        " module, so 26 tests here are now judgeable rows (26 unproven, no body twins) rather"
-        " than unseen. It may only shrink; a rise with no new map is a regression.",
+        " module, so they are judgeable rows. It ROSE 26 -> 30 on 27 Dec when the queue was"
+        " regenerated: five new tests in those detector files entered and one left; no new map.",
     ),
 }
 

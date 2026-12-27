@@ -19,8 +19,8 @@ asked of yesterday's bytes. A tree with no deleted python file pays nothing: no 
 **What it cannot see.** A move is mapped, not guessed: `renames()` reads git's own rename
 detection (`-M`) so a moved path's old name is still searched for stale importers while the new
 path is in `changed()`. A renamed *test* whose old path nothing names survives only through the new
-path's closure; a true removal with no namer still stays on the fallback. A changed layout only
-widens the candidates.
+path's closure; a true non-test removal with no namer still stays on the fallback, while a
+deleted test file is a leaf no import needs to name. A changed layout only widens the candidates.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ for entry in (str(BIN), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+from tools.test_visibility import removed_paths  # noqa: E402
 from tools.test_visibility.selector_closure import (  # noqa: E402
     ModuleGraph,
     imports_from_text,
@@ -100,10 +101,7 @@ def with_moved_naming(
 
 def deletion_sentence(removed: list[str], limit: int) -> str:
     """The deletion fallback sentence; the caller's own namer condition decides if it applies."""
-    return (
-        f"deletion: {', '.join(removed[:limit])} is gone and no import statement names it, so"
-        " nothing here reaches it"
-    )
+    return removed_paths.deletion_sentence(removed, limit)
 
 
 def _git_bytes(root: Path, *args: str, input: bytes | None = None) -> bytes:

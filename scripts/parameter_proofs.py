@@ -32,7 +32,7 @@ Ad hoc, those were luck. This module and `harness/parameter_proofs.toml` are the
 **Why the proofs are not pytest tests.** They change files other lanes' tests read, and
 `make verify-fast` runs `pytest ... harness/tests scripts/tests -n auto`; a parameter proof running
 in
-that pool mutates `docs/harness/HEAD.md` and `harness/tests/test_selftest.py` while another worker
+that pool mutates `harness/tests/test_selftest.py` and other proof inputs while another worker
 reads them. So they run one at a time, by the registry, as its own command — and a row whose
 `proof` names no function in `PROOFS` is red, so deleting a proof cannot pass silently either.
 

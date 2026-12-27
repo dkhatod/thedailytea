@@ -468,7 +468,7 @@ def test_the_committed_map_still_measures_todays_file() -> None:
             f"{path.name} was measured against a different {module.name} -- the queue's"
             " denominator is expired evidence. Re-probe it: uv run python"
             f" scripts/mutation_probe.py {document['module']} --keep-kills"
-            f" {test_taxonomy.COMMITTED_MAPS}"
+            f" {path}"
         )
 
 
