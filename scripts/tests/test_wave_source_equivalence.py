@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +20,7 @@ for _path in (str(SCRIPTS), str(REPO), str(Path(__file__).resolve().parent)):
 
 import test_wave_materialize as twm  # noqa: E402  # pyrefly: ignore[missing-import]
 import wave_materialize as wm  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BASE = twm.BASE
 _run = twm._run
@@ -27,6 +31,69 @@ _entry = twm._entry
 _commit_paths = twm._commit_paths
 _materialize = twm._materialize
 _wave = twm._wave
+
+
+def _dated_env(author: str, committer: str | None = None) -> dict[str, str]:
+    return {
+        **os.environ,
+        "GIT_AUTHOR_DATE": author,
+        "GIT_COMMITTER_DATE": committer or author,
+    }
+
+
+def _run_env(root: Path, *args: str, env: dict[str, str] | None = None) -> str:
+    done = proc.run(("git", *args), cwd=root, timeout=60, env=env)
+    assert done.code == 0, (args, done.stdout, done.stderr)
+    return str(done.stdout).strip()
+
+
+def _dated_repo(
+    tmp_path: Path, base_date: str, extra_files: dict[str, str]
+) -> tuple[Path, Path, str]:
+    root, origin, _base = _repo(tmp_path)
+    _run(root, "checkout", "-q", BASE)
+    for rel, text in extra_files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    _run(root, "add", "-A")
+    _run_env(root, "commit", "--amend", "--no-edit", env=_dated_env(base_date))
+    base = _run_env(root, "rev-parse", "HEAD")
+    _run(root, "push", "-q", "--force", "origin", f"{BASE}:refs/heads/{BASE}")
+    return root, origin, base
+
+
+def _dated_branch(
+    root: Path,
+    name: str,
+    files: dict[str, str],
+    *,
+    base: str,
+    date: str,
+    author_date: str | None = None,
+) -> str:
+    _run(root, "checkout", "-q", "-B", name, base)
+    for rel, text in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    _run(root, "add", "-A")
+    _run_env(root, "commit", "-qm", name, env=_dated_env(author_date or date, date))
+    sha = _run_env(root, "rev-parse", "HEAD")
+    _run(root, "checkout", "-q", BASE)
+    return sha
+
+
+@pytest.fixture(scope="module")
+def sweep() -> Any:
+    spec = importlib.util.spec_from_file_location(
+        "check_doc_freshness_wave_test", REPO / "scripts" / "check_doc_freshness.py"
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def _advance_base(root: Path, origin: Path, files: dict[str, str]) -> str:
@@ -216,3 +283,105 @@ def test_refusal_after_branch_and_worktree_creation_cleans_branch_worktree_recei
     assert _run(root, "ls-remote", "origin", "refs/heads/wave/post-refusal") == ""
     assert _run(root, "worktree", "list").count("wave-materialize-") == 0
     assert list(tmp_path.glob("wave-materialize-*")) == []
+
+
+def test_wave_source_commit_dates_keep_pr_head_provenance_and_doc_freshness(
+    tmp_path: Path, sweep: Any
+) -> None:
+    doc_one = (
+        "---\ngoverns: backend/app/source1.py\nverified: 2026-12-20\n---\n\n"
+        "# Source one\n\nContract.\n"
+    )
+    doc_two = (
+        "---\ngoverns: backend/app/source2.py\nverified: 2026-12-19\n---\n\n"
+        "# Source two\n\nContract.\n"
+    )
+    root, origin, base = _dated_repo(
+        tmp_path,
+        "2026-12-14T12:00:00+00:00",
+        {"docs/source-one.md": doc_one, "docs/source-two.md": doc_two},
+    )
+    h1 = _dated_branch(
+        root,
+        "lane/one",
+        {"backend/app/source1.py": "VALUE = 2\n"},
+        base=base,
+        date="2026-12-20T15:00:00+00:00",
+    )
+    h2 = _dated_branch(
+        root,
+        "lane/two",
+        {"backend/app/source2.py": "VALUE = 3\n"},
+        base=base,
+        date="2026-12-19T09:30:00+00:00",
+        author_date="2026-12-18T21:00:00+00:00",
+    )
+    assert not sweep.scan(root).drift
+    reviews = tmp_path / "reviews"
+    r1 = _review(reviews, 1, h1)
+    r2 = _review(reviews, 2, h2)
+    prs: list[dict[str, Any]] = [{"pr": 1, "head": h1}, {"pr": 2, "head": h2}]
+    entries = [_entry(1, h1, r1), _entry(2, h2, r2)]
+    receipt = tmp_path / "receipt.json"
+    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 0
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    assert data["source_equivalence"]["all_preserved"] is True
+    steps = data["steps"]
+    assert [step["head"] for step in steps] == [h1, h2]
+    for step, head in zip(steps, (h1, h2), strict=True):
+        head_stamp = _run(root, "show", "-s", "--format=%aI|%cI", head)
+        wave_stamp = _run(root, "show", "-s", "--format=%aI|%cI", step["commit"])
+        assert wave_stamp == head_stamp
+    assert _run(root, "show", "-s", "--format=%aI|%cI", h2) == (
+        "2026-12-18T21:00:00Z|2026-12-19T09:30:00Z"
+    )
+    assert _run(root, "rev-parse", f"{steps[0]['commit']}^") == base
+    assert _run(root, "rev-parse", f"{steps[1]['commit']}^") == steps[0]["commit"]
+    assert data["source_only_tip"] == steps[-1]["commit"]
+    _run(root, "checkout", "-q", "wave/test")
+    scope = sweep.scan(root)
+    assert not scope.drift, "\n".join(sweep.format(scope))
+
+
+def test_wave_source_commit_dates_keep_genuine_staleness_and_wave_order(
+    tmp_path: Path, sweep: Any
+) -> None:
+    stale_doc = "---\ngoverns: backend/app/source1.py\nverified: 2026-12-19\n---\n\n# One\n"
+    fresh_doc = "---\ngoverns: backend/app/source2.py\nverified: 2026-12-18\n---\n\n# Two\n"
+    root, origin, base = _dated_repo(
+        tmp_path,
+        "2026-12-14T12:00:00+00:00",
+        {"docs/one.md": stale_doc, "docs/two.md": fresh_doc},
+    )
+    h1 = _dated_branch(
+        root,
+        "lane/one",
+        {"backend/app/source1.py": "VALUE = 2\n"},
+        base=base,
+        date="2026-12-20T15:00:00+00:00",
+    )
+    h2 = _dated_branch(
+        root,
+        "lane/two",
+        {"backend/app/source2.py": "VALUE = 3\n"},
+        base=base,
+        date="2026-12-18T09:30:00+00:00",
+    )
+    reviews = tmp_path / "reviews"
+    r1 = _review(reviews, 1, h1)
+    r2 = _review(reviews, 2, h2)
+    prs: list[dict[str, Any]] = [{"pr": 1, "head": h1}, {"pr": 2, "head": h2}]
+    entries = [_entry(1, h1, r1), _entry(2, h2, r2)]
+    receipt = tmp_path / "receipt.json"
+    assert _materialize(root, origin, base, prs, entries, reviews, receipt, tmp_path) == 0
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    steps = data["steps"]
+    assert [step["pr"] for step in steps] == [1, 2]
+    assert _run(root, "show", "-s", "--format=%cI", steps[0]["commit"]) == ("2026-12-20T15:00:00Z")
+    assert _run(root, "show", "-s", "--format=%cI", steps[1]["commit"]) == ("2026-12-18T09:30:00Z")
+    _run(root, "checkout", "-q", "wave/test")
+    scope = sweep.scan(root)
+    drift = {one.doc: one for one in scope.drift}
+    assert "docs/one.md" in drift
+    assert drift["docs/one.md"].since == date(2026, 12, 20)
+    assert "docs/two.md" not in drift
