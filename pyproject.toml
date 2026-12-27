@@ -911,6 +911,26 @@ owner = "frontend/tests/notebook/basics.e2e.ts"
 why = "Notebook writes cross API, storage and reader reload; the browser smoke is the witness unit tests cannot replace."
 
 [[tool.tdt.obligations.entry]]
+id = "api-client-types"
+lane = "fast"
+claim = "Generated OpenAPI TypeScript types keep every frontend test that imports them selected."
+applies_to = [
+  "frontend/src/lib/api/generated/client.ts",
+]
+tests = [
+  "frontend/src/lib/curated/wire-schema.render.test.ts",
+  "frontend/src/lib/layout/adapt.test.ts",
+  "frontend/src/lib/layout/credits.test.ts",
+  "frontend/src/lib/layout/indexRows.test.ts",
+  "frontend/src/lib/server/editions.test.ts",
+  "frontend/src/routes/extensions/page.server.test.ts",
+  "frontend/src/routes/extensions/render.test.ts",
+  "frontend/src/routes/papers/[slug]/editions/[number]/print/page.server.test.ts",
+]
+owner = "tools/openapi_codegen.py"
+why = "The generated client is type-only, so vitest sees no runtime import edge and the frontend selector used to hand back the whole suite (measured 680.2 s owner-tests in wave #329); these are the frontend tests that import its types."
+
+[[tool.tdt.obligations.entry]]
 id = "docs-static"
 lane = "docs-static"
 claim = "Docs and markdown edits keep the citation, freshness and heading guard witnesses and their checkers."
