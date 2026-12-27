@@ -69,6 +69,7 @@ class SourceCapabilityOut(BaseModel):
     identity_keys: list[str] = Field(default_factory=list)
     name_search: NameSearchCapabilityOut | None = None
     preview: PreviewCapabilityOut = Field(default_factory=PreviewCapabilityOut)
+    render: bool = False
     auth_kind: AuthKind = "none"
     auth_requirements: list[SourceAuthRequirementOut] = Field(default_factory=list)
 

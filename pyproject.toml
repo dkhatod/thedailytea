@@ -27,10 +27,9 @@ dependencies = [
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
-  # The walled-source door (ADR-0036): imported only by app/fetch/render.py,
-  # reached by plugins as ctx.render. [fetchers] pulls the stealth browser
-  # engine; the browser binaries are installed at image build, not here.
-  "scrapling[fetchers]>=0.5,<1",
+  # Host-owned selector parsing. Scrapling is BSD-3-Clause; the optional
+  # [stealth] extra adds its [fetchers] engines for opted-in browser renders.
+  "scrapling>=0.5.4,<1",
   # --- ingestion (§5) --------------------------------------------------------
   # Boilerplate removal: the RSS plugin asks for the article, not the page
   # around it (ads, nav, subscribe appeals). Pinned to a major: extraction
@@ -53,10 +52,18 @@ dependencies = [
   "psutil>=7,<8",
 ]
 
+[project.optional-dependencies]
+# Opt-in only: install with `uv sync --extra stealth`; browser binaries stay
+# an explicit operator step and are never downloaded by package install.
+stealth = [
+  "scrapling[fetchers]>=0.5.4,<1",
+]
+
 [dependency-groups]
 dev = [
   # --- quality (§4, §13) -----------------------------------------------------
   "ruff>=0.16,<0.17",
+  "playwright>=1.64,<2",
   # Exact, not a range: pyrefly's error count is a verdict about the tree, and a lock refresh
   # inside a range moves the checker and the count with no code diff to read (15 Dec: 60 on one
   # machine, 57 in CI, same tree, same argv — `scripts/tests/test_static_argv_parity.py`).

@@ -100,6 +100,8 @@ source_runs = Table(
     Column("items_new", Integer, nullable=False, server_default=text("0")),
     Column("items_invalid", Integer, nullable=False, server_default=text("0")),
     Column("duration_ms", Integer),
+    Column("fetch_policy", Text, nullable=False, server_default=text("'safe'")),
+    Column("policy_reason", JSONB),
     UniqueConstraint("id", "user_id", name="source_runs_id_user_uq"),
     ForeignKeyConstraint(
         ["source_id", "user_id"],
@@ -117,6 +119,11 @@ source_runs = Table(
     ),
     CheckConstraint(
         "status IN ('running', 'ok', 'partial', 'failed')", name="source_runs_status_check"
+    ),
+    CheckConstraint("fetch_policy IN ('safe', 'stealth')", name="source_runs_fetch_policy_known"),
+    CheckConstraint(
+        "policy_reason IS NULL OR jsonb_typeof(policy_reason) = 'object'",
+        name="source_runs_policy_reason_object",
     ),
 )
 

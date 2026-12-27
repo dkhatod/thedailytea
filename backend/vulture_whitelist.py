@@ -538,3 +538,14 @@ get_edition_picture = None
 _ = get_edition_picture  # why: FastAPI edition picture route handler · vulture
 _edition_identity_matches_its_state = None
 _ = _edition_identity_matches_its_state  # why: pydantic model validator · vulture
+
+post_discover = None
+_ = post_discover  # why: FastAPI route handler · vulture
+get_my_fetch_policy = None
+_ = get_my_fetch_policy  # why: FastAPI route handler · vulture
+put_my_fetch_policy = None
+_ = put_my_fetch_policy  # why: FastAPI route handler · vulture
+probed = None
+_ = probed  # why: pydantic response field · vulture
+robots_refused = None
+_ = robots_refused  # why: pydantic response field · vulture

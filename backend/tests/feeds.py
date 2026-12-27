@@ -67,6 +67,8 @@ class FakeWeb:
         self.requests: list[str] = []  # hosts, in request order
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
         self.requests.append(request.url.host)
         host = request.url.host
         path_key = f"{host}{request.url.path}"

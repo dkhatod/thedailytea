@@ -27,7 +27,9 @@ from app.api.v1.account import router as account_router
 from app.api.v1.appearance_prefs import router as appearance_prefs_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.connections import router as connections_router
+from app.api.v1.discovery import router as discovery_router
 from app.api.v1.editions import router as editions_router
+from app.api.v1.fetch_policy import router as fetch_policy_router
 from app.api.v1.highlights import router as highlights_router
 from app.api.v1.instance import router as instance_router
 from app.api.v1.item_search import router as item_search_router
@@ -49,7 +51,7 @@ from app.api.v1.sources import router as sources_router
 from app.api.v1.weather_prefs import router as weather_prefs_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
-from app.fetch import build_client
+from app.fetch.client import build_client
 from app.health_support import script_heads
 from app.http_compression import install_http_compression
 from app.http_telemetry import enable_if_configured
@@ -162,6 +164,8 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
     app.include_router(schedules_router)
     app.include_router(paper_desks_router)
     app.include_router(music_follows_router)
+    app.include_router(fetch_policy_router)
+    app.include_router(discovery_router)
     app.include_router(paper_sections_router)
 
     @app.get("/healthz")

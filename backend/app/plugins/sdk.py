@@ -227,6 +227,7 @@ class ProviderCapabilities:
     setup_input: SetupInput | None = None
     name_search: NameSearchCapability | None = None
     preview: PreviewCapability = field(default_factory=PreviewCapability)
+    render: bool = False
 
 
 @dataclass(frozen=True)
