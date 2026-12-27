@@ -1,12 +1,12 @@
 """The reader's page-plan wire: projection, per-page split, precompressed bytes.
 
 The reader draws the projected wire types `ReaderPagePlan`, `ReaderPage` and
-`ReaderPrimitive` from `frontend/src/lib/curated/page-plan.ts`. Everything else a stored
-plan carries (the ledger, findings, the critic's score, provenance, the page's fit
-records) belongs to the judge/critic view and stays on the stored `PagePlan`, `Page`
-and `Primitive` types. This file pins the server's projection to the wire types,
-asserts what is dropped, and proves the split and the precompressed bytes answer the
-same document. The rendered-DOM equality is
+`ReaderPrimitive` from the generated `frontend/src/lib/curated/page-plan-wire.ts`.
+Everything else a stored plan carries (the ledger, findings, the critic's score,
+provenance, the page's fit records) belongs to the judge/critic view and stays on
+the stored `PagePlan`, `Page` and `Primitive` types. This file pins the server's
+projection to the wire types, asserts what is dropped, and proves the split and the
+precompressed bytes answer the same document. The rendered-DOM equality is
 `frontend/src/lib/curated/wire-identity.render.test.ts`, which reads the fixture pinned
 here.
 """
@@ -26,15 +26,15 @@ import pytest
 from app.services import reader_plan
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE_PLAN_TS = ROOT / "frontend/src/lib/curated/page-plan.ts"
+WIRE_TS = ROOT / "frontend/src/lib/curated/page-plan-wire.ts"
 CONTRACT = ROOT / "backend/app/curated/contracts/page_plan.py"
 LEAD = ROOT / "frontend/src/lib/curated/fixtures/lead.json"
 READER_FIXTURE = ROOT / "frontend/src/lib/curated/fixtures/lead-reader.json"
 
 
 def interface_fields(name: str) -> list[str]:
-    """The top-level property names of one TypeScript interface in page-plan.ts."""
-    text = PAGE_PLAN_TS.read_text()
+    """The top-level property names of one TypeScript interface in the generated wire."""
+    text = WIRE_TS.read_text()
     start = text.index(f"export interface {name}")
     at = text.index("{", start)
     fields: list[str] = []

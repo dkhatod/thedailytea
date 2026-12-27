@@ -19,7 +19,7 @@ def test_generated_page_roles_match_the_single_authority() -> None:
     assert "colophon" in roles
 
     result = subprocess.run(
-        [sys.executable, "scripts/gen_page_roles.py", "--check"],
+        [sys.executable, "scripts/gen_reader_wire.py", "--check"],
         cwd=ROOT,
         capture_output=True,
         text=True,
