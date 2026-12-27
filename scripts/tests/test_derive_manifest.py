@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -320,6 +321,89 @@ def _git_repo(tmp_path: Path) -> Path:
 
 def _log(root: Path) -> list[str]:
     return list((tip_audit.git("log", "--oneline", root=root) or "").splitlines())
+
+
+def _amend_head_dates(root: Path, author: str, committer: str) -> str:
+    done = proc.run(
+        ("git", "commit", "--amend", "--no-edit", "--date", author),
+        cwd=root,
+        env={**os.environ, "GIT_AUTHOR_DATE": author, "GIT_COMMITTER_DATE": committer},
+    )
+    assert done.code == 0, (done.stdout, done.stderr)
+    return str(proc.run(("git", "show", "-s", "--format=%aI|%cI", "HEAD"), cwd=root).stdout).strip()
+
+
+def test_commit_stamps_each_derived_commit_with_head_author_and_committer_dates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _git_repo(tmp_path)
+    stamp = _amend_head_dates(root, "2020-01-11T08:00:00+00:00", "2020-01-12T09:30:00+00:00")
+    assert stamp == "2020-01-11T08:00:00Z|2020-01-12T09:30:00Z"
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 0)
+    monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+
+    def reachable(root: Path) -> int:
+        (root / "scripts" / "scripts_inventory.json").write_text("new\n", encoding="utf-8")
+        return 0
+
+    def report(root: Path, clean: bool) -> int:
+        assert clean is True
+        (root / "harness" / "report" / "report.md").write_text("new\n", encoding="utf-8")
+        return 0
+
+    def stamps(root: Path, clean: bool) -> int:
+        assert clean is True
+        (root / "scripts" / "tip_stamps.json").write_text("new\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(rederive, "_reachable", reachable)
+    monkeypatch.setattr(rederive, "_report", report)
+    monkeypatch.setattr(rederive, "_stamps", stamps)
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+
+    assert rederive.main(["--commit"], root=root) == 0
+    commits = _log(root)
+    assert len(commits) == 4
+    for line in commits[:3]:
+        sha = line.split()[0]
+        made = proc.run(("git", "show", "-s", "--format=%aI|%cI", sha), cwd=root).stdout.strip()
+        assert made == stamp
+        who = proc.run(("git", "show", "-s", "--format=%an|%ae", sha), cwd=root).stdout.strip()
+        assert who == "t|a@b.c"
+
+
+def test_commit_refuses_when_head_date_provenance_is_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    for args in (("init", "-q"), ("config", "user.email", "a@b.c"), ("config", "user.name", "t")):
+        assert tip_audit.git(*args, root=root) is not None
+    for rel in (
+        "scripts/scripts_inventory.json",
+        "harness/report/report.md",
+        "harness/report/report.html",
+    ):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("new\n", encoding="utf-8")
+    monkeypatch.setattr(derive_manifest, "manifest_problems", lambda root=None: [])
+    monkeypatch.setattr(derive_manifest, "_openapi_codegen", lambda root, write: 0)
+    monkeypatch.setattr(derive_manifest, "_schema_doc", lambda root, write: 0)
+    monkeypatch.setattr(rederive, "_docs", lambda root, say: 0)
+    monkeypatch.setattr(rederive, "_script_count", lambda root: 0)
+    monkeypatch.setattr(rederive, "_reachable", lambda root: 0)
+    monkeypatch.setattr(rederive, "_report", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_stamps", lambda root, clean: 0)
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+
+    assert rederive.main(["--commit"], root=root) == rederive.REFUSED
+    assert "commit date provenance unreadable" in capsys.readouterr().out
+    assert proc.run(("git", "rev-parse", "--verify", "--quiet", "HEAD"), cwd=root).code != 0
+    assert proc.run(("git", "diff", "--cached", "--name-only"), cwd=root).stdout.strip() == ""
 
 
 def test_commit_refreshes_and_commits_all_derived_in_one_run(
