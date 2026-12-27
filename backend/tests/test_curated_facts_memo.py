@@ -157,6 +157,7 @@ def _candidate(source_id, alias: str, title: str, **kwargs):
         title=title,
         url=f"https://{alias}.example/{title.replace(' ', '-')}",
         payload=payload,
+        content_hash=b"\x05" * 32,
     )
 
 

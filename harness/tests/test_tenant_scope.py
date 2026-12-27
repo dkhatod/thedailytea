@@ -441,7 +441,7 @@ async def _seed(session: Any) -> dict[str, Any]:
                 schema_version=1,
                 title=title,
                 payload={"title": title},
-                content_hash=b"h",
+                content_hash=b"\x01" * 32,
                 content_hash_version=1,
                 revision=1,
             )
