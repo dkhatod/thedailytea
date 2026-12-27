@@ -51,6 +51,17 @@ static_red_detail = _red_rows.static_red_detail
 
 EVIDENCE_WRITER = "scripts/land_precheck.py"
 PRECHECK_PREFIX = "land-precheck:"
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def resolve_commit(base: str, root: Path, run: Callable[..., Ran]) -> str:
+    """The full commit sha for ``base``, or ``""`` when it is not a sha in this repo."""
+    if not SHA.fullmatch(base):
+        return ""
+    ran = run(
+        ("git", "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"), cwd=root, timeout=60
+    )
+    return str(ran.stdout).strip() if ran.code == 0 else ""
 
 
 def _unique_pairs(pairs: Sequence[tuple[str, Any]]) -> dict[str, Any]:

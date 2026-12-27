@@ -1168,7 +1168,10 @@
           "scripts/tests/test_escape_rate_json.py"
         ],
         "docs": [],
-        "ci": []
+        "ci": [
+          ".github/workflows/nightly.yml",
+          ".github/workflows/verify.yml"
+        ]
       },
       "selftest": [
         "instrument"
@@ -1176,7 +1179,7 @@
       "test": "scripts/tests/test_escape_rate.py",
       "reached": {
         "state": "live",
-        "via": "make escape-rate"
+        "via": ".github/workflows/verify.yml"
       }
     },
     "evidence": {
@@ -1612,7 +1615,7 @@
     "explain_shape_setup": {
       "role": "library",
       "owner": "harness",
-      "lines": 72,
+      "lines": 76,
       "callers": {
         "make": [],
         "scripts": [
@@ -2191,7 +2194,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 693,
+      "lines": 699,
       "callers": {
         "make": [
           "land-check",
@@ -2371,7 +2374,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 656,
+      "lines": 667,
       "callers": {
         "make": [],
         "scripts": [

@@ -162,7 +162,7 @@ reachable:
 # default origin/main: a recipe passes BASE=<ref> only when a caller names it on the command line
 # (`CALLER_BASE_ARG`), and with no BASE the scripts resolve through `scripts/base_refusal.py::
 # start_sha()` (merge-base HEAD @{upstream}) or refuse exit 2 with `pass BASE=<sha>`.
-CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+CALLER_BASE_ARG = $(if $(and $(filter command line,$(origin BASE)),$(strip $(BASE))),--base '$(strip $(BASE))',)
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam $(CALLER_BASE_ARG)
 	uv run harness/bin/harness.py scrub
@@ -997,13 +997,15 @@ walls-refresh:
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
 # `verify.yml` calls it on every pull request and push; the landing gate is
 # `make verify-changed BASE=<sha>` and `land-check` keeps owner-tests=verify-changed. `make
-# land-suite` is an optional/manual whole Python truth run (every pytest root in
+# land-suite [BASE=<sha>]` is an optional/manual whole Python truth run (every pytest root in
 # `land_suite_config.SUITE_PATHS`) on a clean tree in parallel (`-n auto --dist loadfile -p
 # no:randomly`; `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2),
 # writing `.cache/land/suite_green.json` `{digest, sha, scope, passed, failed, skipped, xfail,
 # corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the
 # receipt); it is not a landing obligation and no local floor or push/PR CI reads or requires the
-# receipt (verify.yml's land-suite job is workflow_dispatch-only). No check re-reads it and
+# receipt (verify.yml's land-suite job is workflow_dispatch-only). Passing BASE=<merge sha>
+# forwards --base to land_check --suite so the landing's shadow selection is recorded at the
+# clean tree's head sha beside the truth run; `make escape-rate` joins them. No check re-reads it and
 # `walls-refresh` never does. One script hosts both modes and owns the argv nightly's
 # `scripts/known_reds.py` reuses; the verbs and gates are unchanged. `make land-corpus` runs
 # every corpus-referencing test file
@@ -1026,7 +1028,7 @@ land-check:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	uv run python scripts/land_check.py --base "$$base" $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 land-suite:
-	uv run python scripts/land_check.py --suite
+	uv run python scripts/land_check.py --suite $(CALLER_BASE_ARG)
 land-corpus:
 	uv run python scripts/land_check.py --corpus
 

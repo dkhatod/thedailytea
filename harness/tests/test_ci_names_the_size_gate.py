@@ -145,11 +145,33 @@ def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> Non
         f"gate: {condition!r}"
     )
     assert "push" not in condition and "pull_request" not in condition, condition
-    suite_steps = [step for step in job.get("steps") or [] if SUITE_VERB in _executed(step)]
-    assert len(suite_steps) == 1 and _executed(suite_steps[0]) == [SUITE_VERB], (
-        f"land-suite must be the bare verb `{SUITE_VERB}`: {suite_steps}"
+    dispatch = next(v for k, v in workflow.items() if k in (True, "on"))["workflow_dispatch"]
+    base_input = (dispatch or {}).get("inputs", {}).get("base") or {}
+    assert base_input.get("required") is False and base_input.get("default") == "", base_input
+    suite_steps = [
+        step
+        for step in job.get("steps") or []
+        if any(line == SUITE_VERB or line.startswith(f"{SUITE_VERB} ") for line in _executed(step))
+    ]
+    assert len(suite_steps) == 1 and _executed(suite_steps[0]) == [f'{SUITE_VERB} BASE="$BASE"'], (
+        f"land-suite must forward the one explicit base through `{SUITE_VERB}`: {suite_steps}"
     )
+    assert suite_steps[0]["env"]["BASE"] == "${{ github.event.inputs.base }}", suite_steps[0]
     assert not suite_steps[0].get("continue-on-error"), "a red suite must fail the job"
+    join_steps = [
+        step
+        for step in job.get("steps") or []
+        if any("scripts/escape_rate.py" in line for line in _executed(step))
+    ]
+    assert len(join_steps) == 1, f"land-suite must execute the one escape-rate CLI: {join_steps}"
+    assert "always()" in str(join_steps[0].get("if") or ""), join_steps[0]
+    assert join_steps[0].get("continue-on-error") is True, (
+        "the escape-rate report is a SETUP step: it must never gate the suite "
+        "(scripts/explain_setup_prerequisites.py)"
+    )
+    suite_index = job["steps"].index(suite_steps[0])
+    join_index = job["steps"].index(join_steps[0])
+    assert suite_index < join_index, (suite_index, join_index)
     assert job["steps"][0].get("with", {}).get("fetch-depth") == 0, (
         "scripts/tests proves cited shas are commits (`test_explain`): a shallow checkout fails it"
     )
@@ -159,6 +181,10 @@ def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> Non
         if "suite_green.json" in str(step.get("with", {}).get("path") or "")
     ]
     assert uploads, "the job writes the receipt but uploads nothing: the receipt leaves no trace"
+    paths = str(uploads[0].get("with", {}).get("path") or "")
+    assert ".cache/tdt-visibility/visibility.duckdb" in paths, paths
+    assert ".cache/land/escape-rate.txt" in paths, paths
+    assert "always()" in str(uploads[0].get("if") or ""), uploads[0]
 
 
 def test_import_linter_keeps_a_ci_caller_because_the_floor_does_not_own_it() -> None:
