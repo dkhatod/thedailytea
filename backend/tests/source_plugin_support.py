@@ -51,9 +51,13 @@ async def _post_with_worker(
     *,
     route: str = "/v1/sources/plugin",
     secrets_key: str | None = None,
-    stealth: bool = True,
+    stealth: bool | None = None,
 ) -> httpx.Response:
     """Send a request and run the worker until it is answered."""
+    if stealth is None:
+        plugin_id = body.get("plugin_id") if isinstance(body, dict) else None
+        plugin = plugins.get(plugin_id) if isinstance(plugin_id, str) else None
+        stealth = bool(plugin is not None and plugin.manifest.capabilities.render)
     if stealth:
         policy = await api.put(
             "/v1/me/fetch-policy",

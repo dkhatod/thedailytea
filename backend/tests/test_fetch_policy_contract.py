@@ -257,6 +257,30 @@ async def test_discovery_marks_a_root_document_that_is_a_feed() -> None:
     }
 
 
+async def test_discovery_refuses_entity_declaring_sitemap() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/":
+            return httpx.Response(
+                200,
+                text='<html><link rel="sitemap" href="/sitemap.xml"></html>',
+                headers={"content-type": "text/html"},
+            )
+        if request.url.path == "/sitemap.xml":
+            return httpx.Response(
+                200,
+                content=b'<!DOCTYPE urlset [<!ENTITY a "HELLO">]><urlset><loc>&a;</loc></urlset>',
+            )
+        return httpx.Response(404)
+
+    async with build_client(
+        inner=httpx.MockTransport(handler), resolver=_resolver({"site.test": [PUBLIC]}), mode=SAFE
+    ) as http:
+        result = await discover_feeds(http, url="https://site.test/", mode=SAFE)
+    assert result["candidates"] == []
+
+
 async def test_discovery_rejects_credentials_and_bad_scheme() -> None:
     async with httpx.AsyncClient() as http:
         with pytest.raises(InvalidDiscoveryUrlError):

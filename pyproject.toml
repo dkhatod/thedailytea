@@ -63,6 +63,7 @@ stealth = [
 dev = [
   # --- quality (§4, §13) -----------------------------------------------------
   "ruff>=0.16,<0.17",
+  "playwright>=1.64,<2",
   # Exact, not a range: pyrefly's error count is a verdict about the tree, and a lock refresh
   # inside a range moves the checker and the count with no code diff to read (15 Dec: 60 on one
   # machine, 57 in CI, same tree, same argv — `scripts/tests/test_static_argv_parity.py`).

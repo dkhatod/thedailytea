@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from app.fetch.pacing import OriginPacer
+from app.fetch.scope import is_provider_api
 
 ROBOTS_AGENT = "thedailytea"
 ROBOTS_TTL_S = 3600.0
@@ -187,6 +188,8 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc}"
         if request.method == "GET" and parts.path == "/robots.txt":
+            return await self._inner.handle_async_request(request)
+        if is_provider_api(url):
             return await self._inner.handle_async_request(request)
         rules = await self._cache.rules(origin, fetch=lambda: self._fetch_robots(origin, request))
         path = parts.path or "/"

@@ -43,8 +43,11 @@ Scrapling (`D4Vinci/Scrapling`, PyPI `scrapling 0.5.4`, git tag `v0.5.4` commit
 Karim shoair). Its base package parses recipe selectors; the optional `stealth`
 extra installs `scrapling[fetchers]` (curl_cffi, playwright, patchright,
 browserforge, apify-fingerprint-datapoints, protego, playwright-blocker) and is
-not installed by default. The project is not vendored or copied; the package's
-own license and notices ship with the installed distribution. The worker imports
+not installed by default. The `dev` dependency group keeps `playwright`
+installed for the tracked browser probe (`scripts/probes/open_edition_probe.py`);
+runtime images install with `--no-dev` and the optional extra stays opt-in.
+The project is not vendored or copied; the package's own license and notices
+ship with the installed distribution. The worker imports
 it lazily behind the host transport seam (`backend/app/fetch/stealth.py`); no
 `magic-scraper` or legacy anti-bot package is used. Browser binaries are an
 explicit operator step (`uv sync --extra stealth` then Playwright's Chromium

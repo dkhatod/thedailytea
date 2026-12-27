@@ -173,8 +173,10 @@ def _feed_candidate(body: bytes) -> dict[str, Any] | None:
 def _sitemap_candidate(body: bytes) -> dict[str, Any] | None:
     if b"<urlset" not in body and b"<sitemapindex" not in body:
         return None
+    if b"<!ENTITY" in body:
+        return None
     try:
-        root = ET.fromstring(body)  # noqa: S314 - only loc tags are read; no entity expansion
+        root = ET.fromstring(body)  # noqa: S314 - entities refused above
     except ET.ParseError:
         return None
     locs: list[str] = []
