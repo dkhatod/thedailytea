@@ -232,6 +232,7 @@
   "scripts/tests/test_compose_ext.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
   "scripts/tests/test_compose_ext_schema16.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "scripts/tests/test_compose_ext_sections.py": "post-D2 merged-tip refresh: record merged #267 timing/shared-composition and #269 refusal-guidance tests at 290 lines within the 700 ceiling",
+  "scripts/tests/test_concepts.py": "PR #275 source-mode deferral: concepts ledger freshness records DEFERRED/UNKNOWN in source mode while integration mode stays strict, with disposition tests within the 700-line ceiling",
   "scripts/tests/test_config_explain.py": "PR #306 credit attribution: cover enum and bool Settings env rules in the config_explain witness within the 700 ceiling",
   "scripts/tests/test_derive_gate.py": "PR #275 restacked onto 5f1ac492f: deleted-path filter regression test and staged apply fixture; 288 lines within the 700-line ceiling, size_budgets.json stays base-owned",
   "scripts/tests/test_derive_manifest.py": "post-#283 merged-tip refresh: record wave-hub-union script growth within existing 700/1900 ceilings",
