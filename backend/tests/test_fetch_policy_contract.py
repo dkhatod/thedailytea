@@ -235,6 +235,28 @@ async def test_discovery_safe_respects_robots_refusal() -> None:
     assert paths == ["/robots.txt"]
 
 
+async def test_discovery_marks_a_root_document_that_is_a_feed() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/":
+            return httpx.Response(200, content=RSS)
+        return httpx.Response(404)
+
+    async with build_client(
+        inner=httpx.MockTransport(handler), resolver=_resolver({"site.test": [PUBLIC]}), mode=SAFE
+    ) as http:
+        result = await discover_feeds(http, url="https://site.test/", mode=SAFE)
+    assert [c["url"] for c in result["candidates"]] == ["https://site.test/"]
+    candidate = result["candidates"][0]
+    assert candidate["discovered_by"] == "root_document"
+    assert candidate["reason"] == {
+        "kind": "discovery",
+        "code": "root_is_feed",
+        "params": {"format": "rss"},
+    }
+
+
 async def test_discovery_rejects_credentials_and_bad_scheme() -> None:
     async with httpx.AsyncClient() as http:
         with pytest.raises(InvalidDiscoveryUrlError):
