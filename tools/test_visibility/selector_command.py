@@ -145,9 +145,7 @@ def affected_command(args: list[str], usage: str) -> int:
         if depth:
             cap = selection.stats.get("import_closure_max_depth_cap")
             line = f"import closure: depth {depth} of cap {cap}"
-            # Breadth: the closure's own answer against the tests the lake
-            # knows. Without it "depth 3 of cap 4" reads like a complete
-            # answer when the closure selected 5 of 5 000 tests.
+            # why: breadth pair names the closure answer against the lake's tests · E2 climb
             known = selection.stats.get("universe") or 0
             found = selection.stats.get("import_closure_nodeids") or 0
             new = selection.stats.get("import_closure_discovered") or 0

@@ -528,8 +528,7 @@ def _run_stage(
     refusal = _refusal_for(code, audit)
     if refusal:
         code = 2
-    # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
-    # difference between "this selection is the risk" and "this selection is what a bound allowed".
+    # why: receipt prints the depth-3 cap cost and dropped frontier · E2 climb
     print(
         f"verify-changed: {'NOT MEASURED (skips)' if refusal else verdict(code)}"
         f" · {_counts(audit)}"
