@@ -123,7 +123,7 @@ def test_complete_pytest_coverage_run_with_no_rows_falls_back(
 
 
 def test_depth_cap_stops_a_deep_chain_and_says_so(tmp_path: Path) -> None:
-    """A five-level chain exceeds the cap (4): the test is NOT selected, and
+    """A five-level chain exceeds the cap (3): the test is NOT selected, and
     the cap is reported rather than the answer being "everything"."""
     root, base = _repo(tmp_path)
 
@@ -150,7 +150,7 @@ def test_depth_cap_stops_a_deep_chain_and_says_so(tmp_path: Path) -> None:
     assert CAP_NODEID not in sel.selected, sel.selected.get(CAP_NODEID)
     assert "app.comp.deep.a" not in sel.selected.get(CAP_NODEID, [])
     assert sel.stats["import_closure_cap_hit"], sel.stats
-    assert selector_closure.MAX_TEST_DEPTH == 4
+    assert selector_closure.MAX_TEST_DEPTH == 3
 
 
 def test_graph_fan_in_and_fan_out_are_the_same_graph_read_backwards(tmp_path: Path) -> None:
@@ -499,7 +499,7 @@ def test_cli_plain_mode_prints_graph_escape_and_cap(tmp_path, monkeypatch, capsy
     assert "graph: 0 source file(s) with edges of" in captured.err
     assert "recordable (0.0 %) · 0 nodeid(s) of 4 manifest tests" in captured.err
     assert "escapes: NOT MEASURED (n=0 selections judged)" in captured.err
-    assert "import closure: cap hit at 4 edges" in captured.err
+    assert f"import closure: cap hit at {selector_closure.MAX_TEST_DEPTH} edges" in captured.err
     assert "graph:" not in captured.out  # stdout stays pipeable nodeids
 
 

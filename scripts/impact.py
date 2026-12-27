@@ -58,7 +58,7 @@ the output cannot disagree:
 
 The rungs stack, joined by `` + `` in one verdict line -- ``by pytest (conftest
 covers 4 test file(s) under it) + imports`` is one rule -- and that line carries
-the depth cap's cost beside it (``(by <rule>; depth ≤ 4 dropped 0 file(s))``): a
+the depth cap's cost beside it (``(by <rule>; depth ≤ 3 dropped 0 file(s))``): a
 bound printed beside a selection is a measurement, one hidden behind it is a proof
 nobody made.
 

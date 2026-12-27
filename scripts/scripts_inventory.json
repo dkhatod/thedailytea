@@ -1978,6 +1978,7 @@
         "tests": [
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_impact_depth_witness.py",
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_prepush.py",

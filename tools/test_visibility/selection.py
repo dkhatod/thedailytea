@@ -35,13 +35,16 @@ class Selection:
         """The depth cap's cost in the words the verdict line prints, including a zero.
 
         A bound that is not printed reads as a proof: `tests 12 selected of 753` with 40 files
-        dropped at the cap is a smaller claim than it looks, and the reader must be able to see it.
+        dropped at the cap is a smaller claim than it looks, and the reader must be able to see it
+        and the dropped files it names (bounded here; the full frontier is `cap_hit`).
         """
         if not self.cap_hit:
             return f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped 0 file(s)"
+        shown = ", ".join(self.cap_hit[:8])
+        more = f" …and {len(self.cap_hit) - 8} more" if len(self.cap_hit) > 8 else ""
         return (
-            f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped {len(self.cap_hit)} file(s),"
-            " listed below and not selected"
+            f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped {len(self.cap_hit)} file(s):"
+            f" {shown}{more}"
         )
 
     def files_arg(self) -> str:

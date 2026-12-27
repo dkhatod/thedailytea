@@ -125,8 +125,8 @@ def test_the_receipt_line_names_what_the_depth_cap_dropped(
 ) -> None:
     """R3: a bounded selection is printed with its bound, in the line a lane reads.
 
-    `depth ≤ 4` drops files silently; on a green run that reads as a proof. The dropped count and
-    the rule that selected the rest belong in the receipt, beside the seconds and the command.
+    The depth cap drops files silently; on a green run that reads as a proof. The dropped count
+    and the rule that selected the rest belong in the receipt, beside the seconds and the command.
     """
     run = Recorder(0, 0)
     bounded = _selection(cap_hit=("backend/app/deep/one.py",), rule="imports")
@@ -135,8 +135,9 @@ def test_the_receipt_line_names_what_the_depth_cap_dropped(
     )
     assert code == 0
     out = capsys.readouterr().out
-    assert "depth ≤ 4" in out, out
+    assert f"depth ≤ {verify_changed.selector_closure.MAX_TEST_DEPTH}" in out, out
     assert "dropped 1 file(s)" in out, out
+    assert "backend/app/deep/one.py" in out, out
     assert "by imports" in out, out
 
 

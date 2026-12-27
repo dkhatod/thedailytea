@@ -27,10 +27,12 @@ and it is the same graph read backwards. One walk, two callers:
 
 **The cap.** An unbounded closure reaches the whole repository through package
 ``__init__`` files, which selects everything and therefore says nothing.
-``MAX_TEST_DEPTH`` bounds the import edges a test may sit behind (4 =
-test -> A -> B -> C -> changed file); when the cap truncates the answer the
+``MAX_TEST_DEPTH`` bounds the import edges a test may sit behind (3 =
+test -> A -> B -> changed file); when the cap truncates the answer the
 frontier is reported (:attr:`ReverseClosure.cap_hit`) instead of quietly
-widening the selection.
+widening the selection. Depth 3 is the E2 measured bound: depth 4 closed 59-62%
+of collected nodeids on the wave264/tail310 composer diffs and tripped the 60%
+shadow safety valve to all (95.9%); the depth-4 frontier stays named in cap_hit.
 
 **Honest limits.** Relative imports are resolved against the file's own
 package (``from .sibling import x`` is an edge); one deeper than the package
@@ -72,10 +74,8 @@ from typing import NamedTuple
 from .config import ConfigError, data_edge_rows, edge_row_problems, path_roots, scan_roots
 from .selector_imports import _module_of
 
-#: Import edges a test may sit behind. 4 = test -> A -> B -> C -> changed
-#: file, which is deeper than any real chain in this repository measured so
-#: far and still bounded, so the closure cannot select everything.
-MAX_TEST_DEPTH = 4
+# why: 3 import edges is the E2 bound; depth 4 hit 59-62% and tripped the valve · E2 climb
+MAX_TEST_DEPTH = 3
 
 #: Directory names never walked for importers: caches, a virtualenv, a build
 #: tree. Not layout -- a checkout cannot opt into scanning `.venv`.
