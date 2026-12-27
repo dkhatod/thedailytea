@@ -491,7 +491,7 @@ def test_write_refuses_missing_snapshot_p95(
 def test_perf_doc_owner_exists_and_makefile_cites_no_dead_playbook() -> None:
     root = Path(__file__).resolve().parents[2]
     makefile = (root / "Makefile").read_text(encoding="utf-8")
-    assert "docs/harness/PERF.md" not in makefile
+    assert "PERF.md" not in makefile
     doc = (root / "docs" / "tooling.md").read_text(encoding="utf-8")
     assert "Performance snapshot pin" in doc
     source = (root / "scripts" / "check_perf.py").read_text(encoding="utf-8")

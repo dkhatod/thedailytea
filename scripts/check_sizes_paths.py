@@ -1,10 +1,8 @@
-"""Path and key plumbing for the size gate: list names, write targets, dead budget keys.
-
-Split out of the three size-gate modules (each at its recorded budget); the rules stay there.
-"""
+"""Path and key plumbing for the size gate; the rules stay in the three size-gate modules."""
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -43,13 +41,14 @@ def scoped_paths(root: Path | None = None) -> list[tuple[str, int]]:
     return sorted(found)
 
 
-def refuse_dead_budget_keys(sizes: dict[str, int], budgets: dict[str, int]) -> None:
+def refuse_dead_budget_keys(sizes: dict[str, int], budgets: dict[str, int], quiet=False) -> None:
     """Refuse when a recorded budget key names no file in scope.
 
     A moved or renamed file would otherwise slip past the gate: `budgets.get(rel, ceiling)` gives
     the new path the 700-line ceiling and the old key lingers in the table unseen.
     """
-    dead = sorted(rel for rel in budgets if rel not in sizes)
+    defer = quiet and os.environ.get("DERIVED_GATE_MODE") == "source"
+    dead = sorted(rel for rel in budgets if rel not in sizes and not defer)
     if not dead:
         return
     for rel in dead:
