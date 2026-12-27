@@ -11,7 +11,7 @@ import pytest
 
 from app.fetch import build_client
 from app.fetch.client import rebuild_client
-from app.fetch.scope import PROVIDER_API
+from app.fetch.scope import PROVIDER_API, is_provider_api
 from app.plugins.host import PluginHost
 from app.plugins.sdk import FollowedArtist
 from app.services.ingest import HostContext
@@ -218,3 +218,79 @@ async def test_rebuild_client_for_provider_api_skips_robots() -> None:
 
     assert response.status_code == 200
     assert calls == ["/api/token"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.spotify.com/v1/me",
+        "https://api.spotify.com/v1/artists/x/albums?limit=1",
+        "https://api.spotify.com:443/v1/me",
+        "https://musicbrainz.org/ws/2/release-group?fmt=json",
+        "https://api.listenbrainz.org/1/explore/fresh-releases/?days=14",
+        "https://accounts.spotify.com/api/token",
+    ],
+)
+def test_provider_api_matcher_accepts_canonical_declared_endpoints(url: str) -> None:
+    assert is_provider_api(url) is True
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.spotify.com/share/abc",
+        "https://api.spotify.com/v1",
+        "https://api.spotify.com/v1easy/me",
+        "https://api.spotify.com/v1/%2e%2e/%2e%2e/share/abc",
+        "https://api.spotify.com/v1/%2E%2E/share/abc",
+        "https://api.spotify.com/v1/./me",
+        "https://api.spotify.com/v1/%2e/me",
+        "https://api.spotify.com/v1/%252e%252e/share/abc",
+        "https://api.spotify.com/v1/..%5c..%5cshare",
+        "https://api.spotify.com/v1/%2e%2e%3f/share/abc",
+        "https://api.spotify.com/v1%2f%2e%2e%2fshare",
+        "https://api.spotify.com/share?next=/v1/me",
+        "http://api.spotify.com/v1/me",
+        "https://api.spotify.com:8443/v1/me",
+        "https://user@api.spotify.com/v1/me",
+        "https://user:pass@api.spotify.com/v1/me",
+        "https://api.spotify.com.evil.test/v1/me",
+        "https://evil.test/v1/me",
+        "https://musicbrainz.org/artist/radiohead",
+        "https://musicbrainz.org/ws/2evil",
+        "https://accounts.spotify.com/api/token/extra",
+        "https://api.listenbrainz.org/1/user/me",
+    ],
+)
+def test_provider_api_matcher_rejects_noncanonical_paths_and_origins(url: str) -> None:
+    assert is_provider_api(url) is False
+
+
+@pytest.mark.parametrize(
+    ("url", "origin"),
+    [
+        ("https://api.spotify.com/v1/%2e%2e/%2e%2e/share/abc", "https://api.spotify.com"),
+        ("https://api.spotify.com/v1/%252e%252e/share/abc", "https://api.spotify.com"),
+        ("http://api.spotify.com/v1/me", "http://api.spotify.com"),
+        ("https://api.spotify.com:8443/v1/me", "https://api.spotify.com:8443"),
+    ],
+)
+async def test_safe_content_client_blocks_origin_and_normalization_bypasses(
+    url: str, origin: str
+) -> None:
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((str(request.url), request.url.path))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        raise AssertionError("a refused target was reached")
+
+    async with build_client(
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver({"api.spotify.com": [PUBLIC]}),
+    ) as client:
+        response = await client.get(url)
+    assert response.status_code == 403
+    assert response.headers["X-Tea-Fetch-Policy"] == "robots-disallowed"
+    assert calls == [(f"{origin}/robots.txt", "/robots.txt")]
