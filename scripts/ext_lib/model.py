@@ -64,7 +64,7 @@ FIXES: dict[str, str] = {
     ),
     "manifest_unknown_field": (
         "remove the unknown field; allowed fields are id, name, version, sdk, produces, "
-        "data_class, timeout_s, config, auth, credit, capabilities"
+        "data_class, timeout_s, config, auth, capabilities, consume_follows, credit"
     ),
     "manifest_bad_id": (
         "set id to lowercase letters, digits and underscores starting with a letter, "
@@ -91,6 +91,7 @@ FIXES: dict[str, str] = {
         'a "readOnly" identity field must not be secret and must be required or have a default'
     ),
     "manifest_bad_auth": ("set auth.provider to a supported provider, or remove the [auth] table"),
+    "manifest_bad_consume_follows": ("set consume_follows to true or false, or remove it"),
     "manifest_bad_credit": (
         'set [credit] to a table with non-empty single-line "text" and an optional absolute '
         'http(s) "url", or remove the table for default-off credit metadata'

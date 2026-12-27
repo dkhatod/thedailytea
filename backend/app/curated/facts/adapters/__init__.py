@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from ..adapter_types import Draft, StoredVersion
-from . import all_events, anilist, rss, substack, web_recipe, youtube
+from . import all_events, anilist, music_releases, rss, substack, web_recipe, youtube
 from . import capabilities as declared_capabilities
 from .capabilities import Capabilities
 
@@ -54,4 +54,5 @@ ADAPTERS: Mapping[str, Adapter] = {
     anilist.PLUGIN: anilist.draft,
     all_events.PLUGIN: all_events.draft,
     web_recipe.PLUGIN: web_recipe.draft,
+    music_releases.PLUGIN: music_releases.draft,
 }

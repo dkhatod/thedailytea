@@ -42,6 +42,11 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
             " FROM weather_prefs WHERE user_id = :u",
             {"u": user_id},
         ),
+        "music_follows": await _rows(
+            session,
+            "SELECT user_id, schema_version, artists FROM music_follows WHERE user_id = :u",
+            {"u": user_id},
+        ),
         "reader": await _rows(
             session,
             "SELECT user_id, pace, pages, text_size_px, turn, motion, updated_at"

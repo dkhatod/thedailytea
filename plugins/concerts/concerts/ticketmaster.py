@@ -429,3 +429,102 @@ async def fetch_artist(
         counts["duplicate"],
     )
     return [item for item, _ in kept[:limit]]
+
+
+async def fetch_follows(
+    ctx,
+    *,
+    follows: tuple,
+    api_key: str | None,
+    locations: tuple[Location, ...],
+    limit: int,
+    days_ahead: int,
+    max_artists: int,
+    now: datetime,
+) -> FetchResult:
+    """Fetch upcoming Ticketmaster shows for the reader's injected follows."""
+    if not api_key:
+        return TypedFailure("auth_required", "ticketmaster api key is required")
+    if not follows:
+        return []
+    selected = [
+        follow
+        for follow in follows
+        if isinstance(getattr(follow, "name", None), str) and follow.name.strip()
+    ][:max_artists]
+    if not selected:
+        return []
+    pace = _Pace()
+    window_end = now + timedelta(days=days_ahead)
+    places: tuple[Location | None, ...] = locations if locations else (None,)
+    counts = {"cancelled": 0, "undated": 0, "past": 0, "outside": 0, "nourl": 0, "duplicate": 0}
+    seen: set[str] = set()
+    kept: list[tuple[Item, datetime]] = []
+    for follow in selected:
+        resolved = await _resolve_artist(ctx, api_key, follow.name.strip(), ctx.state, pace)
+        if isinstance(resolved, TypedFailure):
+            return resolved
+        if resolved is None:
+            continue
+        artist_id, artist_name = resolved
+        base_params = {
+            "attractionId": artist_id,
+            "apikey": api_key,
+            "size": str(min(limit, 20)),
+            "sort": "date,asc",
+            "startDateTime": _utc_param(now),
+            "endDateTime": _utc_param(window_end),
+        }
+        for place in places:
+            params = dict(base_params)
+            if place is not None:
+                if place.city:
+                    params["city"] = place.city
+                if place.region:
+                    params["stateCode"] = place.region
+                if place.country:
+                    params["countryCode"] = place.country.upper()
+                if place.postal_code:
+                    params["postalCode"] = place.postal_code
+            doc = await _get_json(ctx, "/events.json", params, pace)
+            if isinstance(doc, TypedFailure):
+                return doc
+            rows = _events_rows(doc)
+            if isinstance(rows, TypedFailure):
+                return rows
+            for event in rows:
+                ident = text_field(event.get("id"))
+                if ident and ident in seen:
+                    counts["duplicate"] += 1
+                    continue
+                pair, skip = _map_event(
+                    event,
+                    now=now,
+                    window_end=window_end,
+                    artist_id=artist_id,
+                    artist_name=artist_name,
+                    location=place,
+                )
+                if skip is not None:
+                    counts[skip] += 1
+                    continue
+                if pair is None:
+                    counts["undated"] += 1
+                    continue
+                if ident:
+                    seen.add(ident)
+                kept.append(pair)
+    kept.sort(key=lambda pair: (pair[1], pair[0]["external_id"]))
+    ctx.log(
+        "info",
+        "concerts.follows artists=%d cancelled=%d undated=%d past=%d outside=%d "
+        "nourl=%d duplicate=%d",
+        len(selected),
+        counts["cancelled"],
+        counts["undated"],
+        counts["past"],
+        counts["outside"],
+        counts["nourl"],
+        counts["duplicate"],
+    )
+    return [item for item, _ in kept[:limit]]

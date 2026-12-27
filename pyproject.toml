@@ -369,6 +369,19 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the google_news plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "plugins/music_releases/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_plugin_music_releases.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_portable_follows_consumers.py",
+  "backend/tests/test_source_capabilities.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, worker registration, manifest kinds) or load/read the music_releases plugin and its materials declaration"
+[[tool.tdt.visibility.data_edges]]
 glob = "plugins/rss/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",

@@ -199,6 +199,7 @@ def test_worker_registers_the_plugin_host() -> None:
         "anilist",
         "concerts",
         "google_news",
+        "music_releases",
         "rss",
         "spotify",
         "substack",

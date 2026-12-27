@@ -170,6 +170,14 @@ class FetchContext(Protocol):
     state: dict[str, object]  # per-source values persisted between runs (ETag, cursor)
     log: Callable[..., None]  # (level, message, ...) — structured, host-side
     now: Callable[[], datetime]  # injectable clock
+    follows: tuple[FollowedArtist, ...]
+
+
+@dataclass(frozen=True)
+class FollowedArtist:
+    mbid: str
+    name: str
+    disambiguation: str = ""
 
 
 SearchMode = Literal["name", "query"]
@@ -286,3 +294,4 @@ class PluginManifest:
     auth_help: str | None = None
     credit: PluginCredit | None = None
     capabilities: ProviderCapabilities = field(default_factory=ProviderCapabilities)
+    consume_follows: bool = False
