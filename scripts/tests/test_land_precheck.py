@@ -1,7 +1,6 @@
 """Red-first proofs for `scripts/land_precheck.py` — the merged-tree precheck (rot #4).
 
-Unit cases inject a runner; real-tree cases run the precheck on a detached scratch worktree and
-live in `test_land_precheck_{clean,scratch,stages}.py`, importing their bodies from here.
+Real-tree cases live in `test_land_precheck_{clean,scratch,stages}.py` and import bodies here.
 """
 
 from __future__ import annotations
@@ -660,7 +659,8 @@ def _case_depth(scratch_pool: ScratchPool) -> None:
         assert ran.code == 0, _says(ran)
         line = _stage_line(ran, "owning-tests")
         assert line.split("·")[1].strip() == "exit 0", line
-        assert "green (pytest (1 changed test file(s) run themselves) + declared (" in line, line
+        assert "green (" in line and "pytest (1 changed test file(s) run themselves)" in line
+        assert "declared (1 changed file(s), 2 declared test(s))" in line
         seconds = _stage_seconds(ran, "owning-tests")
         assert seconds < STAGE_SECONDS, (
             f"the nested precheck tests ran inside the precheck: {seconds:.1f} s"
