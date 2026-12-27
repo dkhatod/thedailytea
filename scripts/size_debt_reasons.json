@@ -293,6 +293,7 @@
   "tools/test_visibility/tests/test_visibility_coverage.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_federation.py": "truth/escape join slice: base-forwarding, selection transport and workflow regression coverage within the 700-line ceiling",
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
+  "tools/test_visibility/tests/test_visibility_agentloop.py": "CI Slice 1: write permission and error-budget assertions name the telemetry job",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
