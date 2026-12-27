@@ -4129,13 +4129,12 @@
     "setup": {
       "role": "probe",
       "owner": "product",
-      "lines": 1149,
+      "lines": 1153,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "backend/tests/test_setup.py",
-          "backend/tests/test_setup_no_docker.py"
+          "backend/tests/test_setup.py"
         ],
         "docs": [
           "docs/development-databases.md",
@@ -4147,13 +4146,13 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from backend/tests/test_setup_no_docker.py"
+        "via": "argv from backend/tests/test_setup.py"
       }
     },
     "setup_db": {
       "role": "library",
       "owner": "product",
-      "lines": 62,
+      "lines": 48,
       "callers": {
         "make": [],
         "scripts": [
