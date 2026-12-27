@@ -1,24 +1,17 @@
 """Red-first proofs for `scripts/land_precheck.py` — the merged-tree precheck (rot #4).
 
-Two layers, because a precheck has two ways to be wrong: it can hand a stage the wrong command
-(cheap, an injected runner), or it can be unable to *see* a defect on a real tree (expensive, a
-real worktree). The five scratch-tree cases are the rot's own list — an E501, an expired doc page,
-a stale derived pin, a failing owning test, and a clean tree — each built by committing into a
-detached worktree of this repo at HEAD, so the precheck measures a real diff against a real base
-with the tools a lander runs.
-
-A test that mutated the tree it lives in would red its own suite; every case commits on a fresh
-branch in one worker-local synced worktree, reset to the base before the next case, and the
-worktree is removed when the module ends.
+Unit cases inject a runner; real-tree cases run the precheck on a detached scratch worktree and
+live in `test_land_precheck_{clean,scratch,stages}.py`, importing their bodies from here.
 """
 
 from __future__ import annotations
 
+import io
 import os
 import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any
 
@@ -33,13 +26,7 @@ if os.environ.get(DEPTH_ENV):
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "scripts"
-#: The bound on one stage line's own printed seconds (`_stage_seconds`), used by the depth case:
-#: its defect is a 240 s budget kill against a 4.7 s green stage, so 60 s keeps 12x headroom. The
-#: stale-pin and clean-tree cases assert *details* instead (no skipped stage, owning tests ran
-#: green, pins-only mode), not a wall-clock second: under load average 43 the stale-pin
-#: derived-pins stage printed 62.6 s and `_precheck` wall 90.3 s, so a seconds bound there is not
-#: contention-proof (review land-precheck-merged-1-pass2 saw the wall flake at 90 s), while a
-#: fallback, skip or full-rederive defect shows in the detail or stdout whatever the load.
+# why: depth's 4.7 s green stage must not fit a 240 s budget kill under load · r12-ci-time
 STAGE_SECONDS = 60.0
 for _path in (str(REPO), str(SCRIPTS)):
     if _path not in sys.path:
@@ -78,13 +65,7 @@ def _uv_sync(tree: Path) -> None:
 
 
 class ScratchPool:
-    """One worker-local detached worktree, synced once, with a fresh branch and state per case.
-
-    Its own `.venv` is not a convenience: `scripts/static_delta.py` measures the current side in
-    the tree's own environment, and a borrowed venv carries another tree's editable install — the
-    phantom-half bug `scripts/static_delta_env.py` documents (measured here: 13 phantom "new"
-    findings and a FAIL on an untouched tree). `uv sync --offline` links it from the cache.
-    """
+    """One worker-local detached worktree with its own synced venv and fresh branch per case."""
 
     def __init__(self, root: Path) -> None:
         self.tree = root / "scratch-tree"
@@ -138,12 +119,7 @@ def scratch_pool(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ScratchPo
 
 
 def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
-    """Run the precheck as a lander does — no `LAND_PRECHECK_DEPTH` in the environment.
-
-    The precheck itself owes that variable to its `owning-tests` child; a test that set it here
-    would hide the exact defect this pass fixes (a scratch diff selecting `test_land_precheck.py`
-    running these worktree cases from inside one).
-    """
+    """Run the precheck as a lander does, without `LAND_PRECHECK_DEPTH` in its environment."""
     env = {key: value for key, value in os.environ.items() if key != "UV_PROJECT_ENVIRONMENT"}
     started = time.monotonic()
     ran = proc.run(
@@ -155,11 +131,36 @@ def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
     return ran, time.monotonic() - started
 
 
-def _rederive(tree: Path) -> None:
-    """The lander's step before the precheck (QUEUE-PLAN checklist 1): re-derive the pins.
+def _focused_precheck(tree: Path, base: str, real: str) -> tuple[Ran, float]:
+    """Run the real precheck with one target stage real and its neighbours green.
 
-    A merge resolution that moves a script's line count makes `scripts_inventory.json` stale.
+    The other stages return green through the same `run_precheck` report and stop path.
     """
+    saved = {attr: getattr(land_precheck, attr) for name, attr in _ATTR.items() if name != real}
+    env_saved = os.environ.pop("UV_PROJECT_ENVIRONMENT", None)
+
+    def green(*_args: object, **_kwargs: object) -> tuple[int, str]:
+        return 0, "green"
+
+    try:
+        for attr in saved:
+            setattr(land_precheck, attr, green)
+        buf = io.StringIO()
+        started = time.monotonic()
+        with redirect_stdout(buf):
+            code = land_precheck.run_precheck(base, root=tree, run=proc.run)
+        return Ran(code=code, stdout=buf.getvalue(), stderr=""), time.monotonic() - started
+    finally:
+        if env_saved is None:
+            os.environ.pop("UV_PROJECT_ENVIRONMENT", None)
+        else:
+            os.environ["UV_PROJECT_ENVIRONMENT"] = env_saved
+        for attr, value in saved.items():
+            setattr(land_precheck, attr, value)
+
+
+def _rederive(tree: Path) -> None:
+    """The lander's step before the precheck: re-derive the pins."""
     python = str(tree / ".venv" / "bin" / "python")
     pins = proc.run(
         (
@@ -470,6 +471,20 @@ _OBLIGATION_ROW = {
 }
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "test_land_precheck.py",
+        "test_land_precheck_clean.py",
+        "test_land_precheck_scratch.py",
+        "test_land_precheck_stages.py",
+    ],
+)
+def test_every_scratch_case_module_skips_inside_a_precheck_depth(name: str) -> None:
+    text = (SCRIPTS / "tests" / name).read_text(encoding="utf-8")
+    assert "LAND_PRECHECK_DEPTH" in text and "allow_module_level=True" in text
+
+
 @pytest.mark.parametrize("dropped", list(_ATTR))
 def test_removing_one_stage_makes_that_defect_green(
     dropped: str,
@@ -542,7 +557,7 @@ def test_the_precheck_report_reds_a_failing_obligation_stage(
 # --- the real tree: a defect a lander could actually meet ---------------------------------------
 
 
-def test_an_e501_in_a_touched_file_reds_the_static_stage(scratch_pool: ScratchPool) -> None:
+def _case_e501(scratch_pool: ScratchPool) -> None:
     with scratch_pool.case("e501") as (tree, base):
         probe = tree / "scripts" / "zz_precheck_probe.py"
         probe.write_text('"""probe."""\n\nLONG = "' + "a" * 120 + '"\n', encoding="utf-8")
@@ -555,14 +570,8 @@ def test_an_e501_in_a_touched_file_reds_the_static_stage(scratch_pool: ScratchPo
         assert took < 60, f"the precheck spent {took:.1f} s on a one-line lint red"
 
 
-def test_an_expired_doc_page_reds_the_freshness_stage(scratch_pool: ScratchPool) -> None:
-    """The page's own `Partly expired (DATE)` notice is the source a date bump can fake cheaply.
-
-    `EXPIRY_DAYS` is 14 and `behind()` counts from the day the evidence says the page stopped being
-    true, not from `verified:` — so a fresh worktree's one-day-old commits can only ever make a page
-    STALE (a printed pointer). A banner dated five weeks back is the real expiry, and it is a fact
-    the gate fails on rather than a date.
-    """
+def _case_fresh(scratch_pool: ScratchPool) -> None:
+    """A page's `Partly expired (DATE)` banner past the 14-day window is real expiry."""
     with scratch_pool.case("fresh") as (tree, base):
         page = tree / "docs" / "data-model.md"
         banner = (
@@ -578,14 +587,12 @@ def test_an_expired_doc_page_reds_the_freshness_stage(scratch_pool: ScratchPool)
         assert took < 60
 
 
-def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(
-    scratch_pool: ScratchPool,
-) -> None:
+def _case_pin(scratch_pool: ScratchPool) -> None:
     with scratch_pool.case("pin") as (tree, base):
         probe = tree / "scripts" / "zz_precheck_probe.py"
         probe.write_text('"""probe: one more top-level script than EXPECTED counts."""\n')
         _commit(tree, "probe: a script the derived pins have not counted")
-        ran, _took = _precheck(tree, base)
+        ran, _took = _focused_precheck(tree, base, "derived-pins")
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "derived-pins")
         if os.environ.get("DERIVED_GATE_MODE") == "source":
@@ -595,7 +602,7 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(
             assert "rederive: reachable" in str(ran.stdout), _says(ran)
 
 
-def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: ScratchPool) -> None:
+def _case_owning(scratch_pool: ScratchPool) -> None:
     with scratch_pool.case("owning") as (tree, base):
         # why: leaf probe selects one 4 s test instead of a 5-file 79 s set · r12-ci-time
         module = tree / "scripts" / "land_floor.py"
@@ -607,7 +614,7 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: Scratch
         lines = text.splitlines()
         owner.write_text("\n".join(lines[:2] + lines[6:]) + "\n", encoding="utf-8")
         _commit(tree, "probe: a failing test in a file that owns a touched module")
-        ran, took = _precheck(tree, base)
+        ran, took = _focused_precheck(tree, base, "owning-tests")
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "owning-tests")
         assert "test_probe_fails" in line
@@ -615,17 +622,16 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(scratch_pool: Scratch
         assert took < 90
 
 
-def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) -> None:
+def _case_clean(scratch_pool: ScratchPool) -> None:
     with scratch_pool.case("clean") as (tree, base):
         # why: leaf probe keeps clean_tree under the 300 s CI timeout · r12-ci-time
-        module = tree / "scripts" / "land_floor.py"
-        lines = module.read_text(encoding="utf-8").splitlines()
-        module.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
-        _commit(tree, "docs(pin): shrink one module by a docstring line")
+        module = tree / "harness" / "tests" / "test_no_docker_ci.py"
+        text = module.read_text(encoding="utf-8")
+        module.write_text(text.replace("documented", "docum3nted", 1), encoding="utf-8")
+        _commit(tree, "probe: line-neutral edit to a harness test")
         # why: source mode defers integration pins · fix-pr259-blockers-1
         if os.environ.get("DERIVED_GATE_MODE") != "source":
             _rederive(tree)
-            _commit(tree, "chore(derived): re-derive the pins before the suite")
         ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         assert "land-precheck: green — 7 of 7" in str(ran.stdout)
@@ -642,19 +648,15 @@ def test_a_clean_tree_is_green_on_all_seven_stages(scratch_pool: ScratchPool) ->
             assert "pins match this tree (rederive --pins-only byte-identical)" in pins_line
 
 
-def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(
-    scratch_pool: ScratchPool,
-) -> None:
-    """The precheck's child owes `LAND_PRECHECK_DEPTH=1`: without it a scratch diff that selects
-    `test_land_precheck.py` runs these worktree cases from inside one and burns the 240 s budget
-    (measured 259.7 s, exit 1 on the lane's own landing diff)."""
+def _case_depth(scratch_pool: ScratchPool) -> None:
+    """`LAND_PRECHECK_DEPTH=1` stops a scratch diff selecting this file from nesting prechecks."""
     with scratch_pool.case("depth") as (tree, base):
         probe = tree / "scripts" / "tests" / "test_land_precheck.py"
         probe.write_text(
             probe.read_text(encoding="utf-8").replace("Red-first", "Red-f1rst", 1), encoding="utf-8"
         )
         _commit(tree, "probe: a test file the selector runs itself")
-        ran, _took = _precheck(tree, base)
+        ran, _took = _focused_precheck(tree, base, "owning-tests")
         assert ran.code == 0, _says(ran)
         line = _stage_line(ran, "owning-tests")
         assert line.split("·")[1].strip() == "exit 0", line
@@ -665,9 +667,7 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(
         )
 
 
-def test_scratch_cases_share_one_synced_tree(
-    scratch_pool: ScratchPool, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _case_share(scratch_pool: ScratchPool, monkeypatch: pytest.MonkeyPatch) -> None:
     syncs: list[Path] = []
     original = _uv_sync
 
