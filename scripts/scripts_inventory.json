@@ -5133,7 +5133,7 @@
     "verify_edition_bundle": {
       "role": "probe",
       "owner": "product",
-      "lines": 635,
+      "lines": 686,
       "callers": {
         "make": [],
         "scripts": [],

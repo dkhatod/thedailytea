@@ -584,6 +584,37 @@ CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user
 ```
 
 ``` sql
+CREATE TABLE edition_pictures (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    digest TEXT NOT NULL,
+    source_digest TEXT NOT NULL,
+    input_digest TEXT NOT NULL,
+    transform TEXT NOT NULL,
+    source_transform TEXT,
+    source_url TEXT NOT NULL,
+    credit TEXT,
+    media_type TEXT NOT NULL,
+    width_px INT NOT NULL,
+    height_px INT NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, digest),
+    CHECK ((octet_length(bytes) > 0)),
+    CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((input_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((media_type = 'image/webp'::text)),
+    CHECK (((width_px > 0) AND (height_px > 0))),
+    CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((source_url <> ''::text)),
+    CHECK ((transform <> ''::text))
+);
+ALTER TABLE edition_pictures ADD CONSTRAINT edition_pictures_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+CREATE INDEX idx_edition_pictures_user ON edition_pictures USING btree (user_id, edition_id);
+```
+
+``` sql
 CREATE TABLE edition_plan_wire (
     edition_id UUID NOT NULL,
     user_id UUID NOT NULL,
