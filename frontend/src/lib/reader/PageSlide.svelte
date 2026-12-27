@@ -44,10 +44,9 @@
 		edition: Edition;
 		grid: PageBox;
 		sectionTitles: Map<string, string>;
-		onFollow: (page: string) => void;
 	}
 
-	let { slide, sheets, pages, pageIndex, edition, grid, sectionTitles, onFollow }: Props =
+	let { slide, sheets, pages, pageIndex, edition, grid, sectionTitles }: Props =
 		$props();
 
 	/** The two faces, in DOM order: the spread leaving, then the one arriving. */
@@ -85,7 +84,6 @@
 				labelVisible={false}
 				targetKey={null}
 				{sectionTitles}
-				{onFollow}
 			/>
 		</div>
 	</div>

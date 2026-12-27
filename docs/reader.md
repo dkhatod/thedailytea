@@ -1,6 +1,6 @@
 # The reader
 
-How a reader draws and moves through a composed edition. The composer supplies immutable pages and page assignments; the reader never re-paginates. A reader feature layers over the frozen edition without changing its plan, manifest or wire bytes; see [the reader boundary](extension-seams.md#reader-extension-boundary). Tests under `frontend/src/lib/reader/` and `backend/tests/test_reader_prefs.py` prove the contract.
+How a reader draws and moves through a composed edition. The composer supplies immutable pages and page assignments; the reader never re-paginates. Every sheet is drawn from the edition's page plan (`Sheet` → `CuratedPage`); an edition without one shows the server-rendered reading-order fallback. A reader feature layers over the frozen edition without changing its plan, manifest or wire bytes; see [the reader boundary](extension-seams.md#reader-extension-boundary). Tests under `frontend/src/lib/reader/` and `backend/tests/test_reader_prefs.py` prove the contract.
 
 ## Paper and ink
 
