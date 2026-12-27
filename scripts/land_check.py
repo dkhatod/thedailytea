@@ -3,12 +3,13 @@
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
 sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same HEAD-stamp signal
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
-copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
-`check_sizes.py --changed <base> --base <base>`, the static delta, `check_comments.py` (the
-unmarked-comment pins, whole tree: 2 s, and the ratchet `make verify-static` alone never ran in CI
--- the +428 drift the 18 Dec rebaseline reconciled), the pins re-derived from this tree,
-`make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one line per step
-with its exit code.
+copy), the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta,
+`check_comments.py` (the unmarked-comment pins, whole tree: 2 s, and the ratchet
+`make verify-static` alone never ran in CI -- the +428 drift the 18 Dec rebaseline reconciled),
+the pins re-derived from this tree, `make tip-audit ARGS=--require-tip`, `verify_changed.py`
+(the owner tests by the diff), and the corpus-quality stage -- and prints one line per step with
+its exit code. Cheap stages run before owner-tests and the first red stage stops the floor;
+remaining stages print their skipped line.
 Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
@@ -58,7 +59,7 @@ variable, while whole-file private-material guards stay green-allowed.
 
 `worker_flags` and `clamped_workers` are the one owner of the xdist flags and that clamp:
 `suite_argv` passes the knob text through, and `scripts/tests_cmd.py`'s selected run states the
-clamped width in its argv (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`).
+clamped width in its argv (`-n 3` laptop-shared, `-n 4` laptop-solo, logical cores on `ci`).
 """
 
 from __future__ import annotations
@@ -98,6 +99,7 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     record_selection,
     red_detail,
     red_nodeids,
+    resolve_commit,
     run_row,
     skip_refusal,
 )
@@ -106,6 +108,8 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     OWNER_TESTS_CAP_ENV,
+    PARITY_TRIO_FILES,
+    PARITY_TRIO_OWNED_ENV,
     SUITE_PATHS,
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
@@ -142,11 +146,11 @@ CHECK_STAGES: tuple[str, ...] = (
 #: This tree's observer CLI (`tools/observe`): the one owner of `observe run` and
 #: `observe affected --record`.
 OBSERVE = ROOT / "tools" / "observe"
+SHA = land_rows.SHA
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
-SHA = re.compile(r"^[0-9a-f]{7,40}$")
 
-#: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
+#: Where the blind review's verdict file lives (scripts/review_verdict.py): untracked and local, one
 #: JSON per lane, named by the lane's branch without its `lane/` prefix.
 REVIEWS = Path("harness-local/review/verdicts")
 #: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
@@ -377,7 +381,7 @@ def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run)
     except FileNotFoundError:
         return NOT_MEASURED, (
             f"NOT MEASURED: {len(code)} code path(s) in the diff and no {rel}: the reviewer "
-            "writes it (docs/harness/REVIEW.md)"
+            "writes it (scripts/review_verdict.py)"
         )
     except review_verdict.Refused as refused:
         return 1, f"{rel}: {refused.reason}"
@@ -401,10 +405,7 @@ def run_checks(
     if not base:
         print("land-check: exit 2 — NOT MEASURED: no BASE given; pass BASE=<sha>")
         return NOT_MEASURED
-    if (
-        not SHA.fullmatch(base)
-        or git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", run=run).code != 0
-    ):
+    if not resolve_commit(base, root, run):
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
     if lane is not None:
@@ -423,32 +424,11 @@ def run_checks(
             lambda: code_summary(_step("wall-signal", wall_step, root, run, env=env)),
         ),
         (
-            "owner-tests",
-            lambda: code_summary(
-                _step(
-                    "owner-tests",
-                    (python, "scripts/verify_changed.py", "--base", base),
-                    root,
-                    run,
-                    timeout=OWNER_TESTS_CAP,
-                    env={**env, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
-                )
-            ),
-        ),
-        (
             "parity trio",
             lambda: code_summary(
                 _step(
                     "parity",
-                    (
-                        python,
-                        "-m",
-                        "pytest",
-                        "scripts/tests/test_static_argv_parity.py",
-                        "harness/tests/test_selftest.py",
-                        "harness/tests/test_primitive_duplication.py",
-                        "-q",
-                    ),
+                    (python, "-m", "pytest", *PARITY_TRIO_FILES, "-q"),
                     root,
                     run,
                     timeout=600,
@@ -485,7 +465,7 @@ def run_checks(
         (
             "tip-audit",
             lambda: (
-                (0, "source mode: exact certificates are integration/wave-owned")
+                (0, f"source mode: {derive_gate.CERTIFICATE_DEFERRAL}")
                 if source
                 else code_summary(
                     _step(
@@ -499,14 +479,26 @@ def run_checks(
                 )
             ),
         ),
+        (
+            "owner-tests",
+            lambda: code_summary(
+                _step(
+                    "owner-tests",
+                    (python, "scripts/verify_changed.py", "--base", base),
+                    root,
+                    run,
+                    timeout=OWNER_TESTS_CAP,
+                    env={
+                        **env,
+                        OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP),
+                        PARITY_TRIO_OWNED_ENV: "1",
+                    },
+                )
+            ),
+        ),
         *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
-    rows: list[tuple[str, int, str]] = []
-    for name, action in steps:
-        code, detail = action()
-        rows.append((name, code, detail))
-        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
-    return land_rows.finish_floor(rows, base, root)
+    return land_rows.run_steps(steps, base, root)
 
 
 def run_suite(
@@ -533,8 +525,16 @@ def run_suite(
         print(f"land-suite: exit 2 — NOT MEASURED: {exc}")
         return NOT_MEASURED
     if base:
+        resolved = resolve_commit(base, root, run)
+        if not resolved:
+            print(f"land-suite: exit 2 — NOT MEASURED: BASE {base!r} is not a sha")
+            return NOT_MEASURED
+        base = resolved
         code, detail = record_selection(base, root, run, python=exe)
         print(f"land-suite: selection · exit {code} · {detail}", flush=True)
+        if code != 0:
+            print("land-suite: exit 2 — NOT MEASURED: selection not recorded; run not started")
+            return NOT_MEASURED
     else:
         print(
             "land-suite: selection not recorded — no BASE given (pass BASE=<integration tip>"
@@ -690,7 +690,7 @@ def main(argv: list[str] | None = None) -> int:
     source = (
         args.source
         or os.environ.get(derive_gate.MODE_ENV) == "source"
-        or (os.environ.get("GITHUB_EVENT_NAME") == "pull_request" and derive_gate.source_only())
+        or derive_gate.pull_request_source(args.base)
     )
     return run_checks(args.base, lane=args.lane, source=source)
 

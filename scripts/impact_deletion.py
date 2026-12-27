@@ -19,8 +19,8 @@ asked of yesterday's bytes. A tree with no deleted python file pays nothing: no 
 **What it cannot see.** A move is mapped, not guessed: `renames()` reads git's own rename
 detection (`-M`) so a moved path's old name is still searched for stale importers while the new
 path is in `changed()`. A renamed *test* whose old path nothing names survives only through the new
-path's closure; a true removal with no namer still stays on the fallback. A changed layout only
-widens the candidates.
+path's closure; a true non-test removal with no namer still stays on the fallback, while a
+deleted test file is a leaf no import needs to name. A changed layout only widens the candidates.
 """
 
 from __future__ import annotations
@@ -37,11 +37,14 @@ for entry in (str(BIN), str(ROOT)):
     sys.path.insert(0, entry)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after ROOT
+from tools.test_visibility import removed_paths  # noqa: E402
 from tools.test_visibility.selector_closure import (  # noqa: E402
     ModuleGraph,
     imports_from_text,
     module_file_candidates,
 )
+
+from scripts import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def deletions(root: Path, base: str) -> list[str]:
@@ -50,7 +53,8 @@ def deletions(root: Path, base: str) -> list[str]:
     `-M` makes rename detection explicit rather than a git-config default: a moved path is `R`
     (see `renames()`) and never a `D`, so the two rungs cannot both answer for one file.
     """
-    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=D", base, "--", "*.py")
+    ref = base_refusal.diff_ref(root, base)
+    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=D", ref, "--", "*.py")
     done = proc.run(argv, cwd=root)
     status = done.stdout if done.code == 0 else ""
     return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
@@ -64,7 +68,8 @@ def renames(root: Path, base: str) -> list[tuple[str, str]]:
     both names: the new path is in `changed()` (ACMR) and selects its own importers, and the old
     path's namers are seeded beside it. A true removal has no entry here and keeps its fallback.
     """
-    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=R", base, "--", "*.py")
+    ref = base_refusal.diff_ref(root, base)
+    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=R", ref, "--", "*.py")
     done = proc.run(argv, cwd=root)
     status = done.stdout if done.code == 0 else ""
     found: list[tuple[str, str]] = []
@@ -96,10 +101,7 @@ def with_moved_naming(
 
 def deletion_sentence(removed: list[str], limit: int) -> str:
     """The deletion fallback sentence; the caller's own namer condition decides if it applies."""
-    return (
-        f"deletion: {', '.join(removed[:limit])} is gone and no import statement names it, so"
-        " nothing here reaches it"
-    )
+    return removed_paths.deletion_sentence(removed, limit)
 
 
 def _git_bytes(root: Path, *args: str, input: bytes | None = None) -> bytes:

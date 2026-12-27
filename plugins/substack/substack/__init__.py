@@ -77,6 +77,7 @@ from .archive import (
     post_slug,
     profile_feed,
 )
+from .urls import match_url as match_url
 
 # Audiences whose posts are free to read in full. Anything else — `only_paid`,
 # `founding`, or a value Substack adds later — is treated as paid.

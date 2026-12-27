@@ -24,15 +24,15 @@ Every row is derived on the run, from five sources and no hand-written map:
 * **test** — the test that asserts an owner, because a word with a check but no witness is a word
   nobody follows.
 
-**When the tree does not use the reader's word.** `enlarge` appears zero times in
-`contracts/picture_scale.py`: the tree calls that rule `upscaled` there. So a word with no
-`contract` row also gets a **bridge**: the words that share a prose line with it anywhere in
-`backend/app` (a docstring or a `#:` comment — `core/upscale.py:72` writes "not enlarged (an
-upscaled plate is a worse plate)"). A shared line is this tree's own claim that two words name one
-thing, and the row prints the line so a reader can disagree with it. The bridge word is then looked
-up like any other term, which is how `enlarge` reaches `contracts/picture_scale.py`. A word nothing
-in the index holds **refuses** (exit 2) and names the nearest words the index does hold — never a
-green empty table.
+**When the tree spells the word differently.** `contracts/picture_scale.py` declares `enlarge`
+directly now (`enlarged_from`, `with_enlargement`) and still states its rule as `upscaled`. A
+term also gets a **bridge**: the words that share a prose line with it in the defining docstring
+of a symbol whose own name is the term (`core/upscale.py::should_enlarge` writes "not enlarged
+(an upscaled plate is a worse plate)"). A shared line is this tree's own claim that two words name
+one thing, and the row prints the line so a reader can disagree with it. A bridge word is then
+looked up like any other term, so a reader sees that `enlarge` and `upscaled` name one rule. A
+word nothing in the index holds **refuses** (exit 2) and names the nearest words the index does
+hold — never a green empty table.
 
 **Ranking** is centrality, in one order: a contract (the vocabulary) before a check (what enforces
 it) before a rule (where it is decided) before a constant (the value a desk sets) before a test (the
@@ -121,9 +121,9 @@ def bridges(root: Path, rows: list[Owner], term: str, limit: int = BRIDGES) -> l
     """The vocabulary's words for the term, learned from the sentence that defines the term.
 
     The evidence is strict on purpose: a word counts only when it shares a line with the term
-    **inside the docstring of a symbol whose own name is the term**. `core/upscale.py:72` writes
-    "a picture that already fills a half page is not enlarged (an upscaled plate is a worse plate)"
-    in `should_enlarge`'s docstring, which is how a reader's `enlarge` reaches the vocabulary's
+    **inside the docstring of a symbol whose own name is the term**. `core/upscale.py`'s
+    `should_enlarge` docstring writes "a picture that already fills a half page is not enlarged
+    (an upscaled plate is a worse plate)", linking a reader's `enlarge` to the vocabulary's
     `upscaled`. Any looser rule is noise: prose anywhere in `backend/app` answered `run`,
     `candidate` and `bounded` first, and rank-tuning cannot fix a candidate set that starts wrong.
 
@@ -194,8 +194,8 @@ def _sentence_with(text: str, wanted: frozenset[str]) -> frozenset[str]:
     A docstring line is often two sentences ("... is not enlarged (...); a 200 px speck is not
     enlarged at all"), and the second one shares words that name something else entirely. Only the
     sentence that states the rule may rename it, so the term and its other word must be in the
-    same sentence -- which is exactly how `core/upscale.py:72` says "not enlarged (an upscaled
-    plate is a worse plate)".
+    same sentence -- which is exactly how `core/upscale.py::should_enlarge` says "not enlarged
+    (an upscaled plate is a worse plate)".
     """
     for sentence in re.split(r"(?<=[.;!?])\s+", text):
         found = words(sentence)

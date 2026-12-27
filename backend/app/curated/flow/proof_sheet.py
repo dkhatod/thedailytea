@@ -42,7 +42,7 @@ from .feature_page import strongest
 from .film_words import _channel_line, _edge_word, _fact_line_short, _frame_width  # noqa: F401
 from .form_primitives import _lines, _text
 from .measure.block_layout import height_of, render
-from .page_primitives import _pixel, parts_primitives
+from .page_primitives import _pixel, owned_fields, parts_primitives
 
 #: The two blocks a sheet is drawn from: a frame (its still and its edge print) and the words
 #: on paper under the strip.
@@ -90,7 +90,7 @@ def _bottom(parts: Sequence[Primitive]) -> int:
 
 def _at(one: Primitive, **fields: object) -> Primitive:
     """A primitive at another place: the page's own model, copied with the fields it changes."""
-    return one.model_copy(update=fields)
+    return one.model_copy(update=owned_fields(one, fields))
 
 
 @dataclass(frozen=True)

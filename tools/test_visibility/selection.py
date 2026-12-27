@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 
 from . import selector_closure
 from .obligations import Evaluation
@@ -34,13 +35,16 @@ class Selection:
         """The depth cap's cost in the words the verdict line prints, including a zero.
 
         A bound that is not printed reads as a proof: `tests 12 selected of 753` with 40 files
-        dropped at the cap is a smaller claim than it looks, and the reader must be able to see it.
+        dropped at the cap is a smaller claim than it looks, and the reader must be able to see it
+        and the dropped files it names (bounded here; the full frontier is `cap_hit`).
         """
         if not self.cap_hit:
             return f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped 0 file(s)"
+        shown = ", ".join(self.cap_hit[:8])
+        more = f" …and {len(self.cap_hit) - 8} more" if len(self.cap_hit) > 8 else ""
         return (
-            f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped {len(self.cap_hit)} file(s),"
-            " listed below and not selected"
+            f"depth ≤ {selector_closure.MAX_TEST_DEPTH} dropped {len(self.cap_hit)} file(s):"
+            f" {shown}{more}"
         )
 
     def files_arg(self) -> str:
@@ -50,6 +54,16 @@ class Selection:
         `FILES="a b"` literally, quotes included, so the unquoted form is the one that runs.
         """
         return "FILES=" + " ".join(self.tests)
+
+    def drop_owned(self, files: Sequence[str]) -> tuple[Selection, tuple[str, ...]]:
+        """The selection without stage-owned test files, and the dropped paths."""
+        drop = frozenset(files)
+        dropped = tuple(path for path in self.tests if path in drop)
+        if not dropped:
+            return self, ()
+        kept = tuple(path for path in self.tests if path not in drop)
+        reasons = tuple((path, rule) for path, rule in self.reasons if path not in drop)
+        return replace(self, tests=kept, reasons=reasons), dropped
 
     def command(self) -> str:
         """The same selection as the line a lane types, or `""` when it is empty.

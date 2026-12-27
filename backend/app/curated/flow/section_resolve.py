@@ -68,13 +68,63 @@ def _picture_problem(offer: SectionOffer, *, caption: bool = False) -> list[Reas
     return problems
 
 
+def _event_problems(offer: SectionOffer, *, require_at: bool, zone_required: bool) -> list[Reason]:
+    facts = offer.facts
+    problems: list[Reason] = []
+    if zone_required:
+        if not facts.zone:
+            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.zone"))
+        else:
+            try:
+                ZoneInfo(facts.zone)
+            except ZoneInfoNotFoundError:
+                problems.append(reason("zone_invalid", "source", source=offer.id, zone=facts.zone))
+    for event in facts.events:
+        at = _aware(event.at) if event.at else None
+        if not event.id or not event.label or (require_at and at is None):
+            problems.append(
+                reason(
+                    "event_invalid",
+                    "source",
+                    source=offer.id,
+                    event=event.id or "unidentified",
+                    need="id, label, aware at",
+                )
+            )
+            continue
+        if event.at and at is None:
+            problems.append(
+                reason(
+                    "event_invalid",
+                    "source",
+                    source=offer.id,
+                    event=event.id,
+                    need="aware at",
+                )
+            )
+            continue
+        if event.end:
+            end = _aware(event.end)
+            if end is None or (at is not None and end <= at):
+                problems.append(
+                    reason(
+                        "event_invalid",
+                        "source",
+                        source=offer.id,
+                        event=event.id,
+                        need="aware end after at",
+                    )
+                )
+    return problems
+
+
 def _form_problems(offer: SectionOffer, form: str) -> list[Reason]:
     facts = offer.facts
     problems: list[Reason] = []
     if form == "ordered_rows":
         if not (facts.title or "").strip():
             problems.append(reason("facts_missing", "source", source=offer.id, field="facts.title"))
-        if not facts.rows or not any(row.strip() for row in facts.rows):
+        if not facts.rows and not facts.events:
             problems.append(reason("facts_missing", "source", source=offer.id, field="facts.rows"))
         elif not facts.rows_complete:
             problems.append(
@@ -82,9 +132,11 @@ def _form_problems(offer: SectionOffer, form: str) -> list[Reason]:
                     "rows_not_complete",
                     "source",
                     source=offer.id,
-                    rows=len(facts.rows),
+                    rows=len(facts.rows) or len(facts.events),
                 )
             )
+        if facts.events:
+            problems.extend(_event_problems(offer, require_at=True, zone_required=True))
         if offer.picture is not None:
             problems.extend(_picture_problem(offer))
     elif form == "prose":
@@ -99,28 +151,11 @@ def _form_problems(offer: SectionOffer, form: str) -> list[Reason]:
     elif form == "picture":
         problems.extend(_picture_problem(offer, caption=True))
     elif form == "start_times":
-        if not facts.zone:
-            problems.append(reason("facts_missing", "source", source=offer.id, field="facts.zone"))
-        else:
-            try:
-                ZoneInfo(facts.zone)
-            except ZoneInfoNotFoundError:
-                problems.append(reason("zone_invalid", "source", source=offer.id, zone=facts.zone))
         if not facts.events:
             problems.append(
                 reason("facts_missing", "source", source=offer.id, field="facts.events")
             )
-        for event in facts.events:
-            if not event.id or not event.label or _aware(event.at) is None:
-                problems.append(
-                    reason(
-                        "event_invalid",
-                        "source",
-                        source=offer.id,
-                        event=event.id or "unidentified",
-                        need="id, label, aware at",
-                    )
-                )
+        problems.extend(_event_problems(offer, require_at=False, zone_required=True))
     return problems
 
 

@@ -65,12 +65,15 @@ that exits 0 would read as a pass.
 
 Exit: the child's own code — the static stage's, the selected run's, or the whole suite's. Never a
 summary's, and never a pipeline's (the defect `scripts/tests_cmd.py` was written to end).
+
+A land-check floor run (`TDTOBS_PARITY_TRIO_OWNED=1`) drops the three parity-trio test files from a
+non-fallback python selection because the floor's earlier stage already runs them; standalone
+verify-changed, the whole-suite fallback and frontend selections are unchanged.
 """
 
 from __future__ import annotations
 
 import argparse
-import math
 import os
 import shlex
 import subprocess
@@ -94,13 +97,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import land_suite_config  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
-from land_suite_config import OWNER_TESTS_CAP_ENV  # noqa: E402  # pyrefly: ignore[missing-import]
-from tools.test_visibility import obligations, reconcile_cli  # noqa: E402
+from tools.test_visibility import install_plan, obligations, reconcile_cli  # noqa: E402
+
+OWNER_TESTS_CAP_ENV = land_suite_config.OWNER_TESTS_CAP_ENV
+_selected_timeout = land_suite_config.selected_timeout
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
-from scripts import impact_frontend, skip_guard  # noqa: E402
+from scripts import impact_frontend, selection_bounds, skip_guard  # noqa: E402
 from scripts.impact import MAX_LIST, Selection, selector_closure  # noqa: E402
 from scripts.impact import select as impact_select  # noqa: E402
 
@@ -322,34 +328,11 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
 OBSERVE_STAGE = "verify-changed"
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
-# why: keep startup and the receipt inside the owner-tests step after the static stage · land_check
-# why: CI static measured 33 s of the step, so 30 s still leaves the child killed first · land_check
-OWNER_TESTS_MARGIN = 30.0
 
 
 def _child_env(run_file: Path) -> dict[str, str]:
     """The env for one stage's child: its observed run publishes the run id to `run_file`."""
     return {RUN_ID_OUT_ENV: str(run_file), OBSERVE_ENV: OBSERVE_STAGE}
-
-
-def _selected_timeout(static_seconds: float) -> str | None:
-    """The `TIMEOUT=` for `make tests` under `land-check`'s owner-tests cap, else `None`.
-
-    `land_check` puts `TDTOBS_OWNER_TESTS_CAP` on the owner-tests step's child, so the selected
-    pytest gets the same owner-tests wall the outer step allows instead of `Makefile`'s 600 s
-    manual default. The static stage's measured seconds and a margin come off first, so the child
-    times out and the audit can say NOT MEASURED inside the outer cap rather than being killed.
-    A manual `make verify-changed` has no cap env and leaves `TIMEOUT ?= 600` in force.
-    """
-    raw = os.environ.get(OWNER_TESTS_CAP_ENV, "").strip()
-    if not raw:
-        return None
-    try:
-        cap = float(raw)
-    except ValueError:
-        return None
-    budget = int(cap - math.ceil(static_seconds) - OWNER_TESTS_MARGIN)
-    return str(max(1, budget))
 
 
 def _record_selection(found: Selection, kind: str, run_file: Path, pr: str) -> None:
@@ -535,16 +518,17 @@ def _run_stage(
         return 0
     argv = [_tests_target(found), found.files_arg()]
     timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests" else None
-    if timeout is not None:
-        argv.append(f"TIMEOUT={timeout}")
-    code, tests_seconds = _run(argv, run, env=_child_env(run_file))
+    bounded = selection_bounds.bounds_for(found.tests, timeout)
+    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)
+    code, tests_seconds = _run(argv, run, env=env)
+    if receipt:
+        print(receipt)
     _record_selection(found, kind, run_file, pr)
     audit = _audit_run(found, kind, run_file)
     refusal = _refusal_for(code, audit)
     if refusal:
         code = 2
-    # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
-    # difference between "this selection is the risk" and "this selection is what a bound allowed".
+    # why: receipt prints the depth-3 cap cost and dropped frontier · E2 climb
     print(
         f"verify-changed: {'NOT MEASURED (skips)' if refusal else verdict(code)}"
         f" · {_counts(audit)}"
@@ -588,6 +572,7 @@ def main(
         help="print only the plan -- the test files this diff is attributable to and the one "
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
+    parser.add_argument("--ci-plan", action="store_true", help="print CI install plan output")
     reconcile_cli.add_arguments(parser)
     args = parser.parse_args(argv)
     # The base is resolved, not defaulted. A guessed default named a base 1 082 commits behind
@@ -609,7 +594,12 @@ def main(
         # set was scoped against. No child runs: the plan answers a question about the diff, and
         # the gate that spends the seconds is the default mode.
         return print_plan(select(ROOT, base), select_fe(ROOT, base))
+    if args.ci_plan:
+        print(install_plan.print_ci_plan(select(ROOT, base), select_fe(ROOT, base), route))
+        return 0
     print(f"verify-changed: base {base} - {chosen.why}")
+    if derive_gate.requested_mode() == "source":
+        print(f"verify-changed: source mode — {derive_gate.CERTIFICATE_DEFERRAL}")
     run = derive_gate.env_runner(run, derive_gate.child_env(base))
     started = time.monotonic()
 
@@ -622,6 +612,14 @@ def main(
         return static_code
 
     found = select(ROOT, base)
+    dropped: tuple[str, ...] = ()
+    if os.environ.get(land_suite_config.PARITY_TRIO_OWNED_ENV) == "1" and not found.fallback:
+        found, dropped = found.drop_owned(land_suite_config.PARITY_TRIO_FILES)
+        if dropped:
+            print(
+                f"verify-changed: parity trio stage owns {len(dropped)} selected file(s):"
+                f" {', '.join(dropped)} — not repeated in owner-tests"
+            )
     frontend = select_fe(ROOT, base)
     seen_obligations: set[str] = set()
     for stage in (found, frontend):
@@ -650,7 +648,10 @@ def main(
                 f" not make's); the suite is not run until derived checks are green{tail}"
             )
             return check_code
-    stages = [(found, route(found)), (frontend, route(frontend))]
+    found_kind = route(found)
+    if dropped and not found.fallback and not found.tests:
+        found_kind = DOC_ONLY
+    stages = [(found, found_kind), (frontend, route(frontend))]
     active = [(found, kind) for found, kind in stages if kind != DOC_ONLY]
     # `not removed` is load-bearing: a branch that *only* deletes arrives with `changed == ()` (the
     # ACMR diff cannot see a removal), and treating that as a doc-only branch ran nothing and
@@ -658,6 +659,12 @@ def main(
     # joins it for the same reason: a branch that only re-derived a declared data file arrives
     # with `changed == ()` too, and its declared test is the selection, not a silent green.
     if not active:
+        if dropped and not found.fallback and not found.tests:
+            print(
+                f"verify-changed: green — the {len(dropped)} selected file(s) all run by the"
+                f" land-check parity trio stage; nothing repeated ({static_seconds:.1f} s)"
+            )
+            return 0
         # A doc-only branch. The static stage *is* the whole answer for it -- it carries the two
         # doc sweeps -- and running 7 739 tests for a sentence would be the defect this target
         # exists to name. Said out loud, so the emptiness is a measurement and not an accident.

@@ -1,0 +1,7 @@
+{
+  "pool_sha": {
+    "reason": "current-schema re-baseline (owner decision dec-owner-pool-option-a-2026-12-26): old pool_sha 3227f638 was pre-S1a profiles schema; restored preserved 16-source/726-item/883-version corpus into current papers/paper_sources schema and froze with current compose_bench --freeze-pool; new pool_sha ca6f71e46f0498b375579ff8be4c68712475d24b73119149f3b423482e22e388",
+    "owner": "owner",
+    "expiry": "2027-01-31"
+  }
+}

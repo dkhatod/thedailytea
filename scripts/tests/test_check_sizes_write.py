@@ -1,6 +1,5 @@
 """`--write` records a split or a shrink, refuses a raise: `landing-6` wrote `pieces.py`
-694 -> 701 into the budget, so a raise is now non-zero, nothing written, numbers named.
-"""
+694 -> 701 into the budget, so a raise is now non-zero, nothing written, numbers named."""
 
 from __future__ import annotations
 
@@ -154,5 +153,6 @@ def test_a_recorded_budget_key_with_no_file_is_refused_never_rebudgeted_to_the_c
     assert exit_info.value.code != 0
     assert "backend/tests/original.py: recorded budget 60 has no file" in capsys.readouterr().err
     assert budgets() == {"backend/tests/original.py": 60}
+    monkeypatch.delenv("DERIVED_GATE_MODE", raising=False)
     with pytest.raises(SystemExit):
         check_sizes.main(["--changed", "HEAD"])

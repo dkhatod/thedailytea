@@ -9,11 +9,12 @@ other file lists tables.
 
 Two fields are policies, not shape, and they carry why:
 
-- ``travels`` — copied by :func:`federation.merge_lake_file`. Six tables stay home because each
-  describes *this* checkout, not its runs: ``product_spans`` and ``route_owners`` name the app and
-  its routes here, ``file_churn`` this git window, ``report_usage`` and ``selection_runs`` this
-  operator, ``friction_filed`` the inbox. ``lake_meta`` never travels: importing a source's stamp
-  would relabel the target.
+- ``travels`` — copied by :func:`federation.merge_lake_file`. Tables describing *this*
+  checkout rather than its runs stay home: ``product_spans`` and ``route_owners`` name the app
+  and its routes here, ``file_churn`` this git window, ``report_usage`` this operator,
+  ``friction_filed`` the inbox and ``red_attributions`` one operator's triage.
+  ``selection_runs`` travels because its base/head sha row is a fact a truth run in another lake
+  can judge. ``lake_meta`` never travels: importing a source's stamp would relabel the target.
 - ``per_run`` — rows keyed by ``run_id``, so pruning a run deletes them and a second ingest of the
   same run replaces them instead of doubling them.
 
@@ -204,6 +205,7 @@ TABLES: tuple[Table, ...] = (
         " escaped_nodeids VARCHAR[], escaped_signatures VARCHAR[],"
         " created_at TIMESTAMP, PRIMARY KEY (run_id, pr))",
         pk=("run_id", "pr"),
+        travels=True,
     ),
     # Report/route usage telemetry: one append row per executed report, sql, affected or agent-loop
     # route (best-effort by cli; names only, never sql text or params). Interrogate with

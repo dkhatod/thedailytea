@@ -1,6 +1,6 @@
 {
  "file": "magazine.html",
- "note": "The mockup's own rundown rows (.lines li) at its 520 px .groups block, measured in Chromium by the render script in docs/mockups/curated-edition/README.md; the non-tight rundown only.",
+ "note": "The mockup's own rundown rows (.lines li) at its 520 px .groups block, measured in Chromium; the non-tight rundown only.",
  "width": 520,
  "rows": [
   {

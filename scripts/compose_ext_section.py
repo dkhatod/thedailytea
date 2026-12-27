@@ -21,6 +21,7 @@ from engine_ab_space import measure as page_space  # pyrefly: ignore[missing-imp
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.pack import PackError
+from app.curated.contracts.presentation import unsupported_presentation_features
 from app.curated.flow.section_engine import compose_sections
 from app.curated.flow.section_resolve import resolve_section
 from app.curated.style_packs import read_section_pack
@@ -110,6 +111,59 @@ def section_findings(
                 "required sources cannot be dropped during fit.",
             )
         )
+    if contract.presentation is not None and style is not None:
+        selected = contract.presentation
+        for family, feature in unsupported_presentation_features(style.presentation, selected):
+            out.append(
+                (
+                    "presentation_recipe_unsupported",
+                    shown,
+                    f"presentation selection names {family} {feature!r}, unsupported in Slice A",
+                    "Add the named presentation row in presentation.json or disable the "
+                    "Slice B/C feature; Slice A implements the quiet sheet only.",
+                )
+            )
+        sheet = style.presentation.sheets.get(selected.sheet)
+        if sheet is not None:
+            for frame_id in preview.frames:
+                if frame_id not in sheet.frames:
+                    out.append(
+                        (
+                            "sheet.frame_missing",
+                            shown,
+                            f"preview frame {frame_id!r} has no slot boxes in {selected.sheet}",
+                            "Author per-frame slot boxes for every preview frame; Slice A never "
+                            "scales A4 to phone.",
+                        )
+                    )
+        furniture_roles = {"masthead", "folio", "swatch"}
+        roles = selected.roles.model_dump()
+        frames_by_id = {frame.frame_id: frame for frame in style.frames}
+        for key, role_name in roles.items():
+            if role_name not in style.types:
+                out.append(
+                    (
+                        "section_contract_invalid",
+                        shown,
+                        f"presentation role {key} names missing style role {role_name!r}",
+                        "Add the generic role in tokens.json or name a role the pack states.",
+                    )
+                )
+                continue
+            furniture = key in furniture_roles or role_name in ("label", "kicker")
+            floor = style.tokens.furniture_floor_px if furniture else style.tokens.floor_px
+            for frame_id, frame in frames_by_id.items():
+                spec = frame.type_scale.spec(role_name, style.types[role_name])
+                if float(spec.size_px) < float(floor):
+                    out.append(
+                        (
+                            "section_contract_invalid",
+                            shown,
+                            f"role {role_name!r} is {spec.size_px} px on {frame_id}, below "
+                            f"the {floor} px floor",
+                            "Raise the token size to the house floor; Slice A has no waiver.",
+                        )
+                    )
     resolved = resolve_section(contract, preview.input)
     if resolved.status != "ok":
         code = resolved.reasons[-1].code if resolved.reasons else "refused"
@@ -165,6 +219,22 @@ def frame_box(frame: Any) -> dict[str, Any]:
     }
 
 
+def compose_section_results(
+    manifest: Any,
+    style: Any,
+    contract: Any,
+    preview: Any,
+    *,
+    started: float,
+) -> tuple[dict[str, Any], float, float]:
+    composed_started = time.perf_counter()
+    edited = composed_started - started
+    results = compose_sections(
+        style, contract, preview.input, frames=preview.frames, page_id=manifest.id
+    )
+    return results, edited, time.perf_counter() - composed_started
+
+
 def section_preview_result(
     manifest: Any,
     style: Any,
@@ -172,12 +242,13 @@ def section_preview_result(
     preview: Any,
     *,
     started: float,
+    measured: tuple[dict[str, Any], float, float] | None = None,
 ) -> dict[str, Any]:
-    results = compose_sections(
-        style, contract, preview.input, frames=preview.frames, page_id=manifest.id
+    results, edited, composed = (
+        compose_section_results(manifest, style, contract, preview, started=started)
+        if measured is None
+        else measured
     )
-    edited = time.perf_counter() - started
-    composed_started = time.perf_counter()
     frames = {frame.frame_id: frame for frame in style.frames}
     measures: dict[str, Any] = {}
     for frame_id, result in results.items():
@@ -230,7 +301,6 @@ def section_preview_result(
                 "total_paragraphs": result.total_paragraphs,
             },
         }
-    composed = time.perf_counter() - composed_started
     return {
         "pack": manifest.id,
         "version": manifest.version,
@@ -249,9 +319,18 @@ def section_preview_result(
     }
 
 
-def section_bundle(manifest: Any, style: Any, contract: Any, preview: Any) -> dict[str, Any]:
-    results = compose_sections(
-        style, contract, preview.input, frames=preview.frames, page_id=manifest.id
+def section_bundle(
+    manifest: Any,
+    style: Any,
+    contract: Any,
+    preview: Any,
+    *,
+    measured: tuple[dict[str, Any], float, float] | None = None,
+) -> dict[str, Any]:
+    results = (
+        compose_sections(style, contract, preview.input, frames=preview.frames, page_id=manifest.id)
+        if measured is None
+        else measured[0]
     )
     frames = {frame.frame_id: frame for frame in style.frames}
     entries = []
@@ -299,6 +378,7 @@ def section_bundle(manifest: Any, style: Any, contract: Any, preview: Any) -> di
 
 
 __all__ = [
+    "compose_section_results",
     "frame_box",
     "section_bundle",
     "section_findings",

@@ -46,7 +46,7 @@ the output cannot disagree:
 1. ``imports`` -- the reverse closure of the changed files. A deletion seeds the
    same closure from the statements still naming the path and the files that named
    it at `base`: ``deletion (N importer(s) named it / K base-tree importer(s))``. A
-   rename maps old -> new: the new path is in `changed()` and old-path namers seed too:
+   rename maps old -> new; old namers seed too. A deleted test leaf needs no namer:
 2. ``pytest`` -- the change is loaded rather than imported, and the clause names
    the loading: ``pytest (conftest covers N test file(s) under it)``,
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
@@ -58,14 +58,14 @@ the output cannot disagree:
 
 The rungs stack, joined by `` + `` in one verdict line -- ``by pytest (conftest
 covers 4 test file(s) under it) + imports`` is one rule -- and that line carries
-the depth cap's cost beside it (``(by <rule>; depth ≤ 4 dropped 0 file(s))``): a
+the depth cap's cost beside it (``(by <rule>; depth ≤ 3 dropped 0 file(s))``): a
 bound printed beside a selection is a measurement, one hidden behind it is a proof
 nobody made.
 
 A change the ladder cannot place is a **fallback** -- ``→ cannot attribute this
 change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
 selection. Four limits remain: no ``[tool.tdt.visibility] path_roots`` (``no layout:``),
-an undeclared load site (``load site:``), a deleted path no namer names (``deletion:``),
+an undeclared load site (``load site:``), a deleted non-test path no namer names (``deletion:``),
 and a file nothing static reaches (``no importer:``). The blind fallback names the file
 and the two ways out -- declare the real consumer in ``[[tool.tdt.visibility.data_edges]]``
 or pin it in ``scripts/blind_pins.json``; ``test_blind_inventory.py`` refuses a new
@@ -99,7 +99,7 @@ from tools.test_visibility.selection import Selection  # noqa: E402
 from tools.test_visibility.selector_closure import DataEdge, data_edges, is_declared  # noqa: E402
 from tools.test_visibility.selector_imports import _module_of  # noqa: E402
 
-from scripts import impact_deletion  # noqa: E402
+from scripts import base_refusal, impact_deletion  # noqa: E402
 
 MAX_LIST = 40
 
@@ -249,7 +249,8 @@ def changed(root: Path, base: str) -> list[str]:
     would drift apart. The target is cited by name because a line number here outlived three
     insertions above it: this sentence named line 198 while the recipe had moved.
     """
-    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base, "--", "*.py")
+    ref = base_refusal.diff_ref(root, base)
+    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", ref, "--", "*.py")
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "*.py")
     return sorted({line.strip() for line in (tracked + untracked).splitlines() if line.strip()})
 
@@ -267,7 +268,8 @@ def changed_data(root: Path, base: str, edges: tuple[DataEdge, ...]) -> tuple[st
     """
     if not edges:
         return ()
-    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", base) + _git(
+    ref = base_refusal.diff_ref(root, base)
+    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", ref) + _git(
         root, "ls-files", "--others", "--exclude-standard"
     )
     files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
@@ -406,19 +408,20 @@ def select(root: Path, base: str) -> Selection:
     imports this": 20 of the 30 commits this lane measured sit in trees that predate the
     `[visibility]` declaration, where the graph holds no file at all.
     """
-    touched = changed(root, base)
+    ref = base_refusal.diff_ref(root, base)
+    touched = changed(root, ref)
     # A deletion is read *before* `not touched`: the ACMR diff above cannot see a removal, so a
     # branch that only deletes arrives here with an empty change set and would otherwise read as
     # "no python changed" -- the one answer a removal makes false.
-    removed, renamed = impact_deletion.gone(root, base)
+    removed, renamed = impact_deletion.gone(root, ref)
     edges = data_edges(root)
-    matched = changed_data(root, base, edges)
+    matched = changed_data(root, ref, edges)
     declared = declared_tests(matched, edges)
     # `changed()` is python-only by contract; a non-python file a declared edge names is kept in
     # `data` so a data-only branch is not read as doc-only (which would skip its guard).
     data = tuple(path for path in matched if not path.endswith(".py"))
     manifest = obligations.load(root)
-    evaluation = obligations.evaluate_changed(manifest, root, base)
+    evaluation = obligations.evaluate_changed(manifest, root, ref)
     graph = selector_closure.ModuleGraph(root)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
     naming = tuple(sorted({hit for path in removed for hit in graph.importers_naming(path)}))

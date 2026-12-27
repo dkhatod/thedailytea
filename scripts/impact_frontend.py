@@ -13,7 +13,9 @@ The ladder, and every rung names itself in `rule`:
 2. **vitest related** -- `npx vitest list --changed <base> --filesOnly` from `frontend/` is
    vitest 5.1.2's own relation (measured 0.8 s, 4 affected test files for `src/lib/paper/types.ts`),
    parsed for `*.test.ts`/`*.spec.ts` rows; a changed test file also runs itself;
-3. **fallback** -- a source file no rule attributes (`src/lib/**` with no vitest test that reaches
+3. **declared** -- a changed frontend source matched by a `[tool.tdt.obligations]` row with
+   frontend witnesses selects those witnesses instead of the floor;
+4. **fallback** -- a source file no rule attributes (`src/lib/**` with no vitest test that reaches
    it, `frontend/tests/**` support helpers) or a frontend config change hands back the whole
    frontend floor: `make tests-fe` — the whole vitest suite, then the 11 `@smoke` playwright
    tests, measured ~7 s + ~16 s (~23 s); never an empty pass.
@@ -45,6 +47,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] -
 from tools.test_visibility import obligations  # noqa: E402
 from tools.test_visibility.selection import Selection  # noqa: E402
 
+from scripts import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts.impact import MAX_LIST, _git  # noqa: E402
 
 #: Suffixes that are frontend code the selection can reason about.
@@ -112,14 +115,16 @@ def _universe(root: Path) -> int:
 
 def _changed(root: Path, base: str) -> list[str]:
     """Frontend inputs this tree changes against `base`, tracked or untracked, sorted."""
-    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base, "--", "frontend")
+    ref = base_refusal.diff_ref(root, base)
+    tracked = _git(root, "diff", "--name-only", "--diff-filter=ACMR", ref, "--", "frontend")
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "frontend")
     roots = {line.strip() for line in (tracked + untracked).splitlines() if line.strip()}
     return sorted(path for path in roots if _is_input(path))
 
 
 def _deletions(root: Path, base: str) -> list[str]:
-    status = _git(root, "diff", "--name-status", "--diff-filter=D", base, "--", "frontend")
+    ref = base_refusal.diff_ref(root, base)
+    status = _git(root, "diff", "--name-status", "--diff-filter=D", ref, "--", "frontend")
     paths = [line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line]
     return sorted(path for path in paths if _is_input(path))
 
@@ -149,8 +154,9 @@ def _vitest_affected(root: Path, base: str) -> tuple[tuple[str, ...], str]:
 
 def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     """The frontend tests that reach this tree's change against `base`, or why none are trusted."""
-    touched = _changed(root, base)
-    removed = _deletions(root, base)
+    ref = base_refusal.diff_ref(root, base)
+    touched = _changed(root, ref)
+    removed = _deletions(root, ref)
     selection = Selection(
         base=base,
         changed=tuple(touched),
@@ -161,7 +167,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
         runner="frontend",
     )
     manifest = obligations.load(root)
-    evaluation = obligations.evaluate_changed(manifest, root, base)
+    evaluation = obligations.evaluate_changed(manifest, root, ref)
     if not touched and not removed:
         return obligations.apply(selection, evaluation, "frontend")
     if removed:
@@ -201,7 +207,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     )
     vitest_tests: tuple[str, ...] = ()
     if source:
-        vitest_tests, error = vitest(root, base)
+        vitest_tests, error = vitest(root, ref)
         if error:
             return obligations.apply(
                 replace(
@@ -218,11 +224,19 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
     # The blind set is checked before anything is returned, exactly as the python ladder does: one
     # attributed file and one file nothing reaches is not attributable, and returning the half that
     # worked would run fewer tests than the risk.
+    declared_tests = evaluation.tests_for("frontend")
+    declared_paths = {
+        path
+        for match in evaluation.selected
+        if any(obligations.runner_of(test) == "frontend" for test in match.entry.tests)
+        for path in match.matched
+    }
     covered_dirs = {directory for directory in route_dirs if _e2e_in(root, directory)}
     unplaced = [
         path
         for path in source
         if not vitest_tests
+        and path not in declared_paths
         and not (path.startswith("frontend/src/routes/") and _route_dir(path) in covered_dirs)
     ]
     if unplaced:
@@ -238,7 +252,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
             "frontend",
             merge=False,
         )
-    tests = tuple(sorted(set(seeds) | set(colocated) | set(vitest_tests)))
+    tests = tuple(sorted(set(seeds) | set(colocated) | set(vitest_tests) | set(declared_tests)))
     clauses: list[str] = []
     if colocated:
         clauses.append(f"colocated e2e ({len(colocated)} in {len(route_dirs)} route dir(s))")
@@ -260,7 +274,7 @@ def select(root: Path, base: str, *, vitest=_vitest_affected) -> Selection:
             merge=False,
         )
     return obligations.apply(
-        replace(selection, tests=tests, rule=" + ".join(clauses) or "frontend"),
+        replace(selection, tests=tests, rule=" + ".join(clauses)),
         evaluation,
         "frontend",
     )

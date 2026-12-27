@@ -145,7 +145,8 @@ def changed_files(base: str) -> list[str]:
             raise SystemExit(f"size: git {' '.join(args)} failed: {result.stderr.strip()}")
         return result.stdout.splitlines()
 
-    paths = git("diff", "--name-only", "--diff-filter=ACMR", base)
+    ref = base_refusal.diff_ref(ROOT, base)
+    paths = git("diff", "--name-only", "--diff-filter=ACMR", ref)
     paths += git("ls-files", "--others", "--exclude-standard")
     return sorted({path for path in paths if path})
 
@@ -242,7 +243,7 @@ def main(argv: list[str]) -> int:
         import check_sizes_write  # pyrefly: ignore[missing-import] - a sibling script
 
         return check_sizes_write.record(args.write, files, budgets)
-    check_sizes_paths.refuse_dead_budget_keys(dict.fromkeys(scoped, 0), budgets)
+    check_sizes_paths.refuse_dead_budget_keys(scoped, budgets, args.quiet, source_defer=True)
     if args.changed is not None and not files and not unmeasured:
         head_form = check_sizes_base.is_head_spelling(args.changed)
         if not branch and own is None and not args.base and head_form:

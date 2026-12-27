@@ -5,8 +5,8 @@ across four files with no map … and none of them greps for 'enlarge'"* — so 
 kinds. The first builds a tree whose answer nobody could have written by hand and asserts the index
 finds it there; that is what proves the map is **derived** and not a list. The second is the
 acceptance test the brief names: the four words the lanes used must each name an owner *and* the
-identifier, and `enlarge` must reach `contracts/picture_scale.py`, a file that does not contain the
-word — the bridge through `upscaled` is the whole instrument.
+identifier, and `enlarge` must reach `contracts/picture_scale.py` through its `enlarged_*` fields
+and through the prose bridge to the `upscaled` rule it states.
 
 Two falsifiers keep it honest in the other direction: a word nothing owns must refuse (exit 2) and
 name what the index does hold, and a word must not reach its neighbours by prefix (`air` is not
@@ -169,20 +169,18 @@ def test_every_word_the_four_lanes_used_names_an_owner_and_its_identifier() -> N
         )
 
 
-def test_enlarge_reaches_the_contract_that_does_not_contain_the_word() -> None:
-    """The lane's six minutes: `contracts/picture_scale.py` owns the rule and spells it `upscaled`.
-
-    `git grep -c enlarge backend/app/curated/contracts/picture_scale.py` exits 1 — the file does not
-    hold the word. So this can only pass through the bridge, which prints the line it learned the
-    other word from (`core/upscale.py:72`).
+def test_enlarge_reaches_the_contract_and_the_upscaled_bridge() -> None:
+    """The lane's six minutes: `enlarge` reaches `contracts/picture_scale.py` two ways.
+    The file once held no form of the word, so the bridge through `upscaled` (learned from
+    `core/upscale.py`'s `should_enlarge` docstring) was the only instrument. It now declares
+    `enlarged_*` contract fields and still states its rule as `upscaled`, so both paths reach it.
     """
     script = SCRIPTS / "owns.py"
     assert script.exists()
     rows = owns.index(ROOT)
     found = owns.matched(rows, "enlarge")
-    bridged = [
-        (each, owns._vocabulary(rows, each.word)) for each in owns.bridges(ROOT, rows, "enlarge")
-    ]
+    bridges = owns.bridges(ROOT, rows, "enlarge")
+    bridged = [(each, owns._vocabulary(rows, each.word)) for each in bridges]
     reached = {row.path for row in found}
     for _bridge, owners_of_bridge in bridged:
         reached |= {row.path for row in owners_of_bridge}
@@ -191,9 +189,11 @@ def test_enlarge_reaches_the_contract_that_does_not_contain_the_word() -> None:
         f"`make owns TERM=enlarge` never reaches {wanted}; it prints "
         f"{sorted(reached)[:8]} and the bridge words {[each.word for each, _ in bridged]}"
     )
-    assert (ROOT / wanted).read_text().count("enlarge") == 0, (
-        "the premise of the bridge changed: the file now contains the word"
-    )
+    direct = [row for row in found if row.path == wanted and row.kind == "contract"]
+    assert direct, f"the premise changed: {wanted} declares no `enlarge` contract field"
+    bridge_targets = {row.path for _bridge, owners in bridged for row in owners}
+    upscaled = any(each.word == "upscaled" for each in bridges)
+    assert wanted in bridge_targets and upscaled, bridged
 
 
 def test_the_registry_row_that_names_the_word_is_a_check() -> None:

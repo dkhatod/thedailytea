@@ -99,6 +99,11 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         "cover_color",
         "color",
         "image_extra_large",
+        # why: Taizen art changes are printable content · docs/plugins.md
+        "artwork",
+        "clear_art",
+        "art",
+        "logo",
         "next",
         "nextAiringEpisode",
         "next_airing_episode",
@@ -106,6 +111,14 @@ STABLE_FIELDS: frozenset[str] = frozenset(
         "score",
         "season",
         "season_year",
+        "artist",
+        "artist_mbids",
+        "release_group_mbid",
+        "release_mbid",
+        "primary_type",
+        "secondary_types",
+        "release_date",
+        "first_release_date",
     }
 )
 

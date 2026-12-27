@@ -224,8 +224,8 @@ def stem(word: str) -> str:
     """The family a word belongs to: `enlarged` -> `enlarg`, `captions` -> `caption`.
 
     A trailing `e` goes too, because the tree's own spelling is the shortest form: `enlarge`,
-    `enlarged` and `enlargement` are one family, and so are `upscale` and `upscaled` -- which is
-    the bridge a reader's word needs to reach `contracts/picture_scale.py`.
+    `enlarged` and `enlargement` are one family, and so are `upscale` and `upscaled` -- the
+    rule `contracts/picture_scale.py` states in prose beside its `enlarged_*` fields.
     """
     word = re.split(r"[-_]", word.lower())[-1] or word.lower()
     for suffix in SUFFIXES:

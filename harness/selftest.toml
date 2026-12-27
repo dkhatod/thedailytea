@@ -604,12 +604,12 @@ probe is a release naming no path, and whether that refuses or no-ops is that to
 
 [[registered]]
 entry = "scripts/gen_schema_doc.py"
-why = """`make schema-doc` — the DDL page, read from the live database. Registered rather than judged
-because both of its inputs are outside this tree: a reachable dev database, and a database some other
-lane's migration has not moved since `docs/schema.md` was written. Measured 2026-12-15 on the lane
-tip and on the base: `make schema-doc ARGS=--check` exits 2/1 on both with the same stale message, so
-a row would price the shared database's last migration as this branch's finding. Nothing in CI runs
-it (measured: no hit under `.github/`), which is what the three corrected pages now say."""
+why = """`make schema-doc` — the DDL page, read from the database. Registered rather than judged because
+the manual target's answer depends on the machine's database (a reachable database at this tree's
+head, or `ARGS=--fresh-db` for a disposable database migrated from this tree). The target is
+fail-closed: exit 2 NOT MEASURED when no database is reachable or it is not at this tree's head,
+exit 1 stale. Integration owns the gate through `tools/schema_doc.py` in `rederive`/wave/land tip;
+the manual target itself stays registered rather than graded here."""
 
 [[registered]]
 entry = "scripts/showcase_png.py"

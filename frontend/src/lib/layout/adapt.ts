@@ -6,11 +6,12 @@
  * else the Reader draws (platform, byline, summary, body, image, type) is
  * optional on `EditionItem` and simply absent until the API supplies it.
  */
-import type {
-  EditionDetailDto,
-  EditionItemEntryDto,
-  EditionSummaryDto,
-} from "../api/editions";
+import type { components } from "../api/generated/client";
+
+type Schemas = components["schemas"];
+type EditionDetailResponse = Schemas["EditionDetailResponse"];
+type EditionItemEntry = Schemas["EditionItemEntry"];
+type EditionSummary = Schemas["EditionSummary"];
 import type {
   BlockStyle,
   BodyBlock,
@@ -36,12 +37,23 @@ import type {
   TypeSpec,
 } from "./types";
 import { frameSelectionFrom } from "./frames";
+import { creditsFromFrozenSources, itemCreditFrom } from "./credits";
 
 export const DEFAULT_PAPER_NAME = "My paper";
 export const DEFAULT_TIMEZONE = "UTC";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type LegacyStoredField =
+  | "page" | "row" | "col" | "col_span" | "row_span" | "lines"
+  | "block_key" | "role" | "part" | "parts" | "block_start" | "block_end"
+  | "continues_on_page" | "continued_from_page" | "display" | "sketch" | "facets";
+
+// why: stored-edition fields the generated detail schema omits are read as unknown · docs/data-model.md §5
+function legacyField(entry: EditionItemEntry, key: LegacyStoredField): unknown {
+  return (entry as unknown as Partial<Record<LegacyStoredField, unknown>>)[key];
 }
 
 /** The authored blocks of a section: only a key and a known style survive. */
@@ -118,6 +130,8 @@ export function localDateOf(iso: string, timeZone: string): string {
 export interface AdaptOptions {
   paperName?: string;
   timezone?: string;
+  creditDisplay?: 'show' | 'hide';
+  creditPlacement?: 'all' | 'footer';
 }
 
 function text(value: unknown): string | null {
@@ -219,24 +233,32 @@ export function facetsFrom(raw: unknown): Facets | undefined {
 }
 
 /** The raw `display` record, before `displayFrom` narrows it. */
-function displayOf(entry: { display?: unknown }): Record<string, unknown> {
-  return isRecord(entry.display) ? entry.display : {};
+function displayOf(entry: EditionItemEntry): Record<string, unknown> {
+  const display = legacyField(entry, "display");
+  return isRecord(display) ? display : {};
 }
 
 export function toEdition(
-  detail: EditionDetailDto,
+  detail: EditionDetailResponse,
   options: AdaptOptions = {},
 ): Edition {
   const timezone = options.timezone ?? DEFAULT_TIMEZONE;
+  const frozenSources = isRecord(detail.frozen_sources) ? detail.frozen_sources : {};
+  const allCredits = creditsFromFrozenSources(frozenSources);
+  const creditDisplay = options.creditDisplay ?? 'show';
+  const creditPlacement = options.creditPlacement ?? 'all';
+  const credits = creditDisplay === 'hide' ? [] : allCredits;
+  const showItemCredit = creditDisplay !== 'hide' && creditPlacement === 'all';
   const items: EditionItem[] = detail.items.map((entry) => {
     const reasons = reasonsFrom(entry.reasons);
+    const credit = showItemCredit ? itemCreditFrom(frozenSources, reasons) : null;
     return {
       sectionKey: entry.section_key,
       position: entry.position,
       // An older API omits the type; the article renderer is the fallback.
       type: text(entry.type) ?? "article",
-      title: entry.title,
-      url: entry.url,
+      title: entry.title ?? null,
+      url: entry.url ?? null,
       openAt: entry.open_at === 'source' ? 'source' : 'reader',
       publishedAt: text(entry.published_at),
       // The API names the source; fall back to resolving it from the snapshot.
@@ -245,20 +267,22 @@ export function toEdition(
       byline: text(entry.author) ?? undefined,
       summary: text(entry.summary) ?? undefined,
       body: blocksFrom(entry.body),
-      image: imageFrom(entry.image, entry.title),
+      image: imageFrom(entry.image, entry.title ?? null),
       reasons,
+      ...(credit ? { credit } : {}),
       // why: a frozen facet record wins, so a past edition prints as composed · ADR-0093
-      facets: facetsFrom(displayOf(entry).facets) ?? facetsFrom(entry.facets),
+      facets: facetsFrom(displayOf(entry).facets) ?? facetsFrom(legacyField(entry, "facets")),
       itemVersionId: text(entry.item_version_id) ?? undefined,
       itemId: text(entry.item_id) ?? undefined,
-      display: displayFrom(entry.display),
-      sketch: entry.sketch === true,
+      display: displayFrom(displayOf(entry)),
+      sketch: legacyField(entry, "sketch") === true,
       placement: placementFrom(entry),
     };
   });
   return {
     paperName: options.paperName ?? DEFAULT_PAPER_NAME,
     number: detail.number,
+    // why: reader date stays derived from composed_at in the paper zone until the stored local_date migration · docs/data-model.md §5
     localDate: localDateOf(detail.composed_at, timezone),
     composedAt: detail.composed_at,
     timezone,
@@ -266,6 +290,9 @@ export function toEdition(
     layout: layoutFrom(detail.frozen_layout),
     frames: frameSelectionFrom(detail.frozen_layout) ?? undefined,
     items,
+    ...(credits.length > 0 || (creditDisplay === 'hide' && allCredits.length > 0)
+      ? { credits }
+      : {}),
     quietSections: quietFrom(detail),
     notes: notesFrom(detail),
     pageCount: detail.page_count ?? undefined,
@@ -273,8 +300,6 @@ export function toEdition(
     // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     planIndexRows: numberOf(detail.plan_index_rows),
     paperGeneration: numberOf(detail.paper_generation),
-    // The plan's own count, when the API sends one. Absent (or null) on an edition composed
-    // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     composerVersion: text(detail.composer_version) ?? undefined,
     cuts: cutsFrom(detail),
     geometry: geometryFrom(detail.geometry),
@@ -284,22 +309,23 @@ export function toEdition(
 
 /** One newest-first summary as a reader link (number plus local date). */
 export function editionLink(
-  summary: EditionSummaryDto,
+  summary: EditionSummary,
   timeZone: string = DEFAULT_TIMEZONE,
 ): EditionLink {
   return {
     number: summary.number,
+    // why: edition links keep the timezone-derived date from composed_at instead of summary.local_date · docs/data-model.md §5
     localDate: localDateOf(summary.composed_at, timeZone),
   };
 }
 
 /** The nearest older and newer editions in a (newest-first) summary list. */
 export function neighbours(
-  summaries: EditionSummaryDto[],
+  summaries: EditionSummary[],
   number: number,
   timeZone: string = DEFAULT_TIMEZONE,
 ): { previous: EditionLink | null; next: EditionLink | null } {
-  const link = (s: EditionSummaryDto) => editionLink(s, timeZone);
+  const link = (s: EditionSummary) => editionLink(s, timeZone);
   const older = summaries
     .filter((s) => s.number < number)
     .sort((a, b) => b.number - a.number);
@@ -319,25 +345,26 @@ export function neighbours(
  * so an older API that omits the block leaves the edition on the flow layout
  * rather than drawing it at page "".
  */
-function placementFrom(entry: EditionItemEntryDto): Placement | undefined {
-  const page = text(entry.page);
+function placementFrom(entry: EditionItemEntry): Placement | undefined {
+  const page = text(legacyField(entry, "page"));
   if (!page) return undefined;
+  const rowSpan = numberOf(legacyField(entry, "row_span"));
   return {
     page,
-    row: entry.row ?? 0,
-    col: entry.col ?? 0,
-    colSpan: entry.col_span ?? 1,
-    rowSpan: entry.row_span ?? 1,
-    lines: entry.lines ?? entry.row_span ?? 1,
+    row: numberOf(legacyField(entry, "row")) ?? 0,
+    col: numberOf(legacyField(entry, "col")) ?? 0,
+    colSpan: numberOf(legacyField(entry, "col_span")) ?? 1,
+    rowSpan: rowSpan ?? 1,
+    lines: numberOf(legacyField(entry, "lines")) ?? rowSpan ?? 1,
     sectionKey: entry.section_key ?? null,
-    blockKey: entry.block_key ?? null,
-    role: entry.role ?? null,
-    part: entry.part ?? null,
-    parts: entry.parts ?? null,
-    blockStart: entry.block_start ?? null,
-    blockEnd: entry.block_end ?? null,
-    continuesOnPage: entry.continues_on_page ?? null,
-    continuedFromPage: entry.continued_from_page ?? null,
+    blockKey: text(legacyField(entry, "block_key")),
+    role: text(legacyField(entry, "role")),
+    part: numberOf(legacyField(entry, "part")) ?? null,
+    parts: numberOf(legacyField(entry, "parts")) ?? null,
+    blockStart: numberOf(legacyField(entry, "block_start")) ?? null,
+    blockEnd: numberOf(legacyField(entry, "block_end")) ?? null,
+    continuesOnPage: text(legacyField(entry, "continues_on_page")),
+    continuedFromPage: text(legacyField(entry, "continued_from_page")),
   };
 }
 
@@ -544,7 +571,7 @@ function typeSpecFrom(
 }
 
 /** The cut totals, or undefined when the API sent none and nothing was cut. */
-function quietFrom(detail: EditionDetailDto): QuietSection[] | undefined {
+function quietFrom(detail: EditionDetailResponse): QuietSection[] | undefined {
   const quiet = detail.quiet_sections ?? [];
   if (quiet.length === 0) return undefined;
   return quiet.map((section) => ({
@@ -554,7 +581,7 @@ function quietFrom(detail: EditionDetailDto): QuietSection[] | undefined {
   }));
 }
 
-function notesFrom(detail: EditionDetailDto): EditionNote[] | undefined {
+function notesFrom(detail: EditionDetailResponse): EditionNote[] | undefined {
   const notes = detail.notes ?? [];
   if (notes.length === 0) return undefined;
   return notes.map((note) => ({
@@ -566,7 +593,7 @@ function notesFrom(detail: EditionDetailDto): EditionNote[] | undefined {
   }));
 }
 
-function cutsFrom(detail: EditionDetailDto): CutCounts | undefined {
+function cutsFrom(detail: EditionDetailResponse): CutCounts | undefined {
   const window = detail.cut_window_count ?? 0;
   const seen = detail.cut_seen_count ?? 0;
   // The detail payload sends the two reasons separately and no total.

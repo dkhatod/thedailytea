@@ -67,12 +67,14 @@ class FakeWeb:
         self.requests: list[str] = []  # hosts, in request order
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
         self.requests.append(request.url.host)
         host = request.url.host
         path_key = f"{host}{request.url.path}"
         body = self.bodies[path_key] if path_key in self.bodies else self.bodies.get(host)
         if body == "hang":
-            await asyncio.sleep(60)
+            await asyncio.Event().wait()
         if not isinstance(body, bytes):
             return httpx.Response(500)
         return httpx.Response(200, content=body)

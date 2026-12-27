@@ -23,7 +23,6 @@ from tests.edition_lookup_fixtures import (
     seed_edition,
     seed_versions,
 )
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
 from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
@@ -57,7 +56,7 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
                     " composition_plan, composition_version, plan_schema_version,"
                     " renderer_version, artifact_manifest, page_count) VALUES (:e, :p, :u,"
                     " 4, :d, :c, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
-                    " 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1)"
+                    " 'curated/14', 14, 'page-plan/14', CAST(:m AS jsonb), 1)"
                 ),
                 {
                     "e": new_id,
@@ -71,16 +70,16 @@ async def test_lookup_publish_race_is_one_coherent_snapshot(
                         number=4,
                         local_date=NOW.date(),
                         composed_at=composed_at,
-                        composition_version="curated/13",
-                        plan_schema_version=13,
-                        renderer_version="page-plan/13",
+                        composition_version="curated/14",
+                        plan_schema_version=14,
+                        renderer_version="page-plan/14",
                     ),
                 },
             )
 
     try:
         async with domain_statements(client, monkeypatch, on_after=publish) as statements:
-            response = await client.get(f"/v1/profiles/{profile}/editions/by-number/3")
+            response = await client.get(f"/v1/papers/{profile}/editions/by-number/3")
     finally:
         sync_engine.dispose()
     assert response.status_code == 200, response.text
@@ -112,7 +111,7 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
             " composition_version, plan_schema_version, renderer_version,"
             " artifact_manifest, page_count, cut_window_count, cut_seen_count)"
             " SELECT :p, :u, n, :d, :now - (1600 - n) * interval '1 minute', 'manual',"
-            " '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, 'curated/13', 13, 'page-plan/13',"
+            " '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, 'curated/14', 14, 'page-plan/14',"
             " CAST(:m AS jsonb), 1, n, n"
             " FROM generate_series(1, 1500) AS n"
         ),
@@ -126,9 +125,9 @@ async def test_lookup_plan_seeks_indexes_without_history_scan(
                 paper_id=profile,
                 local_date=NOW.date(),
                 composed_at=NOW,
-                composition_version="curated/13",
-                plan_schema_version=13,
-                renderer_version="page-plan/13",
+                composition_version="curated/14",
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
             ),
         },
     )

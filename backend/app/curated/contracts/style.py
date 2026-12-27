@@ -97,12 +97,18 @@ from .picture import (
 from .picture_floors import PictureFloors
 from .picture_scale import PictureRole, PictureTolerance
 from .picture_treatment import PictureTreatmentRow
+from .presentation import Presentation
 from .reason_text import ReasonText
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
 from .sections import ColumnItem, Notices, SectionDef, SectionRule
 from .shots import ShotRules
-from .style_checks import check_board_presets, check_effects, check_faces_hold
+from .style_checks import (
+    check_block_type_roles,
+    check_board_presets,
+    check_effects,
+    check_faces_hold,
+)
 from .style_rows import MaskRules as MaskRules
 from .style_rows import NamedRungBlocks, check_section_rows
 from .table_rules import TableRules
@@ -116,6 +122,7 @@ class Style(CuratedModel):
     name: str = Field(min_length=1)
     version: str = Field(min_length=1)
     pack: PackIdentity | None = None
+    presentation: Presentation = Field(default_factory=Presentation)
     frames: Annotated[list[Frame], AfterValidator(check_frame_selection)] = Field(min_length=1)
     fonts: dict[str, Font] = Field(min_length=1)
     #: How a face role becomes a cut, in the house hand and in a movement's own scope
@@ -285,6 +292,7 @@ class Style(CuratedModel):
             blocks=self.blocks,
             labels=self.labels,
         )
+        check_block_type_roles(self)
         return self
 
     @property

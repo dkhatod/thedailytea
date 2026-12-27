@@ -9,11 +9,13 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from .contracts.common import SCHEMA_VERSION
 from .contracts.pack import PackError, PackManifest, pack_identity
+from .contracts.presentation import merge_presentation_row
 from .contracts.procedural_section import SECTION_FILE, SectionContract, SectionPreview
 from .contracts.style import Style
 from .contracts.tokens import TokenError, sheet_for
@@ -40,6 +42,7 @@ STYLE_PARTS = (
     "art",
     "beat",
     "pictures",
+    "presentation",
 )
 
 
@@ -138,6 +141,29 @@ def base_document(name: str) -> dict[str, Any]:
     return document
 
 
+@cache
+def house_formats() -> frozenset[str]:
+    """The format keys the house style rows state: the base formats every pack inherits."""
+    found: set[str] = set()
+    for directory in sorted(STYLES.iterdir()):
+        row = directory / "desks.json"
+        if directory.is_dir() and row.is_file():
+            found.update(json.loads(row.read_text(encoding="utf-8")).get("formats", {}))
+    return frozenset(found)
+
+
+def pack_added_formats(style: Style) -> frozenset[str]:
+    """The formats a pack adds: the keys the house rows do not state.
+
+    Provenance is the base rows on disk, never a template-table guess: a house format outside
+    `TEMPLATE_ORDER` such as `wire` stays the house paper's, and only a pack's added format binds
+    its declared row and module blocks.
+    """
+    if style.pack is None:
+        return frozenset()
+    return frozenset(style.formats) - house_formats()
+
+
 def pack_paths(directory: Path = PACKS) -> tuple[Path, ...]:
     """Every pack folder under a packs directory, in id order."""
     if not directory.is_dir():
@@ -190,7 +216,7 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
                 f"it must provide exactly {expected!r}",
                 f'Set provides to ["{expected}"].',
             )
-    allowed = (*STYLE_PARTS, "tokens") if manifest.kind == "style" else STYLE_PARTS
+    allowed = (*STYLE_PARTS, "tokens") if manifest.kind in ("style", "section") else STYLE_PARTS
     row_bytes: dict[str, bytes] = {}
     rows: dict[str, dict[str, Any]] = {}
     for name in manifest.rows:
@@ -207,7 +233,7 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
             if not name.endswith(".json") or part not in allowed:
                 message = f"{manifest_path}: rows names {name!r}, which is not a style fragment"
                 if part == "tokens":
-                    message += "; token overrides require kind style"
+                    message += "; token overrides require kind style or section"
                 raise PackError(
                     "row_unknown",
                     message,
@@ -238,6 +264,29 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
         row_bytes[name] = raw
         rows[name] = fragment
     return manifest, row_bytes, rows
+
+
+ID_FIELDS: tuple[str, ...] = (
+    "id",
+    "look_id",
+    "family_id",
+    "route_id",
+    "option_id",
+    "treatment",
+    "opener_id",
+    "picture_kind",
+)
+
+
+def _entry_identity(entry: object) -> tuple[str, str] | None:
+    """One list row's identity key and value, or None when the row states none."""
+    if not isinstance(entry, dict):
+        return None
+    for field in ID_FIELDS:
+        value = entry.get(field)
+        if isinstance(value, str) and value:
+            return field, value
+    return None
 
 
 def merge_pack_fragment(
@@ -273,15 +322,21 @@ def merge_pack_fragment(
             document[key] = {**earlier, **value}
         elif isinstance(value, list) and isinstance(earlier, list):
             ids = {
-                entry.get("id") for entry in earlier if isinstance(entry, dict) and "id" in entry
+                identity for entry in earlier if (identity := _entry_identity(entry)) is not None
             }
             for entry in value:
-                if isinstance(entry, dict) and entry.get("id") in ids:
+                identity = _entry_identity(entry)
+                if identity is None:
+                    continue
+                field, name = identity
+                if identity in ids:
                     raise PackError(
                         "row_restates_base",
-                        f"{part}.json states id {entry['id']!r} twice",
-                        f"Give the new row in {part}.json a unique id.",
+                        f"{part}.json states {field} {name!r} twice; the base style or this "
+                        "row already states it",
+                        f"Give the new row in {part}.json a unique {field}.",
                     )
+                ids.add(identity)
             document[key] = [*earlier, *value]
         elif isinstance(value, list) and isinstance(earlier, dict):
             entries = dict(earlier)
@@ -335,7 +390,20 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     for name in manifest.rows:
         if name in (SECTION_FILE, OVERRIDE_ROW):
             continue
-        merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
+        part = name.removesuffix(".json")
+        if part == "presentation":
+            try:
+                document["presentation"] = merge_presentation_row(
+                    document.get("presentation", {}), rows[name]
+                )
+            except ValueError as error:
+                raise PackError(
+                    "row_restates_base",
+                    f"presentation.json: {error}",
+                    "Name new recipe/sheet rows the base presentation does not state.",
+                ) from error
+            continue
+        merge_pack_fragment(document, part, rows[name])
     collision = check_house_ids(
         manifest.base_style,
         [("pack id", manifest.id), *(("desk id", one) for one in sorted(set(provided) | added))],
@@ -352,6 +420,7 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
             token_source,
             overrides=overrides,
             where=str(pack_dir / OVERRIDE_ROW),
+            allow_new_type_roles=manifest.kind == "section",
         )
     except TokenError as error:
         if error.code.startswith("token_override"):

@@ -10,7 +10,9 @@ did not move the stamp and a red wall kept a green certificate.
 A derivation answers that by reading the command: the recipe `make <target>` really runs, the `-m`
 module it names, the data paths it passes, and -- through the import closure of every python file in
 that set -- the repo paths those files name and read. One owner, the command; a wall that learns a
-new input cannot drift from its own stamp.
+new input cannot drift from its own stamp. The certificate file `scripts/tip_stamps.json` is
+never an input: every refresh rewrites it, so a wall that watched it could never be certified green
+at the commit that recorded it.
 
 **It is united with the declared table, never substituted for it**, and the union is a measurement,
 not a preference. Against the four walls of this repository the derivation alone loses five of the
@@ -200,6 +202,9 @@ def inputs_for(
     every python file in its closure. The Makefile is an input because it *is* the command: a
     recipe passing `--strict-coverage` shifts what the wall measures. With `tracked`, untracked
     paths are removed before narrowing so ignored working-tree neighbours cannot alter the set.
+    Anchor documents are kept only for the mutation wall whose command runs `scripts/sabotage.py`:
+    another wall that reaches the catalogue through a static import chain does not read anchors,
+    so an anchor document edit must not stale its certificate.
     """
     text = command_text(command, root)
     graph = _graph(root)
@@ -218,9 +223,14 @@ def inputs_for(
     depth = dict.fromkeys(entries, 0)
     queue = sorted(entries)
     inputs |= entries
+    keep_docs = "scripts/sabotage.py" in entries
+    certificate = "scripts/tip_stamps.json"
     while queue:
         current = queue.pop()
-        inputs |= _literals_of(current, root)
+        literals = _literals_of(current, root)
+        inputs |= (
+            literals if keep_docs else {one for one in literals if not tip_digest.is_document(one)}
+        ) - {certificate}
         if depth[current] >= CLOSURE_DEPTH:
             continue
         for reached in sorted(graph.files_imported_by(current)):

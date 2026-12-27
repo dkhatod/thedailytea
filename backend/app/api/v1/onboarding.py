@@ -30,11 +30,11 @@ async def get_onboarding_paper(
 
     Idempotent: the first call creates it, later calls return the same paper
     and never re-add a source the user removed. It builds no edition; that is
-    `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+    `POST /v1/onboarding`. (A GET that writes, like `GET /v1/papers/default`.)
     """
     profile = await prepare_first_paper(session, user_id=user.id, now=now)
     await session.commit()
-    return OnboardingPaperResponse(profile_id=profile.id, name=profile.name)
+    return OnboardingPaperResponse(paper_id=profile.id, name=profile.name)
 
 
 @router.post(
@@ -57,4 +57,4 @@ async def post_onboarding(
     await session.commit()
     if not result.created:
         response.status_code = 200
-    return OnboardingResponse(profile_id=result.profile_id, job_id=result.job_id)
+    return OnboardingResponse(paper_id=result.paper_id, job_id=result.job_id)

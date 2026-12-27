@@ -34,7 +34,11 @@
       "minLength": 1,
       "maxLength": 200,
       "title": "YouTube Data API key (optional)",
-      "description": "Adds video length, comments, tags, category, live status, captions and channel stats, and up to 50 videos. Create one in Google Cloud: enable \"YouTube Data API v3\", then Credentials → API key. Stored encrypted and never shown again."
+      "description": "Adds video length, comments, tags, category, live status, captions and channel stats, and up to 50 videos. Create one in Google Cloud: enable \"YouTube Data API v3\", then Credentials → API key. Stored encrypted and never shown again.",
+      "auth": {
+        "benefit": "Adds video length, comments, tags, category, live status, captions, channel stats and channel name search.",
+        "help": "Create a key in Google Cloud: enable YouTube Data API v3, then Credentials → API key. Stored encrypted and never shown again."
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 """The harness's product facts, pinned: the count must fall and may never grow.
 
-`docs/harness/FRAMEWORK.md` §11 defines the measurement. The regex is the P8 brief's own:
+`harness/harness.toml` defines the measurement. The regex is the P8 brief's own:
 
     backend|frontend|scripts/|evidence/|thedailytea|Tea
 
@@ -75,7 +75,7 @@ def test_the_product_fact_count_only_falls() -> None:
     fell = {name: (PINNED[name], count) for name, count in measured.items() if count < PINNED[name]}
     assert not grown, (
         f"a new product fact landed in the harness: {grown} (pinned, measured). "
-        "Move it into harness/harness.toml as data — FRAMEWORK.md §11."
+        "Move it into harness/harness.toml as data."
     )
     assert not fell, (
         f"the product-fact count fell: {fell} (pinned, measured). "

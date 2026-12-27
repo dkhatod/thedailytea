@@ -20,3 +20,8 @@ timeout_s = 180
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "city"
+render = true

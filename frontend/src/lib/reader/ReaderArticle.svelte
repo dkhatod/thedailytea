@@ -10,6 +10,7 @@
 	 */
 	import type { BodyBlock, EditionItem } from '../layout/types';
 	import Media from '../renderers/Media.svelte';
+	import CreditLine from '../layout/CreditLine.svelte';
 	import WhyHere from '../layout/WhyHere.svelte';
 	import { adBlockIndexes } from './adFilter';
 	import { isMarkable, segmentBlock, segmentItems, type Mark } from './marks';
@@ -98,6 +99,9 @@
 			{/if}
 			<span class="why-meta"><WhyHere {item} /></span>
 		</p>
+		{#if item.credit}
+			<div class="item-credit"><CreditLine credits={[item.credit]} compact /></div>
+		{/if}
 
 		<div class="body">
 			{#each item.body ?? [] as block, index (index)}

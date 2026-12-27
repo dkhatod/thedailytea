@@ -423,6 +423,138 @@ def test_a_dead_row_is_dropped_and_a_shrink_below_the_line_is_dropped(tmp_path: 
     _pin_test_passes(root)
 
 
+def _seed_reasons(root: Path, reasons: dict[str, str]) -> None:
+    text = json.dumps(reasons, indent=2, sort_keys=True) + "\n"
+    _write(root / "scripts/size_debt_reasons.json", text)
+
+
+def _reasons(root: Path) -> dict[str, str]:
+    return json.loads((root / "scripts/size_debt_reasons.json").read_text(encoding="utf-8"))
+
+
+def test_a_generic_why_preserves_existing_row_reasons_and_reasons_only_unreasoned_rows(
+    tmp_path: Path,
+) -> None:
+    root = _fixture(tmp_path)
+    probe, other, unrelated = (
+        "backend/tests/probe.py",
+        "backend/tests/other.py",
+        "scripts/unrelated.py",
+    )
+    _seed_reasons(root, {probe: "probe-specific debt reason", unrelated: "untouched reason"})
+    _write(root / probe, _lines(105, "P"))
+    _write(root / other, _lines(85, "O"))
+    assert size_pins.run(root, write=True, why="lane refresh within ceiling") == 0
+    assert _reasons(root) == {
+        probe: "probe-specific debt reason",
+        unrelated: "untouched reason",
+        other: "lane refresh within ceiling",
+    }
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    assert (table[probe], table[other]) == (105, 85)
+    assert size_pins.run(root, write=False) == 0
+    _pin_test_passes(root)
+
+
+def test_a_targeted_why_row_updates_only_its_row_and_beats_the_generic_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _fixture(tmp_path)
+    probe, other, free = "backend/tests/probe.py", "backend/tests/other.py", "backend/tests/free.py"
+    _seed_reasons(root, {probe: "old probe reason", other: "old other reason"})
+    _write(root / probe, _lines(105, "P"))
+    _write(root / other, _lines(85, "O"))
+    _write(root / free, _lines(65, "F"))
+    monkeypatch.setattr(size_pins, "ROOT", root)
+    assert (
+        size_pins.main(
+            [
+                "--write",
+                "--why",
+                "lane-level additive evidence",
+                "--why-row",
+                f"{probe}=targeted probe reason",
+            ]
+        )
+        == 0
+    )
+    assert _reasons(root) == {
+        probe: "targeted probe reason",
+        other: "old other reason",
+        free: "lane-level additive evidence",
+    }
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    assert (table[probe], table[other], table[free]) == (105, 85, 65)
+    assert size_pins.run(root, write=False) == 0
+
+
+def test_the_why_row_flag_requires_write_and_path_equals_reason(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        size_pins.main(["--check", "--why-row", "backend/tests/probe.py=reason"])
+    assert exit_info.value.code == 2
+    assert "--why-row requires --write" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exit_info:
+        size_pins.main(["--write", "--why-row", "backend/tests/probe.py"])
+    assert exit_info.value.code == 2
+    assert "--why-row must be PATH=REASON" in capsys.readouterr().err
+
+
+def test_repeating_a_write_with_why_changes_no_bytes(tmp_path: Path) -> None:
+    root = _fixture(tmp_path)
+    probe = "backend/tests/probe.py"
+    _write(root / probe, _lines(105, "P"))
+    paths = (root / BUDGETS, root / TEST_REL, root / "scripts/size_debt_reasons.json")
+    assert size_pins.run(root, write=True, why="first raise reason") == 0
+    settled = {p: p.read_bytes() for p in paths}
+    assert size_pins.run(root, write=True, why="first raise reason") == 0
+    assert {p: p.read_bytes() for p in paths} == settled
+    assert size_pins.run(root, write=True, why_rows={probe: "targeted repeat"}) == 0
+    assert {p: p.read_bytes() for p in paths} == settled
+    _pin_test_passes(root)
+
+
+def test_a_targeted_reason_never_authorizes_another_unreasoned_raise(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _fixture(tmp_path)
+    probe, other = "backend/tests/probe.py", "backend/tests/other.py"
+    _write(root / probe, _lines(105, "P"))
+    _write(root / other, _lines(85, "O"))
+    before = {
+        rel: (root / rel).read_bytes()
+        for rel in (BUDGETS, TEST_REL, "scripts/size_debt_reasons.json")
+    }
+    assert size_pins.run(root, write=True, why_rows={probe: "probe only"}) == 2
+    assert other in capsys.readouterr().err
+    assert {rel: (root / rel).read_bytes() for rel in before} == before
+
+
+def test_an_existing_reason_does_not_authorize_a_raise_without_a_fresh_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    probe = "backend/tests/probe.py"
+    root = _fixture(tmp_path / "refuse")
+    _seed_reasons(root, {probe: "old reason that predates this raise"})
+    _write(root / probe, _lines(105, "P"))
+    before = {
+        rel: (root / rel).read_bytes()
+        for rel in (BUDGETS, TEST_REL, "scripts/size_debt_reasons.json")
+    }
+    assert size_pins.run(root, write=True) == 2
+    err = capsys.readouterr().err
+    assert probe in err and "split" in err.lower()
+    assert {rel: (root / rel).read_bytes() for rel in before} == before
+    root = _fixture(tmp_path / "generic")
+    _seed_reasons(root, {probe: "old reason that predates this raise"})
+    _write(root / probe, _lines(105, "P"))
+    assert size_pins.run(root, write=True, why="fresh lane reason") == 0
+    assert _reasons(root)[probe] == "old reason that predates this raise"
+    table = json.loads((root / BUDGETS).read_text(encoding="utf-8"))
+    assert table[probe] == 105
+
+
 # --- the train: conflicts on the two budget paths resolve; a kept-out path still stops ----------
 
 

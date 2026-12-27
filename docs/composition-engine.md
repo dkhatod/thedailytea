@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-24
+verified: 2026-12-26
 ---
 
 # The composition engine
@@ -11,7 +11,7 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 
 > The material offers; the layout asks; one negotiation chooses by measured fit. When nothing fits, the layout changes, never the material by force. Every choice states `{kind, code, params}` and names its parameter.
 
-- **Choices are data.** Designer values live in `backend/app/curated/styles/magazine/*.json` (15 style parts including `beat`), including each desk's typed `wall` row (`contracts/wall_spec.py::WallSpec`, whose `row_floor_share` sets the contact sheet's row floor, not a Python constant); procedures are code. A structured reason `{kind, code, params}` is never prose.
+- **Choices are data.** Designer values live in `backend/app/curated/styles/magazine/*.json` (16 style parts including `beat` and the schema16 closed `presentation` rows), including each desk's typed `wall` row (`contracts/wall_spec.py::WallSpec`, whose `row_floor_share` sets the contact sheet's row floor, not a Python constant); procedures are code. A structured reason `{kind, code, params}` is never prose.
 - **Extensible with data alone.** A new desk, source or style capability is a row in style data or an adapter `Capabilities` flag, not a source name in an engine file ([extension seams](extension-seams.md)).
 - **No unreasoned choice.** Every ranking, choice or refusal statement carries its reason.
 - **Measured feet are the ink.** `Page.slack_px` is settled at the end of composition from the flow foot and the deepest non-folio drawn box (`contracts/page_geometry.py`); column fill excludes the folio and clips to the content box; a board's `bottom_px` and `board.air` include `block_gap_px`. The critic reads the same geometry, never a writer's earlier record.
@@ -29,7 +29,7 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 | Ledger, reasons, critic | `curated/critic/`, `flow/cut_trace.py` | Plan + style → findings with reasons (a finding is not a repair) |
 | PagePlan and reader wire | `curated/contracts/page_plan.py::PagePlan` | Stored per-frame plan → projected reader wire |
 
-`schema_version` is `15` (`curated/contracts/common.py`), and the curated style fragments declare `"15"`; `STYLE_PARTS` has 15 parts including `beat` (`curated/styles/__init__.py`). A shape change raises the schema version and updates the contract docs. An item's ordered material is `ItemFacts.rows` (`contracts/ordered_rows.py::OrderedRow`): a stated title and optional duration in source order; the `rows` block part wraps a long title in the room its stated duration leaves and draws the duration as the last line's right-aligned tail, never a zero for an absent duration. A facts body block carries its stored payload-body index as a facts-only handoff (excluded from plans and wire); flow prints `body:{source_index}`, so a printed body group and a saved highlight's `block_index` name the same block after the facts builder drops page chrome.
+`schema_version` is `16` (`curated/contracts/common.py`), and the curated style fragments declare `"16"`; `STYLE_PARTS` includes `beat` and `presentation` (`curated/style_packs.py`). Composition identity and replay receipts are pure contracts (`contracts/composition_identity.py`): a section preview's `CompositionIdentity v1` digests the closed style, presentation, words, picture facts and engine, and `flow/section_receipt.py` returns the shared `ReplayReceipt v1` with stored artifacts skipped as `scope_unstored_preview`; the presentation row's O-U `TimelineRow.undated` policy is inside `presentation_digest`. A shape change raises the schema version and updates the contract docs. An item's ordered material is `ItemFacts.rows` (`contracts/ordered_rows.py::OrderedRow`): a stated title and optional duration in source order; the `rows` block part wraps a long title in the room its stated duration leaves and draws the duration as the last line's right-aligned tail, never a zero for an absent duration. A facts body block carries its stored payload-body index as a facts-only handoff (excluded from plans and wire); flow prints `body:{source_index}`, so a printed body group and a saved highlight's `block_index` name the same block after the facts builder drops page chrome.
 
 ## What the reader receives
 
@@ -40,7 +40,7 @@ The stored `PagePlan` is the judge's record. The reader draws the projected wire
 `backend/app/services/compose_publication.py` owns the publish path; `curated_inputs.py` captures inputs, `compose_job.py` runs the job and `edition_publish.py` writes the edition.
 
 - **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
-- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
+- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
 - **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change in this path; the baseline and catalog follow [data model](data-model.md) and [schema](schema.md).
 
 ## Time and the press clock

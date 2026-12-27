@@ -27,10 +27,9 @@ dependencies = [
   # --- outbound network (§6, §13) --------------------------------------------
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
-  # The walled-source door (ADR-0036): imported only by app/fetch/render.py,
-  # reached by plugins as ctx.render. [fetchers] pulls the stealth browser
-  # engine; the browser binaries are installed at image build, not here.
-  "scrapling[fetchers]>=0.5,<1",
+  # Host-owned selector parsing. Scrapling is BSD-3-Clause; the optional
+  # [stealth] extra adds its [fetchers] engines for opted-in browser renders.
+  "scrapling>=0.5.4,<1",
   # --- ingestion (§5) --------------------------------------------------------
   # Boilerplate removal: the RSS plugin asks for the article, not the page
   # around it (ads, nav, subscribe appeals). Pinned to a major: extraction
@@ -53,10 +52,18 @@ dependencies = [
   "psutil>=7,<8",
 ]
 
+[project.optional-dependencies]
+# Opt-in only: install with `uv sync --extra stealth`; browser binaries stay
+# an explicit operator step and are never downloaded by package install.
+stealth = [
+  "scrapling[fetchers]>=0.5.4,<1",
+]
+
 [dependency-groups]
 dev = [
   # --- quality (§4, §13) -----------------------------------------------------
   "ruff>=0.16,<0.17",
+  "playwright>=1.64,<2",
   # Exact, not a range: pyrefly's error count is a verdict about the tree, and a lock refresh
   # inside a range moves the checker and the count with no code diff to read (15 Dec: 60 on one
   # machine, 57 in CI, same tree, same argv — `scripts/tests/test_static_argv_parity.py`).
@@ -194,6 +201,17 @@ tests = [
   "scripts/tests/test_blind_inventory.py",
 ]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "tools/schema_doc.py"
+tests = [
+  "backend/tests/test_schema_doc_gate.py",
+  "scripts/tests/test_gen_schema_doc.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+  "scripts/tests/test_derive_gate.py",
+]
+why = "the fail-closed DB-backed schema-doc gate: its fresh/stale/unavailable tests and the manifest/wave/land/source-gate callers"
 [[tool.tdt.visibility.data_edges]]
 glob = "scripts/gen_page_roles.py"
 tests = [
@@ -336,6 +354,17 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the anilist plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "plugins/concerts/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_concerts.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_source_capabilities.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, worker registration, manifest kinds) or load/read the concerts plugin itself"
+[[tool.tdt.visibility.data_edges]]
 glob = "plugins/google_news/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
@@ -346,6 +375,19 @@ tests = [
   "backend/tests/test_plugins_catalog.py",
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the google_news plugin itself"
+[[tool.tdt.visibility.data_edges]]
+glob = "plugins/music_releases/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_plugin_music_releases.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_portable_follows_consumers.py",
+  "backend/tests/test_source_capabilities.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, worker registration, manifest kinds) or load/read the music_releases plugin and its materials declaration"
 [[tool.tdt.visibility.data_edges]]
 glob = "plugins/rss/**"
 tests = [
@@ -381,6 +423,22 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the substack plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "plugins/taizen/**"
+tests = [
+  "backend/tests/test_curated_taizen_art.py",
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_main.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_plugin_taizen.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_source_capabilities.py",
+  "backend/tests/test_source_settings_db.py",
+  "scripts/tests/test_ext.py",
+  "scripts/tests/test_ext_direct_http.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, identity and source-settings DB discovery, worker registration, capability matrix, manifest kinds), run ext's repo and plugin checks, or load the taizen plugin and its materials declaration directly"
+[[tool.tdt.visibility.data_edges]]
 glob = "plugins/web_recipe/**"
 tests = [
   "backend/tests/test_dk0164_kind_vocabulary.py",
@@ -411,6 +469,38 @@ tests = [
   "backend/tests/test_source_settings_db.py",
 ]
 why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/keyed_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/login_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/required_key_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/search_demo/**"
+tests = [
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_preview copies and loads it through PluginHost; test_plugin_identity_contract_db and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/app/curated/flow/settle/arrange.py"
 tests = [
@@ -495,6 +585,13 @@ tests = [
 ]
 why = "the scripts tree below its top level (edition_reel and script tests) is walked by the repo-wide raw-spawn pin and the skip-guard test inventory; the top-level scripts/*.py row names the other script scanners"
 places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "scripts/size_debt_reasons.json"
+tests = [
+  "scripts/tests/test_check_sizes_write_tree.py",
+  "scripts/tests/test_size_debt_reasons.py",
+]
+why = "check_sizes and size_pins open this committed ledger by path; test_size_debt_reasons validates its live keys, strings and over-ceiling coverage, and test_check_sizes_write_tree copies the real ledger into its scratch dry-run (the other ledger tests build their own scratch repositories)"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/vulture_baseline.txt"
 tests = [
@@ -614,6 +711,18 @@ tests = [
   "backend/tests/test_curated_tokens.py",
 ]
 why = "test_curated_tokens reads every mockup html in this folder as its style-token corpus"
+[[tool.tdt.visibility.data_edges]]
+glob = "tools/openapi_codegen.py"
+tests = [
+  "backend/tests/test_openapi_freshness_gate.py",
+  "backend/tests/test_openapi_artefact_is_fresh.py",
+  "scripts/tests/test_openapi_freshness.py",
+  "scripts/tests/test_derive_manifest.py",
+  "scripts/tests/test_rederive.py",
+  "scripts/tests/test_wave_materialize.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+]
+why = "the fail-closed openapi/client integration freshness gate and its manifest/rederive/wave/land/source-mode callers"
 
 [tool.tdt.obligations]
 version = 1
@@ -777,12 +886,13 @@ id = "settings-contrast"
 lane = "print-a11y"
 claim = "Settings appearance changes keep the day and night contrast browser witness."
 applies_to = [
+  "frontend/src/lib/paperSettings/**",
   "frontend/src/routes/papers/*/settings/**",
 ]
 tests = [
-  "frontend/src/routes/papers/settings.contrast.e2e.ts",
+  "frontend/src/routes/papers/settings.shelf.e2e.ts",
 ]
-owner = "frontend/src/routes/papers/settings.contrast.e2e.ts"
+owner = "frontend/src/routes/papers/settings.shelf.e2e.ts"
 why = "Vitest render tests do not read computed contrast in the browser; the contrast flow is its own accessibility witness."
 
 [[tool.tdt.obligations.entry]]
@@ -801,6 +911,26 @@ owner = "frontend/tests/notebook/basics.e2e.ts"
 why = "Notebook writes cross API, storage and reader reload; the browser smoke is the witness unit tests cannot replace."
 
 [[tool.tdt.obligations.entry]]
+id = "api-client-types"
+lane = "fast"
+claim = "Generated OpenAPI TypeScript types keep every frontend test that imports them selected."
+applies_to = [
+  "frontend/src/lib/api/generated/client.ts",
+]
+tests = [
+  "frontend/src/lib/curated/wire-schema.render.test.ts",
+  "frontend/src/lib/layout/adapt.test.ts",
+  "frontend/src/lib/layout/credits.test.ts",
+  "frontend/src/lib/layout/indexRows.test.ts",
+  "frontend/src/lib/server/editions.test.ts",
+  "frontend/src/routes/extensions/page.server.test.ts",
+  "frontend/src/routes/extensions/render.test.ts",
+  "frontend/src/routes/papers/[slug]/editions/[number]/print/page.server.test.ts",
+]
+owner = "tools/openapi_codegen.py"
+why = "The generated client is type-only, so vitest sees no runtime import edge and the frontend selector used to hand back the whole suite (measured 680.2 s owner-tests in wave #329); these are the frontend tests that import its types."
+
+[[tool.tdt.obligations.entry]]
 id = "docs-static"
 lane = "docs-static"
 claim = "Docs and markdown edits keep the citation, freshness and heading guard witnesses and their checkers."
@@ -810,12 +940,26 @@ applies_to = [
 ]
 tests = [
   "scripts/tests/test_check_doc_citations.py",
+  "scripts/tests/test_source_api_doc_truth.py",
   "scripts/tests/test_check_doc_freshness.py",
   "scripts/tests/test_check_doc_headings.py",
 ]
 checks = ["make verify-docs"]
 owner = "scripts/check_doc_citations.py"
 why = "A docs-only branch previously ran no tests; its citations, freshness dates and headings still need their guards."
+
+[[tool.tdt.obligations.entry]]
+id = "static-assets"
+lane = "docs-static"
+claim = "Static asset additions or removals keep every non-font, non-convention file referenced by product code, tests or docs."
+applies_to = [
+  "frontend/static/**",
+]
+tests = [
+  "scripts/tests/test_static_asset_references.py",
+]
+owner = "scripts/tests/test_static_asset_references.py"
+why = "The beat demo album art sat unreferenced in frontend/static/beat; a static-asset diff selects no frontend test by import graph, so the reference guard must run on the diff."
 
 [[tool.tdt.obligations.entry]]
 id = "derived-pins"

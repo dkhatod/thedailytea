@@ -1,6 +1,6 @@
 """The guard that makes a recurring review finding stay closed.
 
-`docs/harness/REVIEW.md` classifies each verdict `followups` entry: a one-off stays in
+`scripts/review_verdict.py` classifies each verdict `followups` entry: a one-off stays in
 `FOLLOWUPS.md`, a *class* also gets a row in `scripts/defect_classes.json` naming the test that
 guards it. A class row is only worth what its guard can be run against, so this module is the gate:
 

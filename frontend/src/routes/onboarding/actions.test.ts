@@ -17,7 +17,7 @@ function event(fields: [string, string][]) {
 beforeEach(() => api.mockReset());
 
 it('sends the displayed and checked sources when building the paper', async () => {
-	api.mockResolvedValue({ ok: true, data: { profile_id: 'paper', job_id: 42 } });
+	api.mockResolvedValue({ ok: true, data: { paper_id: 'paper', job_id: 42 } });
 	await expect(actions.createPaper(event([
 		['selection_present', '1'], ['shown_source', 'a'], ['shown_source', 'b'], ['selected_source', 'a']
 	]))).rejects.toMatchObject({ status: 303 });
@@ -27,7 +27,7 @@ it('sends the displayed and checked sources when building the paper', async () =
 });
 
 it('keeps retry requests without a selection compatible', async () => {
-	api.mockResolvedValue({ ok: true, data: { profile_id: 'paper', job_id: 42 } });
+	api.mockResolvedValue({ ok: true, data: { paper_id: 'paper', job_id: 42 } });
 	await expect(actions.createPaper(event([]))).rejects.toMatchObject({ status: 303 });
 	expect(api).toHaveBeenCalledWith(expect.anything(), '/v1/onboarding', {
 		method: 'POST', body: { skip_setup: true }

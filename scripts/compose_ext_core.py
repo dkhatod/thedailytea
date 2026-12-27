@@ -48,17 +48,11 @@ from compose_ext_scaffold import (  # pyrefly: ignore[missing-import]
 from compose_ext_section import section_findings  # pyrefly: ignore[missing-import]
 from pydantic import ValidationError
 
-from app.curated.contracts import block_rows
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.pack import DEFAULT_CHECKS, PackError
-from app.curated.contracts.rules import (
-    ContractError,
-    check_style_body_kinds,
-    check_style_fonts,
-    check_style_sections,
-)
 from app.curated.contracts.style import Style
 from app.curated.editor import PRESETS
+from app.curated.style_pack_checks import style_issues
 from app.curated.style_packs import (
     STYLES,
     pack_paths,
@@ -92,6 +86,7 @@ __all__ = (
     "inside",
     "render_recipe",
     "scaffold",
+    "style_findings",
     "validate_name",
 )
 
@@ -230,29 +225,12 @@ def _check_style(pack_dir: Path, manifest: Any, shown: str) -> tuple[Style | Non
                 "Fix the pack row or base style named above; see docs/style-authoring.md.",
             )
         ]
-    for check in (check_style_fonts, check_style_body_kinds, check_style_sections):
-        try:
-            check(style)
-        except ContractError as error:
-            findings.append(
-                finding(
-                    "style_invalid",
-                    shown,
-                    str(error),
-                    "Fix the pack row or face/block/section it names; "
-                    "the house loaders own the shape.",
-                )
-            )
-    for reason in block_rows.check(style):
-        findings.append(
-            finding(
-                "block_contract",
-                shown,
-                f"{reason.kind} {reason.code} {dict(reason.params)}",
-                "Fix the block row named in the pack; the reader draws only declared primitives.",
-            )
-        )
+    findings.extend(style_findings(style, shown))
     return style, findings
+
+
+def style_findings(style: Style, shown: str) -> list[Finding]:
+    return [finding(one.code, shown, one.message, one.fix) for one in style_issues(style)]
 
 
 def _check_assets(
@@ -322,6 +300,43 @@ def _check_assets(
                     "State the font's licence in the asset row beside its sha256.",
                 )
             )
+        if asset.cutout is not None:
+            if not asset.licence.strip():
+                findings.append(
+                    finding(
+                        "missing_licence",
+                        shown,
+                        f"supplied cut-out asset {relative} states no licence",
+                        "Pin the asset's licence in the asset row beside its sha256.",
+                    )
+                )
+            from app.core.supplied_alpha import AlphaUnreadable, read_alpha
+
+            try:
+                supplied = read_alpha(path.read_bytes())
+            except AlphaUnreadable as error:
+                findings.append(
+                    finding(
+                        "cutout_asset_unreadable",
+                        shown,
+                        f"supplied cut-out asset {relative} is not a readable alpha: {error}",
+                        "Ship a same-frame RGBA PNG/WebP alpha or grayscale mask, then pin its "
+                        "sha256 in pack.json.",
+                    )
+                )
+            else:
+                if (supplied.px_w, supplied.px_h) != asset.cutout.frame_px:
+                    findings.append(
+                        finding(
+                            "cutout_alignment_mismatch",
+                            shown,
+                            f"supplied cut-out asset {relative} is "
+                            f"{supplied.px_w}x{supplied.px_h}, manifest frame is "
+                            f"{asset.cutout.frame_px[0]}x{asset.cutout.frame_px[1]}",
+                            "Supply the alpha in the source picture's same frame and update "
+                            "frame_px or the asset.",
+                        )
+                    )
     for licence in manifest.licences:
         relative = inside(licence)
         if relative is None or not (pack_dir / relative).is_file():

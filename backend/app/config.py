@@ -23,6 +23,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.config_backup import BackupConfig
 from app.config_caps import CapsConfig
 from app.config_connections import ConnectedAccountsConfig
+from app.config_credit import CreditConfig
 from app.config_env import EnvNamespaceConfig
 from app.config_policy import ConfigPolicy
 from app.config_profiles import ConfigProfile
@@ -53,6 +54,7 @@ class Settings(
     CapsConfig,
     ConfigPolicy,
     ConnectedAccountsConfig,
+    CreditConfig,
     TelemetryConfig,
     EnvNamespaceConfig,
     SchedulerConfig,
@@ -145,6 +147,15 @@ class Settings(
     timezone: str = Field(
         default="UTC",
         description="Instance default timezone, used when a user has not set one.",
+    )
+    musicbrainz_user_agent: str = Field(
+        default="TheDailyTea/1.0 (https://github.com/dkhatod/thedailytea)",
+        min_length=1,
+        max_length=300,
+        description=(
+            "Contact User-Agent sent to MusicBrainz for manual artist follow import; "
+            "must identify this application and a contact."
+        ),
     )
 
     # --- Operator-provided paths (§6, §12) ----------------------------------

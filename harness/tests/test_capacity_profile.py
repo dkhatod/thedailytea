@@ -211,7 +211,7 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
         Policy(max_njobs="two")  # pyrefly: ignore[bad-argument-type] - the refusal is the point
 
 
-# why: groups the personal env-rung tests · docs/harness/CAPACITY.md
+# why: groups the personal env-rung tests · harness/harness.toml
 ENV_RUNGS = {
     "cpu_budget": ("MEMGUARD_CPU_BUDGET", "5", 5),
     "wait_s": ("MEMGUARD_WAIT_S", "60", 60.0),

@@ -74,10 +74,6 @@ DOC_GLOB = "docs/**/*.md"
 DOC_SKIP = ("docs/archive/",)
 #: The tool page the project's own `AGENTS.md` points at for tools and private feedback.
 TOOL_PAGES = ("harness/README.md",)
-LIVE_HARNESS = (
-    "docs/harness/HEAD.md",
-    "docs/harness/TEMPLATE.md",
-)
 
 # --- the safety rule: one list, data only ----------------------------------------------------
 
@@ -291,7 +287,7 @@ def extract(root: Path = ROOT) -> list[Example]:
         relative = path.relative_to(root).as_posix()
         if not any(relative.startswith(skip) for skip in DOC_SKIP):
             found += docs_examples(path.read_text(encoding="utf-8"), relative)
-    for name in TOOL_PAGES + LIVE_HARNESS:
+    for name in TOOL_PAGES:
         if (path := root / name).exists():
             # Both shapes: a page holds fenced commands *and* the kit's `- question → `make x``
             # lines. They are disjoint, so reading both never counts one command twice.

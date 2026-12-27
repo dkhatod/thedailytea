@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from pathlib import PurePosixPath
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 
@@ -42,12 +42,22 @@ class PackError(ValueError):
         super().__init__(f"{code}: {message} Fix: {fix}")
 
 
+class PackCutout(CuratedModel):
+    """The source picture a supplied alpha is aligned to, and its same-frame pixels."""
+
+    source_digest: str = Field(pattern=SHA256_PATTERN)
+    frame_px: tuple[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=1)]]
+    kind: Literal["portrait", "object", "general"] = "general"
+    alignment: Literal["same_frame"] = "same_frame"
+
+
 class PackAsset(CuratedModel):
-    """One file a pack ships, pinned by its SHA-256 and its licence when it is a face."""
+    """One file a pack ships, pinned by its SHA-256 and its licence when it is a face or cut-out."""
 
     path: str = Field(min_length=1)
     sha256: str = Field(pattern=SHA256_PATTERN)
     licence: str = ""
+    cutout: PackCutout | None = None
 
     @field_validator("path")
     @classmethod

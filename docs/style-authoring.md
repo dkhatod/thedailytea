@@ -7,8 +7,12 @@ You do not write Python to extend a paper. Edit files in `backend/app/curated/st
 - `desks.json` — sections, their formats, and source claims that route an item. A desk's `wall` row is typed by `backend/app/curated/contracts/wall_spec.py::WallSpec`: its `row_floor_share` (default 0.62, refused at load unless 0 < share <= 1) is the share of a row's own height below which the contact sheet refuses to squeeze the row and prints its frames in the band; it is distinct from `size_floor`, which compares the shortest screen with the tallest.
 - `covers.json` — covers a day may draw.
 - `bid_terms.json` — what the editor pays for one measured quality. Seven measures: favourite, continuity, rarity, freshness, fit, art and breadth (`backend/app/curated/editor/signals.py`).
-- `words.json` — every reader-facing word. A row naming a `name_key`, `detail_key` or `label` absent here is refused at load. Each section's settings line lives at `labels.desk.how.<desk id>`.
-- `faces.json` — shipped typefaces, the role each fills, its licence.
+- `words.json` — every reader-facing word. A row naming a `name_key`, `detail_key` or `label` absent here is refused at load. Each section's settings line lives at `labels.desk.how.<desk id>`. Section packs print generic `section.rows` (no music word in engine) and `section.event.undated` when the O-U tail policy is used.
+- `presentation.json` — the schema16 closed presentation rows (`contracts/presentation.py`): named quiet-sheet `surface`, `plate`, `title`, `rows`, `palette_rail`, `furniture`, `timeline` and `shelf` recipes plus per-frame `sheets` slot boxes and z-order. Base rows live once; packs add new names and cannot restate a base name. Slice A binds the quiet subset and refuses enabled loud field/rail/overprint/fragments rows with `presentation_recipe_unsupported`; the O-U `TimelineRow.undated {mode, word_key}` policy defaults to `refuse` and lives inside `presentation_digest`. All type sizes stay on the house floors (10.5 furniture / 11 read).
+- `faces.json` — shipped typefaces, the role each fills, its licence. An edition's native
+  Mincho subset is struck through a process-local content-keyed woff2 cache
+  (`backend/app/curated/typeset/face_subset.py`) keyed by the source file's digest and glyph
+  codepoints; refusals still validate each call (`backend/tests/test_native_face_subset_cache.py`).
 - `looks.json` — the named Looks (palette through `tokens.json`) the settings gallery shows and the reader may choose.
 - `mood.json` — the day's tone (three numbers a shape may read). The engine does not measure a mood; rows state values.
 - Page parts (for example a native-title spine) are rows checked against `page_parts` data and the style loaders.
@@ -40,7 +44,13 @@ installed packs are `backend/app/curated/packs/essays` (articles from ten minute
 desk), `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk)
 and `backend/app/curated/packs/evening_paper` (a style pack overriding palette, body type and
 spacing). Section packs (`kind: section`) compose a procedural section from offered material
-through the same front door; see [procedural sections](procedural-sections.md).
+through the same front door; see [procedural sections](procedural-sections.md). A format names
+its `row_block`, `module_block`, `module_block_narrow` and `group_block`; each stated
+block must exist in `blocks.json` and every block text `style` must name a type role. Changing the named block
+changes the composed page; unknown names or roles are refused at load, check and preview, and a
+declared block with material that overflows a fresh page's box refuses `preview_refused` with a
+fix rather than being silently dropped. See
+[format blocks and template slots](composition-packs.md#format-blocks-and-template-slots).
 
 ## Worked extensions
 
