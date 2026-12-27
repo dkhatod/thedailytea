@@ -42,21 +42,22 @@ def scoped_paths(root: Path | None = None) -> list[tuple[str, int]]:
 
 
 def refuse_dead_budget_keys(sizes: dict[str, int], budgets: dict[str, int], quiet=False) -> None:
-    """Refuse when a recorded budget key names no file in scope.
+    """Refuse a budget key naming no file; source mode defers the integration-owned refresh.
 
-    A moved or renamed file would otherwise slip past the gate: `budgets.get(rel, ceiling)` gives
-    the new path the 700-line ceiling and the old key lingers in the table unseen.
-    """
-    defer = quiet and os.environ.get("DERIVED_GATE_MODE") == "source"
-    dead = sorted(rel for rel in budgets if rel not in sizes and not defer)
-    if not dead:
+    A renamed file would slip past: `budgets.get(rel, ceiling)` gives it the ceiling and the old
+    key lingers unseen; non-quiet source names deferred rows."""
+    dead = sorted(rel for rel in budgets if rel not in sizes)
+    if os.environ.get("DERIVED_GATE_MODE") == "source":
+        if dead and not quiet:
+            print(f"size: deferred to integration: {', '.join(dead)}", file=sys.stderr)
         return
-    for rel in dead:
-        print(
-            f"size: refused: {rel}: recorded budget {budgets[rel]} has no file",
-            file=sys.stderr,
+    if dead:
+        for rel in dead:
+            print(
+                f"size: refused: {rel}: recorded budget {budgets[rel]} has no file",
+                file=sys.stderr,
+            )
+        raise SystemExit(
+            "size: a recorded budget key must name a file: update or remove the moved/renamed row "
+            "instead of re-budgeting the new path to the ceiling"
         )
-    raise SystemExit(
-        "size: a recorded budget key must name a file: update or remove the moved/renamed row "
-        "instead of re-budgeting the new path to the ceiling"
-    )
