@@ -58,6 +58,8 @@ class Composed:
     inclusions: tuple[Mapping[str, object], ...] = ()
     # why: custody promise in force at publication · owner direction 2026-12-23
     retention: Mapping[str, object] | None = None
+    # why: write-once ReplayRecipe v1 frozen with the edition · R1 replay shell
+    replay_recipe: Mapping[str, object] | None = None
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:

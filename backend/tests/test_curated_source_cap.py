@@ -28,6 +28,7 @@ def test_cap_is_per_source_newest_first_and_auditable() -> None:
             title="x",
             url=None,
             payload={},
+            content_hash=b"\x04" * 32,
         )
 
     pool = [candidate(source, n) for n in range(SOURCE_POOL_CAP + 2, -1, -1)]
