@@ -190,7 +190,7 @@ def test_plan_keeps_a_capped_excluded_item_out_of_every_desk_including_more() ->
 
     def candidate(item_id: uuid.UUID, age: timedelta) -> PoolCandidate:
         ref = ItemRef(item_id, uuid.uuid4(), None, now - age, now, "a", "article")
-        return PoolCandidate(ref, source_id, "x", None, {})
+        return PoolCandidate(ref, source_id, "x", None, {}, content_hash=b"\x03" * 32)
 
     candidates = [
         candidate(ids["excluded"], timedelta(days=2)),

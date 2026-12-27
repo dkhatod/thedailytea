@@ -48,6 +48,7 @@ editions = Table(
     Column("plan_schema_version", SmallInteger, nullable=False),
     Column("renderer_version", Text, nullable=False),
     Column("artifact_manifest", JSONB, nullable=False),
+    Column("replay_recipe", JSONB(none_as_null=True)),
     Column("cut_window_count", Integer, nullable=False, server_default=text("0")),
     Column("cut_seen_count", Integer, nullable=False, server_default=text("0")),
     Column("page_count", Integer, nullable=False),
@@ -77,6 +78,10 @@ editions = Table(
     CheckConstraint("plan_schema_version >= 1", name="editions_plan_schema_version_check"),
     CheckConstraint(
         "jsonb_typeof(artifact_manifest) = 'object'", name="editions_artifact_manifest_check"
+    ),
+    CheckConstraint(
+        "replay_recipe IS NULL OR jsonb_typeof(replay_recipe) = 'object'",
+        name="editions_replay_recipe_check",
     ),
     CheckConstraint("cut_window_count >= 0", name="editions_cut_window_check"),
     CheckConstraint("cut_seen_count >= 0", name="editions_cut_seen_check"),

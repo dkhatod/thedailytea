@@ -50,6 +50,7 @@ class EditionWriteRepo:
         plan_schema_version: int = 15,
         renderer_version: str = "page-plan/15",
         artifact_manifest: Mapping[str, object] | None = None,
+        replay_recipe: Mapping[str, object] | None = None,
     ) -> uuid.UUID:
         """Insert the edition row the plan already named.
 
@@ -75,6 +76,7 @@ class EditionWriteRepo:
                 plan_schema_version=plan_schema_version,
                 renderer_version=renderer_version,
                 artifact_manifest=artifact_manifest or {},
+                replay_recipe=dict(replay_recipe) if replay_recipe is not None else None,
                 user_id=user_id,
                 notes=list(notes) if notes else None,
                 cut_window_count=cut_window_count,

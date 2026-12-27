@@ -95,6 +95,7 @@ class EditionReadRepo:
                 "SELECT DISTINCT ON (i.id)"
                 " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
                 " i.created_at, v.type, v.title, v.url, v.fetched_at, v.payload,"
+                " v.content_hash, v.content_hash_version,"
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
@@ -133,6 +134,8 @@ class EditionReadRepo:
                 title=r["title"],
                 url=r["url"],
                 payload=payload,
+                content_hash=bytes(r["content_hash"]),
+                content_hash_version=int(r["content_hash_version"]),
             )
             if verdict(facts) is not Verdict.PRINTABLE:
                 refused.append(candidate)

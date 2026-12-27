@@ -70,7 +70,7 @@ async def test_load_pool_returns_latest_revisions_at_scale(session: AsyncSession
             "  content_hash, content_hash_version, fetched_at, revision)"
             " SELECT i.id, i.user_id, 'article', 1, 'rev' || r,"
             " 'https://a.example/' || i.external_id, :now - interval '1 hour', '{}'::jsonb,"
-            " decode(md5(i.id::text || r::text), 'hex'), 1,"
+            " sha256(convert_to(i.id::text || r::text, 'UTF8')), 1,"
             " :now - (:versions - r) * interval '1 hour', r"
             " FROM items i CROSS JOIN generate_series(1, :versions) AS r"
             " WHERE i.user_id = :u"

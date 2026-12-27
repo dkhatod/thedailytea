@@ -25,6 +25,7 @@ async def test_run_caps_before_facts_and_hands_count_to_editor(monkeypatch) -> N
             "title",
             None,
             {},
+            content_hash=bytes([n]) * 32,
         )
         for n in range(43)
     ]

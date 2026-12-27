@@ -274,15 +274,19 @@ async def decision_fingerprint(
     )
 
 
-def _topics_style(style: Style, inputs: CuratedInputs) -> Style:
-    words = [
+def topic_words(inputs: CuratedInputs) -> tuple[str, ...]:
+    """The followed topic words a google_news feed states, in source order."""
+    return tuple(
         word
         for source in inputs.sources
         if inputs.plugin_ids.get(source.source_id) == "google_news"
         for word in [topic_from_feed(inputs.configs.get(source.source_id, {}).get("feed"))]
         if word is not None
-    ]
-    return style_for_followed_topics(style, words)
+    )
+
+
+def _topics_style(style: Style, inputs: CuratedInputs) -> Style:
+    return style_for_followed_topics(style, topic_words(inputs))
 
 
 async def build_facts(
@@ -391,6 +395,20 @@ async def compose_run(
             executor=executor,
         )
         with timed(sink, "compose.setup"):
+            from app.services.curated_recipe import editorial_basis
+
+            basis = editorial_basis(
+                style=style,
+                profile=inputs.profile,
+                sources=sources,
+                desks=inputs.desks,
+                history=inputs.history,
+                topic_words=topic_words(inputs),
+                pool=inputs.loaded.candidates,
+                refused=inputs.loaded.refused,
+                configs=inputs.configs,
+                facts=facts,
+            )
             return curated_compose.CuratedRun(
                 edition_id=edition_id,
                 number=inputs.number,
@@ -400,4 +418,5 @@ async def compose_run(
                 font_records=font_records_now,
                 plans=plans,
                 left_out=tuple(left_out),
+                replay_basis=basis,
             )
