@@ -6,7 +6,7 @@ A data-first desk pack whose custom format declares its own row and module block
 - version: 0.1.0
 - kind: desk
 - owner: Edition/Compiler
-- base style: magazine (schema 15)
+- base style: magazine (schema 16)
 - rows: desks.json, blocks.json, words.json
 - provides: desk:index_desk
 - preview: preview.json (curated fixture pool, Weekend, A4 + phone)

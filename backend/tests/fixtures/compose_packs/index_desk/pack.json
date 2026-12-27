@@ -1,7 +1,7 @@
 {
   "id": "index_desk",
   "version": "0.1.0",
-  "schema_version": "15",
+  "schema_version": "16",
   "kind": "desk",
   "owner": "Edition/Compiler",
   "description": "Index Desk: a text-led reading index whose own format declares its row and module blocks.",
@@ -15,7 +15,7 @@
     "desk:index_desk"
   ],
   "requires": [
-    "style:magazine@15"
+    "style:magazine@16"
   ],
   "assets": [],
   "fonts": [],

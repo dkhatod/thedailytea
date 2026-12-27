@@ -48,7 +48,7 @@ async def _seed_edition_with_reasons(
             " plan_schema_version, renderer_version, artifact_manifest, page_count,"
             " cut_window_count, cut_seen_count)"
             " VALUES (:e, :p, :u, 1, :d, :c, 'manual', CAST(:s AS jsonb), CAST(:f AS jsonb),"
-            " '{}'::jsonb, 'curated/13', 13, 'page-plan/13', CAST(:m AS jsonb), 1, 0, 0)"
+            " '{}'::jsonb, 'curated/14', 14, 'page-plan/14', CAST(:m AS jsonb), 1, 0, 0)"
         ),
         {
             "e": edition_id,
@@ -83,9 +83,9 @@ async def _seed_edition_with_reasons(
                 number=1,
                 local_date=NOW.date(),
                 composed_at=NOW,
-                composition_version="curated/13",
-                plan_schema_version=13,
-                renderer_version="page-plan/13",
+                composition_version="curated/14",
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
             ),
         },
     )

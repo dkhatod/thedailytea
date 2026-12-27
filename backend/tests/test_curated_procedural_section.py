@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import cast
 
 from app.curated.contracts.blocks import Picture
-from app.curated.contracts.common import contrast_ratio
+from app.curated.contracts.common import SCHEMA_VERSION, contrast_ratio
 from app.curated.contracts.page_plan import PagePlan, Primitive
 from app.curated.contracts.palette import palette as house_palette
 from app.curated.contracts.picture_facts import (
@@ -85,7 +85,7 @@ def test_installed_section_packs_load_through_the_house_pack_contract() -> None:
         assert style.name == manifest.id
         assert style.pack is not None and style.pack.id == manifest.id
         assert len(style.pack.digest) == 64
-        assert contract.schema_version == "15"
+        assert contract.schema_version == SCHEMA_VERSION
         assert preview.frames == ("a4", "phone")
         assert preview.input.sources
         assert style.types

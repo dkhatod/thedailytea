@@ -131,6 +131,17 @@ def test_each_malformed_entry_shape_refuses(tmp_path: Path, entry: str, match: s
     assert match in _entry_error(root, entry)
 
 
+def test_a_bracketed_route_path_is_an_exact_witness(tmp_path: Path) -> None:
+    witness = "frontend/src/routes/papers/[slug]/page.test.ts"
+    root = _repo(
+        tmp_path,
+        _entry("route-witness", lane="fast", globs=("scripts/unit.py",), tests=(witness,)),
+        files={witness: "export {};\n"},
+    )
+    manifest = obligations.load(root)
+    assert manifest.entries[0].tests == (witness,)
+
+
 def test_duplicate_entry_ids_are_refused(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     error = _entry_error(root, _entry("same"), _entry("same"))
@@ -243,6 +254,57 @@ def test_frontend_obligation_witness_is_selected_from_a_backend_change(
     assert found.tests == ("frontend/tests/notebook/basics.e2e.ts",)
     assert "obligations (1 witness file(s) from 1 obligation(s), 1 added)" in found.rule
     assert verify_changed.route(found) == verify_changed.SELECTED
+
+
+def test_a_frontend_obligation_witness_places_an_unattributed_source_without_fallback(
+    tmp_path: Path,
+) -> None:
+    root = _repo(
+        tmp_path,
+        _entry(
+            "generated-client",
+            lane="fast",
+            globs=("frontend/src/lib/api/generated/client.ts",),
+            tests=(
+                "frontend/src/lib/layout/adapt.test.ts",
+                "scripts/tests/test_unit.py",
+            ),
+        ),
+        files={
+            "frontend/src/lib/api/generated/client.ts": "export interface paths {}\n",
+            "frontend/src/lib/layout/adapt.test.ts": "export {};\n",
+        },
+    )
+    _write(
+        root,
+        "frontend/src/lib/api/generated/client.ts",
+        "export interface paths { a: 1 }\n",
+    )
+    found = impact_frontend.select(root, "HEAD", vitest=lambda _root, _base: ((), ""))
+    assert found.fallback == "", found.fallback
+    assert found.changed == ("frontend/src/lib/api/generated/client.ts",)
+    assert found.tests == ("frontend/src/lib/layout/adapt.test.ts",)
+    assert "obligations" in found.rule
+    assert verify_changed.route(found) == verify_changed.SELECTED
+
+
+def test_an_obligation_with_only_a_python_witness_does_not_place_a_frontend_source(
+    tmp_path: Path,
+) -> None:
+    root = _repo(
+        tmp_path,
+        _entry(
+            "python-only",
+            lane="fast",
+            globs=("frontend/src/lib/app/format.ts",),
+            tests=("scripts/tests/test_unit.py",),
+        ),
+        files={"frontend/src/lib/app/format.ts": "export const f = 1;\n"},
+    )
+    _write(root, "frontend/src/lib/app/format.ts", "export const f = 2;\n")
+    found = impact_frontend.select(root, "HEAD", vitest=lambda _root, _base: ((), ""))
+    assert found.fallback, "a frontend source with no frontend witness must still fall back"
+    assert "frontend/src/lib/app/format.ts" in found.fallback
 
 
 def test_a_conftest_change_adds_no_obligation_witness_and_is_not_a_witness(

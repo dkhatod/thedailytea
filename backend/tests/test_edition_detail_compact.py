@@ -128,7 +128,7 @@ async def seed_edition(
             " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
             " VALUES (:e, :p, :n, :d, :now, 'manual',"
             " CAST(:layout AS jsonb), CAST(:sources AS jsonb), CAST(:plan AS jsonb), :version,"
-            " 13, 'page-plan/13', CAST(:m AS jsonb), 1, :u)"
+            " 14, 'page-plan/14', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
@@ -139,8 +139,8 @@ async def seed_edition(
                 local_date=NOW.date(),
                 composed_at=NOW,
                 composition_version=CURRENT_VERSION,
-                plan_schema_version=13,
-                renderer_version="page-plan/13",
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
             ),
             "p": profile_id,
             "n": number,

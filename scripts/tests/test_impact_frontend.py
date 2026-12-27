@@ -120,6 +120,34 @@ def test_a_shared_lib_change_no_test_reaches_falls_back_not_empty(tmp_path: Path
     assert "WeatherPanel.svelte" in found.fallback
 
 
+def test_generated_api_client_change_selects_declared_tests_not_whole_suite(
+    monkeypatch,
+) -> None:
+    rel = "frontend/src/lib/api/generated/client.ts"
+    universe = impact_frontend._universe(REPO)
+    manifest = impact_frontend.obligations.load(REPO)
+    monkeypatch.setattr(impact_frontend, "_changed", lambda root, base: [rel])
+    monkeypatch.setattr(impact_frontend, "_deletions", lambda root, base: [])
+    monkeypatch.setattr(impact_frontend, "_universe", lambda root: universe)
+    monkeypatch.setattr(impact_frontend.obligations, "load", lambda root: manifest)
+    monkeypatch.setattr(impact_frontend.obligations, "changed_paths", lambda root, base: (rel,))
+    found = impact_frontend.select(REPO, "HEAD", vitest=_none)
+    assert found.fallback == "", found.fallback
+    assert found.changed == (rel,)
+    assert found.tests == (
+        "frontend/src/lib/curated/wire-schema.render.test.ts",
+        "frontend/src/lib/layout/adapt.test.ts",
+        "frontend/src/lib/layout/credits.test.ts",
+        "frontend/src/lib/layout/indexRows.test.ts",
+        "frontend/src/lib/server/editions.test.ts",
+        "frontend/src/routes/extensions/page.server.test.ts",
+        "frontend/src/routes/extensions/render.test.ts",
+        "frontend/src/routes/papers/[slug]/editions/[number]/print/page.server.test.ts",
+    )
+    assert len(found.tests) < found.universe
+    assert "obligations" in found.rule
+
+
 def test_vitest_unavailable_is_a_fallback_not_an_empty_pass(tmp_path: Path) -> None:
     root = _committed(tmp_path, **HOME)
     _write(root, "frontend/src/routes/home/+page.svelte", "<h1>home 2</h1>\n")

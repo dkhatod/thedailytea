@@ -6,7 +6,6 @@ This module owns the vocabulary and validation; `artifact_manifest.py` builds an
 
 from __future__ import annotations
 
-import hashlib
 import re
 import uuid
 from collections.abc import Mapping, Sequence
@@ -14,12 +13,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
+from app.curated.contracts.canonical import json_digest as json_digest
+from app.curated.contracts.canonical import sha256_digest
 from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.engine_versions import (
+    PLAN_SCHEMA_VERSION as PLAN_SCHEMA_VERSION,
+)
+from app.curated.contracts.engine_versions import (
+    RENDERER_VERSION as RENDERER_VERSION,
+)
 from app.services.jcs import CanonicalizationError, jcs_bytes
 
 MANIFEST_VERSION = 1
-PLAN_SCHEMA_VERSION = int(SCHEMA_VERSION)
-RENDERER_VERSION = f"page-plan/{SCHEMA_VERSION}"
 CURRENT_SCHEMA = int(SCHEMA_VERSION)
 SUPPORTED_PLAN_SCHEMAS = frozenset(range(CURRENT_SCHEMA - 2, CURRENT_SCHEMA + 1))
 SUPPORTED_RENDERERS = frozenset(f"page-plan/{number}" for number in SUPPORTED_PLAN_SCHEMAS)
@@ -162,15 +167,6 @@ class RendererUnsupported(ValueError):
             "params": {"renderer_version": renderer_version},
         }
         super().__init__("renderer unsupported")
-
-
-def sha256_digest(data: bytes) -> str:
-    return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
-def json_digest(value: object) -> tuple[str, int]:
-    encoded = jcs_bytes(value)
-    return sha256_digest(encoded), len(encoded)
 
 
 def renderer_supported(renderer_version: object, plan_schema_version: object) -> bool:
