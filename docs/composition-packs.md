@@ -22,7 +22,7 @@ refusal · 2 not measured):
 | Command | Answer |
 |---|---|
 | `make compose-ext ARGS="list"` | Every pack/example/docs with owner, version, schema, provides and paths. |
-| `make compose-ext ARGS="new desk <id> --dir <packs-dir>"` | Render the checked desk recipe at `scripts/compose_ext_recipe/desk` atomically into `<packs-dir>/<id>`. Refuses a bad id, existing folder or wrong kind; never overwrites. |
+| `make compose-ext ARGS="new desk <id> --dir <packs-dir>"` | Render the checked desk recipe at `scripts/compose_ext_recipe/desk` atomically into `<packs-dir>/<id>` as a rename-only baseline of the installed `essays` desk rows (see Make it distinct below). Refuses a bad id, existing folder or wrong kind; never overwrites. |
 | `make compose-ext ARGS="new style <id> --dir <packs-dir>"` | Render the checked style recipe at `scripts/compose_ext_recipe/style` atomically into `<packs-dir>/<id>`, with a partial `tokens.json` override of existing colour, type or space leaves. |
 | `make compose-ext ARGS="check [<pack-or-id>]"` | Validate manifest, style rows (including block type roles and listing claims on dated and `prints_all` listing formats), token overrides, capabilities, font metrics tables, assets/fonts/licences, self-doc, preview fixture, recipe/example drift, docs drift, core-name edits and hand mirrors offline. Fix-bearing findings. |
 | `make compose-ext ARGS="preview [<pack-or-id>] [--day <day>]"` | Compose real A4 and phone pages through the existing editor and composer from the tracked fixture pool (or `--day` from the private corpus), then print measured pages, desk pages, slack/foot/air/hole, critic badness and reasons. A style pack also reports the house-vs-pack changed token leaves and per-frame measured deltas. Section packs preview their fixture; `--day` is refused as `day_unsupported`. |
@@ -47,6 +47,41 @@ only; `--day` is refused as `day_unsupported`. `--render <dir>` needs npm and
 `frontend/node_modules/playwright` (run `npm ci` in `frontend`), while `--bundle <dir>` writes
 the station bundle and plans without drawing. The section contract and these limits are owned by
 [procedural sections](procedural-sections.md).
+
+### Make it distinct from the new-desk baseline
+
+`make compose-ext ARGS="new desk <id> --dir <packs-dir>"` is a **rename-only baseline of the
+installed `essays` desk rows**, not a distinct desk starter: the scaffolded row keeps the essays
+metrics and rows (`format: briefing`, claim `facts.kind == article`, `length_min_minutes: 10`,
+`page_cap: 1`, `position: 19`, `priority: 10`) and only the pack id, desk id, name, label key and
+self-doc change. It checks clean and previews the renamed desk on the fixture pool; a new desk
+becomes distinct through data-only row edits, with no engine or core edit:
+
+- **Routing and metrics (`desks.json`)**: change `claim` (typed fact `path`, `op`, `value`),
+  `format`, `length_min_minutes`, `page_cap`, `priority` and `position`. A house `format` is
+  `briefing`, `feature`, `agenda`, `watch_grid`, `watch_channels`, `wire` or `digest`; a pack can
+  add its own `formats` row for a name the base style does not state. Every list row id stays
+  unique and absent from the base rows (`row_restates_base`).
+- **New structure (`blocks.json` and a pack `formats` row)**: an added format names its
+  `row_block`, `module_block`, `module_block_narrow` and optional `group_block`; ship those block
+  rows in `blocks.json`, list `blocks.json` in `pack.json` `rows`, and use only `style` roles the
+  style states (`style_invalid` catches both before preview). A format's `detail_key`,
+  `group_label` and `group_label_none` words belong in `words.json`. The checked fixture
+  `backend/tests/fixtures/compose_packs/index_desk` is a worked pack with its own `index` format,
+  row and module blocks, and `scripts/tests/test_pack_row_blocks.py` previews it.
+- **Colour and typography (`looks.json` or a style pack)**: add `looks.json` with a new `look_id`
+  row (the installed Look fields are `group`, `name`, `sentence`, `stock`, `ink`, `accent`,
+  `accent_paper`, `second`, `paper`, `lead` and `weight`; see
+  `backend/app/curated/styles/magazine/looks.json`), list `looks.json` in `pack.json` `rows`, and
+  set the desk row `look` to that `look_id`. A desk pack cannot carry `tokens.json`; for
+  paper-wide colour, type and space overrides create a style pack with
+  `make compose-ext ARGS="new style <id>"` and its partial `tokens.json` (see
+  [style authoring](style-authoring.md)).
+- **Words**: keep the settings line `labels.desk.how.<id>` in `words.json` and state the words a
+  format's `detail_key`, `group_label` or `group_label_none` names.
+- **Verify**: `make compose-ext ARGS="check <pack-folder>"` reports findings before compose, then
+  `make compose-ext ARGS="preview <pack-folder>"` composes the fixture and measures the selected
+  `desk:<id>` pages; `--bundle <dir>` writes the station plans without drawing.
 
 ## Pack contract
 
@@ -117,7 +152,8 @@ Seven real packs are installed, each data-only and each its own style over the m
 The generated examples live at `backend/tests/fixtures/compose_packs/recipe_desk` and
 `backend/tests/fixtures/compose_packs/recipe_style`, rendered from
 `scripts/compose_ext_recipe/desk` and `scripts/compose_ext_recipe/style`; editing either side
-alone reds `example_drift`.
+alone reds `example_drift`. The desk example and any new desk scaffold are the rename-only
+`essays` baseline described above; the style example is the partial `tokens.json` recipe.
 
 ### Format blocks and template slots
 
