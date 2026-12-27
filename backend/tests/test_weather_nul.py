@@ -1,9 +1,15 @@
-"""Weather preference NUL refusal."""
+"""Weather preference NUL refusal.
+
+Marked `slow`: the reader routes read and write through the disposable Postgres.
+"""
 
 import httpx
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests import test_reader_prefs as reader_tests
+
+pytestmark = pytest.mark.slow
 
 _reader = reader_tests._reader
 client = reader_tests.client

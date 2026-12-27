@@ -110,6 +110,7 @@
   "backend/migrations/baseline_indexes.py": "PR #264 edition picture renditions synced onto base ad07d4263: add the edition_pictures index beside landed paper and follows indexes within the 700-line ceiling (281 lines)",
   "backend/migrations/baseline_tables_a.py": "R1 replay shell plus PR #337 CI: add nullable replay_recipe column and object-or-null check on editions and the 32-byte content_hash length check on item_versions in the single 0001 baseline within the 700-line ceiling",
   "backend/tests/curated_editor_fixtures.py": "base sync 1f4068364: merged base changes from PR249/PR252 to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/tests/db_urls.py": "PR #241 setup --test-db skip: add the unmarked database-test collection guard in db_urls.py (189 lines, within the 700 ceiling)",
   "backend/tests/feeds.py": "PR #265 fetch-policy test helper beside feed fixtures within the 700-line ceiling (102 lines)",
   "backend/tests/source_plugin_support.py": "PR #265 plugin test support for policy/stealth ingest within the 700-line ceiling (104 lines)",
   "backend/tests/test_artifact_manifest.py": "PR #264 edition picture renditions synced onto base ad07d4263: stored picture descriptor witnesses beside landed manifest tests within the 700-line ceiling (474 lines)",

@@ -45,4 +45,6 @@ Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, h
 
 ## Existing desks endpoint
 
-`GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for the current settings surface. Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows; a choice whose id names an existing custom section row is refused (`invalid_desk_choice` 422) before any write instead of being echoed unpersisted.
+Paper Settings reads and replaces the whole configuration through `GET`/`PUT /v1/papers/{paper_id}/sections` in one atomic save, shows the save receipt and Undo (saving the previous configuration again), and previews routing through `POST /v1/papers/{paper_id}/routing/preview`; a new sub-section is a paper-owned `custom` section, and section colour stays on the device.
+
+`GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for other readers (such as Atlas evidence). Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows; a choice whose id names an existing custom section row is refused (`invalid_desk_choice` 422) before any write instead of being echoed unpersisted.

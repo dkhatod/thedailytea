@@ -1,13 +1,10 @@
 """Shared helpers for database-backed tests.
 
-`verify-fast` excludes `slow` tests (§13); tests reaching the test DB need
-`TEST_DATABASE_URL`; only `slow`-marked tests skip, others fail honestly.
+`verify-fast` drops `slow`; only `slow` tests may skip when `TEST_DATABASE_URL` is unset, and
+unmarked tests that reach the test database fail honestly.
 
-This module holds plain functions: settings for a test app, and the row helpers
-a test seeds and sweeps with. The async fixtures (`database`, `session`,
-`cleanup`) live in `fixtures_db.py`, imported by `conftest.py` so every test
-module can use them without an import, and the disposable database itself
-belongs to `db_server.py`.
+Plain functions only: settings for a test app and row helpers tests seed and sweep; `db_server.py`
+owns the disposable database, and `fixtures_db.py` (imported by `conftest.py`) owns the fixtures.
 """
 
 from __future__ import annotations
@@ -21,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.core.auth.passwords import hash_password
+from app.export_openapi import DEAD_URL as DEAD_URL
 from app.services.account_erase import erase_owned_rows
 from tests.connection_settings import connection_settings
 from tests.db_server import db_url
@@ -37,10 +35,12 @@ def app_settings(
     environment: Literal["development", "test", "production"] = "development",
     allowed_origins: str = "",
     connections: bool = False,
+    database_url: str | None = None,
 ) -> Settings:
-    """Settings for database tests, built explicitly rather than from `.env`.
+    """Settings for the app under test, built explicitly rather than from `.env`.
 
-    Throttle limits are high so tests do not trip them; throttle tests pass a low value.
+    `database_url` serves pure tests that never connect (`DEAD_URL`); omitted, `db_url()`
+    resolves the disposable test database. Throttle limits are high unless a test passes its own.
     """
     return Settings(
         signup_attempts_per_hour=signup_attempts_per_hour,
@@ -48,8 +48,8 @@ def app_settings(
         login_attempts_per_user_per_hour=login_attempts_per_user_per_hour,
         environment=environment,
         allowed_origins=allowed_origins,
-        database_url=PostgresDsn(db_url()),
-        database_direct_url=PostgresDsn(db_url()),
+        database_url=PostgresDsn(database_url or db_url()),
+        database_direct_url=PostgresDsn(database_url or db_url()),
         test_database_url=None,
         secrets_key=SecretStr("k" * 32),
         **connection_settings(connections),

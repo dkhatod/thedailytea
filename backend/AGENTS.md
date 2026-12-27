@@ -30,6 +30,8 @@ first.
   `docs/development-databases.md`), never `DATABASE_URL` or a localhost
   fallback; run `uv run pytest <file>` with it set. Only `slow`-marked tests
   skip when it is unset; unmarked tests that reach the database fail honestly.
+  Pure tests that never open a connection pass `database_url=DEAD_URL` to
+  `tests.support.app_settings` so the fast suite runs with `--test-db skip`.
   Fixtures provision/migrate worker and scratch databases themselves
   (`tests/db_server.py`); a pre-existing database at the wrong revision
   fails fast with the remedy in the message (`require_database_at_head`) —
