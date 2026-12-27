@@ -69,6 +69,7 @@ def test_retention_classes_keep_roots_and_bound_smart_clean() -> None:
         "edition_items",
         "edition_cuts",
         "edition_page_plans",
+        "edition_pictures",
         "edition_plan_wire",
         "publication_requests",
         "qualifications",

@@ -90,9 +90,15 @@ class EditionNote(BaseModel):
     row: int
 
 
+class ComposeJobResponse(BaseModel):
+    """The compose job accepted or already active for this paper: its id."""
+
+    job_id: int
+
+
 class EditionDetailResponse(BaseModel):
     id: str
-    profile_id: str
+    paper_id: str
     number: int
     local_date: date
     composed_at: datetime
@@ -118,10 +124,6 @@ class EditionDetailResponse(BaseModel):
     # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
     # states none, and then the reader counts them itself (`TASK-DK0351`).
     plan_index_rows: int | None = None
-    # The reader's clearing generations when this detail was read (slice D):
-    # act writes present them back, and a forget since then fences them out.
-    # `paper_generation` is scoped to this edition's paper.
-    read_generation: int = 0
     paper_generation: int = 0
 
 

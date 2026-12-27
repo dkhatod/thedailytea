@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockText, highlightLineRuns, resolvePrintedPassage } from './printedPassage';
+import { blockText, highlightLineRuns, initialIsMarked, resolvePrintedPassage, type PrintedLineRange } from './printedPassage';
 
 type AnyRecord = Record<string, unknown>;
 const page = (n: number, primitives: AnyRecord[]) => ({ n, primitives });
@@ -87,6 +87,84 @@ describe('resolvePrintedPassage', () => {
 		if (drawn.status === 'exact') {
 			expect(highlightLineRuns('A note 🙂 follows the tide.', drawn.fragments).find((r) => r.marked)?.text).toBe('follows the');
 		}
+	});
+
+	it('maps a chrome-heavy stored block 29 to its printed body:29, not an earlier stored block', () => {
+		const chromeHeavy = Array.from({ length: 30 }, (_, index) =>
+			index === 29
+				? { kind: 'paragraph', text: 'The lighthouse keeper logged the tide at dawn.' }
+				: { kind: 'paragraph', text: `Page furniture ${index}.` }
+		);
+		const plan = {
+			pages: [
+				page(1, [
+					text('story', 'body:0', ['Page furniture 0.']),
+					text('story', 'body:29', ['The lighthouse keeper logged the', 'tide at dawn.'])
+				])
+			]
+		};
+		const result = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 29, startOffset: 4, endOffset: 14 }), chromeHeavy);
+		expect(result.status).toBe('exact');
+		if (result.status !== 'exact') return;
+		expect(result.pageN).toBe(1);
+		expect(result.fragments).toEqual([{ pageN: 1, primitiveIndex: 1, lineIndex: 0, start: 4, end: 14 }]);
+		expect(highlightLineRuns('The lighthouse keeper logged the', result.fragments.filter((f) => f.primitiveIndex === 1 && f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('lighthouse');
+		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 21, startOffset: 0, endOffset: 4 }), chromeHeavy)).toEqual({ status: 'unavailable', reason: 'not-in-frame' });
+	});
+
+	it('reconstructs a drop-cap block from initial_text and the carved lines and maps the cap and text', () => {
+		const dropCapBody = [{ kind: 'paragraph', text: 'The lighthouse keeper logged the tide at dawn.' }];
+		const plan = {
+			pages: [
+				page(1, [
+					{
+						...text('story', 'body:0', ['he lighthouse keeper logged']),
+						initial_text: 'T',
+						initial_lines: 3
+					}
+				]),
+				page(2, [text('story', 'body:0', ['the tide at dawn.'])])
+			]
+		};
+		const result = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 4, endOffset: 14 }), dropCapBody);
+		expect(result.status).toBe('exact');
+		if (result.status !== 'exact') return;
+		expect(result.pageN).toBe(1);
+		expect(result.fragments).toEqual([{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 3, end: 13 }]);
+		expect(highlightLineRuns('he lighthouse keeper logged', result.fragments.filter((f) => f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('lighthouse');
+
+		const withInitial = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 3 }), dropCapBody);
+		expect(withInitial.status).toBe('exact');
+		if (withInitial.status !== 'exact') return;
+		expect(withInitial.fragments).toEqual([
+			{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true },
+			{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 2 }
+		]);
+		expect(highlightLineRuns('he lighthouse keeper logged', withInitial.fragments.filter((f) => f.lineIndex === 0)).find((run) => run.marked)?.text).toBe('he');
+
+		const onlyInitial = resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 1 }), dropCapBody);
+		expect(onlyInitial).toEqual({
+			status: 'exact',
+			pageN: 1,
+			fragments: [{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true }]
+		});
+		expect(resolvePrintedPassage(plan, editionItems, target({ blockIndex: 0, startOffset: 0, endOffset: 11 }), [{ kind: 'paragraph', text: 'Wrong opening.' }])).toEqual({ status: 'unavailable', reason: 'unverifiable-print' });
+	});
+
+	it('marks the carved initial through one shared predicate and refuses both discriminators at once', () => {
+		expect(initialIsMarked('T', [{ pageN: 1, primitiveIndex: 0, start: 0, end: 1, initial: true }])).toBe(true);
+		expect(initialIsMarked('T', [{ pageN: 1, primitiveIndex: 0, lineIndex: 0, start: 0, end: 1 }])).toBe(false);
+		expect(initialIsMarked('T', null)).toBe(false);
+		const both: PrintedLineRange = {
+			pageN: 1,
+			primitiveIndex: 0,
+			lineIndex: 0,
+			start: 0,
+			end: 1,
+			// @ts-expect-error A carved initial is not one of the primitive's printed lines.
+			initial: true
+		};
+		expect(both.pageN).toBe(1);
 	});
 
 	it('refuses a corrected version, an omitted frame, unverifiable whitespace and out-of-range offsets', () => {

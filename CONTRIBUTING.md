@@ -22,6 +22,10 @@ Follow [development setup](docs/development-setup.md), then [find the contract f
 - Performance changes need before and after numbers from the base commit and your change, measured on the same machine, input and settings. State the run count and any case you could not test. Link large logs or experiment scripts instead of committing them.
 - Keep work logs, personal notes, benchmark scripts and unrelated formatting out of the diff.
 
+## Size budgets
+
+Every scoped code file at or above 50 lines has a recorded line budget in `scripts/size_budgets.json`; ceilings are 700 lines for Python and 1900 for `frontend/src` Svelte. Split a file when its responsibilities separate, never compress code or raise a ceiling to pass. A justified raise within the ceiling goes through `uv run python scripts/size_pins.py --write --why '<reason>'`, which records the reason in `scripts/size_debt_reasons.json`; never hand-edit the budget table or reasons file. [Tooling](docs/tooling.md#size-budgets-and-justified-raises) owns the workflow.
+
 ## Pull request description
 
 Write the description yourself. Open it with one to three sentences on what the change does and why; any language is fine. An AI may translate your summary sentence for sentence, but it must not write or rewrite it or fill it from the diff. A pull request without this summary is not ready for review.
@@ -38,4 +42,4 @@ Generated files are owned by one manifest, `scripts/derive_manifest.py` (classes
 
 ## Security and license
 
-Report vulnerabilities privately as [SECURITY.md](SECURITY.md) describes, never in a public issue. The project is licensed under [AGPL-3.0-only](LICENSE); contributions must be compatible with that license and preserve third-party license notices.
+Report vulnerabilities privately as [SECURITY.md](SECURITY.md) describes, never in a public issue. The project is licensed under [AGPL-3.0-or-later](LICENSE); contributions must be compatible with that license and preserve third-party license notices.

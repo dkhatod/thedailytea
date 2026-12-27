@@ -182,12 +182,12 @@ def test_a_cut_out_is_stored_under_its_digest_and_stated_once(
     """The offer names the stored plate by digest, and the plate is a read the second time."""
     calls: list[int] = []
 
-    def fake(row: Any, body: bytes) -> matte.Matte:
+    def fake(row: Any, body: bytes) -> matte.CutoutAttempt:
         calls.append(1)
-        return _fake_matte()
+        return matte.CutoutAttempt(_fake_matte(), None)
 
     monkeypatch.setattr(matte, "choice", lambda **_: (_Row(), None))
-    monkeypatch.setattr(matte, "matte_of", fake)
+    monkeypatch.setattr(matte, "attempt_of", fake)
     picture = _picture()
     body = b"the picture's own bytes"
     _state_cutout(picture, body, DecodePasses())

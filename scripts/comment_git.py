@@ -18,6 +18,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PATH_REF = re.compile(r"\b\w[\w.-]*(?:/[\w.-]*)+|\b\w+(?:\.\w+)+\b")
@@ -70,6 +71,7 @@ def added_lines(
     `git diff -M` finds renames, so a pure move adds no line: a new comment line in a moved
     file is still an added line, and a brand-new file arrives as one whole hunk.
     """
+    base = base_refusal.diff_ref(root, base)
     diff = proc.run(
         ["git", "-C", str(root), "diff", "--unified=0", "--no-color", "-M", base],
         cwd=root,
@@ -112,6 +114,7 @@ def added_lines(
 
 
 def base_text(root: Path, base: str, source: str) -> str | None:
-    """A path's text at `base`, or None when it was not there (a file that is all new)."""
+    """A path's text at the merge-base of `base` and HEAD, or None when it was not there."""
+    base = base_refusal.diff_ref(root, base)
     shown = proc.run(["git", "-C", str(root), "show", f"{base}:{source}"], cwd=root)
     return shown.stdout if shown.code == 0 and shown.stdout else None

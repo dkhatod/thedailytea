@@ -51,8 +51,23 @@ async def _post_with_worker(
     *,
     route: str = "/v1/sources/plugin",
     secrets_key: str | None = None,
+    stealth: bool | None = None,
 ) -> httpx.Response:
     """Send a request and run the worker until it is answered."""
+    if stealth is None:
+        plugin_id = body.get("plugin_id") if isinstance(body, dict) else None
+        plugin = plugins.get(plugin_id) if isinstance(plugin_id, str) else None
+        stealth = bool(plugin is not None and plugin.manifest.capabilities.render)
+    if stealth:
+        policy = await api.put(
+            "/v1/me/fetch-policy",
+            json={
+                "mode": "stealth",
+                "acknowledge_warning": True,
+                "warning_version": "stealth-fetch-v1",
+            },
+        )
+        assert policy.status_code == 200, policy.text
     await _quarantine_other_users(api, database)
     request = asyncio.create_task(
         api.post(route, json=body) if body is not None else api.post(route)
@@ -74,8 +89,8 @@ async def _post_with_worker(
 
 
 async def _listed(api: httpx.AsyncClient) -> list[dict]:
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    return (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    return (await api.get(f"/v1/papers/{paper}/sources")).json()
 
 
 def _cover_png() -> bytes:

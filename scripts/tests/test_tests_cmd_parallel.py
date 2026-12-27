@@ -20,8 +20,14 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
+import land_suite_config  # noqa: E402  # pyrefly: ignore[missing-import]
 import tests_cmd  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+@pytest.fixture(autouse=True)
+def _clean_worker_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
 
 
 def _three_probe_files(tmp_path: Path) -> list[Path]:
@@ -57,8 +63,9 @@ def test_the_parallel_width_follows_the_profile_rung(monkeypatch: pytest.MonkeyP
     argv = tests_cmd.child(["a.py", "b.py"], [])
     assert argv[argv.index("-n") + 1] == "4"
     monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    monkeypatch.setattr(land_suite_config, "nproc", lambda: 4)
     argv = tests_cmd.child(["a.py", "b.py"], [])
-    assert argv[argv.index("-n") + 1] == "auto", "ci names no width: no clamp"
+    assert argv[argv.index("-n") + 1] == "4", "ci auto resolves logical cores, not xdist physical"
 
 
 def test_a_malformed_worker_knob_refuses_before_anything_runs(
@@ -114,6 +121,7 @@ def test_an_observed_parallel_selection_still_records_one_test_bearing_run(
     lines = capsys.readouterr().out.splitlines()
     assert code == 0, lines
     assert lines[0].startswith("tests: 6 passed, 0 failed"), lines
+    assert "xdist -n 3 on" in lines[0], lines
 
     sys.path.insert(0, str(REPO / "harness" / "bin"))
     from tools.test_visibility import lake  # pyrefly: ignore[missing-import]

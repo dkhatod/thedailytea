@@ -1,85 +1,84 @@
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest
-from scripts.reset_dev_db import ResetRefused, validate_target
+from scripts import reset_dev_db
+
+from app.db_targets import ResetRefused
 
 URL = "postgresql://u:p@localhost:5432/dailytea"
-DEV = {
-    "environment": "development",
-    "database_url": URL,
-    "direct_url": URL,
-    "confirm_database": "dailytea",
-}
 
 
-def test_development_target_is_accepted_without_side_effects(tmp_path: Path) -> None:
-    target = validate_target(**DEV)
-    assert target.database == "dailytea"
+class Settings:
+    environment = "development"
+    database_url = URL
+    database_direct_url = URL
+    test_database_url = None
+
+
+def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.config.load_settings", lambda: Settings())
+
+
+def test_uses_shared_guard() -> None:
+    from app import db_targets
+
+    assert "validate_target" not in vars(reset_dev_db)
+    assert reset_dev_db.validate_reset_target is db_targets.validate_reset_target
+    assert reset_dev_db.preflight_reset_target is db_targets.preflight_reset_target
+
+
+def test_plan_validates_without_opening_a_database(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _settings(monkeypatch)
+    monkeypatch.setattr(reset_dev_db, "preflight", lambda t: pytest.fail("preflight ran"))
+    assert reset_dev_db.main(["--confirm-database", "dailytea"]) == 0
+    assert "database dailytea" in capsys.readouterr().out
+
+
+def test_apply_preflights_before_dropping(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    _settings(monkeypatch)
     backup = tmp_path / "dump"
     backup.write_text("backup")
-    applied = validate_target(**DEV, backup_file=backup, apply=True)
-    assert applied.backup_file == backup
+    calls: list[str] = []
+    monkeypatch.setattr(reset_dev_db, "preflight", lambda t: calls.append("preflight"))
+    monkeypatch.setattr(reset_dev_db, "reset_database", lambda t: calls.append("reset"))
+    argv = ["--apply", "--confirm-database", "dailytea", "--backup-file", str(backup)]
+    assert reset_dev_db.main(argv) == 0
+    assert calls == ["preflight", "reset"]
+    assert "backup sha256:" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
-    "override",
-    [
-        {"environment": "production"},
-        {"environment": "test"},
-        {
-            "database_url": "postgresql://u:p@db.example.com:5432/dailytea",
-            "direct_url": "postgresql://u:p@db.example.com:5432/dailytea",
-        },
-        {
-            "database_url": "postgresql://u:p@localhost:5432/dailytea_test",
-            "direct_url": "postgresql://u:p@localhost:5432/dailytea_test",
-            "confirm_database": "dailytea_test",
-        },
-        {
-            "database_url": "postgresql://u:p@localhost:5432/postgres",
-            "direct_url": "postgresql://u:p@localhost:5432/postgres",
-            "confirm_database": "postgres",
-        },
-        {"confirm_database": "wrong"},
-        {"direct_url": "postgresql://u:p@localhost:5432/other"},
-        {"database_url": "", "direct_url": ""},
-    ],
+    "attribute,value", [("environment", "production"), ("test_database_url", URL)]
 )
-def test_reset_refuses_non_development_or_ambiguous_targets(override: dict[str, str]) -> None:
-    params = {**DEV, **override}
-    with pytest.raises(ResetRefused):
-        validate_target(
-            environment=params["environment"],
-            database_url=params["database_url"],
-            direct_url=params["direct_url"],
-            confirm_database=params["confirm_database"],
-        )
-
-
-def test_applied_reset_requires_existing_non_empty_backup(tmp_path: Path) -> None:
-    with pytest.raises(ResetRefused):
-        validate_target(**DEV, apply=True)
-    missing = tmp_path / "missing.dump"
-    with pytest.raises(ResetRefused):
-        validate_target(**DEV, backup_file=missing, apply=True)
-    empty = tmp_path / "empty.dump"
-    empty.write_bytes(b"")
-    with pytest.raises(ResetRefused):
-        validate_target(**DEV, backup_file=empty, apply=True)
-
-
 def test_cli_refuses_before_any_database_call(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    attribute: str,
+    value: str,
 ) -> None:
-    from scripts import reset_dev_db
-
-    class Settings:
-        environment = "production"
-        database_url = URL
-        database_direct_url = URL
-
-    monkeypatch.setattr("app.config.load_settings", lambda: Settings())
+    _settings(monkeypatch)
+    monkeypatch.setattr(Settings, attribute, value)
+    monkeypatch.setattr(reset_dev_db, "reset_database", lambda t: pytest.fail("reset ran"))
     assert reset_dev_db.main(["--confirm-database", "dailytea"]) == 2
     assert "refused" in capsys.readouterr().err
+
+
+def test_preflight_refusal_aborts_before_dropping(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    _settings(monkeypatch)
+    backup = tmp_path / "dump"
+    backup.write_text("backup")
+
+    def refuse(target: object) -> None:
+        raise ResetRefused("other client sessions")
+
+    monkeypatch.setattr(reset_dev_db, "preflight", refuse)
+    monkeypatch.setattr(reset_dev_db, "reset_database", lambda t: pytest.fail("reset ran"))
+    argv = ["--apply", "--confirm-database", "dailytea", "--backup-file", str(backup)]
+    assert reset_dev_db.main(argv) == 2
+    assert "other client sessions" in capsys.readouterr().err

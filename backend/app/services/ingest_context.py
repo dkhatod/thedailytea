@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe
+from app.plugins.sdk import FollowedArtist, RenderedPage, ScrapedPage, ScrapeRecipe
 from app.services.clock import utcnow
 
 logger = logging.getLogger("app.ingest")
@@ -61,3 +61,4 @@ class HostContext:
     state: dict[str, object] = field(default_factory=dict)
     log: Callable[..., None] = _no_log
     now: Callable[[], dt.datetime] = utcnow
+    follows: tuple[FollowedArtist, ...] = ()

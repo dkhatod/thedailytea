@@ -34,7 +34,6 @@ from app.services.picture_page_need import (
     printed_pictures,
 )
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.manifest_rows import manifest_json
 from tests.support import make_user
 

@@ -118,7 +118,7 @@ def simple_plan(
             }
         )
     return {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": str(edition_id),
         "frame_id": frame_id,
         "page_count": 1,
@@ -375,7 +375,7 @@ def hand_plans(
                 ]
             )
         plans[frame] = {
-            "schema_version": "14",
+            "schema_version": "15",
             "edition_id": str(edition_id),
             "frame_id": frame,
             "palette": "paper",
@@ -387,7 +387,7 @@ def hand_plans(
             "badness": 0,
         }
         expected[frame] = {
-            "schema_version": "14",
+            "schema_version": "15",
             "edition_id": str(edition_id),
             "frame_id": frame,
             "palette": "paper",
@@ -438,7 +438,7 @@ async def capture_plan_representations(
             envelope = {
                 "edition_id": str(edition_id),
                 "frame_id": frame,
-                "schema_version": "14",
+                "schema_version": "15",
                 "page_plan": document,
             }
             for kind in ("wire", "plan"):

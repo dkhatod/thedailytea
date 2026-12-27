@@ -70,7 +70,6 @@ class ReadRepository(ReadStateRepository):
         passed: bool = False,
         depth_bp: int | None = None,
         dismissed: bool = False,
-        generation: int | None = None,
         paper_generation: int | None = None,
     ) -> bool:
         """Store one act on one printed piece; answer whether the item is on this reader's edition.
@@ -80,26 +79,20 @@ class ReadRepository(ReadStateRepository):
         that *is* on the edition is dropped and still answers `True`: the request was valid, the
         act had nothing to extend yet.
 
-        A write presenting a stale `generation` (issued before a forget
-        bumped the counter) is dropped here and still answers whether the
-        item is on the edition: cleared evidence is never recreated by an
-        in-flight write, and the 404 rule for foreign editions is unchanged.
-        Writes presenting no generation are outside the fence, as before.
+        A write presenting a stale `paper_generation` (issued before that
+        paper's forget bumped its counter) is dropped here and still answers
+        whether the item is on the edition: cleared evidence is never recreated
+        by an in-flight write, and the 404 rule for foreign editions is
+        unchanged. Writes presenting no paper_generation are outside the fence.
         """
-        if generation is not None or paper_generation is not None:
-            stale = generation is not None and generation != await self.generation()
-            if not stale and paper_generation is not None:
-                profile_id = await self._session.scalar(
-                    text(
-                        "SELECT paper_id FROM editions"
-                        " WHERE id = :edition_id AND user_id = :user_id"
-                    ),
-                    {"edition_id": edition_id, "user_id": self._user_id},
-                )
-                if profile_id is None:
-                    return False
-                stale = paper_generation != await self.generation(f"paper:{profile_id}")
-            if stale:
+        if paper_generation is not None:
+            profile_id = await self._session.scalar(
+                text("SELECT paper_id FROM editions WHERE id = :edition_id AND user_id = :user_id"),
+                {"edition_id": edition_id, "user_id": self._user_id},
+            )
+            if profile_id is None:
+                return False
+            if paper_generation != await self.generation(f"paper:{profile_id}"):
                 return await self.edition_exists(edition_id)
         result = await self._session.execute(
             _RECORD,
@@ -121,7 +114,6 @@ class ReadRepository(ReadStateRepository):
         edition_id: uuid.UUID,
         item_id: uuid.UUID,
         *,
-        generation: int | None = None,
         paper_generation: int | None = None,
     ) -> bool:
         """True when the item is on the reader's edition (whether or not new).
@@ -132,6 +124,5 @@ class ReadRepository(ReadStateRepository):
             edition_id,
             item_id,
             opened=True,
-            generation=generation,
             paper_generation=paper_generation,
         )

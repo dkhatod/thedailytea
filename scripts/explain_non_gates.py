@@ -504,14 +504,16 @@ NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="schema-doc",
         does=(
-            "regenerates the DDL block of docs/schema.md from the live database, or compares it "
-            "with `ARGS=--check` (scripts/gen_schema_doc.py, ADR-0004)"
+            "regenerates the DDL block of docs/schema.md from a database at this tree's head, or "
+            "compares it with `ARGS=--check`; `ARGS=--fresh-db` uses a disposable database "
+            "migrated from this tree (scripts/gen_schema_doc.py over tools/schema_doc.py, ADR-0004)"
         ),
         because=(
-            "it needs a migrated database, and its answer is a fact about the machine's "
-            "migration head as much as about the tree: on 2026-12-15 a shared dev database at "
-            "another branch's head reported drift this branch does not have. A verdict that "
-            "depends on which lane migrated last cannot be a gate"
+            "the manual target names whichever database the machine points at, and a shared dev "
+            "database at another branch's head is not a finding about this tree (2026-12-15). It "
+            "fails closed (exit 2 NOT MEASURED when unreachable or at another revision, exit 1 "
+            "stale); integration runs the same gate against a disposable fresh database in "
+            "rederive/wave/land tip"
         ),
     ),
     NonGate(

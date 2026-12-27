@@ -15,8 +15,8 @@ Two rules, and the rest is the builder's:
   contract does not carry is not guessed at: the item is an article, which `editor`
   prints as a notice or a row (`contracts.common.ItemKind`).
 
-The documented conventions are the ones `docs/drawing-vocabulary.md` §4.2
-names — `payload.summary`, `payload.description`, `payload.image{url,width,height}`,
+The documented conventions are the ones `docs/plugins.md` Items names —
+`payload.summary`, `payload.description`, `payload.image{url,width,height}`,
 `payload.place` — plus `payload.location`, which an events plugin already writes.
 """
 
@@ -39,6 +39,7 @@ KINDS: Mapping[str, ItemKind] = {
     "article": "article",
     "video": "video",
     "event": "event",
+    "album": "album",
     "podcast": "podcast",
     "track": "track",
     "upcoming": "upcoming",

@@ -43,7 +43,7 @@ async def read_edition_detail(
     )
     return EditionDetailResponse(
         id=str(edition_id),
-        profile_id=str(edition["profile_id"]),
+        paper_id=str(edition["paper_id"]),
         number=edition["number"],
         local_date=edition["local_date"],
         composed_at=edition["composed_at"],
@@ -63,6 +63,5 @@ async def read_edition_detail(
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
         owed_pictures=owed_from_pictures([*plan_pictures, *entry_pictures]),
-        read_generation=edition["read_generation"],
         paper_generation=edition["paper_generation"],
     )

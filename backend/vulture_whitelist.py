@@ -24,9 +24,14 @@ _ = signum  # unused variable (backend/app/worker_cli.py:58)
 _every_quote_stands_once = None
 _ = _every_quote_stands_once  # unused method (backend/app/curated/contracts/quote_display.py:41)
 
+_origin_states_its_provenance = None
+_ = _origin_states_its_provenance  # why: pydantic model validator callback · vulture
+
 # `law_share` / `unstated_air` — the air law's owner exposes them to the air tests
 # (`backend/tests/page_air.py` re-exports both); vulture scans `backend/app` only, so a
 # test-facing API has no caller in its scan set. Import-boundary false positive.
+style_issues = None
+_ = style_issues  # why: pack front door imports this entry · vulture
 law_share = None
 _ = law_share  # unused function (backend/app/curated/flow/page_air.py:64)
 unstated_air = None
@@ -51,6 +56,12 @@ _local_filesystem_path = None
 _ = _local_filesystem_path  # why: pydantic field validator decorator · vulture
 _tool_name_not_blank = None
 _ = _tool_name_not_blank  # why: pydantic field validator decorator · vulture
+_credit_opt_out_is_acknowledged = None
+_ = _credit_opt_out_is_acknowledged  # why: pydantic model validator callback · vulture
+FOOTER = None
+_ = FOOTER  # why: pydantic config enum member serialised from env · vulture
+credit_placement = None
+_ = credit_placement  # why: pydantic env config field read by tests and frontend env · vulture
 db_backup_dir = None
 _ = db_backup_dir  # why: settings field read by scripts/db_backup.py · vulture
 db_backup_enabled = None
@@ -83,6 +94,8 @@ _measure_opens_upward = None
 _ = _measure_opens_upward  # unused method (backend/app/curated/contracts/tokens_space.py:46)
 _the_hierarchy_is_a_hierarchy = None
 _ = _the_hierarchy_is_a_hierarchy  # unused method (contracts/tokens_space.py:22)
+_placeholder_is_a_picture_plate = None
+_ = _placeholder_is_a_picture_plate  # why: pydantic model validator · vulture
 
 # `get_edition_by_number` — FastAPI's `@router.get` registers the handler on the edition
 # lookup router (included from `editions.py`); CPython never names the function again.
@@ -135,6 +148,11 @@ _ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
 
 get_edition_why = None
 _ = get_edition_why  # why: FastAPI route handler · vulture
+
+_forms_are_not_empty = None
+_ = _forms_are_not_empty  # why: pydantic model validator · vulture
+read_section_pack = None
+_ = read_section_pack  # why: section pack reader called by scripts/compose_ext*.py · vulture
 words_basis = None
 _ = words_basis  # why: pydantic response field · vulture
 
@@ -231,6 +249,11 @@ _ = held_back  # unused variable (backend/app/schemas/editions.py:152)
 paid = None
 _ = paid  # unused variable (backend/app/schemas/editions.py:120)
 
+# why: `migration_head` is a pydantic response field serialised dynamically, not read · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
+migration_head = None
+_ = migration_head  # why: pydantic response field serialised dynamically, not read · vulture
+
 # why: `needed_mb` is an Admission dataclass field read by tests and the worker log · vulture
 # why: the scan-set has no caller outside it, so this flag is a false positive · vulture
 needed_mb = None
@@ -269,11 +292,6 @@ _ = __getattr__  # why: lazy flow subpackages resolve modules · backend/app/cur
 # why: composer_record.plan_index_rows is the compact-detail test parity helper · vulture
 plan_index_rows = None
 _ = plan_index_rows  # why: schema serialiser + test parity are scan-set invisible · vulture
-
-# why: read_generation is a pydantic response field serialised dynamically · vulture
-# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
-read_generation = None
-_ = read_generation  # why: schema serialiser is scan-set invisible · vulture
 
 # why: test-only contracts are outside vulture's scan set · backend/tests
 APPEND_GUARD_TABLES = None
@@ -423,3 +441,117 @@ _omit_absent_reason = None
 _ = _omit_absent_reason  # why: pydantic model serializer · vulture
 retryable = None
 _ = retryable  # why: JobError typed/model field serialized by API · vulture
+
+_title_is_words = None
+_ = _title_is_words  # why: pydantic model validator · vulture
+tail_w_px = None
+_ = tail_w_px  # why: plan field reserves the stated duration column · vulture
+
+# why: FastAPI cut-out route handler is registered by decorator · vulture
+get_cutout = None
+_ = get_cutout  # why: FastAPI route handler · vulture
+
+# why: pydantic plan fields serialized in picture_scale · vulture
+enlarged_model = None
+_ = enlarged_model  # why: pydantic plan field serialized by the reader · vulture
+enlarged_sharpness = None
+_ = enlarged_sharpness  # why: pydantic plan field serialized by the reader · vulture
+enlarged_transform = None
+_ = enlarged_transform  # why: pydantic plan field serialized by the reader · vulture
+
+# why: FastAPI route handlers registered by decorator · music follows
+save_follows = None
+_ = save_follows
+resolve_follows_import = None
+_ = resolve_follows_import
+commit_follows_import = None
+_ = commit_follows_import
+
+# why: pydantic validators and wire fields are scan-set invisible · music follows
+strict_schema = None
+_ = strict_schema
+unique_mbids = None
+_ = unique_mbids
+clean_disambiguation = None
+_ = clean_disambiguation
+canonical_mbids = None
+_ = canonical_mbids
+write_token = None
+_ = write_token
+
+# why: FastAPI route handler registered by decorator · vulture
+post_source_preview = None
+_ = post_source_preview  # why: FastAPI route handler · vulture
+
+# why: pydantic field validator registered by decorator · vulture
+_clean_input = None
+_ = _clean_input  # why: pydantic field validator · vulture
+
+# why: HTMLParser callbacks invoked by stdlib parser · vulture
+handle_starttag = None
+_ = handle_starttag  # why: HTMLParser callback · vulture
+handle_endtag = None
+_ = handle_endtag  # why: HTMLParser callback · vulture
+handle_data = None
+_ = handle_data  # why: HTMLParser callback · vulture
+
+# why: public SDK auth contract + manifest/catalog fields read via serialized JSON · vulture
+AuthRequirement = None
+_ = AuthRequirement  # why: public SDK auth descriptor · vulture
+auth_label = None
+_ = auth_label  # why: manifest field serialized to plugin catalog · vulture
+auth_benefit = None
+_ = auth_benefit  # why: manifest field serialized to plugin catalog · vulture
+auth_help = None
+_ = auth_help  # why: manifest field serialized to plugin catalog · vulture
+config_keys = None
+_ = config_keys  # why: catalog auth requirement field · vulture
+auth_kind = None
+_ = auth_kind  # why: catalog auth summary field · vulture
+auth_requirements = None
+_ = auth_requirements  # why: catalog auth requirements field · vulture
+
+# why: public SDK search candidate contract used by plugin modules · vulture
+SearchCandidate = None
+_ = SearchCandidate  # why: public SDK TypedDict · vulture
+flavor = None
+_ = flavor  # why: fontTools TTFont attribute set for woff2 save · vulture
+recalcTimestamp = None
+_ = recalcTimestamp  # why: fontTools TTFont dynamic attribute read on save · vulture
+
+get_paper_sections = None
+_ = get_paper_sections  # why: FastAPI route handler · paper sections
+put_paper_sections = None
+_ = put_paper_sections  # why: FastAPI route handler · paper sections
+post_routing_preview = None
+_ = post_routing_preview  # why: FastAPI route handler · paper sections
+_sections_form_one_level_tree = None
+_ = _sections_form_one_level_tree  # why: pydantic model validator · vulture
+_group_ids_are_distinct = None
+_ = _group_ids_are_distinct  # why: pydantic model validator · vulture
+_members_are_distinct = None
+_ = _members_are_distinct  # why: pydantic model validator · vulture
+_published_is_aware = None
+_ = _published_is_aware  # why: pydantic field validator · vulture
+_refs_match_code = None
+_ = _refs_match_code  # why: pydantic model validator · vulture
+to_section_input = None
+_ = to_section_input  # why: shared section contract method used by routing consumers · vulture
+from_section = None
+_ = from_section  # why: serialized receipt field · paper sections
+
+get_edition_picture = None
+_ = get_edition_picture  # why: FastAPI edition picture route handler · vulture
+_edition_identity_matches_its_state = None
+_ = _edition_identity_matches_its_state  # why: pydantic model validator · vulture
+
+post_discover = None
+_ = post_discover  # why: FastAPI route handler · vulture
+get_my_fetch_policy = None
+_ = get_my_fetch_policy  # why: FastAPI route handler · vulture
+put_my_fetch_policy = None
+_ = put_my_fetch_policy  # why: FastAPI route handler · vulture
+probed = None
+_ = probed  # why: pydantic response field · vulture
+robots_refused = None
+_ = robots_refused  # why: pydantic response field · vulture

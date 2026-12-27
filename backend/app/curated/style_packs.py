@@ -9,17 +9,21 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from .contracts.common import SCHEMA_VERSION
 from .contracts.pack import PackError, PackManifest, pack_identity
+from .contracts.procedural_section import SECTION_FILE, SectionContract, SectionPreview
 from .contracts.style import Style
-from .contracts.tokens import sheet_for
+from .contracts.tokens import TokenError, sheet_for
 
 STYLES = Path(__file__).parent / "styles"
 
 PACKS = Path(__file__).parent / "packs"
+
+OVERRIDE_ROW = "tokens.json"
 
 STYLE_PARTS = (
     "faces",
@@ -135,6 +139,29 @@ def base_document(name: str) -> dict[str, Any]:
     return document
 
 
+@cache
+def house_formats() -> frozenset[str]:
+    """The format keys the house style rows state: the base formats every pack inherits."""
+    found: set[str] = set()
+    for directory in sorted(STYLES.iterdir()):
+        row = directory / "desks.json"
+        if directory.is_dir() and row.is_file():
+            found.update(json.loads(row.read_text(encoding="utf-8")).get("formats", {}))
+    return frozenset(found)
+
+
+def pack_added_formats(style: Style) -> frozenset[str]:
+    """The formats a pack adds: the keys the house rows do not state.
+
+    Provenance is the base rows on disk, never a template-table guess: a house format outside
+    `TEMPLATE_ORDER` such as `wire` stays the house paper's, and only a pack's added format binds
+    its declared row and module blocks.
+    """
+    if style.pack is None:
+        return frozenset()
+    return frozenset(style.formats) - house_formats()
+
+
 def pack_paths(directory: Path = PACKS) -> tuple[Path, ...]:
     """Every pack folder under a packs directory, in id order."""
     if not directory.is_dir():
@@ -171,16 +198,45 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
             f"style schema {SCHEMA_VERSION!r}",
             f"Set schema_version to {SCHEMA_VERSION!r} or change the style contract first.",
         )
+    if manifest.kind == "style":
+        if OVERRIDE_ROW not in manifest.rows:
+            raise PackError(
+                "style_tokens_missing",
+                f"{manifest_path}: a style pack must list {OVERRIDE_ROW} in rows",
+                f"Add {OVERRIDE_ROW} overriding at least one colour, type or space leaf, "
+                "or use kind desk for a desk pack.",
+            )
+        expected = f"style:{manifest.id}"
+        if manifest.provides != (expected,):
+            raise PackError(
+                "capability_unknown",
+                f"{manifest_path}: style pack provides {list(manifest.provides)!r}; "
+                f"it must provide exactly {expected!r}",
+                f'Set provides to ["{expected}"].',
+            )
+    allowed = (*STYLE_PARTS, "tokens") if manifest.kind == "style" else STYLE_PARTS
     row_bytes: dict[str, bytes] = {}
     rows: dict[str, dict[str, Any]] = {}
     for name in manifest.rows:
-        part = name.removesuffix(".json")
-        if not name.endswith(".json") or part not in STYLE_PARTS:
-            raise PackError(
-                "row_unknown",
-                f"{manifest_path}: rows names {name!r}, which is not a style fragment",
-                f"Use one of: {', '.join(f'{one}.json' for one in STYLE_PARTS)}",
-            )
+        if name == SECTION_FILE:
+            if manifest.kind != "section":
+                raise PackError(
+                    "row_unknown",
+                    f"{manifest_path}: {SECTION_FILE} belongs only to a section pack",
+                    "Set kind to section or drop section.json from rows.",
+                )
+            part = "section"
+        else:
+            part = name.removesuffix(".json")
+            if not name.endswith(".json") or part not in allowed:
+                message = f"{manifest_path}: rows names {name!r}, which is not a style fragment"
+                if part == "tokens":
+                    message += "; token overrides require kind style"
+                raise PackError(
+                    "row_unknown",
+                    message,
+                    f"Use one of: {', '.join(f'{one}.json' for one in allowed)}",
+                )
         path = pack_dir / name
         if not path.is_file():
             raise PackError(
@@ -206,6 +262,29 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
         row_bytes[name] = raw
         rows[name] = fragment
     return manifest, row_bytes, rows
+
+
+ID_FIELDS: tuple[str, ...] = (
+    "id",
+    "look_id",
+    "family_id",
+    "route_id",
+    "option_id",
+    "treatment",
+    "opener_id",
+    "picture_kind",
+)
+
+
+def _entry_identity(entry: object) -> tuple[str, str] | None:
+    """One list row's identity key and value, or None when the row states none."""
+    if not isinstance(entry, dict):
+        return None
+    for field in ID_FIELDS:
+        value = entry.get(field)
+        if isinstance(value, str) and value:
+            return field, value
+    return None
 
 
 def merge_pack_fragment(
@@ -241,15 +320,21 @@ def merge_pack_fragment(
             document[key] = {**earlier, **value}
         elif isinstance(value, list) and isinstance(earlier, list):
             ids = {
-                entry.get("id") for entry in earlier if isinstance(entry, dict) and "id" in entry
+                identity for entry in earlier if (identity := _entry_identity(entry)) is not None
             }
             for entry in value:
-                if isinstance(entry, dict) and entry.get("id") in ids:
+                identity = _entry_identity(entry)
+                if identity is None:
+                    continue
+                field, name = identity
+                if identity in ids:
                     raise PackError(
                         "row_restates_base",
-                        f"{part}.json states id {entry['id']!r} twice",
-                        f"Give the new row in {part}.json a unique id.",
+                        f"{part}.json states {field} {name!r} twice; the base style or this "
+                        "row already states it",
+                        f"Give the new row in {part}.json a unique {field}.",
                     )
+                ids.add(identity)
             document[key] = [*earlier, *value]
         elif isinstance(value, list) and isinstance(earlier, dict):
             entries = dict(earlier)
@@ -299,7 +384,10 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
         else set()
     )
     document = base_document(manifest.base_style)
+    overrides = rows.get(OVERRIDE_ROW, None)
     for name in manifest.rows:
+        if name in (SECTION_FILE, OVERRIDE_ROW):
+            continue
         merge_pack_fragment(document, name.removesuffix(".json"), rows[name])
     collision = check_house_ids(
         manifest.base_style,
@@ -310,12 +398,69 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
     document["name"] = manifest.id
     document["version"] = manifest.version
     document["pack"] = pack_identity(manifest, row_bytes).model_dump(mode="json")
-    return sheet_for(document, STYLES / manifest.base_style / "tokens.json")
+    token_source = STYLES / manifest.base_style / "tokens.json"
+    try:
+        return sheet_for(
+            document,
+            token_source,
+            overrides=overrides,
+            where=str(pack_dir / OVERRIDE_ROW),
+        )
+    except TokenError as error:
+        if error.code.startswith("token_override"):
+            raise PackError(
+                error.code,
+                str(error),
+                error.fix or "Override an existing colour, type or space leaf.",
+            ) from error
+        raise
 
 
 def pack_style(pack_dir: Path) -> Style:
     """One pack folder's style, read fresh from disk and validated by the house loader."""
     return Style.model_validate(pack_style_document(pack_dir))
+
+
+def read_section_pack(pack_dir: Path) -> tuple[PackManifest, SectionContract, SectionPreview]:
+    """One section pack's manifest, typed contract and preview fixture."""
+    manifest, _row_bytes, rows = read_pack(pack_dir)
+    if manifest.kind != "section":
+        raise PackError(
+            "bad_kind",
+            f"{pack_dir.name} is a {manifest.kind} pack, not a section pack",
+            "Set kind to section and ship a section.json row.",
+        )
+    if SECTION_FILE not in rows:
+        raise PackError(
+            "missing_row",
+            f"{pack_dir}: a section pack needs {SECTION_FILE} in rows",
+            f"Add {SECTION_FILE} beside pack.json and list it in rows.",
+        )
+    try:
+        contract = SectionContract.model_validate(rows[SECTION_FILE])
+    except ValueError as error:
+        raise PackError(
+            "section_contract_invalid",
+            f"{pack_dir / SECTION_FILE}: {error}",
+            "Fix section.json to the SectionContract shape.",
+        ) from error
+    relative = manifest.preview
+    preview_path = pack_dir / relative
+    if not preview_path.is_file():
+        raise PackError(
+            "section_preview_invalid",
+            f"{pack_dir}: preview fixture {relative!r} is missing",
+            "Add preview.json as a SectionPreview with frames and input.",
+        )
+    try:
+        preview = SectionPreview.model_validate_json(preview_path.read_text())
+    except ValueError as error:
+        raise PackError(
+            "section_preview_invalid",
+            f"{preview_path}: {error}",
+            "Fix preview.json to the SectionPreview shape: frames and input.",
+        ) from error
+    return manifest, contract, preview
 
 
 def resolve_document(name: str) -> dict[str, Any]:

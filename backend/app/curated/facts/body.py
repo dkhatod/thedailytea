@@ -48,7 +48,8 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from app.curated.contracts.blocks import TableRow, without_edge_dividers
+from app.curated.contracts.blocks import TableRow
+from app.curated.contracts.body_edges import without_edge_dividers
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
@@ -67,8 +68,8 @@ from .body_chrome import (
     page_chrome,
     person_panel,
     polluted,
-    rundown_line,
 )
+from .body_joins import joined_list
 from .body_pictures import bound_captions, without_caption_copies
 from .body_repeats import is_adjacent_paragraph_copy
 from .body_text import strip_citations
@@ -142,9 +143,6 @@ _AGE_OF_SITE = re.compile(
     r"\b(?:for|since|over)\s+(?:\d+|over\s+\d+|a|two|three)\s+(?:years?|decades?)\b",
     re.IGNORECASE,
 )
-
-#: The longest paragraph that can be a list item the page split off: a label, not a sentence.
-JOINED_ITEM_WORDS = 4
 
 #: The longest a promo card's linked title can be: a label, not a story's headline.
 CARD_TITLE_WORDS = 15
@@ -253,6 +251,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         block = _one_block(entry)
         if block is None:
             continue
+        block = block.model_copy(update={"source_index": position})
         if block.text:
             cleaned_text = strip_citations(block.text)
             if cleaned_text != block.text:
@@ -272,6 +271,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                             kind="divider",
                             words=0,
                             divider_copies=counts.get(photo_key(address), 1),
+                            source_index=position,
                         )
                     )
                     kept_at.append(position)
@@ -290,7 +290,9 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 # prints a break, never a band stretched across a column (DK0402).
                 # It precedes classification: a strip is a break, not a beacon.
                 edits.append(("author_divider", address or ""))
-                blocks_out.append(BodyBlock(kind="divider", words=0, divider_copies=1))
+                blocks_out.append(
+                    BodyBlock(kind="divider", words=0, divider_copies=1, source_index=position)
+                )
                 kept_at.append(position)
                 continue
             refusal = (
@@ -308,7 +310,10 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 edits.append(("author_divider", address))
                 blocks_out.append(
                     BodyBlock(
-                        kind="divider", words=0, divider_copies=counts.get(photo_key(address), 1)
+                        kind="divider",
+                        words=0,
+                        divider_copies=counts.get(photo_key(address), 1),
+                        source_index=position,
                     )
                 )
                 kept_at.append(position)
@@ -384,7 +389,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         blocks_out, kept_at=kept_at, removed=set(modules_at)
     )
     edits.extend(heading_edits)
-    blocks_out, frame_edits = _without_frame(_joined_list(blocks_out))
+    blocks_out, frame_edits = _without_frame(joined_list(blocks_out))
     edits.extend(frame_edits)
     return Body(without_edge_dividers(blocks_out), tuple(edits), withholds, ending)
 
@@ -515,58 +520,6 @@ def _about_the_site(text: str, label: str) -> bool:
     if not opening.startswith(label):
         return False
     return _AGE_OF_SITE.search(text) is not None
-
-
-#: A list item's marker, as a page writes one when the list was split into paragraphs.
-_LIST_MARKER = re.compile(r"^\s*(?:[-*\u2022\u00b7]|\(?\d{1,2}[.)])\s+")
-
-
-def _joined_list(blocks: list[BodyBlock]) -> list[BodyBlock]:
-    """A run of list items the page split into paragraphs, back as one list.
-
-    A fetched page that loses its `<ul>` prints each item as its own paragraph ("1", "2",
-    "18", "#hermitcraft #etho #minecraft"), and a column of one-word paragraphs is not the
-    article: it is a list the block set can print properly (`residue.txt`, DK0402). Two or
-    more consecutive marked or very short paragraphs become one list block; the words are
-    kept, their order is kept, and the marker is dropped because the list states it.
-    """
-    out: list[BodyBlock] = []
-    run: list[str] = []
-    for block in [*blocks, None]:
-        item = _list_item(block) if block is not None else None
-        if item is not None:
-            run.append(item)
-            continue
-        if len(run) >= 2:
-            out.append(
-                BodyBlock(
-                    kind="list",
-                    items=run,
-                    words=sum(block_words("paragraph", text, []) for text in run),
-                )
-            )
-        elif run:
-            words = block_words("paragraph", run[0], [])
-            out.append(BodyBlock(kind="paragraph", text=run[0], words=words))
-        run = []
-        if block is not None:
-            out.append(block)
-    return out
-
-
-def _list_item(block: BodyBlock) -> str | None:
-    """The item a paragraph carries, when that paragraph is a list item on its own."""
-    if block.kind != "paragraph" or not block.text.strip():
-        return None
-    marked = _LIST_MARKER.match(block.text)
-    if marked is not None:
-        return block.text[marked.end() :].strip() or None
-    if rundown_line(block.text):
-        return block.text.strip()
-    words = block.text.split()
-    if len(words) <= JOINED_ITEM_WORDS and not block.text.rstrip().endswith(SENTENCE_END):
-        return block.text.strip()
-    return None
 
 
 def _image_address(entry: object) -> str:

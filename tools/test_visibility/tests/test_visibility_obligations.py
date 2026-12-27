@@ -405,18 +405,11 @@ def test_real_manifest_enforced_checks_cover_changed_paths_without_full_rederive
     entry = match.entry
     assert entry.lane == "derived"
     enforced = entry.enforced
-    for needle in (
-        "scripts/size_pins.py --check",
-        "scripts/concepts.py --check --worktree",
-        "scripts/scripts_inventory.py --check",
-        "scripts/tip_stamps.py --signal",
-        "scripts/tip_audit.py --require-tip",
-    ):
-        assert any(needle in command for command in enforced), (needle, enforced)
+    assert enforced == ("uv run python scripts/rederive.py --source-check",)
     assert entry.checks == ("make walls-refresh",)
     for command in enforced:
-        assert "rederive.py" not in command
-        assert "--refresh" not in command and "--write" not in command
+        assert "--source-check" in command
+        assert "--commit" not in command and "--refresh" not in command and "--write" not in command
         script = next(word for word in command.split() if word.endswith(".py"))
         assert (ROOT / script).is_file(), script
     derived_checks = {row.check for row in derive_manifest.manifest()}

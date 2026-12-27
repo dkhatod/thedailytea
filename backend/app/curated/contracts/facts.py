@@ -28,6 +28,7 @@ from .common import (
     Reason,
     SchemaVersion,
 )
+from .ordered_rows import OrderedRow
 from .picture_facts import (
     AUTHOR_IMAGE as AUTHOR_IMAGE,
 )
@@ -469,7 +470,10 @@ class ItemFacts(ShapeFacts):
     story: StoryFetch | None = Field(
         default=None, description="What the feed's story fetch came to, when it tried (ADR-0091)."
     )
-    tracks: list[str] = Field(default_factory=list)
+    rows: tuple[OrderedRow, ...] = Field(
+        default_factory=tuple,
+        description="Stated ordered rows, in source order; empty when the source stated none.",
+    )
     picture: Picture | None = None
     lead_colour: HexColour | None = Field(
         default=None, description="The edition colour computed when the item was ingested."
@@ -494,8 +498,8 @@ class ItemFacts(ShapeFacts):
             raise ValueError("a `series_id` needs the series' `series` name beside it")
         if self.watched is not None and self.of is not None and self.watched > self.of:
             raise ValueError("`watched` cannot be greater than the series' `of`")
-        if self.kind == "album" and not self.tracks:
-            raise ValueError("an album needs its tracks")
+        if self.kind == "album" and not self.rows:
+            raise ValueError("an album needs its rows")
         return self
 
 

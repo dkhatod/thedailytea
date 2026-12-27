@@ -22,8 +22,10 @@ def _root(tmp_path: Path) -> Path:
     (root / "scripts/tests").mkdir(parents=True)
     (root / BUDGETS).write_text("{}\n", encoding="utf-8")
     pin = size_pins.pin([])
+    table = size_pins.table_pin({})
     (root / TEST_REL).write_text(
-        f'PINNED_ROWS_50 = "{pin}"\nPINNED_WRITTEN_50 = "{pin}"\n', encoding="utf-8"
+        f'PINNED_ROWS_50 = "{pin}"\nPINNED_WRITTEN_50 = "{pin}"\nPINNED_BUDGETS = "{table}"\n',
+        encoding="utf-8",
     )
     assert size_pins.run(root, write=False) == 0
     return root

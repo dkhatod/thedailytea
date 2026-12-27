@@ -9,7 +9,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .block_parts import BlockContext, Part, Slots
+from .block_parts import BlockContext, ListRows, Part, Slots
 from .column_items import src_key
 from .measure.block_layout import render
 
@@ -22,7 +22,7 @@ def render_block(
     item: ItemFacts,
     width: int,
     type_scale: TypeScale | None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
 ) -> list[Part] | None:
     """One block's parts at `width`, or None when the style has no such block."""
     if block not in style.blocks:
@@ -41,7 +41,7 @@ def _context(
     values: Slots,
     item: ItemFacts,
     type_scale: TypeScale | None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
 ) -> BlockContext:
     """A block's render context: the words, the item, the list it prints, the type factors."""
     return BlockContext(

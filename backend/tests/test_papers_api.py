@@ -1,4 +1,4 @@
-"""Creating and listing papers: POST and GET /v1/profiles, and the default paper.
+"""Creating and listing papers: POST and GET /v1/papers, and the default paper.
 
 Creating a paper is the act these routes falsify: a paper needs no engine choice,
 and the NUL-byte class Postgres refuses to store.
@@ -20,24 +20,24 @@ pytestmark = pytest.mark.slow
 async def test_create_paper_route_and_list(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """Slice D3: POST /v1/profiles creates a real second paper; the list
+    """Slice D3: POST /v1/papers creates a real second paper; the list
     shows both oldest-first; the new paper starts empty."""
     await reader(client, session)
-    default = (await client.get("/v1/profiles/default")).json()
+    default = (await client.get("/v1/papers/default")).json()
 
-    created = await client.post("/v1/profiles", json={"name": "  Second paper  "})
+    created = await client.post("/v1/papers", json={"name": "  Second paper  "})
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["name"] == "Second paper"
     assert body["id"] != default["id"]
 
-    listed = (await client.get("/v1/profiles")).json()
+    listed = (await client.get("/v1/papers")).json()
     assert [p["id"] for p in listed] == [default["id"], body["id"]]
-    sources = await client.get(f"/v1/profiles/{body['id']}/sources")
+    sources = await client.get(f"/v1/papers/{body['id']}/sources")
     assert sources.status_code == 200
     assert sources.json() == []
 
-    blank = await client.post("/v1/profiles", json={"name": "   "})
+    blank = await client.post("/v1/papers", json={"name": "   "})
     assert blank.status_code == 422
 
 
@@ -48,9 +48,9 @@ async def test_a_new_paper_needs_no_engine_column(
     engine with no flag (the dropped columns are proven in
     `test_migration_legacy_engine_drop.py`)."""
     user_id = await reader(client, session)
-    default = (await client.get("/v1/profiles/default")).json()
+    default = (await client.get("/v1/papers/default")).json()
 
-    created = await client.post("/v1/profiles", json={"name": "Second paper"})
+    created = await client.post("/v1/papers", json={"name": "Second paper"})
     assert created.status_code == 201, created.text
 
     rows = await session.execute(text("SELECT id FROM papers WHERE user_id = :u"), {"u": user_id})
@@ -64,15 +64,15 @@ async def test_create_paper_rejects_a_nul_byte_in_the_name(
     cannot store it: creation must answer the coded 422, never the psycopg
     500 the fuzz found (seed 777), and must store nothing."""
     await reader(client, session)
-    default = (await client.get("/v1/profiles/default")).json()
+    default = (await client.get("/v1/papers/default")).json()
 
     for name in ("\x00", "a\x00b", "ab\x00", " \x00 "):
-        refused = await client.post("/v1/profiles", json={"name": name})
+        refused = await client.post("/v1/papers", json={"name": name})
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_paper_name"
 
-    listed = (await client.get("/v1/profiles")).json()
+    listed = (await client.get("/v1/papers")).json()
     assert [p["id"] for p in listed] == [default["id"]]
 
-    created = await client.post("/v1/profiles", json={"name": "Fine paper"})
+    created = await client.post("/v1/papers", json={"name": "Fine paper"})
     assert created.status_code == 201, created.text

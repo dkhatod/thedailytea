@@ -34,6 +34,9 @@ class Source:
     archived: bool
     health: str
     consecutive_failures: int
+    fetch_policy: str = "safe"
+    fetch_policy_warning_version: str | None = None
+    fetch_policy_acknowledged_at: dt.datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -155,8 +158,11 @@ class SourceRepository(BaseRepository):
                 "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
                 " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
-                " coalesce(st.consecutive_failures, 0) AS consecutive_failures"
-                " FROM sources s LEFT JOIN source_state st"
+                " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
+                " u.fetch_policy, u.fetch_policy_warning_version,"
+                " u.fetch_policy_acknowledged_at"
+                " FROM sources s JOIN users u ON u.id = s.user_id"
+                " LEFT JOIN source_state st"
                 "   ON st.source_id = s.id AND st.user_id = s.user_id"
                 " WHERE s.id = :id AND s.user_id = :user_id"
             ),
@@ -185,8 +191,10 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " s.secrets_encrypted,"
-                " p.manifest -> 'config_schema' AS config_schema"
-                " FROM sources s"
+                " p.manifest -> 'config_schema' AS config_schema,"
+                " u.fetch_policy, u.fetch_policy_warning_version,"
+                " u.fetch_policy_acknowledged_at"
+                " FROM sources s JOIN users u ON u.id = s.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " LEFT JOIN plugins p ON p.id = s.plugin_id AND p.loaded"
                 " WHERE s.id = :id AND s.user_id = :user_id"
@@ -280,11 +288,14 @@ class SourceRepository(BaseRepository):
                 " r.status AS run_status, r.error_code AS run_error,"
                 " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
+                " u.fetch_policy, u.fetch_policy_warning_version,"
+                " u.fetch_policy_acknowledged_at,"
                 " (SELECT max(started_at) FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   AND status IN ('ok', 'partial')) AS success_at"
                 " FROM paper_sources ps"
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
+                " JOIN users u ON u.id = s.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " LEFT JOIN LATERAL ("
                 "   SELECT status, error_code, error_detail, started_at, items_seen"
@@ -387,6 +398,21 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return record[0]
 
+    async def list_secret_blobs_for_plugin(self, plugin_id: str) -> list[bytes]:
+        """This user's active source secrets for one plugin, newest first, still encrypted."""
+        rows = await self._session.execute(
+            text(
+                "SELECT secrets_encrypted FROM sources"
+                " WHERE user_id = :user_id AND plugin_id = :plugin_id"
+                " AND removed_at IS NULL AND secrets_encrypted IS NOT NULL"
+                " ORDER BY updated_at DESC"
+            ),
+            {"user_id": self.user_id, "plugin_id": plugin_id},
+        )
+        return [
+            bytes(value) for (value,) in rows if isinstance(value, (bytes, bytearray, memoryview))
+        ]
+
     async def get_plugin_state(self, source_id: uuid.UUID) -> dict[str, Any]:
         """The plugin's small per-source state (ETag, cursor), scoped by the join.
 
@@ -451,7 +477,7 @@ class SourceRepository(BaseRepository):
         """Replace a source's channels. Another user's source is `NotFoundError`.
 
         `channels` and `tags` are the same column: a channel is a tag, named
-        by the reader. A set replaces; assign-across-many is `set_tags_many`.
+        by the reader. A set replaces.
         """
         result = await self._session.execute(
             text(
@@ -481,30 +507,6 @@ class SourceRepository(BaseRepository):
             {"ids": ",".join(str(i) for i in source_ids), "user_id": self.user_id},
         )
         return {record["id"]: list(record["tags"]) for record in rows.mappings()}
-
-    async def set_tags_many(self, updates: dict[uuid.UUID, list[str]]) -> int:
-        """Write several sources' channels in one statement; returns rows changed.
-
-        A bulk assign over hundreds of sources would otherwise be one
-        round-trip each.
-        """
-        if not updates:
-            return 0
-        result = await self._session.execute(
-            text(
-                "UPDATE sources AS s SET tags = u.tags, updated_at = now()"
-                " FROM jsonb_to_recordset(CAST(:updates AS jsonb)) AS u(id uuid, tags text[])"
-                " WHERE s.id = u.id AND s.user_id = :user_id"
-                " AND s.removed_at IS NULL"
-            ),
-            {
-                "updates": json.dumps(
-                    [{"id": str(i), "tags": tags} for i, tags in updates.items()]
-                ),
-                "user_id": self.user_id,
-            },
-        )
-        return rowcount(result)
 
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
         """Update fetch health after an ingest (docs/plugins.md §6).
@@ -542,4 +544,7 @@ def _source(record: RowMapping) -> Source:
         archived=record["archived"],
         health=record["health"],
         consecutive_failures=record["consecutive_failures"],
+        fetch_policy=record.get("fetch_policy") or "safe",
+        fetch_policy_warning_version=record.get("fetch_policy_warning_version"),
+        fetch_policy_acknowledged_at=record.get("fetch_policy_acknowledged_at"),
     )

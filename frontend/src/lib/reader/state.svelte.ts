@@ -698,7 +698,7 @@ export class ReaderState {
 		const editionId = this.source.editionId;
 		if (!editionId || !item.itemId || this.recordedReads.has(item.itemId)) return;
 		this.recordedReads.add(item.itemId);
-		void markRead(editionId, item.itemId, this.edition.readGeneration, this.edition.paperGeneration);
+		void markRead(editionId, item.itemId, this.edition.paperGeneration);
 	}
 
 	/** A new reading of the piece: how far it has been read is measured from here. */
@@ -720,7 +720,7 @@ export class ReaderState {
 		const step = nextDepthStep(visit.deepest, visit.sent);
 		if (step === null) return;
 		visit.sent = step;
-		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step, paper_generation: this.edition.paperGeneration });
 	}
 
 	/**
@@ -736,7 +736,7 @@ export class ReaderState {
 		if (visit.deepest > visit.sent) act.depth_bp = visit.deepest;
 		if (quickLeave(visit.openedAt, Date.now())) act.passed = true;
 		if (Object.keys(act).length === 0) return;
-		void recordRead(editionId, visit.itemId, { opened: true, ...act, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+		void recordRead(editionId, visit.itemId, { opened: true, ...act, paper_generation: this.edition.paperGeneration });
 	}
 
 	/**
@@ -759,7 +759,7 @@ export class ReaderState {
 		for (const itemId of itemIds) {
 			if (!itemId || this.recordedReads.has(itemId) || this.recordedSeen.has(itemId)) continue;
 			this.recordedSeen.add(itemId);
-			void recordRead(editionId, itemId, { seen: true, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+			void recordRead(editionId, itemId, { seen: true, paper_generation: this.edition.paperGeneration });
 		}
 	}
 
@@ -770,7 +770,7 @@ export class ReaderState {
 	dismiss(itemId: string) {
 		const editionId = this.source.editionId;
 		if (!editionId || !itemId) return;
-		void recordRead(editionId, itemId, { dismissed: true, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+		void recordRead(editionId, itemId, { dismissed: true, paper_generation: this.edition.paperGeneration });
 	}
 
 	async closeArticle() {

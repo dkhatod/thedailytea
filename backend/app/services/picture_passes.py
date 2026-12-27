@@ -16,7 +16,10 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from app.services.supplied_cutout import SuppliedCutout
 
 from app.services.picture_budgets import (
     MAX_ENLARGED_PER_RUN as MAX_ENLARGED_PER_RUN,
@@ -30,6 +33,9 @@ from app.services.picture_budgets import (
 from app.services.picture_budgets import (
     SubjectBudget as SubjectBudget,
 )
+from app.services.picture_enlargement_pass import (
+    _state_enlargement as _state_enlargement,
+)
 
 
 @dataclass
@@ -39,7 +45,8 @@ class DecodePasses:
     `owed_cutouts` is the printed night's rule (D237): a picture a page prints is re-read until it
     states a cut-out or the reason it has none, even when every other measurement is already there.
     Ingest leaves it off: a measured picture is measured once, and the cut-out pass rides on that
-    decode or waits for the night that prints it.
+    decode or waits for the night that prints it. Supplied pack-pinned alpha assets travel here
+    and bypass the model rows, so no model is spent or required for them.
     """
 
     subject: SubjectBudget = field(default_factory=SubjectBudget)
@@ -50,6 +57,7 @@ class DecodePasses:
     cutouts: bool = True
     #: Whether this run may spend the upscaler on a poster candidate.
     enlarge: bool = True
+    supplied: tuple[SuppliedCutout, ...] = ()
 
     def owes_cutout(self, picture: dict[str, Any], *, lead: bool = True) -> bool:
         """Whether this picture still owes a cut-out offer or a stated reason for having none."""
@@ -65,74 +73,6 @@ class DecodePasses:
             return True
         # A dumped record states both keys; "no answer yet" is a null value, not a missing key.
         return facts.get("cutout") is None and facts.get("cutout_absent") is None
-
-
-def _state_enlargement(
-    picture: dict[str, Any],
-    body: bytes,
-    subjects: SubjectBudget | None,
-    *,
-    width: int,
-    height: int,
-    model: str = "realesr-general-x4v3",
-) -> None:
-    """Enlarge a poster candidate when the run may, and state the size, the from-size and the
-    sharpness measured on the crop the poster prints.
-
-    The rule is the page's, not the model's: only a picture smaller than the plate it would fill and
-    at least the smallest rung is a candidate; the budget is `MAX_ENLARGED_PER_RUN` a run. An
-    enlargement never turns a soft frame sharp, so the sharpness is measured after it, on the crop,
-    and the page still has to earn the size it now states.
-    """
-    from app.core import upscale
-    from app.core.picture_quality import measure
-
-    if subjects is None or not upscale.available():
-        return
-    if not upscale.should_enlarge(width, height):
-        return
-    if not subjects.admit_enlargement():
-        return
-    larger = upscale.enlarge(body)
-    if larger is None:
-        return
-    from app.services.derived_pictures import Store
-
-    transform = "enlarge-anime6b" if model == "anime6b" else "enlarge-v3"
-    stored = None
-    if isinstance(picture.get("url"), str):
-        try:
-            stored = Store.at().store(str(picture["url"]), transform, larger, replace=True)
-        except (OSError, ValueError):
-            stored = None
-    cropped = upscale.crop_of(larger, _subject_box_of(picture))
-    if cropped is None:
-        return
-    crop, _ = cropped
-    quality = measure(crop)
-    if quality is None:
-        return
-    big_width, big_height = (
-        round(width * upscale.SCALE),
-        round(height * upscale.SCALE),
-    )
-    picture["enlarged"] = {
-        "from": [0, 0, width, height],
-        "px": [0, 0, big_width, big_height],
-        "sharpness": round(quality.sharpness, 3),
-        "model": model,
-        "derived": stored.name if stored is not None else None,
-    }
-
-
-def _subject_box_of(picture: dict[str, Any]) -> tuple[float, float, float, float] | None:
-    """The crop a poster prints: the subject's union box when one was measured, else the frame."""
-    subject = picture.get("subject")
-    if isinstance(subject, dict) and isinstance(subject.get("box"), list | tuple):
-        box = tuple(float(value) for value in subject["box"])
-        if len(box) == 4:
-            return (box[0], box[1], box[2], box[3])
-    return None
 
 
 def _state_subject(picture: dict[str, Any], body: bytes, subjects: SubjectBudget | None) -> None:
@@ -254,11 +194,29 @@ def _state_cutout(
 
     if passes is None or not body:
         return
+    if passes.supplied:
+        from app.services.supplied_cutout import apply_supplied_cutout
+
+        outcome = apply_supplied_cutout(picture, body, passes.supplied)
+        if outcome is not None:
+            if outcome.fact is not None:
+                _state_offer(picture, outcome.fact)
+            else:
+                _state_absence(picture, outcome.absent or "provenance_inconsistent")
+            return
+    facts = picture.get("picture_facts")
+    existing = facts.get("cutout") if isinstance(facts, dict) else None
+    if (
+        isinstance(existing, dict)
+        and existing.get("origin") == "supplied"
+        and existing.get("source_digest") == matting.content_digest(body)
+        and existing.get("source_digest") == (facts or {}).get("content_hash")
+    ):
+        return
     if not passes.cutouts:
         # why: the run spends no matting model, so it states no cut-out answer · D237
         # why: a pass that does spend the model must still find the cut-out owed · D237
         return
-    facts = picture.get("picture_facts")
     capacity = facts.get("capacity") if isinstance(facts, dict) else None
     if not isinstance(capacity, dict):
         return
@@ -313,15 +271,21 @@ def _state_cutout(
         if not passes.matte.admit(row):
             _state_absence(picture, "over_budget")
             return
-        measured = matting.matte_of(row, body)
+        attempt = matting.attempt_of(row, body)
+        measured = attempt.matte
         if measured is None:
             passes.matte.spend(0.0, made=False)
+            failure = (
+                attempt.why
+                if attempt.why in ("no_subject", "inference_failed", "model_absent")
+                else "inference_failed"
+            )
             OwedStateStore.at().record_failure(
                 owed_key,
                 cutout_params(row.model),
-                {"kind": "picture", "code": "no_subject", "params": {"model": row.model}},
+                {"kind": "picture", "code": failure, "params": {"model": row.model}},
             )
-            _state_absence(picture, "no_subject")
+            _state_absence(picture, failure)
             return
         passes.matte.spend(measured.seconds)
         fact = _matte_payload(

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from app.curated.contracts.blocks import without_edge_dividers
+from app.curated.contracts.body_edges import without_edge_dividers
 from app.curated.contracts.common import Reason
 from app.curated.contracts.edition_shape import EditionShape
 from app.curated.contracts.facts import ItemFacts

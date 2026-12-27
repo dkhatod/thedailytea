@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Music releases",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "follows": {
+      "type": "string",
+      "const": "default",
+      "default": "default",
+      "readOnly": true,
+      "title": "Follow list",
+      "description": "Always default: releases read the reader's canonical MusicBrainz follows injected by the host."
+    },
+    "fresh_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90,
+      "default": 14,
+      "title": "Recent window (days)",
+      "description": "How many recent days ListenBrainz fresh-releases covers."
+    },
+    "max_artists": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 25,
+      "title": "MusicBrainz artists per run",
+      "description": "How many followed artists one run browses on MusicBrainz at one request per second; the next run continues from the cursor."
+    },
+    "include_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "album",
+          "single",
+          "ep"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "default": [
+        "album",
+        "single",
+        "ep"
+      ],
+      "title": "Release types",
+      "description": "Which release-group types are kept."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 50,
+      "title": "Item limit",
+      "description": "The most release items one fetch returns."
+    }
+  }
+}

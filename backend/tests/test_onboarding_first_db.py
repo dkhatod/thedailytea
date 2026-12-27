@@ -27,7 +27,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
 
     assert response.status_code == 202, response.text
     result = response.json()
-    profile_id = uuid.UUID(result["profile_id"])
+    profile_id = uuid.UUID(result["paper_id"])
     assert isinstance(result["job_id"], int)
 
     profile = (

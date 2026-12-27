@@ -113,7 +113,7 @@ def _inputs(tmp_path: Path) -> dict[str, Any]:
     item_id = uuid.UUID("44444444-4444-4444-4444-444444444444")
     source_id = uuid.UUID("55555555-5555-5555-5555-555555555555")
     plan = {
-        "schema_version": "14",
+        "schema_version": "15",
         "edition_id": str(edition_id),
         "frame_id": "a4",
         "page_count": 1,
@@ -389,6 +389,40 @@ def test_reference_only_assets_never_leak_and_permanent_fails_closed(tmp_path: P
     assert verify_pinned_assets(pinned, lambda _digest: b"wrong")[0].code == "digest_mismatch"
 
 
+def test_stored_optional_picture_rows_are_valid_in_smart_clean(tmp_path: Path) -> None:
+    manifest = _manifest(tmp_path)
+    stored = copy.deepcopy(manifest)
+    row = stored["assets"][0]
+    body = b"edition-webp"
+    row.update(
+        {
+            "reference_only": False,
+            "required": False,
+            "mediaType": "image/webp",
+            "digest": sha256_digest(body),
+            "size": len(body),
+            "annotations": {"org.thedailytea.state": "ready"},
+        }
+    )
+    stored["manifest_digest"] = (
+        "sha256:"
+        + hashlib.sha256(
+            _independent_canonical({k: v for k, v in stored.items() if k != "manifest_digest"})
+        ).hexdigest()
+    )
+    validate_manifest(stored)
+    required = copy.deepcopy(stored)
+    required["assets"][0]["required"] = True
+    required["manifest_digest"] = (
+        "sha256:"
+        + hashlib.sha256(
+            _independent_canonical({k: v for k, v in required.items() if k != "manifest_digest"})
+        ).hexdigest()
+    )
+    with pytest.raises(ManifestInvalid):
+        validate_manifest(required)
+
+
 def test_font_byte_flip_and_manifest_tamper_fail_closed(tmp_path: Path) -> None:
     data = _inputs(tmp_path)
     assets = data["assets"]
@@ -437,4 +471,4 @@ def test_renderer_retirement_gate_keeps_stored_contracts_supported() -> None:
         )
     assert renderer_supported(RENDERER_VERSION, PLAN_SCHEMA_VERSION)
     assert not renderer_supported("page-plan/11", 11)
-    assert frozenset({12, 13, 14}) == SUPPORTED_PLAN_SCHEMAS
+    assert frozenset({13, 14, 15}) == SUPPORTED_PLAN_SCHEMAS

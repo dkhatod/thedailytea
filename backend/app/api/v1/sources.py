@@ -9,9 +9,9 @@
 - `DELETE /v1/sources/{id}` — remove a source; editions already made are kept.
 - `POST /v1/sources/{id}/fetch` — fetch one source now (no edition); waits for
   the worker and answers with the source's new status.
-- `GET /v1/profiles/default` — STAND-IN for onboarding: the user's paper,
+- `GET /v1/papers/default` — STAND-IN for onboarding: the user's paper,
   created on first call.
-- `GET /v1/profiles/{id}/sources` — the paper's sources with fetch health.
+- `GET /v1/papers/{id}/sources` — the paper's sources with fetch health.
 - Edition and job routes belong to TASK-DK0003.
 """
 
@@ -20,7 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.clock import NowDep
@@ -32,16 +32,8 @@ from app.api.v1.source_shapes import (
     AddRecipeRequest,
     AddSourceResponse,
     AddSubstackRequest,
-    DraftCoverageIn,
-    DraftCoverageOut,
     FetchNowResponse,
     SecretStatus,
-    SectionCoverageOut,
-    SettingsLookupIn,
-    SettingsLookupOut,
-    SettingsSourceChoice,
-    SettingsSourcePage,
-    SettingsTagPage,
     SourceOut,
     SourceSettingsOut,
     UpdateSettingsRequest,
@@ -49,14 +41,6 @@ from app.api.v1.source_shapes import (
 from app.api.v1.source_tags import router as source_tags_router
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
-from app.services.paper_errors import SettingsCursorError
-from app.services.paper_settings_search import (
-    DraftSection,
-    draft_coverage,
-    lookup_sources,
-    search_sources,
-    search_tags,
-)
 from app.services.papers import list_paper_sources
 from app.services.recipes import install_recipe
 from app.services.source_channels import RESERVED_TAGS
@@ -155,7 +139,7 @@ async def _followed(
         )
     return AddSourceResponse(
         source_id=result.source_id,
-        profile_id=result.profile_id,
+        paper_id=result.paper_id,
         alias=result.alias,
         name=result.name,
         feed_url=result.feed_url,
@@ -177,7 +161,7 @@ async def post_substack(
         user_id=user.id,
         now=now,
         handle_or_url=body.handle_or_url,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         name=body.name,
         tags=body.tags,
     )
@@ -196,7 +180,7 @@ async def post_feed(
         user_id=user.id,
         now=now,
         url=body.url,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         tags=body.tags,
     )
     return await _followed(session, user, result, now=now, verify=body.verify)
@@ -223,7 +207,7 @@ async def post_plugin(
         now=now,
         plugin_id=body.plugin_id,
         config=body.config,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         alias=body.alias,
         name=body.name,
         tags=body.tags,
@@ -251,7 +235,7 @@ async def post_recipe_source(
         user_id=user.id,
         now=now,
         recipe_id=body.recipe_id,
-        profile_id=body.profile_id,
+        profile_id=body.paper_id,
         name=body.name,
         tags=body.tags,
     )
@@ -322,99 +306,11 @@ async def post_fetch_now(
 router.include_router(paper_router)
 
 
-@router.post("/profiles/{profile_id}/settings/sources/lookup", response_model=SettingsLookupOut)
-async def lookup_settings_sources(
-    profile_id: uuid.UUID,
-    body: SettingsLookupIn,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> SettingsLookupOut:
-    sources = await lookup_sources(
-        session, user_id=user.id, profile_id=profile_id, aliases=body.aliases
-    )
-    return SettingsLookupOut(
-        items=[
-            SettingsSourceChoice(
-                id=s.id, alias=s.alias, name=s.name, tags=s.tags, channels=_channels(s.tags)
-            )
-            for s in sources
-        ]
-    )
-
-
-@router.post("/profiles/{profile_id}/settings/coverage", response_model=DraftCoverageOut)
-async def get_settings_coverage(
-    profile_id: uuid.UUID,
-    body: DraftCoverageIn,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> DraftCoverageOut:
-    coverage = await draft_coverage(
-        session,
-        user_id=user.id,
-        profile_id=profile_id,
-        sections=[DraftSection(key=s.key, aliases=s.aliases, tags=s.tags) for s in body.sections],
-    )
-    return DraftCoverageOut(
-        total=coverage.total,
-        routed=coverage.routed,
-        silent=coverage.total - coverage.routed,
-        sections=[
-            SectionCoverageOut(key=s.key, sources=count)
-            for s, count in zip(body.sections, coverage.sections, strict=True)
-        ],
-    )
-
-
-@router.get("/profiles/{profile_id}/settings/sources", response_model=SettingsSourcePage)
-async def get_settings_sources(
-    profile_id: uuid.UUID,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-    q: str = Query(default="", max_length=100),
-    cursor: str | None = Query(default=None, max_length=2048),
-    limit: int = Query(default=25, ge=1, le=100),
-) -> SettingsSourcePage:
-    try:
-        page = await search_sources(
-            session, user_id=user.id, profile_id=profile_id, query=q, cursor=cursor, limit=limit
-        )
-    except ValueError as exc:
-        raise SettingsCursorError() from exc
-    return SettingsSourcePage(
-        items=[
-            SettingsSourceChoice(
-                id=s.id, alias=s.alias, name=s.name, tags=s.tags, channels=_channels(s.tags)
-            )
-            for s in page.items
-        ],
-        next_cursor=page.next_cursor,
-    )
-
-
-@router.get("/profiles/{profile_id}/settings/tags", response_model=SettingsTagPage)
-async def get_settings_tags(
-    profile_id: uuid.UUID,
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-    q: str = Query(default="", max_length=100),
-    cursor: str | None = Query(default=None, max_length=2048),
-    limit: int = Query(default=25, ge=1, le=100),
-) -> SettingsTagPage:
-    try:
-        page = await search_tags(
-            session, user_id=user.id, profile_id=profile_id, query=q, cursor=cursor, limit=limit
-        )
-    except ValueError as exc:
-        raise SettingsCursorError() from exc
-    return SettingsTagPage(items=page.items, next_cursor=page.next_cursor)
-
-
-@router.get("/profiles/{profile_id}/sources", response_model=list[SourceOut])
+@router.get("/papers/{paper_id}/sources", response_model=list[SourceOut])
 async def get_paper_sources(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[SourceOut]:
-    linked = await list_paper_sources(session, user_id=user.id, profile_id=profile_id)
+    linked = await list_paper_sources(session, user_id=user.id, profile_id=paper_id)
     return [_source_out(ls) for ls in linked]

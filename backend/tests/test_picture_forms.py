@@ -222,7 +222,7 @@ async def test_the_plate_names_the_form_the_page_prints(
     """
     monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path))
     monkeypatch.setattr(matte, "choice", lambda **_: (_Model(), None))
-    monkeypatch.setattr(matte, "matte_of", lambda *_a, **_k: _plate())
+    monkeypatch.setattr(matte, "attempt_of", lambda *_a, **_k: matte.CutoutAttempt(_plate(), None))
     answers: dict[str, bytes] = {STILL: png(320, 180), MAXRES: png(1280, 720)}
 
     async def sized(url: str) -> bytes | None:
