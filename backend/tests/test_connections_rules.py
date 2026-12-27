@@ -23,7 +23,7 @@ from app.core.connections import (
     spotify_authorize_url,
 )
 from app.services.instance_app import from_settings
-from tests.support import app_settings
+from tests.support import DEAD_URL, app_settings
 
 
 def test_the_authorize_url_asks_for_read_only_access_with_state_and_pkce() -> None:
@@ -109,16 +109,16 @@ def test_the_provider_app_never_prints_its_secret() -> None:
 # --- the settings that switch it on ------------------------------------------------
 
 
-def _settings(**over: object) -> Settings:
-    return app_settings().model_copy(update=over)
+def _settings(*, connections: bool = False, **over: object) -> Settings:
+    return app_settings(database_url=DEAD_URL, connections=connections).model_copy(update=over)
 
 
 def test_spotify_is_offered_only_when_the_app_and_our_address_are_all_set() -> None:
     """The rule lives on the object in force (ADR-0128), fed here from the environment."""
     assert not from_settings(_settings()).configured
-    assert from_settings(app_settings(connections=True)).configured
+    assert from_settings(_settings(connections=True)).configured
     for missing in ("public_base_url", "spotify_client_id", "spotify_client_secret"):
-        absent = app_settings(connections=True).model_copy(update={missing: None})
+        absent = _settings(connections=True).model_copy(update={missing: None})
         assert not from_settings(absent).configured
     assert not from_settings(
         _settings(
@@ -130,7 +130,7 @@ def test_spotify_is_offered_only_when_the_app_and_our_address_are_all_set() -> N
 
 
 def test_the_redirect_address_is_our_address_plus_the_callback_path() -> None:
-    env_app = from_settings(app_settings(connections=True))
+    env_app = from_settings(_settings(connections=True))
     assert env_app.redirect_uri("spotify") == "http://127.0.0.1:5173/connect/spotify/callback"
     settings = _settings(public_base_url="https://tea.example.com/")
     assert (
@@ -151,7 +151,7 @@ def test_the_redirect_address_is_our_address_plus_the_callback_path() -> None:
 )
 def test_the_public_address_is_an_origin_or_nothing(raw: str, kept: str | None) -> None:
     settings = Settings.model_validate(
-        {**app_settings().model_dump(), "public_base_url": raw, "secrets_key": "k" * 32}
+        {**_settings().model_dump(), "public_base_url": raw, "secrets_key": "k" * 32}
     )
     assert settings.public_base_url == kept
 
@@ -163,5 +163,5 @@ def test_the_public_address_is_an_origin_or_nothing(raw: str, kept: str | None) 
 def test_a_public_address_that_is_not_an_origin_is_refused(raw: str) -> None:
     with pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
         Settings.model_validate(
-            {**app_settings().model_dump(), "public_base_url": raw, "secrets_key": "k" * 32}
+            {**_settings().model_dump(), "public_base_url": raw, "secrets_key": "k" * 32}
         )

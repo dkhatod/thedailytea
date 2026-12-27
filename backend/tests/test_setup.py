@@ -32,13 +32,13 @@ def _load_setup():
 
 
 setup = _load_setup()
-
+setup_db = sys.modules["scripts.setup_db"]
 
 # --------------------------------------------------------------- URL building
 
 
 def test_compose_database_url_builds_a_usable_url() -> None:
-    url = setup.compose_database_url("u", "p", "localhost", "5432", "dailytea")
+    url = setup_db.compose_database_url("u", "p", "localhost", "5432", "dailytea")
     assert url == "postgresql://u:p@localhost:5432/dailytea"
     assert setup.is_postgres_url(url)
 
@@ -58,12 +58,12 @@ def test_compose_database_url_encodes_the_password(password: str, expected: str)
     This is the difference between "authentication failed" and "connected to
     the wrong server", so each reserved character is pinned.
     """
-    url = setup.compose_database_url("u", password, "localhost", "5432", "d")
+    url = setup_db.compose_database_url("u", password, "localhost", "5432", "d")
     assert f"u:{expected}@localhost:5432/d" in url
 
 
 def test_compose_database_url_encodes_database_names_with_spaces() -> None:
-    url = setup.compose_database_url("u", "p", "h", "5432", "my db")
+    url = setup_db.compose_database_url("u", "p", "h", "5432", "my db")
     assert url.endswith("/my%20db")
     assert setup.is_postgres_url(url)
 
@@ -72,17 +72,17 @@ def test_compose_database_url_encodes_database_names_with_spaces() -> None:
 
 
 def test_redact_url_hides_the_password() -> None:
-    assert setup.redact_url("postgresql://u:secret@h:5432/d") == "postgresql://u:***@h:5432/d"
+    assert setup_db.redact_url("postgresql://u:secret@h:5432/d") == "postgresql://u:***@h:5432/d"
 
 
 def test_redact_url_preserves_a_url_without_credentials() -> None:
     url = "postgresql://h:5432/d"
-    assert setup.redact_url(url) == url
+    assert setup_db.redact_url(url) == url
 
 
 def test_redact_url_hides_a_password_containing_a_colon() -> None:
     """`rsplit("@")` rather than `split(":")`: passwords may contain colons."""
-    redacted = setup.redact_url("postgresql://u:a:b@h:5432/d")
+    redacted = setup_db.redact_url("postgresql://u:a:b@h:5432/d")
     assert "a:b" not in redacted
     assert redacted == "postgresql://u:***@h:5432/d"
 

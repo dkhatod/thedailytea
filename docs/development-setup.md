@@ -17,6 +17,14 @@ For a non-interactive run, pass the answers as flags:
 uv run python scripts/setup.py --db local --test-db docker
 ```
 
+For a cloud app database with no Docker at all, choose `--test-db skip` explicitly:
+
+```bash
+uv run python scripts/setup.py --db cloud --database-url postgresql://... --test-db skip
+```
+
+`--test-db skip` leaves `TEST_DATABASE_URL` unset for verification (even when the shell exports one), reports that the slow suite was skipped, and requires the rest of the suite to pass. Choose `--test-db url` with a migrated disposable database, or `--test-db docker`, to run the slow suite locally.
+
 See [database choices](development-databases.md) for flags and caveats, or skip `setup.py` with [manual setup](#manual-setup).
 
 ## Manual setup
@@ -47,6 +55,8 @@ DATABASE_DIRECT_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test 
 TEST_DATABASE_URL=postgresql://dailytea:dailytea@127.0.0.1:5432/dailytea_test \
   uv run pytest -m slow
 ```
+
+Without a test database (`--test-db skip` or `TEST_DATABASE_URL` unset), only `slow`-marked tests skip; `uv run pytest` must stay green.
 
 ## Environment
 
