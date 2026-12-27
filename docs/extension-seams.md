@@ -1,5 +1,5 @@
 ---
-governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/ backend/app/services/reader_plan.py frontend/src/lib/curated/page-plan.ts scripts/ext.py scripts/ext_recipe/
+governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/ backend/app/services/reader_plan.py frontend/src/lib/curated/page-plan.ts frontend/src/lib/curated/page-plan-wire.ts scripts/ext.py scripts/ext_recipe/
 verified: 2026-12-27
 ---
 
@@ -33,7 +33,7 @@ The check loads the manifest contract owner (`backend/app/plugins/manifest.py`) 
 | Summarizer | Name-only interface | Cache per item version/provider; fall back to first-sentence extraction. |
 | Sharing | Feature module + revocable token route | Pin an item version; no workspace exposure. |
 | Models folder | `MODELS_DIR`, instance-level like plugins | Suggestions/downloads stay operator-controlled. |
-| Reader features | Frozen edition + `services/reader_plan.py` projection; the reader draws `ReaderPagePlan` in `frontend/src/lib/curated/page-plan.ts`, while judge types `PagePlan`/`Page`/`Primitive` stay server-side | Keep reader layers over frozen bytes. The next Notebook return uses the existing highlight version, block and range; no anchor index, overlay table or JS runtime is reserved. Any later layer must preserve plan/wire bytes and ETags and degrade unknown overlays to static. See [the boundary](#reader-extension-boundary). |
+| Reader features | Frozen edition + `services/reader_plan.py` projection; the reader draws the generated `ReaderPagePlan` in `frontend/src/lib/curated/page-plan-wire.ts` (projected from the contracts by `scripts/gen_reader_wire.py`), while judge types `PagePlan`/`Page`/`Primitive` stay server-side | Keep reader layers over frozen bytes. The next Notebook return uses the existing highlight version, block and range; no anchor index, overlay table or JS runtime is reserved. Any later layer must preserve plan/wire bytes and ETags and degrade unknown overlays to static. See [the boundary](#reader-extension-boundary). |
 
 ## Reader extension boundary
 

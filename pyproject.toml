@@ -213,14 +213,15 @@ tests = [
 ]
 why = "the fail-closed DB-backed schema-doc gate: its fresh/stale/unavailable tests and the manifest/wave/land/source-gate callers"
 [[tool.tdt.visibility.data_edges]]
-glob = "scripts/gen_page_roles.py"
+glob = "scripts/gen_reader_wire.py"
 tests = [
   "backend/tests/test_page_role_contract.py",
   "harness/tests/test_primitive_duplication.py",
   "harness/tests/test_named_paths.py",
+  "scripts/tests/test_gen_reader_wire.py",
   "scripts/tests/test_script_cli_imports.py",
 ]
-why = "the test runs `scripts/gen_page_roles.py --check` as a subprocess"
+why = "the tests run `scripts/gen_reader_wire.py --check` as a subprocess"
 [[tool.tdt.visibility.data_edges]]
 glob = "scripts/pytest_counts.py"
 tests = [
