@@ -460,6 +460,7 @@ CREATE TABLE item_versions (
     source_run_id BIGINT,
     PRIMARY KEY (id),
     CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
+    CHECK ((octet_length(content_hash) = 32)),
     CHECK ((content_hash_version >= 1)),
     UNIQUE (id, item_id, user_id),
     UNIQUE (id, user_id),
@@ -501,6 +502,7 @@ CREATE TABLE editions (
     plan_schema_version SMALLINT NOT NULL,
     renderer_version TEXT NOT NULL,
     artifact_manifest JSONB NOT NULL,
+    replay_recipe JSONB,
     cut_window_count INT DEFAULT 0 NOT NULL,
     cut_seen_count INT DEFAULT 0 NOT NULL,
     page_count INT NOT NULL,
@@ -517,6 +519,7 @@ CREATE TABLE editions (
     CHECK ((page_count >= 1)),
     UNIQUE (paper_id, number),
     CHECK ((plan_schema_version >= 1)),
+    CHECK (((replay_recipe IS NULL) OR (jsonb_typeof(replay_recipe) = 'object'::text))),
     CHECK ((jsonb_typeof(source_snapshot) = 'object'::text)),
     CHECK ((jsonb_typeof(style_snapshot) = 'object'::text)),
     CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text])))

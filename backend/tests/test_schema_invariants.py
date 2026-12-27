@@ -72,7 +72,7 @@ async def _seed(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uuid.UUI
             " content_hash, content_hash_version, revision, source_run_id)"
             " VALUES (:u, :i, 'article', 1, '{}'::jsonb, :h, 1, 1, :r) RETURNING id"
         ),
-        {"u": user_id, "i": item_id, "h": b"\x00" + suffix.encode(), "r": run_id},
+        {"u": user_id, "i": item_id, "h": b"\x01" * 32, "r": run_id},
     )
     edition_id = uuid.uuid4()
     await insert_edition_row(session, edition_id=edition_id, paper_id=paper_id, user_id=user_id)

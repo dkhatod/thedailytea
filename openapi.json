@@ -5261,6 +5261,117 @@
         }
       }
     },
+    "/v1/editions/{edition_id}/replay": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get Edition Replay",
+        "operationId": "get_edition_replay_v1_editions__edition_id__replay_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "render",
+                "recipe"
+              ],
+              "type": "string",
+              "default": "render",
+              "title": "Level"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionReplayResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/editions/{edition_id}/why": {
       "get": {
         "tags": [
@@ -13376,6 +13487,90 @@
         ],
         "title": "EditionProvenanceResponse"
       },
+      "EditionReplayResponse": {
+        "properties": {
+          "receipt_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Receipt Version",
+            "default": 1
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "render",
+              "recipe"
+            ],
+            "title": "Level"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "match",
+              "diverged",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ReplayScope"
+          },
+          "identity_digest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Digest"
+          },
+          "recipe_recorded": {
+            "type": "boolean",
+            "title": "Recipe Recorded"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayStage"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayReason"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "level",
+          "status",
+          "complete",
+          "recipe_recorded",
+          "checks",
+          "stages"
+        ],
+        "title": "EditionReplayResponse",
+        "description": "One owner-scoped replay receipt; shape owned by the curated contract."
+      },
       "EditionSummary": {
         "properties": {
           "id": {
@@ -17641,6 +17836,146 @@
         ],
         "title": "RecipeProbeOut",
         "description": "A recipe answered against a page the reader already has open."
+      },
+      "ReplayCheck": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "skipped"
+            ],
+            "title": "State"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "ReplayCheck"
+      },
+      "ReplayReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "replay",
+            "title": "Kind",
+            "default": "replay"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "recipe_unrecorded",
+              "recipe_invalid",
+              "recipe_digest_mismatch",
+              "presentation_unavailable",
+              "presentation_digest_differs",
+              "words_digest_differs",
+              "rendition_digest_differs",
+              "rendition_missing",
+              "scope_editorial_only",
+              "scope_render_only",
+              "identity_digest_differs",
+              "engine_revision_unrecorded",
+              "engine_revision_differs",
+              "engine_differs",
+              "style_digest_differs",
+              "input_version_missing",
+              "facts_missing",
+              "material_differs",
+              "picture_facts_differs",
+              "pack_digest_differs",
+              "contract_digest_differs",
+              "plan_differs",
+              "wire_differs",
+              "manifest_differs",
+              "asset_missing",
+              "render_verify_failed",
+              "scope_unstored_preview"
+            ],
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ReplayReason"
+      },
+      "ReplayScope": {
+        "properties": {
+          "selection_ran": {
+            "type": "boolean",
+            "title": "Selection Ran",
+            "default": false
+          },
+          "ranking_ran": {
+            "type": "boolean",
+            "title": "Ranking Ran",
+            "default": false
+          },
+          "layout_ran": {
+            "type": "string",
+            "enum": [
+              "none",
+              "replay"
+            ],
+            "title": "Layout Ran",
+            "default": "none"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReplayScope"
+      },
+      "ReplayStage": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "skipped",
+              "ran"
+            ],
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "ReplayStage"
       },
       "RouteOut": {
         "properties": {

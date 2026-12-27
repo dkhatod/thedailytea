@@ -174,7 +174,7 @@ def render_recipe(
         recipe_dir = RECIPE_DIR if kind == "desk" else STYLE_RECIPE_DIR
     if not recipe_dir.is_dir():
         raise ExtError("missing_recipe", f"recipe folder {recipe_dir} is missing", 2)
-    sentence = f"{title} prints the long articles this paper gives room to."
+    sentence = f"{title} prints articles of ten minutes or more on a one-page briefing desk."
     rendered: dict[str, str] = {}
     for source in sorted(recipe_dir.glob("*.tmpl")):
         target = source.name.removesuffix(".tmpl")

@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-26
+verified: 2026-12-27
 ---
 
 # The composition engine
@@ -42,6 +42,7 @@ The stored `PagePlan` is the judge's record. The reader draws the projected wire
 - **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
 - **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
 - **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change in this path; the baseline and catalog follow [data model](data-model.md) and [schema](schema.md).
+- **Write-once replay recipe.** Publication freezes one nullable `editions.replay_recipe` (`ReplayRecipe v1` wrapping the shared `CompositionIdentity v1` from `contracts/composition_identity.py`) in the same insert, using `services/curated_recipe.py::editorial_basis` captured with the inputs and only the existing JCS digest owner; `frozen_style` is unchanged and `ENGINE_REVISION` injects the build revision (unset leaves recipe-level replay typed `engine_revision_unrecorded`). `GET /v1/editions/{id}/replay?level=render|recipe` serves the closed `ReplayReceipt v1`; recipe level is pure recomposition from the frozen recipe plus the stored item versions it names through the existing engine owners and compares plan/wire/manifest bytes, never writing, reading live sources or fetching the network.
 
 ## Time and the press clock
 

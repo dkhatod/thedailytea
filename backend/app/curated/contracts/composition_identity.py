@@ -46,18 +46,23 @@ CHECK_NAMES = (
 STAGE_NAMES = ("inputs", "compose", "fit", "artifacts", "verify")
 REASON_CODES = Literal[
     "recipe_unrecorded",
+    "recipe_invalid",
+    "recipe_digest_mismatch",
     "presentation_unavailable",
     "presentation_digest_differs",
     "words_digest_differs",
     "rendition_digest_differs",
+    "rendition_missing",
     "scope_editorial_only",
     "scope_render_only",
     "identity_digest_differs",
     "engine_revision_unrecorded",
+    "engine_revision_differs",
     "engine_differs",
     "style_digest_differs",
     "input_version_missing",
     "facts_missing",
+    "material_differs",
     "picture_facts_differs",
     "pack_digest_differs",
     "contract_digest_differs",
@@ -65,6 +70,7 @@ REASON_CODES = Literal[
     "wire_differs",
     "manifest_differs",
     "asset_missing",
+    "render_verify_failed",
     "scope_unstored_preview",
 ]
 
@@ -106,6 +112,7 @@ class CompositionEditorial(CuratedModel):
     config_digest: str = Field(pattern=SHA256)
     sources_digest: str = Field(pattern=SHA256)
     desks: tuple[str, ...] = ()
+    desks_digest: str | None = Field(default=None, pattern=SHA256)
     history_digest: str = Field(pattern=SHA256)
     pool_digest: str = Field(pattern=SHA256)
     refused_digest: str = Field(pattern=SHA256)
@@ -350,6 +357,89 @@ def build_section_identity(
     return CompositionIdentity.model_validate({**body, "identity_digest": digest})
 
 
+def build_editorial_identity(
+    style: Style,
+    *,
+    profile_id: str,
+    config_digest: str,
+    sources_digest: str,
+    desks: tuple[str, ...],
+    desks_digest: str | None,
+    history_digest: str,
+    pool_digest: str,
+    refused_digest: str,
+    topic_style: str | None,
+    picture_facts: tuple[PictureFactMaterial, ...] = (),
+    renditions: tuple[RenditionMaterial, ...] | None = None,
+    base_style: str = "magazine",
+    engine_revision: str | None = None,
+) -> CompositionIdentity:
+    """One closed editorial identity over style, presentation, frozen inputs and engine."""
+    style_digest = _json_digest(style.model_dump(mode="json", exclude={"presentation"}))
+    frames_digest = _json_digest([frame.model_dump(mode="json") for frame in style.frames])
+    selected_presentation = presentation_digest(style.presentation, None)
+    pack = None
+    if style.pack is not None:
+        pack = CompositionStylePack(
+            id=style.pack.id,
+            version=style.pack.version,
+            schema_version=style.pack.schema_version,
+            digest=style.pack.digest,
+            presentation_digest=selected_presentation,
+        )
+    facts = sorted(picture_facts, key=lambda one: one.address_sha256)
+    listed_renditions = (
+        sorted(renditions, key=lambda one: one.digest) if renditions is not None else None
+    )
+    editorial = CompositionEditorial(
+        profile_id=profile_id,
+        config_digest=config_digest,
+        sources_digest=sources_digest,
+        desks=desks,
+        desks_digest=desks_digest,
+        history_digest=history_digest,
+        pool_digest=pool_digest,
+        refused_digest=refused_digest,
+        topic_style=topic_style,
+    )
+    body = {
+        "identity_version": 1,
+        "composition_kind": "editorial",
+        "style": {
+            "name": style.name,
+            "version": style.version,
+            "base_style_digest": _base_style_digest(base_style),
+            "merged_style_digest": style_digest,
+            "pack": pack.model_dump(mode="json") if pack is not None else None,
+            "frames_digest": frames_digest,
+        },
+        "presentation": {
+            "presentation_digest": selected_presentation,
+            "words_digest": words_digest(style.labels),
+        },
+        "composition": {
+            "section": None,
+            "editorial": editorial.model_dump(mode="json"),
+        },
+        "materials": {
+            "picture_facts": [one.model_dump(mode="json") for one in facts],
+            "renditions": (
+                [one.model_dump(mode="json") for one in listed_renditions]
+                if listed_renditions is not None
+                else None
+            ),
+        },
+        "engine": {
+            "composition_version": f"curated/{SCHEMA_VERSION}",
+            "plan_schema_version": PLAN_SCHEMA_VERSION,
+            "renderer_version": RENDERER_VERSION,
+            "engine_revision": engine_revision,
+        },
+    }
+    digest = _json_digest(body)
+    return CompositionIdentity.model_validate({**body, "identity_digest": digest})
+
+
 def identity_body_digest(identity: CompositionIdentity) -> str:
     """Recompute the one digest a stranger checks without trusting the builder."""
     return _json_digest(identity.body())
@@ -375,6 +465,7 @@ __all__ = [
     "ReplayReceipt",
     "ReplayScope",
     "ReplayStage",
+    "build_editorial_identity",
     "build_section_identity",
     "identity_body_digest",
 ]

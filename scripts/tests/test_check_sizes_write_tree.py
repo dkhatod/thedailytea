@@ -20,8 +20,8 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import size_pins  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "196b8eab0b69ae09d9ef1d4b45a2b99f711843c9c1d43e94ebbb09a5aaf7d51c"
-PINNED_BUDGETS = "b2924440bb27d4d766ce38c537fa16394784b1a91f5cf8fcc7a6607b5f169245"
+PINNED_ROWS_50 = "62fc2211abed17352dc25a751b722fac1b5df2f7c21133bc9185204ea14ad78d"
+PINNED_BUDGETS = "7b5abc82ee3900373508aa0b29b7116fac70c7b4c19f766d34c3402edd295bfa"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -30,7 +30,7 @@ PINNED_BUDGETS = "b2924440bb27d4d766ce38c537fa16394784b1a91f5cf8fcc7a6607b5f1692
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
 #: land_train.py, test_land_train*.py (pass2); worktree_provision.py, test_land_train_tree.py;
 #: size_pins.py, test_size_pins.py, test_check_sizes_write_tree.py (land-train-derive-budgets).
-PINNED_WRITTEN_50 = "196b8eab0b69ae09d9ef1d4b45a2b99f711843c9c1d43e94ebbb09a5aaf7d51c"
+PINNED_WRITTEN_50 = "62fc2211abed17352dc25a751b722fac1b5df2f7c21133bc9185204ea14ad78d"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

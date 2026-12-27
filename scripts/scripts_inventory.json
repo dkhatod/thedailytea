@@ -1048,7 +1048,7 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 648,
+      "lines": 661,
       "callers": {
         "make": [],
         "scripts": [
@@ -1068,7 +1068,8 @@
           "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_size_pins.py",
           "scripts/tests/test_wave_hub_union.py",
-          "scripts/tests/test_wave_materialize_size_pins.py"
+          "scripts/tests/test_wave_materialize_size_pins.py",
+          "scripts/tests/test_wave_source_equivalence.py"
         ],
         "docs": [
           "CONTRIBUTING.md",
@@ -1083,7 +1084,7 @@
       "test": "scripts/tests/test_derive_manifest.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/wave_materialize.py"
+        "via": "import from scripts/tests/test_wave_source_equivalence.py"
       }
     },
     "derived_conflict": {
@@ -3659,7 +3660,8 @@
           "scripts/tests/test_openapi_freshness.py",
           "scripts/tests/test_rederive.py",
           "scripts/tests/test_rederive_docs.py",
-          "scripts/tests/test_size_pins.py"
+          "scripts/tests/test_size_pins.py",
+          "scripts/tests/test_wave_source_equivalence.py"
         ],
         "docs": [
           "CONTRIBUTING.md",
@@ -3676,7 +3678,7 @@
       "test": "scripts/tests/test_rederive.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/derive_manifest.py"
+        "via": "import from scripts/tests/test_wave_source_equivalence.py"
       }
     },
     "rederive_docs": {
@@ -3701,7 +3703,7 @@
       "test": "scripts/tests/test_rederive_docs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/derive_manifest.py"
+        "via": "import from scripts/rederive.py"
       }
     },
     "refetch_predating": {
@@ -3775,7 +3777,7 @@
       "test": "scripts/tests/test_report.py",
       "reached": {
         "state": "live",
-        "via": "argv from scripts/derive_manifest.py"
+        "via": "argv from scripts/rederive.py"
       }
     },
     "report_facts": {
@@ -5416,6 +5418,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/derive_manifest.py",
           "scripts/wave_materialize.py"
         ],
         "tests": [
