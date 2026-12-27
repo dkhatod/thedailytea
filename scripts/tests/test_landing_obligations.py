@@ -245,8 +245,8 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
     by_id = {one.id: one for one in clean}
     assert by_id["wall-signal"].state == lo.PASSED
     assert by_id["ci-land-check"].state == lo.UNKNOWN
-    assert (
-        by_id["ci-land-check"].why == "not measured here — must be run on <tree> by verify:backend"
+    assert by_id["ci-land-check"].why == (
+        "not measured here — must be run on <tree> by verify:backend-floor"
     )
     assert by_id["ci-land-check"].blocking is False, (
         "another landing path owns it: deferred, not green"

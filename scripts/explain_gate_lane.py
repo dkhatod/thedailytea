@@ -249,7 +249,7 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         cost="1.9 s warm on this tree",
         when=(
-            "in CI on every pull request and push (verify.yml's backend job); locally inside "
+            "in CI on every pull request and push (verify.yml's static job); locally inside "
             "`make verify-fast` and on demand"
         ),
         sha="9b6d5adb5",

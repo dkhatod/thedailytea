@@ -71,7 +71,7 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
     hits = _steps_running(FLOOR_VERB)
     assert len(hits) == 1, f"verify.yml calls {FLOOR_VERB!r} on {len(hits)} steps, not one: {hits}"
     job, step = hits[0]
-    assert job == "backend", f"the floor runs in the backend job (Postgres + migrations), not {job}"
+    assert job == "backend-floor", f"floor job is backend-floor (Postgres), not {job}"
     lines = [line for line in _executed(step) if FLOOR_VERB in line]
     assert lines == [f'{FLOOR_VERB} BASE="$base"'], (
         "the floor runs through the bare verb on one base variable — scripts/land_floor.py's "
@@ -95,7 +95,7 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
         "the seam gate keeps the workflow's own COMPARE_BASE expression (the PR base): it asks "
         "what *this* diff changed, not what landed since the last floor"
     )
-    backend_checkout = _workflow()["jobs"]["backend"]["steps"][0]
+    backend_checkout = _workflow()["jobs"]["backend-floor"]["steps"][0]
     assert backend_checkout.get("with", {}).get("fetch-depth") == 0, (
         "the floor's BASE must exist in the checkout: fetch-depth: 0"
     )
@@ -191,6 +191,6 @@ def test_import_linter_keeps_a_ci_caller_because_the_floor_does_not_own_it() -> 
     hits = _steps_running(CI_ONLY_STATIC)
     assert len(hits) == 1, f"import-linter runs in {len(hits)} CI steps, not one: {hits}"
     job, step = hits[0]
-    assert job == "backend", job
+    assert job == "static", job
     assert _executed(step) == [CI_ONLY_STATIC], _executed(step)
     assert not step.get("continue-on-error"), "a broken layering contract must fail the job"

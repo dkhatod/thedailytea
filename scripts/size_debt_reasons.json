@@ -178,6 +178,9 @@
   "harness/tests/test_scorecard.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "harness/tests/test_selftest.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "harness/tests/test_verification_workflow.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
+  "harness/tests/test_verify_gate_trim.py": "CI Slice 1: moved-gate assertions now name parallel jobs and the aggregate",
+  "harness/tests/test_verify_jobs.py": "CI Slice 1: pinned ripgrep install assertion formatting",
+  "harness/tests/test_verify_jobs_shards.py": "CI Slice 1: new aggregate/parallel-jobs workflow tests",
   "plugins/all_events/all_events/__init__.py": "provider capability, preview/search and auth metadata seam: split adapters/services into sibling modules and record new tests plus fix-bearing ext check within ceiling",
   "plugins/anilist/anilist/__init__.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "plugins/concerts/concerts/__init__.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
@@ -208,7 +211,7 @@
   "scripts/explain_gate_lane.py": "PR-A perf truth slice: check-perf gate explanation now states committed snapshot pin and p95/rss fields",
   "scripts/explain_gates.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/explain_non_gates.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
-  "scripts/explain_setup_prerequisites.py": "post-#282 merged-tip refresh: record CI-selection script growth within existing 700/1900 ceilings",
+  "scripts/explain_setup_prerequisites.py": "CI Slice 1: drills and telemetry setup prerequisites recorded",
   "scripts/explain_shape_setup.py": "truth/escape join slice: classify scripts/escape_rate.py CI steps as setup so the CI-step census covers the nightly and verify truth-join reports within the 700-line ceiling",
   "scripts/ext.py": "generic source credit seam: add manifest_bad_credit finding code/fix and document allowed credit field within existing 700 ceiling",
   "scripts/ext_lib/model.py": "portable follows slice adds manifest_bad_consume_follows fix and lists consume_follows in manifest_unknown_field within the 700-line ceiling (145 lines)",
@@ -259,6 +262,7 @@
   "scripts/tests/test_reachable.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_rederive.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_report.py": "fix-pr333-base-reds-1: source-mode report page deferral records DEFERRED/UNKNOWN for the integration-owned report page while integration/wave keeps the exact check within the 700-line ceiling",
+  "scripts/tests/test_revamp_ci_audit.py": "CI Slice 1: verify job list covers backend-floor, drills, telemetry",
   "scripts/tests/test_script_cli_imports.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_scripts_inventory.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_selector_data_edges.py": "base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice",
@@ -290,5 +294,6 @@
   "tools/test_visibility/tests/test_visibility_federation.py": "truth/escape join slice: base-forwarding, selection transport and workflow regression coverage within the 700-line ceiling",
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
-  "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed"
+  "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
+  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
 }

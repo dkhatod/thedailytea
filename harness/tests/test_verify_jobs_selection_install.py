@@ -24,14 +24,14 @@ FLOOR_STEP = "Landing floor (make land-check BASE=…)"
 
 def _job() -> dict[str, Any]:
     loaded = yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
-    return loaded["jobs"]["backend"]
+    return loaded["jobs"]["backend-floor"]
 
 
 def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
     for index, step in enumerate(job.get("steps") or []):
         if step.get("name") == name:
             return index, step
-    raise AssertionError(f"backend has no step named {name!r}")
+    raise AssertionError(f"backend-floor has no step named {name!r}")
 
 
 def _flat(step: dict[str, Any]) -> str:

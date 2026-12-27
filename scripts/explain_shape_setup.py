@@ -33,10 +33,10 @@ SETUP_RULES: tuple[StepRule, ...] = (
     StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
     StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),
     StepRule(
-        r"\bapt-get install\b.*\bripgrep\b",
+        r"\bapt-get install\b.*\bripgrep\b|ripgrep-14\.1\.1-x86_64-unknown-linux-musl\.tar\.gz",
         SETUP,
-        "installs the ripgrep binary the guards selftest row needs; ubuntu-latest ships none, so "
-        "its absence is NOT MEASURED, not a fact about the code under review",
+        "installs the ripgrep binary the guards or selected tests need; ubuntu-latest ships none, "
+        "so its absence is NOT MEASURED, not a fact about the code under review",
     ),
     StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
     StepRule(r"CREATE DATABASE", SETUP, "creates the disposable test database"),
