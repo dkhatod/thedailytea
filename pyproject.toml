@@ -302,6 +302,15 @@ tests = [
 ]
 why = "both read view.py's source text and page output, not import it: the census budget quote and view output moved and the import closure never saw them"
 [[tool.tdt.visibility.data_edges]]
+glob = "frontend/scripts/frozen-edition-coverage.py"
+tests = [
+  "scripts/tests/test_frozen_edition_coverage.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "loaded by spec_from_file_location in the test; no import statement names it"
+[[tool.tdt.visibility.data_edges]]
 glob = "harness/bin/harness.py"
 tests = [
   "harness/tests/test_friction.py",
