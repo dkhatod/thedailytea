@@ -1917,24 +1917,27 @@
         "via": "import from scripts/edition_reel/pages.py"
       }
     },
-    "gen_page_roles": {
+    "gen_reader_wire": {
       "role": "probe",
       "owner": "product",
-      "lines": 56,
+      "lines": 351,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "backend/tests/test_page_role_contract.py"
+          "backend/tests/test_page_role_contract.py",
+          "scripts/tests/test_gen_reader_wire.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/extension-seams.md"
+        ],
         "ci": []
       },
       "selftest": [],
-      "test": null,
+      "test": "scripts/tests/test_gen_reader_wire.py",
       "reached": {
         "state": "live",
-        "via": "argv from backend/tests/test_page_role_contract.py"
+        "via": "argv from scripts/tests/test_gen_reader_wire.py"
       }
     },
     "gen_schema_doc": {
@@ -1986,6 +1989,7 @@
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_impact_deleted_test.py",
           "scripts/tests/test_impact_depth_witness.py",
+          "scripts/tests/test_impact_replaces.py",
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_prepush.py",
@@ -3346,6 +3350,7 @@
         ],
         "scripts": [],
         "tests": [
+          "scripts/tests/test_impact_replaces.py",
           "scripts/tests/test_pr_stack.py"
         ],
         "docs": [],
@@ -4131,12 +4136,14 @@
     "setup": {
       "role": "probe",
       "owner": "product",
-      "lines": 1153,
+      "lines": 1148,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "backend/tests/test_setup.py"
+          "backend/tests/test_setup.py",
+          "backend/tests/test_setup_no_docker.py",
+          "backend/tests/test_setup_test_url_owner.py"
         ],
         "docs": [
           "docs/development-databases.md",
@@ -4148,13 +4155,13 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "argv from backend/tests/test_setup.py"
+        "via": "import from backend/tests/test_setup_test_url_owner.py"
       }
     },
     "setup_db": {
       "role": "library",
       "owner": "product",
-      "lines": 48,
+      "lines": 62,
       "callers": {
         "make": [],
         "scripts": [
