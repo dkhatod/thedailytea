@@ -131,7 +131,7 @@ def _client_for_policy(
     http: httpx.AsyncClient, policy: FetchPolicyDecision
 ) -> tuple[httpx.AsyncClient, bool]:
     """A per-source stealth client; safe opt-out uses the shared safe client."""
-    if policy.mode != STEALTH:
+    if policy.mode != STEALTH or not isinstance(http, httpx.AsyncClient):
         return http, False
     rebuild = getattr(http, "_tea_rebuild", None)
     if rebuild is None:
