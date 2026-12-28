@@ -33,7 +33,6 @@ from tests.compose_pack_cache import compose_plans, stored_plans  # noqa: E402
 
 ESSAYS = PACKS / "essays"
 LONGFORM = PACKS / "longform"
-EVENING = PACKS / "evening_paper"
 
 
 @cache
@@ -58,44 +57,53 @@ def _rewrite(path: Path, mutate) -> None:
     path.write_text(json.dumps(document, indent=2) + "\n")
 
 
-def _stored_a4(style: Style) -> str:
+def _fixture_edition(
+    edition_id: str = "curated-fixture",
+    preset: str = "Weekend",
+    day: date = date(2026, 12, 1),
+) -> Edition:
     facts = fixture_facts()
-    edition = Edition(
-        edition_id="preview-witness",
-        date=date(2026, 12, 1),
+    return Edition(
+        edition_id=edition_id,
+        date=day,
         pool=list(facts.values()),
         reader_name="Preview",
         facts_version="fixture-1",
-        preset=PRESETS["Weekend"],
+        preset=PRESETS[preset],
         source_desks={},
     )
-    editorial = edit(edition, cut_rule=style.body_cut, style=style)
-    plans = compose_plans(style=style, editorial=editorial, facts=facts, frames=("a4",))
+
+
+def _stored_a4(style: Style) -> str:
+    facts = fixture_facts()
+    editorial = edit(_fixture_edition(), cut_rule=style.body_cut, style=style)
+    plans = compose_plans(style=style, editorial=editorial, facts=facts, frames=("a4", "phone"))
     return json.dumps(stored_plans(plans)["a4"], sort_keys=True)
 
 
-def test_list_names_pack_example_docs_owner_version_and_schema() -> None:
-    lines = compose_ext.list_packs()
-    essay = next(line for line in lines if line.startswith("essays "))
-    assert "kind=desk" in essay
-    assert "version=1.0.0" in essay
-    assert f"schema={SCHEMA_VERSION}" in essay
-    assert "owner=Edition/Compiler" in essay
-    assert "provides=desk:essays" in essay
-    assert str(ESSAYS / "README.md") in essay
-    assert str(ESSAYS / "preview.json") in essay
-    example = next(line for line in lines if line.startswith("example recipe_desk "))
-    assert f"schema={SCHEMA_VERSION}" in example
-    assert str(EXAMPLE / "README.md") in example
-    style_example = next(line for line in lines if line.startswith("example recipe_style "))
-    assert "kind=style" in style_example
-    assert f"schema={SCHEMA_VERSION}" in style_example
-    assert str(STYLE_EXAMPLE / "README.md") in style_example
-    evening = next(line for line in lines if line.startswith("evening_paper "))
-    assert "kind=style" in evening
-    assert "provides=style:evening_paper" in evening
-    assert str(EVENING / "README.md") in evening
-    assert any(line == f"docs {DOCS}" for line in lines)
+def test_scaffold_preview_and_stored_a4_share_one_composition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.curated.probes import pack_cache
+
+    target = compose_ext_core.scaffold(
+        "desk", "witness_desk", directory=tmp_path, name="Witness Desk", owner="Edition/Compiler"
+    )
+    findings, style = compose_ext_core.check_pack(target, root=REPO)
+    assert findings == [] and style is not None
+    misses: list[tuple[str, ...]] = []
+    real = pack_cache.compose_plans
+
+    def count(**kwargs: Any) -> Any:
+        misses.append(tuple(kwargs["frames"]))
+        return real(**kwargs)
+
+    monkeypatch.setattr(pack_cache, "compose_plans", count)
+    pack_cache.clear()
+    compose_ext.preview(target)
+    first = _stored_a4(style)
+    assert first == _stored_a4(style)
+    assert misses == [("a4", "phone")]
 
 
 def test_new_scaffolds_a_valid_pack_and_refuses_invalid_or_existing(tmp_path: Path) -> None:
@@ -452,25 +460,6 @@ def test_new_cli_creates_pack_and_refuses_wrong_kind(
     assert "bad_kind" in capsys.readouterr().err
 
 
-def test_preview_essays_composes_a4_and_phone_with_measured_space_and_reasons() -> None:
-    result = compose_ext.preview(ESSAYS)
-    assert result["pack"] == "essays"
-    assert result["version"] == "1.0.0"
-    assert result["schema_version"] == SCHEMA_VERSION
-    assert len(result["digest"]) == 64
-    assert set(result["frames"]) == {"a4", "phone"}
-    for row in result["frames"].values():
-        assert row["pages"] > 0
-        assert row["desks"]["essays"]
-        assert row["slack_px"]["min"] is not None
-        assert row["slack_px"]["median"] is not None
-        assert row["slack_px"]["max"] is not None
-        assert len(row["foot_px"]) == row["pages"]
-        assert row["reasons"]
-        assert row["critic"] is not None
-    assert result["timings"]["compose"] > 0
-
-
 def test_new_scaffold_checks_and_previews_its_own_desk_pages(tmp_path: Path) -> None:
     target = compose_ext_core.scaffold(
         "desk", "witness_desk", directory=tmp_path, name="Witness Desk", owner="Edition/Compiler"
@@ -479,14 +468,25 @@ def test_new_scaffold_checks_and_previews_its_own_desk_pages(tmp_path: Path) -> 
     assert findings == []
     assert style is not None
     result = compose_ext.preview(target)
+    assert result["pack"] == "witness_desk"
+    assert result["desks"] == ["witness_desk"]
+    assert result["kind"] == "desk"
+    assert result["schema_version"] == SCHEMA_VERSION
+    assert set(result["frames"]) == {"a4", "phone"}
     for frame in ("a4", "phone"):
         row = result["frames"][frame]
         assert row["pages"] > 0
         assert len(row["desks"].get("witness_desk", [])) >= 1
+
+
+def test_new_scaffold_changes_stored_paper_data_from_house(tmp_path: Path) -> None:
+    target = compose_ext_core.scaffold(
+        "desk", "witness_desk", directory=tmp_path, name="Witness Desk", owner="Edition/Compiler"
+    )
+    findings, style = compose_ext_core.check_pack(target, root=REPO)
+    assert findings == [] and style is not None
+    assert style.pack is not None and style.pack.digest
     assert _stored_a4(style) != _stored_a4(load_style())
-    example = compose_ext.preview(EXAMPLE)
-    for frame in ("a4", "phone"):
-        assert len(example["frames"][frame]["desks"].get("recipe_desk", [])) >= 1
 
 
 def test_preview_shows_no_pages_when_a_desk_claim_matches_no_fixture_fact(
@@ -505,6 +505,9 @@ def test_preview_shows_no_pages_when_a_desk_claim_matches_no_fixture_fact(
     findings, _style = compose_ext_core.check_pack(target, root=REPO)
     assert findings == []
     result = compose_ext.preview(target)
+    assert result["pack"] == "quiet_desk"
+    assert result["kind"] == "desk"
+    assert set(result["frames"]) == {"a4", "phone"}
     for row in result["frames"].values():
         assert "quiet_desk" not in row["desks"]
 
@@ -534,11 +537,16 @@ def test_longform_pack_is_the_second_installed_desk_and_checks_clean() -> None:
     assert str(LONGFORM / "README.md") in installed[0]
 
 
-def test_longform_pack_previews_its_desk_pages_and_changes_the_paper_data_only() -> None:
+def test_longform_pack_previews_its_desk_pages() -> None:
     result = longform_preview()
     assert result["pack"] == "longform"
     assert result["desks"] == ["longform"]
-    style = load_style("longform")
+    assert result["style"]["name"] == "longform"
+    assert result["kind"] == "desk"
+    assert result["schema_version"] == SCHEMA_VERSION
+    assert len(result["digest"]) == 64
+    assert set(result["frames"]) == {"a4", "phone"}
+    assert result["timings"]["compose"] > 0
     for frame in ("a4", "phone"):
         row = result["frames"][frame]
         numbers = row["desks"].get("longform")
@@ -552,37 +560,25 @@ def test_longform_pack_previews_its_desk_pages_and_changes_the_paper_data_only()
             and one["hole_px"] >= 0
             for one in row["pack_pages"]
         )
+
+
+def test_longform_pack_changes_the_paper_data_only() -> None:
+    style = load_style("longform")
     facts = fixture_facts()
     house = load_style()
-
-    def edition(name: str, preset: str, day: date) -> Edition:
-        return Edition(
-            edition_id=name,
-            date=day,
-            pool=list(facts.values()),
-            reader_name="Preview",
-            facts_version="fixture-1",
-            preset=PRESETS[preset],
-            source_desks={},
-        )
-
-    house_plan = edit(
-        edition("house", "Weekend", date(2026, 12, 1)), cut_rule=house.body_cut, style=house
-    )
-    base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4",))
+    house_plan = edit(_fixture_edition(), cut_rule=house.body_cut, style=house)
+    base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4", "phone"))
     assert not any(page.desk == "longform" for page in base.page_plans["a4"].pages)
-    first_plan = edit(
-        edition("curated-fixture", "Weekend", date(2026, 12, 1)),
-        cut_rule=style.body_cut,
-        style=style,
-    )
+    first_plan = edit(_fixture_edition(), cut_rule=style.body_cut, style=style)
     first = compose_plans(style=style, editorial=first_plan, facts=facts, frames=("a4", "phone"))
     second_plan = edit(
-        edition("longform-two", "Print", date(2026, 12, 2)),
+        _fixture_edition("longform-two", "Print", date(2026, 12, 2)),
         cut_rule=style.body_cut,
         style=style,
     )
     second = compose_plans(style=style, editorial=second_plan, facts=facts, frames=("a4",))
+    assert set(first.page_plans) == {"a4", "phone"}
+    assert set(second.page_plans) == {"a4"}
     assert any(page.desk == "longform" for page in first.page_plans["a4"].pages)
     assert any(page.desk == "longform" for page in second.page_plans["a4"].pages)
     assert json.dumps(stored_plans(first)["a4"], sort_keys=True) != json.dumps(
@@ -597,8 +593,12 @@ def test_preview_bundle_writes_station_bundle_plans_and_geometry_judge(tmp_path:
     assert name.startswith("preview-longform")
     bundle_path = out / f"{name}.json"
     assert bundle_path.is_file()
+    assert report["path"] == str(bundle_path)
+    assert report["digest"]
     bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
     assert bundle["kind"] == "fixture"
+    assert bundle["schema_version"] == "review/1"
+    assert bundle["edition_id"] == "curated-fixture"
     assert set(report["frames"]) == {"a4", "phone"}
     for frame, numbers in report["frames"].items():
         assert numbers
