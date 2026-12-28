@@ -39,8 +39,8 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 216
-measured = "2026-12-20"
+ceiling = 217
+measured = "2026-12-28"
 
 [scripts]
 __init__ = { role = "library", owner = "harness" }
@@ -204,6 +204,7 @@ scratch_cleanup = { role = "probe", owner = "harness" }
 scripts_inventory = { role = "gate", owner = "harness" }
 seam_impact = { role = "library", owner = "harness" }
 selection_bounds = { role = "library", owner = "landing" }
+shard_plan = { role = "library", owner = "landing" }
 setup = { role = "probe", owner = "product" }
 setup_db = { role = "library", owner = "product" }
 reset_dev_db = { role = "probe", owner = "product" }
@@ -378,3 +379,7 @@ why = "scripts/scratch_cleanup.py dead-lock-aware pytest tmp and capacity temp c
 [[raise]]
 date = "2026-12-27"
 why = "scripts/owned_section_fixtures.py deterministic owned Slice A fixture generator and preview pin check (schema16 Slice A gate cleanup)"
+
+[[raise]]
+date = "2026-12-28"
+why = "scripts/shard_plan.py collection-aware duration-weighted LPT shard planner for the CI shard matrix (build-shard-matrix-1)"
