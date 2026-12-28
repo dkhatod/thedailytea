@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 53,
+   "consumers": 56,
    "lines": 31
   },
   {
@@ -11004,7 +11004,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 42,
+   "consumers": 41,
    "lines": 83
   },
   {

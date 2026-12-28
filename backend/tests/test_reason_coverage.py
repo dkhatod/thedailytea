@@ -1,10 +1,9 @@
 """Every refusal code the product can state must have a test that asserts it (per-code census).
 
-Why this file exists: the mutation probe found that `core/matte.py`'s three eligibility
-refusals — the sentences a reader is told when their picture is refused — had **no covering
-test at all**. That is not one oversight but a pattern: tests are written from successes. The
-repo already makes refusals enumerable (`AGENTS.md`: a reason is `{kind, code, params}`, never
-prose), so "we test refusals" is measurable per code. This file is that measure.
+Why this file exists: the mutation probe found `core/matte.py`'s three eligibility refusals had
+**no covering test at all**: tests are written from successes. The repo already makes refusals
+enumerable (`AGENTS.md`: a reason is `{kind, code, params}`, never prose), so "we test refusals"
+is measurable per code. This file is that measure.
 
 **What counts as a reason code.** A code the product can *state*: the value of `code` in a
 `{kind, code, params}` reason, in a `code=` keyword (a `Reason`, a `Cut`, a `BreakReason`, a
@@ -26,12 +25,8 @@ asserts the absence of a different code, so it is a mention, not an emission ass
 
 **The ratchet.** `ALLOWLIST` is today's uncovered set, one line per code with the reason it is
 uncovered, so the list can only shrink: `test_every_reason_code_has_a_test_that_asserts_it`
-fails on a *new* uncovered code, and `test_the_allowlist_is_live` fails on an entry that has
-since been covered, which deletes it. Same shape as the `subprocess.run` ratchet.
-
-Run it as a report (the numbers this file's green means):
-
-    uv run python backend/tests/test_reason_coverage.py     # table, exit 0
+fails on a *new* uncovered code, and `test_the_allowlist_is_live` fails on a covered entry.
+Run `uv run python backend/tests/test_reason_coverage.py` for the census table (exit 0).
 """
 
 from __future__ import annotations
@@ -40,6 +35,7 @@ import ast
 import textwrap
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,6 +124,7 @@ def _module_constants(tree: ast.Module) -> dict[str, str]:
     return out
 
 
+@cache
 def _sites_in(path: Path, module: str) -> dict[str, list[Site]]:
     """Every code this module states, by the value it states."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -177,6 +174,7 @@ def reason_sites(app: Path = APP) -> dict[str, list[Site]]:
     return sites
 
 
+@cache
 def reason_vocabularies(app: Path = APP) -> dict[str, Vocabulary]:
     """Every declared `Literal` set a reason could be drawn from, whether or not it is emitted."""
     out: dict[str, Vocabulary] = {}
@@ -246,6 +244,7 @@ def _asserted_names(tree: ast.Module) -> set[str]:
     return names
 
 
+@cache
 def _covering_in(path: Path) -> set[str]:
     """The strings this test module asserts: in an assert, in `match=`, or in asserted data."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -284,6 +283,7 @@ def _covering_in(path: Path) -> set[str]:
     return covered
 
 
+@cache
 def covering_literals(tests: Path = TESTS) -> set[str]:
     """Every code literal the suite asserts, the self-naming census file excluded."""
     covered: set[str] = set()

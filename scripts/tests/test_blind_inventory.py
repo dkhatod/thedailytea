@@ -23,18 +23,18 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (str(ROOT), str(Path(__file__).resolve().parent)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
+import test_blind_inventory_scan as scan_blind  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts import impact, verify_changed  # noqa: E402
-from scripts.impact import Selection  # noqa: E402
 
 PINS = ROOT / "scripts" / "blind_pins.json"
 
-#: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
-#: pin that recomputes itself pins nothing. The count may only fall; a new blind file needs a reason
-#: *and* this owner-visible bump argued in review.
+# why: reviewed ceiling may only fall and a new blind pin needs a reviewed bump · test owner
+# why: the pin count equals the row count and both lower together · test owner
 BLIND_PINNED = 5
 
 
@@ -78,7 +78,7 @@ def test_no_new_blind_python_file_arrives_unpinned() -> None:
     """A new blind file reds, naming the path and both ways out."""
     reasons = _pins()["reasons"]
     assert isinstance(reasons, dict)
-    found = set(impact.blind_files(ROOT))
+    found = set(scan_blind.repository_blind_files())
     new = sorted(found - set(reasons))
     assert not new, (
         f"{new} is blind: no importer, load site or declared edge reaches it. Two ways out: "
@@ -102,7 +102,7 @@ def test_the_pinned_inventory_may_only_shrink() -> None:
         f"the blind inventory holds {len(reasons)} rows and pins {pins['pinned']}; "
         "keep the two equal and lower both when a row goes"
     )
-    found = set(impact.blind_files(ROOT))
+    found = set(scan_blind.repository_blind_files())
     gone = sorted(set(reasons) - found)
     assert not gone, (
         f"{gone} is no longer blind: delete its row in scripts/blind_pins.json and lower "
@@ -198,7 +198,7 @@ def test_the_plugin_load_sites_and_vulture_whitelist_are_declared_edges() -> Non
         "scripts/tests/test_static_argv_parity.py",
         "harness/tests/test_primitive_duplication.py",
     ), rows["backend/vulture_whitelist.py"]
-    assert "backend/vulture_whitelist.py" not in impact.blind_files(ROOT)
+    assert "backend/vulture_whitelist.py" not in scan_blind.repository_blind_files()
 
 
 def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:
@@ -354,8 +354,8 @@ def _selection(
     data: tuple[str, ...] = (),
     fallback: str = "",
     rule: str = "",
-) -> Selection:
-    return Selection(
+) -> impact.Selection:
+    return impact.Selection(
         base="HEAD",
         changed=changed,
         tests=tests,
@@ -367,8 +367,8 @@ def _selection(
     )
 
 
-def _doc_only(_root: Path, _base: str) -> Selection:
-    return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
+def _doc_only(_root: Path, _base: str) -> impact.Selection:
+    return impact.Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
 
 
 def test_a_declared_edge_change_is_selected_for_a_writer_and_a_data_file(
