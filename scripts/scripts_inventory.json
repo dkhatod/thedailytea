@@ -1622,7 +1622,7 @@
     "explain_shape_setup": {
       "role": "library",
       "owner": "harness",
-      "lines": 81,
+      "lines": 86,
       "callers": {
         "make": [],
         "scripts": [
@@ -2380,13 +2380,15 @@
           "scripts/tests/test_merge_resolution_audit.py"
         ],
         "docs": [],
-        "ci": []
+        "ci": [
+          ".github/workflows/verify.yml"
+        ]
       },
       "selftest": [],
       "test": "scripts/tests/test_land_precheck.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/land_obligations.py"
+        "via": ".github/workflows/verify.yml"
       }
     },
     "land_rows": {
@@ -2815,7 +2817,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/land_precheck.py"
+        "via": "import from scripts/tests/test_merge_resolution_audit.py"
       }
     },
     "migrate": {
@@ -4196,7 +4198,7 @@
     "shard_plan": {
       "role": "library",
       "owner": "landing",
-      "lines": 424,
+      "lines": 441,
       "callers": {
         "make": [],
         "scripts": [
