@@ -39,7 +39,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -246,6 +247,18 @@ CHECKS: dict[str, tuple[str, Callable[[Path, str | None], tuple[set[str], int | 
 }
 
 
+def _measure_checks(
+    checks: Mapping[str, tuple[str, Callable[[Path, str | None], tuple[set[str], int | None]]]],
+    cwd: Path,
+    base: str | None,
+) -> dict[str, tuple[set[str], int | None]]:
+    if len(checks) < 2:
+        return {name: check(cwd, base) for name, (_tool, check) in checks.items()}
+    with ThreadPoolExecutor(max_workers=min(4, len(checks))) as pool:
+        futures = {name: pool.submit(check, cwd, base) for name, (_tool, check) in checks.items()}
+        return {name: future.result() for name, future in futures.items()}
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", help="git ref to attribute failures against")
@@ -255,7 +268,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     checks = {n: c for n, c in CHECKS.items() if not args.only or n in args.only}
-    current = {name: check(ROOT, args.base) for name, (_tool, check) in checks.items()}
+    current = _measure_checks(checks, ROOT, args.base)
     if (code := refuse_unmeasured("current", current)) is not None:
         return code
     if args.base is None:
@@ -284,11 +297,11 @@ def main(argv: list[str]) -> int:
                 f"static_delta: cannot check out {args.base}: {add.stderr.strip()}", file=sys.stderr
             )
             return 2
-        base = {
-            name: check(worktree, args.base)
-            for name, (_tool, check) in checks.items()
-            if name not in ONE_SIDED
-        }
+        base = _measure_checks(
+            {name: item for name, item in checks.items() if name not in ONE_SIDED},
+            worktree,
+            args.base,
+        )
     finally:
         subprocess.run(  # noqa: S603 - fixed argv, no shell
             ["git", "worktree", "remove", "--force", str(worktree)],  # noqa: S607 - git is on PATH

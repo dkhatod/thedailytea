@@ -17,6 +17,7 @@ rules are pinned to real `ruff` runs in real directories.
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -247,3 +248,18 @@ def test_the_summary_names_the_tool_and_its_exit_code(
     )
     assert static_delta.main([]) == 0
     assert "fake tool exit 1" in capsys.readouterr().out
+
+
+def test_checks_run_concurrently_and_keep_insertion_order(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    barrier = threading.Barrier(2, timeout=2.0)
+
+    def check(_cwd: Path, _base: str | None) -> tuple[set[str], int]:
+        barrier.wait()
+        return set(), 0
+
+    monkeypatch.setattr(static_delta, "CHECKS", {"a": ("tool a", check), "b": ("tool b", check)})
+    assert static_delta.main([]) == 0
+    out = capsys.readouterr().out
+    assert out.index("a:") < out.index("b:")
