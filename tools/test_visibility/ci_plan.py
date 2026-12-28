@@ -10,6 +10,7 @@ never off.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -333,3 +334,35 @@ def run_ci_plan(
     for line in output_lines(plan):
         print(line, file=out)
     return 0
+
+
+def path_gate_cli(
+    argv: Sequence[str] | None = None,
+    *,
+    root: Path = ROOT,
+    out: Any = None,
+) -> int:
+    """Print one path-gate boolean for a job that must start before the plan finishes."""
+    parser = argparse.ArgumentParser(description="Print one CI path-gate boolean")
+    parser.add_argument("--gate", required=True, choices=BOOLEANS)
+    parser.add_argument("--event", required=True)
+    parser.add_argument("--base", default="")
+    args = parser.parse_args(argv)
+    changed: Sequence[str] | None = None
+    if args.event == "pull_request" and args.base:
+        try:
+            from tools.test_visibility import obligations
+
+            changed = obligations.changed_paths(root, args.base)
+        except Exception as exc:
+            print(
+                f"ci path-gate: diff unavailable ({type(exc).__name__}: {exc}); gate stays true",
+                file=sys.stderr,
+            )
+            changed = None
+    print(_bool_word(path_gates(args.event, changed)[args.gate]), file=out or sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(path_gate_cli())
