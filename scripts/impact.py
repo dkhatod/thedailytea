@@ -140,9 +140,6 @@ def report(root: Path, rel: str) -> int:
     fan_in = graph.fan_in(rel)
     typing_only = set(graph.typing_only_importers_of(rel))
     note = f" ({len(typing_only)} typing-only)" if typing_only else ""
-    # Declared load sites (row, loader present in this tree). A consumer that is
-    # an import stays on the fan-in line; one that is a path is a separate fact
-    # and gets its own line, so neither number can be read as the other.
     declared = graph.declared_load_sites(rel)
     present = [site for site, here in declared if here]
     for site, here in declared:
@@ -162,10 +159,6 @@ def report(root: Path, rel: str) -> int:
     for edge in declared_edges:
         print(_list_line("declared edge", list(edge.tests), f" ({edge.why})"))
     print(_list_line("fan-out", graph.fan_out(rel)))
-    # Order matters, and it is why `fan_in` is tested on the typing-only branch
-    # too: `len(typing_only) == len(fan_in)` is `0 == 0` for a file nobody
-    # imports, so an unguarded branch turns every unimported file into "no
-    # runtime consumer".
     if not fan_in and (present or declared_edges):
         # The declared line(s) above are the answer, and they are not an import.
         if declared_edges and not present:
@@ -181,9 +174,6 @@ def report(root: Path, rel: str) -> int:
     elif not fan_in and Path(rel).parent.as_posix() in test_directories(
         [path for path in graph.files() if selector._is_test_file(path)], graph.layout.scan_roots
     ):
-        # The branch-shaped answer selects the directory's tests for exactly this file
-        # (`select`, the pytest rung), so the single-file answer says the same thing: a file a
-        # test loads by where it sits has consumers, and the sentence is not printed about it.
         print(
             f"→ no import statement names this, and it sits in a test directory"
             f" ({Path(rel).parent.as_posix()}): pytest loads the tests there, so a change here"
@@ -320,13 +310,15 @@ def is_blind(
     load_sites: set[str],
     edges: tuple[DataEdge, ...],
     placed: set[str] | frozenset[str] = frozenset(),
+    imported: set[str] | frozenset[str] | None = None,
 ) -> bool:
     """The one blind predicate: `select`'s fallback and `blind_files` share it."""
+    has_importer = graph.importers_of(path) if imported is None else path in imported
     return (
         not selector._is_test_file(path)
         and Path(path).name != "conftest.py"
         and path not in placed
-        and not graph.importers_of(path)
+        and not has_importer
         and path not in load_sites
         and Path(path).parent.as_posix() not in directories
         and not is_declared(path, edges)
@@ -346,7 +338,17 @@ def blind_files(root: Path) -> list[str]:
     edges = data_edges(root)
     listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py")
     files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
-    return [path for path in files if is_blind(path, graph, directories, load_sites, edges)]
+    imported = {
+        target
+        for source in graph.files()
+        for target in graph.files_imported_by(source)
+        if target != source
+    }
+    return [
+        path
+        for path in files
+        if is_blind(path, graph, directories, load_sites, edges, imported=imported)
+    ]
 
 
 def declared_edge_problems(root: Path) -> list[str]:
@@ -578,8 +580,6 @@ def report_base(root: Path, base: str) -> int:
     print(f"# impact-base — {base} .. {head}")
     explanation = obligations.explain_lines(found.obligation_eval)
     if found.fallback:
-        # Printed first, because it can be the *only* thing there is to say: a pure deletion has no
-        # file in the change set and is still a change.
         print(_list_line("changed", list(found.changed)))
         if found.data:
             print(_list_line("data", list(found.data)))

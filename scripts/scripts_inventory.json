@@ -1991,6 +1991,7 @@
         ],
         "tests": [
           "scripts/tests/test_blind_inventory.py",
+          "scripts/tests/test_blind_inventory_scan.py",
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_impact_deleted_test.py",
           "scripts/tests/test_impact_depth_witness.py",
