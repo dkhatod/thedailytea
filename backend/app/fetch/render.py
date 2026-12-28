@@ -5,12 +5,14 @@ but the Scrapling import stays lazy. It is the only module that imports
 Scrapling; plugins reach the capability through `ctx.render` (SDK 1.1.0),
 so the plugin boundary's "network only via `ctx`" invariant stays intact.
 
-Cost model: one call is one browser launch, plus a Cloudflare interstitial
-solve when the destination is walled. With resource loading disabled (see
-`_scrapling_solver`) a cold render of the walled target takes ~20s in the
-container; the 180s plugin budget leaves wide margin. There is no retry loop
-and no cookie persistence: a walled page is a typed `unreachable` failure on
-that one source (docs/plugins.md §6).
+Cost model: one call is one browser launch, plus an explicit Cloudflare
+interstitial solve when the acknowledged stealth path passes
+`solve_cloudflare=True`. Safe and unacknowledged calls leave solving off and
+never auto-bypass. With resource loading disabled (see `_scrapling_solver`) a
+cold render of the walled target takes ~20s in the container; the 180s plugin
+budget leaves wide margin. There is no retry loop and no cookie persistence: a
+walled page is a typed `unreachable` failure on that one source
+(docs/plugins.md §6).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ DEFAULT_TIMEOUT_MS = 120_000
 MAX_HTML_CHARS = 10 * 1024 * 1024
 
 Check = Callable[[str], Awaitable[None]]
-Solver = Callable[[str, int, Check], Awaitable[tuple[str, str, int]]]
+Solver = Callable[..., Awaitable[tuple[str, str, int]]]
 
 
 class RenderError(Exception):
@@ -91,13 +93,14 @@ class RenderService:
     async def _check(self, url: str) -> None:
         await _check_public(url, self._resolver)
 
-    async def render(self, url: str) -> RenderedPage:
+    async def render(self, url: str, *, solve_cloudflare: bool = False) -> RenderedPage:
         await self._check(url)
         solver = self._solver or self._backend.render
         try:
             inner_ms = max(self._timeout_ms - 10_000, 1_000)
             html, final_url, status = await asyncio.wait_for(
-                solver(url, inner_ms, self._check), timeout=self._timeout_ms / 1000
+                solver(url, inner_ms, self._check, solve_cloudflare=solve_cloudflare),
+                timeout=self._timeout_ms / 1000,
             )
         except TimeoutError:
             raise RenderError("timeout", "render timed out") from None

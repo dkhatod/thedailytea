@@ -58,9 +58,13 @@ The project is not vendored or copied; the package's own license and notices
 ship with the installed distribution. The worker imports
 it lazily behind the host transport seam (`backend/app/fetch/stealth.py`); no
 `magic-scraper` or legacy anti-bot package is used. Browser binaries are an
-explicit operator step (`uv sync --extra stealth` then Playwright's Chromium
-install or `--build-arg INSTALL_STEALTH=1`) and are never downloaded by package
-install. Verify the license text against the exact resolved wheel when upgrading.
+explicit operator step and are never downloaded by package install: natively
+`uv sync --extra stealth && uv run python -m playwright install chromium`, or
+Docker `INSTALL_STEALTH=1 docker compose --profile app up -d --build` (the
+image default is `INSTALL_STEALTH=0`). Availability requires the full fetcher
+dependency set to resolve, and Cloudflare challenge solving runs only on
+acknowledged stealth render paths, never on the safe default. Verify the license
+text against the exact resolved wheel when upgrading.
 
 ## Source content
 

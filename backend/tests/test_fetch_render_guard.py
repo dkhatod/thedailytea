@@ -21,7 +21,7 @@ def _resolver(table: dict[str, list[str]]):
 def _service(
     result: tuple[str, str, int], table: dict[str, list[str]], timeout_ms: int = 200
 ) -> RenderService:
-    async def solver(url: str, timeout_ms: int, check=None) -> tuple[str, str, int]:
+    async def solver(url: str, timeout_ms: int, check=None, **_) -> tuple[str, str, int]:
         return result
 
     return RenderService(timeout_ms=timeout_ms, solver=solver, resolver=_resolver(table))
@@ -45,7 +45,7 @@ async def test_a_render_redirect_through_the_guard_is_refused() -> None:
     table = {"x.example": [PUBLIC], "169.254.169.254": ["169.254.169.254"]}
     seen: list[str] = []
 
-    async def solver(url: str, timeout_ms: int, check) -> tuple[str, str, int]:
+    async def solver(url: str, timeout_ms: int, check, **_) -> tuple[str, str, int]:
         await check(url)
         seen.append(url)
         redirect = "http://169.254.169.254/latest/meta-data/"
@@ -67,7 +67,7 @@ async def test_a_public_subresource_passes_the_guard() -> None:
     table = {"x.example": [PUBLIC], "cdn.test": [PUBLIC]}
     seen: list[str] = []
 
-    async def solver(url: str, timeout_ms: int, check) -> tuple[str, str, int]:
+    async def solver(url: str, timeout_ms: int, check, **_) -> tuple[str, str, int]:
         await check(url)
         await check("https://cdn.test/script.js")
         seen.append(url)
@@ -86,7 +86,7 @@ async def test_entry_guard_resolves_the_url_port() -> None:
         ports.append((host, port))
         return [PUBLIC]
 
-    async def solver(url: str, timeout_ms: int, check=None) -> tuple[str, str, int]:
+    async def solver(url: str, timeout_ms: int, check=None, **_) -> tuple[str, str, int]:
         return ("<html>ok</html>", url, 200)
 
     service = RenderService(timeout_ms=200, solver=solver, resolver=resolver)

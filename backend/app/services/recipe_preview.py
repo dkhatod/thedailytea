@@ -105,7 +105,12 @@ def _renderer(
     # boot never pays for Scrapling; only an explicit render does.
     from app.fetch.render import RenderService
 
-    return RenderService(timeout_ms=RENDER_TIMEOUT_MS).render
+    service = RenderService(timeout_ms=RENDER_TIMEOUT_MS)
+
+    async def render(url: str) -> RenderedPage:
+        return await service.render(url, solve_cloudflare=True)
+
+    return render
 
 
 async def fetch_page(recipe: ScrapeRecipe, *, allow_stealth_render: bool = False) -> FetchedPage:

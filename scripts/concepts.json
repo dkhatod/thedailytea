@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1502,
-  "inline": 1936,
-  "total": 3438
+  "shared": 1504,
+  "inline": 1935,
+  "total": 3439
  },
  "concepts": [
   {
@@ -9774,8 +9774,8 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 14,
-   "lines": 43
+   "consumers": 15,
+   "lines": 44
   },
   {
    "name": "RenderError",
@@ -9784,7 +9784,7 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 7
   },
   {
@@ -9804,8 +9804,18 @@
    "symbol": "effective_policy",
    "area": "backend/fetch",
    "purpose": "Resolve a stored account policy defensively: no acknowledgement means safe.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 21
+  },
+  {
+   "name": "ScraplingBackend",
+   "kind": "class",
+   "path": "backend/app/fetch/stealth.py",
+   "symbol": "ScraplingBackend",
+   "area": "backend/fetch",
+   "purpose": "Scrapling's browser renderer, imported only when a render runs.",
+   "consumers": 4,
+   "lines": 39
   },
   {
    "name": "read_document",
@@ -9848,14 +9858,14 @@
    "lines": 35
   },
   {
-   "name": "ScraplingBackend",
+   "name": "StealthUnavailable",
    "kind": "class",
    "path": "backend/app/fetch/stealth.py",
-   "symbol": "ScraplingBackend",
+   "symbol": "StealthUnavailable",
    "area": "backend/fetch",
-   "purpose": "Scrapling's browser renderer, imported only when a render runs.",
+   "purpose": "The optional stealth backend is not installed or usable.",
    "consumers": 3,
-   "lines": 35
+   "lines": 2
   },
   {
    "name": "system_resolver",
@@ -9936,16 +9946,6 @@
    "purpose": "Checks robots.txt before each safe request and enforces crawl pacing.",
    "consumers": 2,
    "lines": 61
-  },
-  {
-   "name": "StealthUnavailable",
-   "kind": "class",
-   "path": "backend/app/fetch/stealth.py",
-   "symbol": "StealthUnavailable",
-   "area": "backend/fetch",
-   "purpose": "The optional stealth backend is not installed or usable.",
-   "consumers": 2,
-   "lines": 2
   },
   {
    "name": "build_client",
@@ -10154,7 +10154,7 @@
    "symbol": "RenderedPage",
    "area": "backend/plugins",
    "purpose": "The result of a stealth render (ADR-0036).",
-   "consumers": 16,
+   "consumers": 17,
    "lines": 10
   },
   {
@@ -10168,6 +10168,16 @@
    "lines": 22
   },
   {
+   "name": "PluginManifest",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "PluginManifest",
+   "area": "backend/plugins",
+   "purpose": "A parsed `plugin.toml` (§1).",
+   "consumers": 14,
+   "lines": 21
+  },
+  {
    "name": "parse_feed",
    "kind": "function",
    "path": "backend/app/plugins/feedparse.py",
@@ -10176,16 +10186,6 @@
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
    "consumers": 14,
    "lines": 65
-  },
-  {
-   "name": "PluginManifest",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "PluginManifest",
-   "area": "backend/plugins",
-   "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 13,
-   "lines": 21
   },
   {
    "name": "load_manifest",
@@ -10218,6 +10218,16 @@
    "lines": 4
   },
   {
+   "name": "ScrapeRecipe",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "ScrapeRecipe",
+   "area": "backend/plugins",
+   "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
+   "consumers": 9,
+   "lines": 12
+  },
+  {
    "name": "SearchQuery",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -10238,16 +10248,6 @@
    "lines": 8
   },
   {
-   "name": "ScrapeRecipe",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ScrapeRecipe",
-   "area": "backend/plugins",
-   "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
-   "consumers": 8,
-   "lines": 12
-  },
-  {
    "name": "ScrapedPage",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -10256,6 +10256,16 @@
    "purpose": "A resolved recipe, before the plugin turns it into item envelopes.",
    "consumers": 7,
    "lines": 6
+  },
+  {
+   "name": "ProviderCapabilities",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "ProviderCapabilities",
+   "area": "backend/plugins",
+   "purpose": "Manifest-declared source-provider capabilities (docs/plugins.md §4).",
+   "consumers": 6,
+   "lines": 8
   },
   {
    "name": "recipe_from_config",
@@ -10276,16 +10286,6 @@
    "purpose": "Why a manifest failed validation.",
    "consumers": 5,
    "lines": 14
-  },
-  {
-   "name": "ProviderCapabilities",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ProviderCapabilities",
-   "area": "backend/plugins",
-   "purpose": "Manifest-declared source-provider capabilities (docs/plugins.md §4).",
-   "consumers": 5,
-   "lines": 8
   },
   {
    "name": "SearchCandidate",
@@ -11428,6 +11428,16 @@
    "lines": 4
   },
   {
+   "name": "HostContext",
+   "kind": "class",
+   "path": "backend/app/services/ingest_context.py",
+   "symbol": "HostContext",
+   "area": "backend/services",
+   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
+   "consumers": 4,
+   "lines": 10
+  },
+  {
    "name": "IngestResult",
    "kind": "class",
    "path": "backend/app/services/ingest_result.py",
@@ -11656,16 +11666,6 @@
    "purpose": "One run's allowance of picture-header reads, with a ceiling and no repeats.",
    "consumers": 3,
    "lines": 98
-  },
-  {
-   "name": "HostContext",
-   "kind": "class",
-   "path": "backend/app/services/ingest_context.py",
-   "symbol": "HostContext",
-   "area": "backend/services",
-   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
-   "consumers": 3,
-   "lines": 10
   },
   {
    "name": "MatteBudget",
@@ -12186,6 +12186,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "_render_for_policy",
+   "kind": "function",
+   "path": "backend/app/services/ingest.py",
+   "symbol": "_render_for_policy",
+   "area": "backend/services",
+   "purpose": "Gate the browser capability by account policy and manifest declaration.",
+   "consumers": 2,
+   "lines": 27
   },
   {
    "name": "_setup_params",
@@ -12906,6 +12916,16 @@
    "purpose": "The source's display name via the matched_feed reason (ADR-0010).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "state_from_row",
+   "kind": "function",
+   "path": "backend/app/services/fetch_policy.py",
+   "symbol": "state_from_row",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 20
   },
   {
    "name": "style_for_frozen",
