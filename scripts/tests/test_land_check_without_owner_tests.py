@@ -42,8 +42,9 @@ def _run_checks(tmp_path: Path, *, include_owner: bool) -> tuple[int, list[str]]
 
 
 def test_without_owner_tests_skips_only_verify_changed_stage(tmp_path: Path) -> None:
-    _, with_owner = _run_checks(tmp_path / "a", include_owner=True)
-    _, without = _run_checks(tmp_path / "b", include_owner=False)
+    with_code, with_owner = _run_checks(tmp_path / "a", include_owner=True)
+    without_code, without = _run_checks(tmp_path / "b", include_owner=False)
+    assert with_code == 0 and without_code == 0
     assert any("scripts/verify_changed.py" in call for call in with_owner)
     assert not any("scripts/verify_changed.py" in call for call in without)
     assert any("check_sizes.py" in call for call in without)

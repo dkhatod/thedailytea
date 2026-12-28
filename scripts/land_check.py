@@ -127,6 +127,9 @@ from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from scripts.landing.review_gate import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    REVIEWS,  # noqa: F401 - re-exported for callers and tests
+    is_code,  # noqa: F401 - re-exported for callers and tests
+    lane_stem,  # noqa: F401 - re-exported for callers and tests
     review_gate,
 )
 
@@ -435,7 +438,17 @@ def run_checks(
         ),
         *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
-    return land_rows.run_steps(steps, base, root)
+    deferred = (
+        {}
+        if include_owner_tests
+        else {
+            "land-check:owner-tests": (
+                "owner tests run by CI backend-test/backend-fallback; aggregate backend"
+                " requires them"
+            )
+        }
+    )
+    return land_rows.run_steps(steps, base, root, deferred=deferred)
 
 
 def run_suite(

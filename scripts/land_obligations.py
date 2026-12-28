@@ -424,6 +424,7 @@ def _status(
     ledger: Ledger,
     corpus_on_tree: bool,
     corpus_skipped: int | None,
+    deferred: Mapping[str, str] | None = None,
 ) -> Status:
     def said(state: str, why: str, blocking: bool = False) -> Status:
         return Status(row.id, state, why, blocking, row.receipt_field)
@@ -443,6 +444,8 @@ def _status(
         return said(
             UNKNOWN, f"invoker {row.invoker!r} names no landing path (orphan obligation)", True
         )
+    if deferred and row.invoker in deferred:
+        return said(UNKNOWN, deferred[row.invoker], False)
     if row.invoker not in owned:
         path = row.invoker.split(":", 1)[0]
         if path in FLOOR_PATHS and path in owned_paths:
@@ -486,6 +489,7 @@ def evaluate(
     *,
     corpus_on_tree: bool | None = None,
     corpus_skipped: int | None = 0,
+    deferred: Mapping[str, str] | None = None,
 ) -> list[Status]:
     """One Status per ledger row for a report that ran the invokers in `owned`."""
     if corpus_on_tree is None:
@@ -493,7 +497,7 @@ def evaluate(
     paths = landing_paths(ledger)
     owned_paths = {token.split(":", 1)[0] for token in owned}
     return [
-        _status(row, owned, owned_paths, paths, ledger, corpus_on_tree, corpus_skipped)
+        _status(row, owned, owned_paths, paths, ledger, corpus_on_tree, corpus_skipped, deferred)
         for row in ledger.obligations
     ]
 
@@ -516,6 +520,7 @@ def report(
     label: str = "land-check",
     partial: bool = False,
     record: bool = False,
+    deferred: Mapping[str, str] | None = None,
 ) -> int:
     """Print one line per obligation and return the blocking count (0 is a certifiable report)."""
     out = file or sys.stdout
@@ -526,7 +531,7 @@ def report(
     if partial:
         rows = tuple(row for row in ledger.obligations if row.invoker in owned)
         ledger = replace(ledger, obligations=rows)
-    statuses = evaluate(ledger, owned)
+    statuses = evaluate(ledger, owned, deferred=deferred)
     if record:
         import land_rows  # pyrefly: ignore[missing-import] - a sibling script
 
