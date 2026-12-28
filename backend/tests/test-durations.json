@@ -26,7 +26,7 @@
     },
     "harness/tests/test_nightly_jobs.py": {
       "max_case_s": 0.003,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": true,
       "work_s": 0.011
     },
@@ -56,7 +56,7 @@
     },
     "harness/tests/test_verification_workflow.py": {
       "max_case_s": 0.028,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 0.128
     },
@@ -86,19 +86,19 @@
     },
     "harness/tests/test_verify_jobs_floor.py": {
       "max_case_s": 0.327,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 0.607
     },
     "harness/tests/test_verify_jobs_selection_install.py": {
       "max_case_s": 0.22,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": true,
       "work_s": 0.382
     },
     "harness/tests/test_verify_jobs_shards.py": {
       "max_case_s": 4.941,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": true,
       "work_s": 10.872
     },
@@ -194,7 +194,7 @@
     },
     "scripts/tests/test_explain.py": {
       "max_case_s": 0.354,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 2.94
     },
@@ -260,7 +260,7 @@
     },
     "scripts/tests/test_land_check.py": {
       "max_case_s": 6.801,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 12.486
     },
@@ -314,7 +314,7 @@
     },
     "scripts/tests/test_land_corpus.py": {
       "max_case_s": 1.77,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 2.008
     },
@@ -356,7 +356,7 @@
     },
     "scripts/tests/test_land_suite_scope.py": {
       "max_case_s": 9.215,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 15.046
     },
@@ -398,7 +398,7 @@
     },
     "scripts/tests/test_landing_obligations.py": {
       "max_case_s": 0.547,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 5.69
     },
@@ -500,7 +500,7 @@
     },
     "scripts/tests/test_skip_guard.py": {
       "max_case_s": 3.915,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 6.564
     },
@@ -602,7 +602,7 @@
     },
     "scripts/tests/test_verify_changed_selection.py": {
       "max_case_s": 7.484,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 10.857
     },
@@ -614,7 +614,7 @@
     },
     "scripts/tests/test_verify_changed_selection_env_skips.py": {
       "max_case_s": 5.882,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 10.963
     },
@@ -698,13 +698,13 @@
     },
     "tools/test_visibility/tests/test_reconcile.py": {
       "max_case_s": 0.375,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 0.474
     },
     "tools/test_visibility/tests/test_reconcile_controls.py": {
       "max_case_s": 2.314,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 4.51
     },
@@ -734,7 +734,7 @@
     },
     "tools/test_visibility/tests/test_visibility_config.py": {
       "max_case_s": 0.256,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 0.669
     },
@@ -770,7 +770,7 @@
     },
     "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py": {
       "max_case_s": 15.939,
-      "needs_db": true,
+      "needs_db": false,
       "needs_rg": false,
       "work_s": 16.725
     },
@@ -881,7 +881,7 @@
       "nodeids": 1530
     },
     "source": "GitHub Actions verify backend-test merged native pytest JUnit report (run 52291736111)",
-    "traits": "conservative source scan: backend/tests or database fixture/URL references; ripgrep/repo_search references",
+    "traits": "conservative source scan: backend/tests or database fixture/URL references; ripgrep/repo_search references; needs_db corrected to false for the 17 source-only profile files proven to pass without TEST_DATABASE_URL (ci9 run 52342646223 and local proof, 2026-12-28)",
     "work_s": "sum of native pytest testcase time seconds per file"
   },
   "schema": 1

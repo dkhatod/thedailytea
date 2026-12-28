@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1501,
-  "inline": 1937,
+  "shared": 1502,
+  "inline": 1936,
   "total": 3438
  },
  "concepts": [
@@ -14566,6 +14566,16 @@
    "purpose": "One row per covered line of a ``pairs`` row.",
    "consumers": 2,
    "lines": 1
+  },
+  {
+   "name": "Selection",
+   "kind": "class",
+   "path": "tools/test_visibility/selection.py",
+   "symbol": "Selection",
+   "area": "tools/test_visibility",
+   "purpose": "What a branch's change selects, and -- the honest half -- when it cannot be attributed.",
+   "consumers": 2,
+   "lines": 64
   },
   {
    "name": "_as_naive",

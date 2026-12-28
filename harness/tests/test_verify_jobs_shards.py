@@ -136,12 +136,16 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     assert "services" not in test
     assert test["timeout-minutes"] <= 10
     for name in (
+        "Pull Postgres image (DB shards)",
         "Start Postgres (DB shards)",
         "Create disposable test database",
         "Apply migrations to the disposable test database",
     ):
         assert _step("backend-test", name).get("if") == "matrix.shard.needs_db == true", name
     assert _step("backend-test", "Install ripgrep").get("if") == "matrix.shard.needs_rg == true"
+    pull_pg_run = str(_step("backend-test", "Pull Postgres image (DB shards)").get("run") or "")
+    for token in ("nohup sh -c 'docker pull postgres:17'", "tdt-postgres-pull.log"):
+        assert token in pull_pg_run, token
     shard_pg_run = str(_step("backend-test", "Start Postgres (DB shards)").get("run") or "")
     for token in (
         "--tmpfs /var/lib/postgresql/data:rw,size=512m",
@@ -149,9 +153,21 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
         "fsync=off",
         "synchronous_commit=off",
         "full_page_writes=off",
+        "pg_isready -h 127.0.0.1 -U dailytea -d dailytea",
         "sleep 0.25",
+        "tdt-postgres-pull.log",
+        "docker logs tdt-postgres || true",
     ):
         assert token in shard_pg_run, token
+    steps = _job("backend-test")["steps"]
+    checkout_at = next(
+        index
+        for index, step in enumerate(steps)
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    )
+    pull_at = _step_names("backend-test").index("Pull Postgres image (DB shards)")
+    start_at = _step_names("backend-test").index("Start Postgres (DB shards)")
+    assert pull_at < checkout_at < start_at
     run = _step("backend-test", "Run shard (observed)")
     assert "--cap 140 --jobs 4" in str(run["run"])
     assert "Upload shard report" in _step_names("backend-test")
@@ -179,6 +195,7 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     assert checkout.get("if") == (
         "needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'"
     )
+    assert (checkout.get("with") or {}).get("sparse-checkout") == "tools/test_visibility"
     assert not any(
         str(s.get("uses", "")).startswith("astral-sh/setup-uv@") for s in backend["steps"]
     )
@@ -250,7 +267,9 @@ def test_docker_boot_starts_in_parallel_and_skips_its_own_path_gate() -> None:
     checkout = docker["steps"][0]
     assert str(checkout.get("uses", "")).startswith("actions/checkout@")
     with_ = checkout.get("with") or {}
-    assert with_.get("fetch-depth") == 0, with_
+    assert with_.get("fetch-depth") == (
+        "${{ github.event_name == 'pull_request' && '0' || '1' }}"
+    ), with_
     assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", with_
     gate = _step("docker-boot", "Resolve docker-boot path gate")
     assert gate.get("id") == "gate"
@@ -357,12 +376,14 @@ def test_full_history_checkouts_stay_on_seam_shadow_and_floor_jobs() -> None:
         "backend-fallback",
         "backend-floor",
         "static",
-        "docker-boot",
         "drills",
         "telemetry",
     ):
-        checkout = _job(job_name)["steps"][0]
-        assert str(checkout.get("uses", "")).startswith("actions/checkout@"), job_name
+        checkout = next(
+            step
+            for step in _job(job_name)["steps"]
+            if str(step.get("uses", "")).startswith("actions/checkout@")
+        )
         with_ = checkout.get("with") or {}
         assert with_.get("fetch-depth") == 0, (job_name, with_)
         assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", (

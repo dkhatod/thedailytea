@@ -1582,7 +1582,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 102,
+      "lines": 103,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1622,7 +1622,7 @@
     "explain_shape_setup": {
       "role": "library",
       "owner": "harness",
-      "lines": 86,
+      "lines": 87,
       "callers": {
         "make": [],
         "scripts": [
@@ -1992,6 +1992,7 @@
           "scripts/verify_changed.py"
         ],
         "tests": [
+          "harness/tests/test_verify_jobs_selection_install.py",
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_blind_inventory_scan.py",
           "scripts/tests/test_impact_base.py",
@@ -4198,7 +4199,7 @@
     "shard_plan": {
       "role": "library",
       "owner": "landing",
-      "lines": 444,
+      "lines": 448,
       "callers": {
         "make": [],
         "scripts": [
@@ -5147,7 +5148,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 682,
+      "lines": 686,
       "callers": {
         "make": [
           "verify-changed"
@@ -5157,6 +5158,7 @@
           "scripts/land_precheck.py"
         ],
         "tests": [
+          "harness/tests/test_verify_jobs_selection_install.py",
           "scripts/tests/test_base_refusal.py",
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
