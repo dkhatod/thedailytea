@@ -116,7 +116,11 @@ def test_the_backend_installs_the_frontend_tree_before_the_selected_run() -> Non
 
 
 def test_the_backend_floor_tests_the_pull_request_head_not_the_merge_commit() -> None:
-    backend_checkout = _job("backend-floor")["steps"][0]
+    backend_checkout = next(
+        step
+        for step in _job("backend-floor")["steps"]
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    )
     with_ = backend_checkout.get("with") or {}
     assert with_.get("fetch-depth") == 0, with_
     assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", (

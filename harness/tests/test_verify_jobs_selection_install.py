@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import io
+import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import verify_changed  # noqa: E402
+from scripts.impact import Selection  # noqa: E402
+from tools.test_visibility import ci_plan  # noqa: E402
+
 PLAN_STEP = "Plan base, gates and shards"
 FRONTEND_STEP = "Install frontend tree (verify-changed frontend/fallback selection)"
 BROWSER_STEP = "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)"
@@ -79,6 +89,7 @@ def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
     assert "continue-on-error" not in witness
     assert "services" not in job
     for name in (
+        "Pull Postgres image (DB shards)",
         "Start Postgres (DB shards)",
         "Create disposable test database",
         "Apply migrations to the disposable test database",
@@ -117,3 +128,50 @@ def test_fallback_and_checks_floor_keep_no_suite_in_the_checks_job() -> None:
     floor_text = VERIFY.read_text().split("  backend-floor:", 1)[1].split("  static:", 1)[0]
     assert "postgres:17" in floor_text
     assert "--static-only" not in floor_text
+
+
+def _selection() -> Selection:
+    return Selection(
+        base="HEAD",
+        changed=("backend/app/core/x.py",),
+        tests=("backend/tests/test_x.py",),
+        universe=10,
+        importers=1,
+        rule="imports",
+    )
+
+
+def _no_fe() -> Selection:
+    return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
+
+
+def test_profile_selection_owner_constructs_found_without_impact_selection() -> None:
+    found = ci_plan.profile_found("base-sha")
+    assert found.base == "base-sha"
+    assert found.rule == "profile"
+    assert found.tests == ci_plan.profile_selection()
+    assert found.fallback == ""
+
+
+def test_non_pr_ci_plan_does_not_run_diff_changed_paths(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("VERIFY_SELECTION", "")
+    monkeypatch.setattr(
+        "tools.test_visibility.obligations.changed_paths",
+        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("non-PR diff must not run")),
+    )
+    stream = io.StringIO()
+    code = ci_plan.run_ci_plan(
+        _selection(),
+        _no_fe(),
+        verify_changed.route,
+        base="some-base",
+        plan_out=tmp_path / "plan.json",
+        out=stream,
+    )
+    assert code == 0
+    assert "diff unavailable" not in capsys.readouterr().err

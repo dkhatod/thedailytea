@@ -231,12 +231,16 @@ def _partition(
     heavy_set = set(isolated[:heavy_shards])
     remaining = [path for path in selection if path not in heavy_set]
     available = list(range(heavy_shards, k)) or list(range(k))
-    loads = {index: sum(weights[path] for path in shard_files[index]) for index in range(k)}
+
+    def projected(index: int, extra: str) -> tuple[float, float, int]:
+        candidate = (*shard_files[index], extra)
+        work = sum(weights[item] for item in candidate)
+        floor = max(weights[item] for item in candidate)
+        return max(floor, BETA * work / ETA), work, index
+
     ordered = sorted(remaining, key=lambda path: (-weights[path], path))
     for path in ordered:
-        target = min(available, key=lambda index: (loads[index], index))
-        shard_files[target].append(path)
-        loads[target] += weights[path]
+        shard_files[min(available, key=lambda index: projected(index, path))].append(path)
     return [
         {
             "index": index,

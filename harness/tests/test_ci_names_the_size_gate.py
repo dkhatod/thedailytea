@@ -96,7 +96,7 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
         if s.get("name") == "Plan base, gates and shards"
     )
     assert _executed(plan_step)[0] == (
-        'base="$(uv run python scripts/land_floor.py '
+        'base="$(uv run --no-project --python 3.13 python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
     ), (
         "the plan's base is derived by its one owner, scripts/land_floor.py (the PR base on "
@@ -116,7 +116,11 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
         "the seam gate keeps the workflow's own COMPARE_BASE expression (the PR base): it asks "
         "what *this* diff changed, not what landed since the last floor"
     )
-    backend_checkout = _workflow()["jobs"]["backend-floor"]["steps"][0]
+    backend_checkout = next(
+        step
+        for step in _workflow()["jobs"]["backend-floor"]["steps"]
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    )
     assert backend_checkout.get("with", {}).get("fetch-depth") == 0, (
         "the floor's BASE must exist in the checkout: fetch-depth: 0"
     )

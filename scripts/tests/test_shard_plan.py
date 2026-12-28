@@ -471,6 +471,23 @@ def test_checked_in_profile_plans_measured_wave_selection_with_bounded_fanout() 
     )
 
 
+def test_checked_in_profile_shards_need_no_postgres() -> None:
+    loaded = shard_plan.load_durations()
+    files = sorted(loaded)
+    plan = shard_plan.plan_from_file(files)
+    assert all(not shard["needs_db"] for shard in plan["shards"])
+
+
+def test_loadfile_floor_keeps_heavy_file_work_off_extra_serial_load() -> None:
+    files = ["heavy.py", *(f"f{index}.py" for index in range(30))]
+    durations = {"heavy.py": 40.0}
+    durations.update({f"f{index}.py": 5.0 for index in range(30)})
+    plan = shard_plan.plan_shards(files, durations=durations, requested_shards=4)
+    heavy = next(shard for shard in plan["shards"] if "heavy.py" in shard["files"])
+    assert heavy["files"] == ["heavy.py"], heavy
+    assert all(shard["files"] for shard in plan["shards"])
+
+
 def test_cli_default_durations_uses_checked_in_profile(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
