@@ -1892,7 +1892,7 @@
   "harness/tests/test_verification_workflow.py": 729,
   "harness/tests/test_verify_gate_trim.py": 123,
   "harness/tests/test_verify_jobs.py": 169,
-  "harness/tests/test_verify_jobs_browser.py": 82,
+  "harness/tests/test_verify_jobs_browser.py": 98,
   "harness/tests/test_verify_jobs_floor.py": 169,
   "harness/tests/test_verify_jobs_selection_install.py": 119,
   "harness/tests/test_verify_jobs_shards.py": 339,

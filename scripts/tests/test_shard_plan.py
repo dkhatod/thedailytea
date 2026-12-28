@@ -394,16 +394,16 @@ def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -
     assert provenance["aggregation"] == "single run per-file sums and max case"
     runs = provenance["runs"]
     assert len(runs) == 1
-    assert runs[0]["run_id"] == "52261598234"
-    assert runs[0]["git_sha"] == "5a39ab2b5ff51c12f0c9a1d80d4f514d4f5c83a2"
-    assert runs[0]["shard_count"] == 8
-    assert runs[0]["work_s_total"] == 601.805
-    assert runs[0]["max_case_s"] == 37.026
+    assert runs[0]["run_id"] == "52291736111"
+    assert runs[0]["git_sha"] == "e8ff4f84a2943b4901058d9ec95448eb7592b35c"
+    assert runs[0]["shard_count"] == 12
+    assert runs[0]["work_s_total"] == 652.239
+    assert runs[0]["max_case_s"] == 36.876
     selection = provenance["selection"]
     assert selection["files"] == 142
-    assert selection["nodeids"] == 1510
+    assert selection["nodeids"] == 1530
     assert selection["digest"] == "a2bf6caee73b1bcbc8e0481278ba9350b9b438bf40ec404d85c0c6f68fa8fad5"
-    assert selection["counts"]["passed"] == 1510
+    assert selection["counts"]["passed"] == 1530
     assert selection["counts"]["not_run"] == 0
     assert "generated_at" not in raw and "generated_at" not in provenance
     files = raw["files"]
@@ -419,8 +419,8 @@ def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -
         assert entry["work_s"] >= entry["max_case_s"]
         assert isinstance(entry["needs_db"], bool)
         assert isinstance(entry["needs_rg"], bool)
-    assert sum(float(entry["work_s"]) for entry in files.values()) == pytest.approx(601.805)
-    assert max(float(entry["max_case_s"]) for entry in files.values()) == pytest.approx(37.026)
+    assert sum(float(entry["work_s"]) for entry in files.values()) == pytest.approx(652.239)
+    assert max(float(entry["max_case_s"]) for entry in files.values()) == pytest.approx(36.876)
 
 
 def test_default_durations_is_cwd_independent_and_deterministic(
@@ -446,7 +446,7 @@ def test_checked_in_profile_plans_measured_wave_selection_with_bounded_fanout() 
     shard_plan.validate_plan(plan, files)
     uniform = shard_plan.plan_shards(files)
     assert uniform["shard_count"] == 1
-    assert plan["shard_count"] == 12
+    assert plan["shard_count"] == 13
     assert plan["selection_count"] == len(files) == 142
     assert sum(len(shard["files"]) for shard in plan["shards"]) == plan["selection_count"]
     assert sorted(_all_shard_files(plan)) == sorted(files)
@@ -455,9 +455,9 @@ def test_checked_in_profile_plans_measured_wave_selection_with_bounded_fanout() 
     )
     assert plan["predicted_work_s"] > uniform["predicted_work_s"]
     assert plan["predicted_wall_s"] < uniform["predicted_wall_s"]
-    assert plan["max_case_s"] == pytest.approx(37.026, abs=0.001)
-    assert plan["slowest_shard_s"] == pytest.approx(37.026, abs=0.001)
-    assert plan["predicted_wall_s"] == pytest.approx(125.314, abs=0.001)
+    assert plan["max_case_s"] == pytest.approx(36.876, abs=0.001)
+    assert plan["slowest_shard_s"] == pytest.approx(36.876, abs=0.001)
+    assert plan["predicted_wall_s"] == pytest.approx(125.046, abs=0.001)
     assert plan["max_case_s"] <= shard_plan.MAX_CASE_CAP_S
     assert plan["within_max_case_cap"] is True
     assert plan["within_budget"] is False
