@@ -9,6 +9,7 @@ inside a 12.4 s grab (measured 2026-12-17). Both plugins hand their parse to
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -39,6 +40,29 @@ def _ctx(handler) -> HostContext:
     return HostContext(http=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
 
+def _prove_offloaded(module: Any, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Fail unless fetch hands parse_feed to a worker thread while the loop keeps running."""
+    import asyncio
+    import threading
+
+    loop = asyncio.get_running_loop()
+    loop_thread = threading.get_ident()
+    entered = threading.Event()
+    real = module.parse_feed
+    calls: list[int] = []
+
+    def guarded(*args: Any, **kwargs: Any) -> Any:
+        ident = threading.get_ident()
+        assert ident != loop_thread, "parse_feed ran on the event-loop thread"
+        calls.append(ident)
+        loop.call_soon_threadsafe(entered.set)
+        assert entered.wait(5.0), "the event loop did not run while parse_feed was offloaded"
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "parse_feed", guarded)
+    return calls
+
+
 def _heavy_feed(items: int = 40, paragraphs: int = 70) -> bytes:
     """A Substack feed large enough that parsing it takes a measurable slice of CPU."""
     para = "<p>" + "word " * 60 + "<b>bold</b> &amp; more.</p>"
@@ -60,7 +84,7 @@ def _heavy_feed(items: int = 40, paragraphs: int = 70) -> bytes:
 
 
 @pytest.mark.asyncio()
-async def test_parsing_a_feed_does_not_stall_the_event_loop(substack) -> None:
+async def test_parsing_a_feed_does_not_stall_the_event_loop(substack, monkeypatch) -> None:
     """A busy publication's feed is parsed off the event loop, so other sources keep moving.
 
     Measured on the 16-source dev pool: six Substack feeds' `parse_feed` cost 50-290 ms of CPU
@@ -69,9 +93,9 @@ async def test_parsing_a_feed_does_not_stall_the_event_loop(substack) -> None:
     """
     import asyncio
     import json
-    import time
 
     body = _heavy_feed()
+    calls = _prove_offloaded(substack, monkeypatch)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(0.02)  # a real fetch waits on the network; the loop keeps serving
@@ -79,39 +103,9 @@ async def test_parsing_a_feed_does_not_stall_the_event_loop(substack) -> None:
             return httpx.Response(200, content=json.dumps({"posts": []}).encode())
         return httpx.Response(200, content=body)
 
-    ctx = _ctx(handler)
-    # The parse this test guards is a real slice of CPU: below ~100 ms a blocking parse would
-    # hide inside the ticker's own granularity and the test would pass for the wrong reason.
-    started = time.perf_counter()
-    parsed = substack.parse_feed(body)
-    parse_ms = (time.perf_counter() - started) * 1000.0
-    assert isinstance(parsed, list) and len(parsed) == 40
-    assert parse_ms > 100.0, f"fixture too light to detect a stall: {parse_ms:.0f} ms"
-
-    gaps: list[float] = []
-    stop = asyncio.Event()
-
-    async def ticker() -> None:
-        last = time.perf_counter()
-        while True:
-            await asyncio.sleep(0.005)
-            now = time.perf_counter()
-            gaps.append((now - last) * 1000.0)
-            last = now
-            if stop.is_set():
-                break
-
-    task = asyncio.create_task(ticker())
-    try:
-        items = await substack.fetch(ctx, {"url": "https://heavy.test/feed"})
-    finally:
-        stop.set()
-        await task
+    items = await substack.fetch(_ctx(handler), {"url": "https://heavy.test/feed"})
     assert isinstance(items, list) and len(items) == 40
-    assert gaps, "the ticker never ran: the loop was blocked from the start"
-    assert max(gaps) < 60.0, (
-        f"the loop stalled {max(gaps):.0f} ms while a feed parsed ({parse_ms:.0f} ms of parse)"
-    )
+    assert len(calls) == 1
 
 
 def _heavy_rss(items: int = 10, paragraphs: int = 320) -> bytes:
@@ -134,44 +128,19 @@ def _heavy_rss(items: int = 10, paragraphs: int = 320) -> bytes:
 
 
 @pytest.mark.asyncio()
-async def test_parsing_a_full_text_rss_feed_does_not_stall_the_event_loop(rss) -> None:
+async def test_parsing_a_full_text_rss_feed_does_not_stall_the_event_loop(rss, monkeypatch) -> None:
     """An RSS feed that carries whole articles (NPR) is parsed off the loop like Substack's."""
     import asyncio
-    import time
+    import importlib
 
     body = _heavy_rss()
+    paging = importlib.import_module(f"{rss.__name__}.paging")
+    calls = _prove_offloaded(paging, monkeypatch)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(0.02)
         return httpx.Response(200, content=body)
 
-    started = time.perf_counter()
-    parsed = rss.parse_feed(body)
-    parse_ms = (time.perf_counter() - started) * 1000.0
-    assert isinstance(parsed, list) and len(parsed) == 10
-    assert parse_ms > 100.0, f"fixture too light to detect a stall: {parse_ms:.0f} ms"
-
-    gaps: list[float] = []
-    stop = asyncio.Event()
-
-    async def ticker() -> None:
-        last = time.perf_counter()
-        while True:
-            await asyncio.sleep(0.005)
-            now = time.perf_counter()
-            gaps.append((now - last) * 1000.0)
-            last = now
-            if stop.is_set():
-                break
-
-    task = asyncio.create_task(ticker())
-    try:
-        items = await rss.fetch(_ctx(handler), {"url": "https://heavy.test/feed"})
-    finally:
-        stop.set()
-        await task
+    items = await rss.fetch(_ctx(handler), {"url": "https://heavy.test/feed"})
     assert isinstance(items, list) and len(items) == 10
-    assert gaps, "the ticker never ran: the loop was blocked from the start"
-    assert max(gaps) < 60.0, (
-        f"the loop stalled {max(gaps):.0f} ms while an RSS feed parsed ({parse_ms:.0f} ms of parse)"
-    )
+    assert len(calls) == 1
