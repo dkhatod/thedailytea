@@ -555,6 +555,54 @@ tests = [
 why = "these global scanners read backend/app source by path/AST instead of importing a module: reason-code census, error registry, clock contract, curated naming/desk rules, layer dirs, raw-spawn pin and argv-path sweep; an edit anywhere under app changes their answer"
 places = false
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/conftest.py"
+tests = [
+  "backend/tests/test_database_urls.py",
+  "backend/tests/test_setup_no_docker.py",
+  "backend/tests/test_setup_test_url_owner.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "backend/tests/test_schema_doc_gate.py",
+  "harness/tests/test_no_docker_ci.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py",
+]
+why = "the shared conftest owns the fixture and hook namespace: these guards pin fixture ownership, the database-marker contract, the database head guard and the no-Docker path when a conftest import, fixture export or hook changes"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/*fixtures*.py"
+tests = [
+  "backend/tests/test_database_urls.py",
+  "backend/tests/test_setup_no_docker.py",
+  "backend/tests/test_setup_test_url_owner.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "backend/tests/test_schema_doc_gate.py",
+  "harness/tests/test_no_docker_ci.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py",
+]
+why = "the fixture modules own the shared pytest fixtures and helpers; these guards read them by path/AST or pin their runtime contract, and no import edge names the guard from a fixture body change"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/db_*.py"
+tests = [
+  "backend/tests/test_database_urls.py",
+  "backend/tests/test_setup_no_docker.py",
+  "backend/tests/test_setup_test_url_owner.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "backend/tests/test_schema_doc_gate.py",
+  "harness/tests/test_no_docker_ci.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py",
+]
+why = "the db_urls and db_workers hook modules own the database marker and worker provisioning contract; these guards pin the hook behavior, the no-Docker path and the fixture closure map without an import edge from every hook change"
+places = false
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/**/test_*.py"
 tests = [
   "backend/tests/test_reason_coverage.py",
@@ -634,6 +682,9 @@ tests = [
   "tools/test_visibility/tests/test_visibility_skip_reason.py",
   "tools/test_visibility/tests/test_visibility_vitest_e2e.py",
   "scripts/tests/test_verify_changed_selection.py",
+  "scripts/tests/test_verify_changed_selection_env_skips.py",
+  "scripts/tests/test_verify_changed_selection_allowed_skips.py",
+  "scripts/tests/test_verify_changed_selection_run_edges.py",
 ]
 why = "tools/observe is the extensionless observer entry script every test above spawns as a child; no import statement names it, and the extensionless script is not a pytest test file"
 [[tool.tdt.visibility.data_edges]]
@@ -661,11 +712,15 @@ tests = [
   "harness/tests/test_nightly_lake.py",
   "harness/tests/test_verify_gate_trim.py",
   "harness/tests/test_verify_jobs.py",
+  "harness/tests/test_verify_jobs_shards.py",
+  "harness/tests/test_verify_jobs_selection_install.py",
+  "harness/tests/test_verify_plan_gate.py",
   "harness/tests/test_verify_jobs_floor.py",
   "harness/tests/test_verify_dispatch_base.py",
   "harness/tests/test_verify_jobs_browser.py",
   "harness/tests/test_workflow_contexts_are_valid.py",
   "harness/tests/test_ci_names_the_size_gate.py",
+  "scripts/tests/test_revamp_ci_audit.py",
   "harness/tests/test_gate.py",
   "harness/tests/test_land_suite_timeout.py",
   "scripts/tests/test_explain.py",
@@ -705,6 +760,14 @@ tests = [
   "harness/tests/test_nightly_jobs.py",
 ]
 why = "test_the_docs_place_the_full_verification_in_nightly reads this page's prose directly; a docs edit must run the guard that pins it"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/test-durations.json"
+tests = [
+  "scripts/tests/test_shard_plan.py",
+  "scripts/tests/test_shard_plan_plateau.py",
+  "tools/test_visibility/tests/test_ci_plan.py",
+]
+why = "the checked-in duration profile is read by path through shard_plan.load_durations and pinned by its schema/split tests; no import statement names JSON"
 [[tool.tdt.visibility.data_edges]]
 glob = "AGENTS.md"
 tests = [
@@ -754,7 +817,13 @@ applies_to = [
   "scripts/impact.py",
   "scripts/impact_frontend.py",
   "scripts/verify_changed.py",
+  "scripts/shard_plan.py",
+  "scripts/verify_shard.py",
   "tools/test_visibility/obligations.py",
+  "tools/test_visibility/install_plan.py",
+  "tools/test_visibility/ci_plan.py",
+  "tools/test_visibility/merge_shards.py",
+  "tools/test_visibility/shard_support.py",
   "tools/test_visibility/reconcile.py",
   "tools/test_visibility/reconcile_evidence.py",
   "tools/test_visibility/reconcile_reduce.py",
@@ -767,7 +836,17 @@ applies_to = [
 tests = [
   "scripts/tests/test_impact_base.py",
   "scripts/tests/test_verify_changed.py",
+  "scripts/tests/test_shard_plan.py",
+  "scripts/tests/test_shard_plan_plateau.py",
+  "scripts/tests/test_verify_shard.py",
+  "scripts/tests/test_verify_shard_contract.py",
+  "tools/test_visibility/tests/test_install_plan.py",
+  "tools/test_visibility/tests/test_ci_plan.py",
+  "tools/test_visibility/tests/test_merge_shards.py",
   "scripts/tests/test_verify_changed_selection.py",
+  "scripts/tests/test_verify_changed_selection_env_skips.py",
+  "scripts/tests/test_verify_changed_selection_allowed_skips.py",
+  "scripts/tests/test_verify_changed_selection_run_edges.py",
   "scripts/tests/test_verify_changed_reconcile.py",
   "tools/test_visibility/tests/test_visibility_obligations.py",
   "tools/test_visibility/tests/test_reconcile.py",

@@ -161,6 +161,7 @@ def select_tests(
     *,
     head_sha: str | None = None,
     root: str | Path | None = None,
+    fixture_closure_preview: bool = False,
 ) -> Selection:
     """Spike algorithm over the lake; see module docstring for the shape."""
     root_path = Path(root).resolve() if root else Path(__file__).resolve().parents[2]
@@ -352,6 +353,37 @@ def select_tests(
                 universe.add(nid)
 
     edge_stats = add_declared_edges(sel, root_path, changed_files, universe_by_file, universe)
+    fixture_selected: set[str] = set()
+    fixture_discovered: set[str] = set()
+    fixture_fail_closed: list[str] = []
+    fixture_decisions = 0
+    if fixture_closure_preview and changed_files:
+        from . import fixture_closure
+
+        changes: dict[str, list[int] | None] = {}
+        for path in changed_files:
+            ranges = changed_ranges.get(path)
+            changes[path] = (
+                [line for lo, hi in ranges for line in range(lo, hi + 1)] if ranges else None
+            )
+        closure = fixture_closure.build(root_path)
+        preview = closure.preview(changes)
+        fixture_decisions = len(preview.decisions)
+        fixture_fail_closed = list(preview.fail_closed)
+        for decision in preview.decisions:
+            if decision.fail_closed:
+                reason = f"fixture-closure-fallback:{decision.path}:{decision.reason}"
+            else:
+                symbols = "+".join(decision.symbols) or "none"
+                reason = f"fixture-closure:{decision.path}:{symbols}"
+            for rel in decision.selected:
+                nodeids = universe_by_file.get(rel) or _discover_test_nodeids(root_path, rel)
+                for nid in nodeids:
+                    sel.add(nid, reason)
+                    fixture_selected.add(nid)
+                    if nid not in universe:
+                        fixture_discovered.add(nid)
+                        universe.add(nid)
 
     # Always-core last; it never expands neighbours (spike rule).
     for nid, why in sorted(_core_nodeids(root_path, universe_by_file).items()):
@@ -362,7 +394,10 @@ def select_tests(
         "selected": len(sel.selected),
         # The universe the valve and the printed breadth are measured
         # against: the lake's tests, not that set plus the closure's answer.
-        "universe": len(universe) - len(closure_discovered) - edge_stats["discovered_nodeids"],
+        "universe": len(universe)
+        - len(closure_discovered)
+        - edge_stats["discovered_nodeids"]
+        - len(fixture_discovered),
         "changed_files": len(changed_files),
         "coverage_run_id": coverage_run,
         "coverage_note": pick.note,
@@ -385,6 +420,11 @@ def select_tests(
         "data_edge_nodeids": edge_stats["selected_nodeids"],
         "data_edge_discovered": edge_stats["discovered_nodeids"],
     }
+    if fixture_closure_preview:
+        sel.stats["fixture_closure_files"] = fixture_decisions
+        sel.stats["fixture_closure_nodeids"] = len(fixture_selected - fixture_discovered)
+        sel.stats["fixture_closure_discovered"] = len(fixture_discovered)
+        sel.stats["fixture_closure_fail_closed"] = fixture_fail_closed
     if sel.stats["universe"] and len(sel.selected) > MAX_FRACTION * sel.stats["universe"]:
         for nid in sorted(universe):
             sel.add(nid, "safety-valve:selection-too-broad")

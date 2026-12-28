@@ -1,4 +1,5 @@
 """The SETUP steps that may block: named prerequisites, by identity only.
+
 Split from `scripts/tests/test_explain_setup_steps.py` on 16 Dec when that file reached its 88/88
 budget and the nightly-reds merge added two disposable-database steps and `Install ripgrep`.
 Identity is (workflow, job, step name), so an inline token in `run:` text is never exempt.
@@ -41,22 +42,42 @@ ALLOWED_BLOCKING = frozenset(
         ("nightly", "slow-tests", "Create disposable test database"),
         ("nightly", "slow-tests", "Apply migrations to the disposable test database"),
         ("nightly", "nightly-lake-gc", "Delete all but the newest three nightly-lake artifacts"),
-        ("verify", "backend-floor", "Install"),
-        ("verify", "backend-floor", "Compute verify-changed selection plan"),
+        ("verify", "plan", "Install"),
+        ("verify", "plan", "Plan base, gates and shards"),
+        ("verify", "backend-test", "Install"),
+        ("verify", "backend-test", "Create disposable test database"),
+        ("verify", "backend-test", "Apply migrations to the disposable test database"),
         (
             "verify",
-            "backend-floor",
+            "backend-test",
             "Install frontend tree (verify-changed frontend/fallback selection)",
         ),
-        ("verify", "backend-floor", "Install ripgrep"),
         (
             "verify",
-            "backend-floor",
+            "backend-test",
             "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)",
         ),
-        ("verify", "backend-floor", "Verify verify-changed selection install witness"),
-        ("verify", "backend-floor", "Create disposable test database"),
-        ("verify", "backend-floor", "Apply migrations to the disposable test database"),
+        ("verify", "backend-test", "Verify verify-changed selection install witness"),
+        ("verify", "backend-test", "Install ripgrep"),
+        ("verify", "backend-fallback", "Install"),
+        ("verify", "backend-fallback", "Create disposable test database"),
+        ("verify", "backend-fallback", "Apply migrations to the disposable test database"),
+        (
+            "verify",
+            "backend-fallback",
+            "Install frontend tree (verify-changed frontend/fallback selection)",
+        ),
+        (
+            "verify",
+            "backend-fallback",
+            "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)",
+        ),
+        ("verify", "backend-fallback", "Verify verify-changed selection install witness"),
+        ("verify", "backend-fallback", "Install ripgrep"),
+        ("verify", "backend-fallback", "Record fallback shard manifest"),
+        ("verify", "merge-reports", "Install"),
+        ("verify", "merge-reports", "Merge shard reports"),
+        ("verify", "backend-floor", "Install"),
         ("verify", "drills", "Install"),
         ("verify", "drills", "Create disposable test database"),
         ("verify", "drills", "Apply migrations to the disposable test database"),

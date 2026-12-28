@@ -1,22 +1,24 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Eleven jobs; the one required check name is backend, a fail-closed aggregate over every
+# Fifteen jobs; the one required check name is backend, a fail-closed aggregate over every
 # blocking job. Independent gates run in parallel instead of serially inside the backend floor.
-#   backend      aggregate required check (if: always(), needs: every blocking job): rejects
-#                missing, failure, cancelled and skipped jobs; prints one line per blocking job.
-#   backend-floor the landing floor (make land-check BASE=<base>: one verb instead of a
-#                re-spelled check list — owner tests by the diff, parity trio, check_sizes
-#                --changed, static delta, whole-tree check_comments.py, pins re-derived,
-#                tip-audit --require-tip). The per-change test gate is verify-changed
-#                inside the floor (owner-tests): this job does not re-run the backend/harness
-#                fast or slow suites, because the whole Python suite has one authoritative run
-#                per landing in land-suite (option A, owner 21 Dec 2026). The fallback paths
-#                (make tests-fe / make verify-fast), a selected frontend test set and a
-#                selected python test that drives the frontend tree or a browser are why this
-#                job installs frontend/node_modules and Chromium/WebKit — conditionally, on
-#                verify-changed's own selection plan; Node is installed conditionally too and a
-#                pinned, checksummed ripgrep binary replaces the apt tail. It uploads its
-#                observed run for the telemetry job.
+#   backend      aggregate required check (if: always(), needs: every blocking job): validates
+#                the plan booleans/mode and rejects missing, failure, cancelled and skipped
+#                scheduled jobs; prints one line per blocking job.
+#   plan         resolves the one base (scripts/land_floor.py), runs verify_changed --ci-plan and
+#                uploads the plan manifest: fail-open path-gate booleans, mode selected/fallback/
+#                doc-only, compact shard matrix and predictions.
+#   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 140 on its
+#                files only; frontend/browser installs stay conditional on the shard's
+#                needs_frontend; Postgres and pinned ripgrep are available to every shard.
+#   backend-fallback whole-suite route for unattributable diffs, with the same conditional
+#                installs/witness and report shape as a shard.
+#   merge-reports downloads the plan and shard reports, ingests the runs and writes
+#                merged-pytest.xml + merge-manifest.json (NOT RUN rows for missing shards).
+#   backend-floor checks-only landing floor (make land-check ARGS=--without-owner-tests plus
+#                verify_changed --static-only): parity trio, check_sizes --changed, static delta,
+#                whole-tree check_comments.py, pins re-derived and tip-audit --require-tip; no
+#                Postgres, no Node and no test suite (tests are the matrix/fallback).
 #   drills       the fault drills D1/D2/D4 in their own Postgres job, parallel to the floor.
 #   telemetry    if: always() observer ingest, the single selector shadow record, error budget,
 #                PR visibility comment and canonical evidence upload; never gates merge.
@@ -110,7 +112,7 @@ env:
   # The compare base for the floor, selection plan and seam gate: the PR base sha for pull
   # requests, the explicit `base` input for workflow_dispatch truth runs, and the push's `before`
   # sha for pushes. The seam gate reads this expression directly (and skips only a zero-before
-  # new-branch push, where there is no parent commit to diff). The landing floor passes it to
+  # new-branch push, where there is no parent commit to diff). The plan job passes it to
   # `scripts/land_floor.py` as `--compare-base`; a PR's floor compares with PR_BASE (its own base),
   # a dispatch run with the explicit base input (a missing or non-ancestor base refuses exit 2),
   # a push's with this before sha (a landed land-suite receipt at or after it replaces it; a stale
@@ -130,6 +132,10 @@ jobs:
   backend:
     if: always()
     needs:
+      - plan
+      - backend-test
+      - backend-fallback
+      - merge-reports
       - backend-floor
       - static
       - frontend
@@ -150,40 +156,270 @@ jobs:
           import os
           import sys
 
-          expected = (
-              "backend-floor",
-              "static",
-              "frontend",
-              "e2e",
-              "security",
-              "docker-boot",
-              "env-matrix",
-              "drills",
-          )
+          BOOLEAN_JOBS = {
+              "needs_backend": "backend-test",
+              "needs_frontend": "frontend",
+              "needs_e2e": "e2e",
+              "needs_docker_boot": "docker-boot",
+              "needs_env_matrix": "env-matrix",
+              "needs_static": "static",
+              "needs_security": "security",
+              "needs_drills": "drills",
+          }
+          GATED = {job: flag for flag, job in BOOLEAN_JOBS.items() if job != "backend-test"}
           needs = json.loads(os.environ["NEEDS_JSON"])
-          blocked = [
-              f"{name}={(needs.get(name) or {}).get('result') or 'missing'}"
-              for name in expected
-              if (needs.get(name) or {}).get("result") != "success"
-          ]
-          if blocked:
+
+          def result(name):
+              return (needs.get(name) or {}).get("result") or "missing"
+
+          if result("plan") != "success":
               print(
                   "::error title=backend aggregate gate::blocking job(s) not successful: "
-                  + ", ".join(blocked)
-              )
-              print(
-                  "every expected blocking job must be present and success: "
-                  + ", ".join(expected)
+                  + f"plan={result('plan')}"
               )
               sys.exit(1)
-          print("backend aggregate gate: all blocking jobs succeeded: " + ", ".join(expected))
+          outputs = (needs.get("plan") or {}).get("outputs") or {}
+          errors = []
+          for flag, job in BOOLEAN_JOBS.items():
+              raw = outputs.get(flag)
+              if raw not in ("true", "false"):
+                  errors.append(f"{flag}={raw!r} ({job})")
+          mode = outputs.get("mode")
+          if mode not in ("selected", "fallback", "doc-only"):
+              errors.append(f"mode={mode!r}")
+          if not errors:
+              needs_backend = outputs["needs_backend"]
+              if mode in ("selected", "fallback") and needs_backend != "true":
+                  errors.append(f"mode={mode} with needs_backend={needs_backend}")
+              if mode == "doc-only" and needs_backend != "false":
+                  errors.append(f"mode={mode} with needs_backend={needs_backend}")
+          if errors:
+              print(
+                  "::error title=backend aggregate gate::invalid plan outputs: "
+                  + ", ".join(errors)
+              )
+              sys.exit(1)
+          if needs_backend == "true" and mode == "selected":
+              expected = [
+                  ("backend-test", "success"),
+                  ("backend-fallback", "skipped"),
+                  ("merge-reports", "success"),
+                  ("backend-floor", "success"),
+              ]
+          elif needs_backend == "true" and mode == "fallback":
+              expected = [
+                  ("backend-test", "skipped"),
+                  ("backend-fallback", "success"),
+                  ("merge-reports", "success"),
+                  ("backend-floor", "success"),
+              ]
+          else:
+              expected = [
+                  ("backend-test", "skipped"),
+                  ("backend-fallback", "skipped"),
+                  ("merge-reports", "skipped"),
+                  ("backend-floor", "success"),
+              ]
+          for job, want in expected:
+              got = result(job)
+              if got != want:
+                  errors.append(f"{job}={got} (expected {want})")
+          for job, flag in GATED.items():
+              want = "success" if outputs[flag] == "true" else "skipped"
+              got = result(job)
+              if got != want:
+                  errors.append(
+                      f"{job}={got} (expected {want} from {flag}={outputs[flag]})"
+                  )
+          if errors:
+              print(
+                  "::error title=backend aggregate gate::blocking job(s) not successful: "
+                  + ", ".join(errors)
+              )
+              sys.exit(1)
+          for job in (
+              "plan",
+              "backend-test",
+              "backend-fallback",
+              "merge-reports",
+              "backend-floor",
+              *GATED,
+          ):
+              print(f"backend aggregate gate: {job}={result(job)}")
+          print("backend aggregate gate: all blocking jobs succeeded")
           AGG
 
-  backend-floor:
+  plan:
     runs-on: ubuntu-latest
-    # 40 min, not 20: a diff the import graph cannot attribute makes land-check's owner-tests
-    # fall back to make verify-fast (1 364 s measured), which alone exceeds the old 1 200 s
-    # budget once the other five floor stages (~25 s) are added.
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.ci_plan.outputs.base }}
+      mode: ${{ steps.ci_plan.outputs.mode }}
+      needs_backend: ${{ steps.ci_plan.outputs.needs_backend }}
+      needs_frontend: ${{ steps.ci_plan.outputs.needs_frontend }}
+      needs_e2e: ${{ steps.ci_plan.outputs.needs_e2e }}
+      needs_docker_boot: ${{ steps.ci_plan.outputs.needs_docker_boot }}
+      needs_env_matrix: ${{ steps.ci_plan.outputs.needs_env_matrix }}
+      needs_static: ${{ steps.ci_plan.outputs.needs_static }}
+      needs_security: ${{ steps.ci_plan.outputs.needs_security }}
+      needs_drills: ${{ steps.ci_plan.outputs.needs_drills }}
+      shards: ${{ steps.ci_plan.outputs.shards }}
+      shard_count: ${{ steps.ci_plan.outputs.shard_count }}
+      predicted_work_s: ${{ steps.ci_plan.outputs.predicted_work_s }}
+      predicted_collection_s: ${{ steps.ci_plan.outputs.predicted_collection_s }}
+      predicted_wall_s: ${{ steps.ci_plan.outputs.predicted_wall_s }}
+      slowest_shard_s: ${{ steps.ci_plan.outputs.slowest_shard_s }}
+      max_case_s: ${{ steps.ci_plan.outputs.max_case_s }}
+      within_budget: ${{ steps.ci_plan.outputs.within_budget }}
+      within_max_case_cap: ${{ steps.ci_plan.outputs.within_max_case_cap }}
+      selection_count: ${{ steps.ci_plan.outputs.selection_count }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Plan base, gates and shards
+        id: ci_plan
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          CI_SHARDS: ${{ vars.CI_SHARDS }}
+        run: |
+          base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          uv run python scripts/verify_changed.py --base "$base" --ci-plan --plan-out .cache/tdt-ci/plan.json >> "$GITHUB_OUTPUT"
+      - name: Upload plan manifest
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache/tdt-ci/plan.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  backend-test:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true' && needs.plan.outputs.mode == 'selected'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      - name: Apply migrations to the disposable test database
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: matrix.shard.needs_frontend == true
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend tree (verify-changed frontend/fallback selection)
+        if: matrix.shard.needs_frontend == true
+        working-directory: frontend
+        timeout-minutes: 5
+        run: |
+          timeout 240 npm ci --no-audit --no-fund || {
+            status=$?
+            if [ "$status" -eq 124 ]; then
+              echo "::error title=npm ci timed out::The selected frontend/fallback tests need frontend/node_modules and npm ci did not finish in 240s. The shard did not run."
+            fi
+            exit "$status"
+          }
+      - name: Install Chromium and WebKit (verify-changed tests-fe/fallback selection)
+        if: matrix.shard.needs_frontend == true
+        working-directory: frontend
+        timeout-minutes: 8
+        run: |
+          timeout 420 npx playwright install --with-deps chromium webkit || {
+            status=$?
+            if [ "$status" -eq 124 ]; then
+              echo "::error title=Chromium/WebKit install timed out::The selected frontend/fallback tests need Playwright browsers and the install did not finish in 420s. The shard did not run."
+            fi
+            exit "$status"
+          }
+      - name: Verify verify-changed selection install witness
+        if: matrix.shard.needs_frontend == true
+        env:
+          NEEDS_FRONTEND: ${{ matrix.shard.needs_frontend }}
+        run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"
+      - name: Install ripgrep
+        timeout-minutes: 3
+        run: |
+          url="https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL --retry 2 --max-time 60 "$url" -o /tmp/rg.tar.gz
+          echo "4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e  /tmp/rg.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/rg.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/ripgrep-14.1.1-x86_64-unknown-linux-musl/rg /usr/local/bin/rg
+          rg --version
+      - name: Run shard (observed)
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          SHARD_INDEX: ${{ matrix.shard.index }}
+          SHARD_FILES: ${{ join(matrix.shard.files, ' ') }}
+        run: |
+          read -r -a shard_files <<< "$SHARD_FILES"
+          uv run python scripts/verify_shard.py --cap 140 --jobs 4 \
+            --manifest ".cache/tdt-shards/shard-$SHARD_INDEX.json" "${shard_files[@]}"
+      - name: Upload shard report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: shard-visibility-${{ matrix.shard.index }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-shards/shard-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  backend-fallback:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true' && needs.plan.outputs.mode == 'fallback'
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
       postgres:
@@ -203,105 +439,56 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          # Full history: the seam gate diffs against an explicit base
-          # commit, which a shallow checkout may not contain.
           fetch-depth: 0
-          # Pull requests: check out the head commit the author committed, not GitHub's merge
-          # commit (head + base), so the landing floor measures the author's tree. Pushes keep
-          # github.sha (the pushed commit).
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
-      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
         with:
           python-version: "3.13"
           enable-cache: true
       - name: Install
         run: uv sync --locked
-      # The install gate is verify-changed's own selection, computed before any frontend/browser
-      # install: a backend-only diff pays neither install. The plan uses the floor's one base
-      # resolver (`scripts/land_floor.py`) so it cannot select against a different base than the
-      # floor. Any refusal fails this step (and the job) instead of guessing a plan.
-      - name: Compute verify-changed selection plan
-        id: verify_selection
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
-          plan="$(uv run python scripts/verify_changed.py --base "$base" --ci-plan)"
-          echo "$plan"
-          echo "$plan" >> "$GITHUB_OUTPUT"
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
-      # Mirrors the two-step local setup documented in .env.example: the slow
-      # tests skip unless TEST_DATABASE_URL exists, and they fail with
-      # "relation "users" does not exist" unless migrations have been applied
-      # to that specific database.
       - name: Apply migrations to the disposable test database
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
         run: uv run python scripts/migrate.py
-      # Node is needed only when the selection plan selects frontend/fallback work; the common
-      # backend-only diff pays no setup-node. The tree itself is not needed here for docs-drift
-      # (that lives in the static job), only for the conditional npm ci below.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        if: steps.verify_selection.outputs.needs_frontend == 'true'
+        if: needs.plan.outputs.needs_frontend == 'true'
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      # Selected frontend/fallback work, not every backend run: `verify-changed`'s frontend
-      # selection (any selected `.test.ts`/`.e2e.ts` or its whole-suite fallback `make tests-fe`),
-      # a python fallback that runs `make verify-fast` (frontend `npm run check` and the
-      # edition_reel shots), or a selected python test that launches the frontend tree/browser.
-      # The plan step above sets needs_frontend; the witness below fails closed when it is true
-      # and the install is missing, so a skipped install never silently weakens a selected run.
       - name: Install frontend tree (verify-changed frontend/fallback selection)
-        if: steps.verify_selection.outputs.needs_frontend == 'true'
+        if: needs.plan.outputs.needs_frontend == 'true'
         working-directory: frontend
         timeout-minutes: 5
         run: |
-          # Bounded: a cold/degraded registry cannot hold the floor for minutes; 240 s is the
-          # same deadline docs-drift gives npx, and a timeout means the install, not the tests.
           timeout 240 npm ci --no-audit --no-fund || {
             status=$?
             if [ "$status" -eq 124 ]; then
-              echo "::error title=npm ci timed out::The selected frontend/fallback tests need frontend/node_modules and npm ci did not finish in 240s. The floor did not run."
+              echo "::error title=npm ci timed out::The selected frontend/fallback tests need frontend/node_modules and npm ci did not finish in 240s. The fallback did not run."
             fi
             exit "$status"
           }
-      # Chromium and WebKit, because `make tests-fe` — its no-FILES floor and its selected
-      # `.e2e.ts` files alike — launches Playwright, and `archive.e2e.ts` launches both engines
-      # itself (as nightly's comment says); Chromium alone reds it on `Executable doesn't exist
-      # ... /webkit/pw_run.sh` (PR #142). Without either browser the fallback reds on
-      # `Executable doesn't exist` (PR #129: owner-tests exit 2, 362 s) instead of measuring the
-      # selected tests. Bounded: the baseline median is ~36 s and a stalled install hit 503 s
-      # (run 51726954205), so 420 s fails legibly instead of paying the job's whole budget; a
-      # timeout means the install, not the selected tests.
       - name: Install Chromium and WebKit (verify-changed tests-fe/fallback selection)
-        if: steps.verify_selection.outputs.needs_frontend == 'true'
+        if: needs.plan.outputs.needs_frontend == 'true'
         working-directory: frontend
         timeout-minutes: 8
         run: |
           timeout 420 npx playwright install --with-deps chromium webkit || {
             status=$?
             if [ "$status" -eq 124 ]; then
-              echo "::error title=Chromium/WebKit install timed out::The selected frontend/fallback tests need Playwright browsers and the install did not finish in 420s. The floor did not run."
+              echo "::error title=Chromium/WebKit install timed out::The selected frontend/fallback tests need Playwright browsers and the install did not finish in 420s. The fallback did not run."
             fi
             exit "$status"
           }
-      # Fail closed: when the plan selected frontend/fallback work, the installs above must have
-      # produced the tree and both browsers before the floor runs. When the plan opted out, the
-      # witness records the skip; an absent/non-boolean plan output is refused, never read as false.
       - name: Verify verify-changed selection install witness
+        if: needs.plan.outputs.needs_frontend == 'true'
         env:
-          NEEDS_FRONTEND: ${{ steps.verify_selection.outputs.needs_frontend }}
+          NEEDS_FRONTEND: ${{ needs.plan.outputs.needs_frontend }}
         run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"
-      # ubuntu-latest ships no ripgrep, and scripts/check_search_truth.py shells rg directly:
-      # the six scripts/tests/test_check_search_truth.py cases refused with exit 127 whenever
-      # owner tests reached scripts/tests. A pinned, checksummed binary avoids apt-get update's
-      # 4 s median / 68 s tail (PR241).
       - name: Install ripgrep
         timeout-minutes: 3
         run: |
@@ -311,55 +498,112 @@ jobs:
           tar -xzf /tmp/rg.tar.gz -C /tmp
           sudo install -m 0755 /tmp/ripgrep-14.1.1-x86_64-unknown-linux-musl/rg /usr/local/bin/rg
           rg --version
-      # The landing floor, in CI: one verb instead of a re-spelled check list. `make land-check`
-      # sequences the verbs the tree already owns -- the owner tests by the diff
-      # (`scripts/verify_changed.py`: the scoped linters and the tests the change reaches), the
-      # parity trio, `check_sizes --changed`, the static delta, whole-tree `check_comments.py`
-      # (the unmarked-comment pins: `verify-static` owns the same gate but is local-only, so
-      # 700 commits of drift passed CI unnoticed until the 18 Dec rebaseline), the pins
-      # re-derived from this tree and `tip-audit --require-tip` -- printing one line per step and
-      # exiting 0 only when all of them are green. It owns what this job used to spell out (ruff, pyrefly,
-      # lint-imports, check_sizes) and the tip-audit wall-certificate step, so neither is
-      # repeated: one gate, one owner. First gate, because its cheap stages (tip-audit 2.2 s,
-      # pins, sizes) are the fastest red this job can say.
-      # BASE is `scripts/land_floor.py`'s one answer, printed as `land-check base: <sha> (why)`:
-      # on a pull request it is PR_BASE (the PR's own base commit, so a stacked PR diffs its own
-      # work -- PR #142 was based on 856180c, not the older 8d4259bc receipt CI picked); on a
-      # workflow_dispatch it is the explicit `base` input (refused when missing or not ancestor);
-      # on a push it is its `before` sha as the same bounded base; a landed land-suite receipt at or
-      # after that before sha replaces it and a stale receipt behind it is ignored. The seam
-      # gate below and the selector shadow row keep the PR base: they ask what *this* diff
-      # changed. A base not in this checkout is refused exit 2 NOT MEASURED, never guessed; a
-      # brand-new branch push (`before` = 0000...) has no seam base to measure and skips the seam
-      # gate step explicitly, because the pull_request run gates that diff against its PR base.
-      # Full history is fetched above.
-      - name: Landing floor (make land-check BASE=…)
+      - name: Run whole-suite fallback (observed)
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ needs.plan.outputs.base }}
+          PR_LABEL: ${{ github.event.number }}
+        run: uv run python scripts/verify_changed.py --base "$BASE" --pr "${PR_LABEL:-local}"
+      - name: Record fallback shard manifest
+        if: always()
         run: |
-          base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
-          make land-check BASE="$base"
-      # Hand the floor's observed run to the telemetry job: separate jobs have separate
-      # workspaces, so the run dir and lake travel as an artifact before the non-blocking
-      # ingest, shadow record, PR comment and canonical upload run there with if: always().
-      - name: Upload floor visibility run
+          mkdir -p .cache/tdt-shards
+          printf '{"index": 0, "fallback": true}\n' > .cache/tdt-shards/shard-0.json
+      - name: Upload fallback report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: floor-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          name: shard-visibility-0-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            .cache/tdt-visibility/runs/*/events.jsonl
             .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/events.jsonl
             .cache/tdt-visibility/runs/*/snapshot.json
             .cache/tdt-visibility/runs/*/summary.json
             .cache/tdt-visibility/runs/*/summary.md
             .cache/tdt-visibility/runs/*/native/pytest.xml
             .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-shards/shard-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  merge-reports:
+    needs: [plan, backend-test, backend-fallback]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Download plan manifest
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache/tdt-ci
+      - name: Download shard reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache
+          merge-multiple: true
+      - name: Merge shard reports
+        run: |
+          uv run python tools/observe ingest
+          uv run python -m tools.test_visibility.merge_shards \
+            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
+            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
+      - name: Upload merged visibility
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-visibility/merged-pytest.xml
+            .cache/tdt-visibility/merge-manifest.json
             .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 14
 
+  backend-floor:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Landing floor (make land-check BASE=…)
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+        run: |
+          make land-check BASE="$BASE_SHA" ARGS=--without-owner-tests
+      - name: Static stage (verify-changed)
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+        run: uv run python scripts/verify_changed.py --base "$BASE_SHA" --static-only
   static:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_static == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -421,6 +665,8 @@ jobs:
           uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
 
   frontend:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -532,6 +778,8 @@ jobs:
   # the `vite build` in `playwright.config.ts`'s webServer are. Sell it as
   # fail-fast relevance, not as saved minutes.
   e2e:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -558,6 +806,8 @@ jobs:
   # Lints this workflow file and scans full git history for tokens.
   # Complements `harness scrub` (PII: home paths, emails, hostnames).
   security:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_security == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # gitleaks-action calls the API to resolve PR commit ranges on
@@ -612,6 +862,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker-boot:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_docker_boot == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Compose's migrate, api and worker run inside Docker and reach postgres by
@@ -654,6 +906,8 @@ jobs:
   # the workflow-level DATABASE_URL / SECRETS_KEY are scrubbed by the Makefile's
   # `env -i` inside the run.
   env-matrix:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_env_matrix == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -682,6 +936,8 @@ jobs:
   # proves every cited sha is a commit, which a shallow checkout cannot answer; node_modules is
   # needed by harness/tests' real-vitest cases.
   drills:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_drills == 'true'
     # Fault drills (D1/D2/D4): prove the stated fallbacks — absent corpus, absent models,
     # drifted test DB — that the regular suite cannot distinguish on a corpus-present dev machine,
     # where the absence/drift paths never execute. D3's ceiling trio is redundant here, and
@@ -734,6 +990,7 @@ jobs:
     if: always()
     needs:
       - backend-floor
+      - merge-reports
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -753,12 +1010,12 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
-      - name: Download floor visibility run
+      - name: Download merged visibility run
         if: always()
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: floor-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
           path: .cache/tdt-visibility
       # Ingest and comment must never mask the test verdict, hence continue-on-error; they run
       # even when tests failed. The floor's owner-tests selection runs through observe run

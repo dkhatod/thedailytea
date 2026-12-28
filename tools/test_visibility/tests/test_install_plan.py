@@ -100,7 +100,8 @@ def test_the_plan_cli_prints_one_github_output_line_and_a_reason(
     )
     assert code == 0
     captured = capsys.readouterr()
-    assert captured.out.splitlines() == ["needs_frontend=false"], captured.out
+    output = dict(line.split("=", 1) for line in captured.out.splitlines())
+    assert output["mode"] in ("selected", "fallback", "doc-only") and "shards" in output
     assert "selection install plan:" in captured.err, captured.err
 
 

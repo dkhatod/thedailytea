@@ -75,7 +75,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -99,7 +98,7 @@ import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
 import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_suite_config  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
-from tools.test_visibility import install_plan, obligations, reconcile_cli  # noqa: E402
+from tools.test_visibility import ci_plan, obligations, reconcile_cli  # noqa: E402
 
 OWNER_TESTS_CAP_ENV = land_suite_config.OWNER_TESTS_CAP_ENV
 _selected_timeout = land_suite_config.selected_timeout
@@ -109,6 +108,7 @@ _selected_timeout = land_suite_config.selected_timeout
 from scripts import impact_frontend, selection_bounds, shard_plan, skip_guard  # noqa: E402
 from scripts.impact import MAX_LIST, Selection, selector_closure  # noqa: E402
 from scripts.impact import select as impact_select  # noqa: E402
+from scripts.landing.obligation_runs import run_obligation_checks  # noqa: E402
 from scripts.landing.verify_text import unattributed, verdict  # noqa: E402
 
 #: The selection, injectable for the same reason as the runner: this composition is a function of
@@ -220,25 +220,6 @@ def print_plan(found: Selection, frontend: Selection | None = None) -> int:
     if any(kind == WHOLE_SUITE for kind in kinds):
         return 1
     return 0 if any(kind == SELECTED for kind in kinds) else 1
-
-
-def _run_command(command: str, run: Runner) -> tuple[int, float]:
-    argv = tuple(shlex.split(command))
-    started = time.monotonic()
-    done = run(argv, cwd=ROOT, check=False)
-    return done.returncode, time.monotonic() - started
-
-
-def _run_obligation_checks(commands: tuple[str, ...], run: Runner) -> int:
-    worst = 0
-    for command in commands:
-        code, seconds = _run_command(command, run)
-        if code < 0:
-            code = 128 - code
-        state = "green" if code == 0 else f"red, exit {code}"
-        print(f"verify-changed: derived check {command} — {state} · {seconds:.1f} s")
-        worst = max(worst, code)
-    return worst
 
 
 def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tuple[int, float]:
@@ -548,7 +529,9 @@ def main(
         help="print only the plan -- the test files this diff is attributable to and the one "
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
-    parser.add_argument("--ci-plan", action="store_true", help="print CI install plan output")
+    parser.add_argument("--ci-plan", action="store_true", help="print CI plan outputs")
+    parser.add_argument("--plan-out", default=None, help="write the --ci-plan manifest JSON")
+    parser.add_argument("--static-only", action="store_true", help="run only the static stage")
     parser.add_argument(
         "--shard-plan", action="store_true", help="print the JSON shard plan and exit"
     )
@@ -568,6 +551,11 @@ def main(
         print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2
     base = chosen.ref
+    if args.static_only:
+        run = derive_gate.env_runner(run, derive_gate.child_env(base))
+        code, seconds = _run(["verify-static-changed", f"BASE={base}"], run)
+        print(f"verify-changed: static-only — static {seconds:.1f} s")
+        return code
     if reconcile_cli.is_scoped(args):
         return reconcile_cli.run_scoped(args, ROOT, base)
     if args.shard_plan:
@@ -585,8 +573,14 @@ def main(
         # the gate that spends the seconds is the default mode.
         return print_plan(select(ROOT, base), select_fe(ROOT, base))
     if args.ci_plan:
-        print(install_plan.print_ci_plan(select(ROOT, base), select_fe(ROOT, base), route))
-        return 0
+        return ci_plan.run_ci_plan(
+            select(ROOT, base),
+            select_fe(ROOT, base),
+            route,
+            base=base,
+            plan_out=args.plan_out,
+            root=ROOT,
+        )
     print(f"verify-changed: base {base} - {chosen.why}")
     if derive_gate.requested_mode() == "source":
         print(f"verify-changed: source mode — {derive_gate.CERTIFICATE_DEFERRAL}")
@@ -630,7 +624,7 @@ def main(
         )
     )
     if enforced:
-        check_code = _run_obligation_checks(enforced, run)
+        check_code = run_obligation_checks(enforced, run, root=ROOT)
         if check_code != 0:
             tail = f"; deferred: {'; '.join(deferred)}" if deferred else ""
             print(

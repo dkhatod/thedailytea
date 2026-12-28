@@ -557,7 +557,10 @@ def _pick_summary(kind: str, lines: list[str], found: list[str]) -> str:
 
 
 def run_steps(
-    steps: Sequence[tuple[str, Callable[[], tuple[int, str]]]], base: str, root: Path
+    steps: Sequence[tuple[str, Callable[[], tuple[int, str]]]],
+    base: str,
+    root: Path,
+    deferred: Mapping[str, str] | None = None,
 ) -> int:
     """Run floor stages in order, stop at the first red, print skipped rows, finish the floor."""
     rows: list[tuple[str, int, str]] = []
@@ -574,7 +577,7 @@ def run_steps(
         for name, _action in steps:
             if name not in seen:
                 print(f"land-check: {name:<12} · skipped — earlier stage red", flush=True)
-    return finish_floor(rows, base, root, planned=len(steps), stopped=stopped)
+    return finish_floor(rows, base, root, planned=len(steps), stopped=stopped, deferred=deferred)
 
 
 def finish_floor(
@@ -583,6 +586,7 @@ def finish_floor(
     root: Path,
     planned: int | None = None,
     stopped: str | None = None,
+    deferred: Mapping[str, str] | None = None,
 ) -> int:
     """Print the floor's verdict from its (name, exit, detail) rows; NOT MEASURED is named.
 
@@ -594,7 +598,9 @@ def finish_floor(
 
     exits = {name: code for name, code, _detail in rows}
     red = sum(1 for _name, code, _detail in rows if code != 0)
-    blocking = land_obligations.report({f"land-check:{n}": c for n, c in exits.items()}, root)
+    blocking = land_obligations.report(
+        {f"land-check:{n}": c for n, c in exits.items()}, root, deferred=deferred
+    )
     if red:
         total = planned if planned is not None else len(rows)
         stopped_note = (
