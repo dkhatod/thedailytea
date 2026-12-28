@@ -31,10 +31,14 @@
 #                push is never blocked on land-suite. Needs Postgres + a migrated disposable
 #                test database (backend DB tests), frontend node_modules (harness vitest tests
 #                and the edition_reel page shots), Chromium (scripts/edition_reel/tests
-#                launch Playwright) and ripgrep (test_check_search_truth). The dispatch
-#                base input is the shared compare base for the floor, seam gate and selection:
-#                it forwards BASE so the shadow selection is recorded at the clean head sha
-#                beside the truth run, then scripts/escape_rate.py judges the join.
+#                launch Playwright) and ripgrep (test_check_search_truth). Before the
+#                suite it runs scripts/land_precheck.py against the dispatch base so the
+#                receipt's required .cache/land/precheck_obligations.json evidence exists and
+#                travels in the artifact; a red or missing precheck fails closed before pytest.
+#                The dispatch base input is the shared compare base for the floor, seam gate
+#                and selection: it forwards BASE so the shadow selection is recorded at the
+#                clean head sha beside the truth run, then scripts/escape_rate.py judges the
+#                join.
 #   static       the whole-tree checks the landing floor does not own: vulture at 100%
 #                confidence, the PII scrub, OpenAPI/client drift, import-linter and the seam gate
 #                (no services, 5-minute ceiling).
@@ -1152,6 +1156,15 @@ jobs:
           tar -xzf /tmp/rg.tar.gz -C /tmp
           sudo install -m 0755 /tmp/ripgrep-14.1.1-x86_64-unknown-linux-musl/rg /usr/local/bin/rg
           rg --version
+      # why: land-suite's receipt refuses without .cache/land/precheck_obligations.json · truth-receipt-precheck
+      # The merged-tree precheck owns that evidence (~19 s local on the 9-file merge diff);
+      # an empty dispatch base keeps the existing land-suite-without-selection path and the
+      # receipt still refuses rather than turning missing/failed evidence green.
+      - name: Merged-tree precheck (precheck obligations evidence)
+        if: github.event.inputs.base != ''
+        env:
+          BASE: ${{ github.event.inputs.base }}
+        run: uv run python scripts/land_precheck.py --base "$BASE"
       - name: Full suite and receipt (make land-suite)
         env:
           BASE: ${{ github.event.inputs.base }}
@@ -1170,6 +1183,7 @@ jobs:
           name: suite-green-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             .cache/land/suite_green.json
+            .cache/land/precheck_obligations.json
             .cache/land/escape-rate.txt
             .cache/land/escape-rate.json
             .cache/tdt-visibility/visibility.duckdb
