@@ -8,6 +8,7 @@
 	 * between what was measured and what is inked. The palette is the plan's `print_palette`
 	 * (white stock, black ink), so a screen's stock colour never reaches paper.
 	 */
+	import type { Snippet } from 'svelte';
 	import Page from './Page.svelte';
 	import { frameOf, type ReaderPagePlan } from './page-plan';
 	import CreditLine from '../layout/CreditLine.svelte';
@@ -16,9 +17,10 @@
 	interface Props {
 		plan: ReaderPagePlan;
 		credits?: readonly Credit[];
+		foot?: Snippet;
 	}
 
-	let { plan, credits = [] }: Props = $props();
+	let { plan, credits = [], foot }: Props = $props();
 
 	const frame = $derived(frameOf(plan));
 	// A plan composed before print stated its palette still prints the colours the
@@ -34,9 +36,16 @@
 			style:height="{frame.height_px}px"
 		>
 			<Page {page} plan={printed} {frame} />
-			{#if index === plan.pages.length - 1 && credits.length > 0}
-				<div class="curated-print-credit" style:color={printed.palette.ink}>
-					<CreditLine {credits} compact />
+			{#if index === plan.pages.length - 1 && (credits.length > 0 || foot)}
+				<div class="curated-print-foot" style:color={printed.palette.ink}>
+					{#if credits.length > 0}
+						<div class="curated-print-credit">
+							<CreditLine {credits} compact />
+						</div>
+					{/if}
+					{#if foot}
+						<div class="curated-print-stamp">{@render foot()}</div>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -58,7 +67,7 @@
 		break-after: auto;
 		page-break-after: auto;
 	}
-	.curated-print-credit {
+	.curated-print-foot {
 		/* why: 29px foot band clears the 30px cover/back inset and body flow foot on the last sheet · credit */
 		position: absolute;
 		left: 0;
@@ -68,13 +77,57 @@
 		max-height: 29px;
 		padding: 3px 24px;
 		overflow: hidden;
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 12px;
 		font-size: 9px;
 		line-height: 1.2;
+	}
+	.curated-print-credit {
+		max-width: 55%;
+		overflow: hidden;
+		font-size: inherit;
+		line-height: inherit;
 	}
 	.curated-print-credit :global(.credit-line) {
 		margin: 0;
 		color: inherit;
 		font-size: inherit;
 		line-height: inherit;
+	}
+	.curated-print-stamp {
+		max-width: 45%;
+		max-height: 23px;
+		overflow: hidden;
+		text-align: right;
+	}
+	.curated-print-stamp :global(.edition-stamp.is-compact) {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0 6px;
+		color: inherit;
+		font-size: 7px;
+		line-height: 1.25;
+	}
+	.curated-print-stamp :global(.stamp-head),
+	.curated-print-stamp :global(.stamp-meta),
+	.curated-print-stamp :global(.stamp-reasons) {
+		display: none;
+	}
+	.curated-print-stamp :global(.stamp-artifact),
+	.curated-print-stamp :global(.stamp-recipe) {
+		margin: 0;
+		white-space: nowrap;
+	}
+	.curated-print-stamp :global(.stamp-key) {
+		color: inherit;
+		font-size: inherit;
+		letter-spacing: 0.06em;
+		opacity: 0.7;
 	}
 </style>
