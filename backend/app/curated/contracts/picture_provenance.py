@@ -148,16 +148,48 @@ def owner_pictures(owner_id: str, facts: Mapping[str, Any]) -> tuple[Picture, ..
     return tuple(found)
 
 
+def _proving_picture(src: str, pictures: tuple[Picture, ...]) -> Picture | None:
+    for picture in pictures:
+        if any(provable(stated, src) for stated in _addresses_of(picture)):
+            return picture
+    return None
+
+
 def source_picture_of(
     src: str | None, owner_id: str | None, facts: Mapping[str, Any]
 ) -> Picture | None:
     """The owner's own picture record that proves this exact asset address, or None."""
     if not src or not owner_id:
         return None
-    for picture in owner_pictures(owner_id, facts):
-        if any(provable(stated, src) for stated in _addresses_of(picture)):
-            return picture
-    return None
+    return _proving_picture(src, owner_pictures(owner_id, facts))
+
+
+class PictureProvenance:
+    """One facts mapping's memoised owner pictures and proved addresses.
+
+    The rules stay in owner_pictures and source_picture_of; this request-scoped helper
+    remembers their pure answers for one frozen facts mapping, so repeated plan checks over
+    its candidates ask each owner and address once. A different facts mapping is a different
+    instance and nothing outlives the request.
+    """
+
+    def __init__(self, facts: Mapping[str, Any]) -> None:
+        self.facts = facts
+        self._owned: dict[str, tuple[Picture, ...]] = {}
+        self._sources: dict[tuple[str, str], Picture | None] = {}
+
+    def owner_pictures(self, owner_id: str) -> tuple[Picture, ...]:
+        if owner_id not in self._owned:
+            self._owned[owner_id] = owner_pictures(owner_id, self.facts)
+        return self._owned[owner_id]
+
+    def source_picture_of(self, src: str | None, owner_id: str | None) -> Picture | None:
+        if not src or not owner_id:
+            return None
+        key = (owner_id, src)
+        if key not in self._sources:
+            self._sources[key] = _proving_picture(src, self.owner_pictures(owner_id))
+        return self._sources[key]
 
 
 def proves_source(src: str | None, owner_id: str | None, facts: Mapping[str, Any]) -> bool:
@@ -176,10 +208,16 @@ def _tail(src: str | None) -> str:
     return (src or "").rsplit("/", 1)[-1][:60]
 
 
-def source_picture_problem(primitive: object, facts: Mapping[str, Any]) -> Reason | None:
+def source_picture_problem(
+    primitive: object,
+    facts: Mapping[str, Any],
+    *,
+    cache: PictureProvenance | None = None,
+) -> Reason | None:
     """Why a picture primitive cannot prove its source binding, or None when it can."""
     if getattr(primitive, "type", None) != "picture":
         return None
+    lookup = cache if cache is not None and cache.facts is facts else None
     kind = picture_class(primitive)
     if kind == "generated":
         return None
@@ -187,7 +225,12 @@ def source_picture_problem(primitive: object, facts: Mapping[str, Any]) -> Reaso
     src = getattr(primitive, "src", None)
     if kind == "other":
         if getattr(primitive, "picture_placeholder", False):
-            owned = owner_pictures(owner, facts) if owner else ()
+            if not owner:
+                owned = ()
+            elif lookup is not None:
+                owned = lookup.owner_pictures(owner)
+            else:
+                owned = owner_pictures(owner, facts)
             if not owned:
                 return Reason(
                     kind="material",
@@ -215,7 +258,11 @@ def source_picture_problem(primitive: object, facts: Mapping[str, Any]) -> Reaso
             code="picture.source.owner_missing",
             params={"src_tail": _tail(src)},
         )
-    picture = source_picture_of(src, owner, facts)
+    picture = (
+        lookup.source_picture_of(src, owner)
+        if lookup is not None
+        else source_picture_of(src, owner, facts)
+    )
     if picture is None:
         return Reason(
             kind="material",
@@ -239,6 +286,7 @@ __all__ = [
     "GENERATED_ART_PREFIX",
     "PictureBinding",
     "PictureClass",
+    "PictureProvenance",
     "generated_art_problem",
     "owner_pictures",
     "picture_class",
