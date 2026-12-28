@@ -392,6 +392,7 @@ jobs:
           rg --version
       - name: Run shard (observed)
         env:
+          BASE: ${{ needs.plan.outputs.base }}
           SHARD_INDEX: ${{ matrix.shard.index }}
           SHARD_FILES: ${{ join(matrix.shard.files, ' ') }}
         run: |

@@ -38,6 +38,7 @@ ROOT = SCRIPTS.parent
 TOOL = ROOT / "tools"
 sys.path.insert(0, str(ROOT))
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from tools.test_visibility.shard_support import (  # noqa: E402  # pyrefly: ignore[missing-import]
     resume_block,
     write_manifest,
@@ -148,7 +149,11 @@ def supervise(
     """
     started = time.monotonic()
     before = _run_names(home)
-    env = dict(os.environ, VISIBILITY_HOME=str(home))
+    env = dict(
+        os.environ,
+        VISIBILITY_HOME=str(home),
+        **derive_gate.child_env(os.environ.get("BASE", "")),
+    )
     child = subprocess.Popen(  # noqa: S603 - a fixed command
         list(observe_argv), cwd=cwd, env=env, start_new_session=True
     )
