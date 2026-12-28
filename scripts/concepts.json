@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1490,
+  "shared": 1491,
   "inline": 1925,
-  "total": 3415
+  "total": 3416
  },
  "concepts": [
   {
@@ -12985,7 +12985,7 @@
    "area": "frontend/curated",
    "purpose": "The curated edition as print: one plan page per A4 sheet, in the print palette (page kit §6, ADR-0089 §7).",
    "consumers": 2,
-   "lines": 80
+   "lines": 133
   },
   {
    "name": "CreditLine",
@@ -12998,6 +12998,16 @@
    "lines": 52
   },
   {
+   "name": "EditionStamp",
+   "kind": "component",
+   "path": "frontend/src/lib/layout/EditionStamp.svelte",
+   "symbol": "EditionStamp",
+   "area": "frontend/layout",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 259
+  },
+  {
    "name": "EditionPage",
    "kind": "component",
    "path": "frontend/src/lib/layout/EditionPage.svelte",
@@ -13005,7 +13015,7 @@
    "area": "frontend/layout",
    "purpose": "A full-width wrapper, so the sheet's max-width follows the screen, not its own 720px.",
    "consumers": 3,
-   "lines": 263
+   "lines": 267
   },
   {
    "name": "WhyHere",
@@ -13198,6 +13208,16 @@
    "lines": 755
   },
   {
+   "name": "ReaderChrome",
+   "kind": "component",
+   "path": "frontend/src/lib/reader/ReaderChrome.svelte",
+   "symbol": "ReaderChrome",
+   "area": "frontend/reader",
+   "purpose": "The reader's chrome: what just happened (the edge hint and the flash), how to move (the help line), and the print edition, which is a separate output rather than a style of the screen.",
+   "consumers": 4,
+   "lines": 197
+  },
+  {
    "name": "CommentCard",
    "kind": "component",
    "path": "frontend/src/lib/reader/CommentCard.svelte",
@@ -13206,16 +13226,6 @@
    "purpose": "One comment on a passage, beside the article it belongs to.",
    "consumers": 3,
    "lines": 209
-  },
-  {
-   "name": "ReaderChrome",
-   "kind": "component",
-   "path": "frontend/src/lib/reader/ReaderChrome.svelte",
-   "symbol": "ReaderChrome",
-   "area": "frontend/reader",
-   "purpose": "The reader's chrome: what just happened (the edge hint and the flash), how to move (the help line), and the print edition, which is a separate output rather than a style of the screen.",
-   "consumers": 3,
-   "lines": 119
   },
   {
    "name": "SheetGallery",
@@ -13245,7 +13255,7 @@
    "area": "frontend/reader",
    "purpose": "",
    "consumers": 2,
-   "lines": 20
+   "lines": 28
   },
   {
    "name": "ReaderArticle",

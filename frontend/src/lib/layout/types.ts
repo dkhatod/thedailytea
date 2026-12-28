@@ -1,6 +1,7 @@
 import type { ReaderPagePlan } from "../curated/page-plan";
 import type { Credit } from "./credits";
 import type { FrameSelection } from "./frames";
+import type { EditionStampView } from "./editionStamp";
 
 /**
  * The reader's normalized page model, not the API wire: wire types are
@@ -488,6 +489,7 @@ export interface EditionPageData {
    */
   editionId?: string;
   edition: Edition;
+  editionStamp?: EditionStampView | null;
   previous: EditionLink | null;
   next: EditionLink | null;
   /** Every past edition, newest first, for the reader's sidebar. */
