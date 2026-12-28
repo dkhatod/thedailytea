@@ -1169,6 +1169,7 @@
         "scripts": [],
         "tests": [
           "scripts/tests/test_escape_rate.py",
+          "scripts/tests/test_escape_rate_fields.py",
           "scripts/tests/test_escape_rate_json.py"
         ],
         "docs": [],
@@ -1294,7 +1295,7 @@
     "explain_gate_audit": {
       "role": "library",
       "owner": "harness",
-      "lines": 45,
+      "lines": 73,
       "callers": {
         "make": [],
         "scripts": [
@@ -1579,7 +1580,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 73,
+      "lines": 79,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1599,7 +1600,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 49,
+      "lines": 54,
       "callers": {
         "make": [],
         "scripts": [
@@ -3864,7 +3865,7 @@
     "run_drills": {
       "role": "gate",
       "owner": "product",
-      "lines": 869,
+      "lines": 850,
       "callers": {
         "make": [
           "drills"
@@ -3872,6 +3873,8 @@
         "scripts": [],
         "tests": [
           "scripts/tests/conftest.py",
+          "scripts/tests/test_run_drills_d3_env.py",
+          "scripts/tests/test_run_drills_reds.py",
           "scripts/tests/test_run_drills_watchdog.py"
         ],
         "docs": [
