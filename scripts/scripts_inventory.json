@@ -4337,7 +4337,7 @@
     "static_delta": {
       "role": "gate",
       "owner": "landing",
-      "lines": 327,
+      "lines": 340,
       "callers": {
         "make": [
           "verify-static-delta"
