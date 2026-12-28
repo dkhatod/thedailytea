@@ -1,826 +1,856 @@
 {
   "files": {
-    "backend/tests/test_architecture.py": {
-      "max_case_s": 0.019,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 0.088
-    },
-    "backend/tests/test_curated_naming.py": {
-      "max_case_s": 0.853,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 0.954
-    },
-    "backend/tests/test_reads.py": {
-      "max_case_s": 0.692,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 6.401
-    },
-    "backend/tests/test_reason_coverage.py": {
-      "max_case_s": 10.417,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 13.666
-    },
-    "backend/tests/test_test_architecture.py": {
-      "max_case_s": 2.898,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 5.06
-    },
-    "backend/tests/test_the_suite_can_fail.py": {
-      "max_case_s": 5.636,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 8.353
-    },
-    "harness/devx/tests/test_lane_finish.py": {
-      "max_case_s": 0.055,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.317
-    },
     "harness/tests/test_ci_names_the_size_gate.py": {
-      "max_case_s": 0.215,
+      "max_case_s": 0.248,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.336
+      "work_s": 0.409
     },
     "harness/tests/test_gate.py": {
-      "max_case_s": 0.397,
+      "max_case_s": 0.494,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.608
+      "work_s": 1.971
     },
     "harness/tests/test_land_suite_timeout.py": {
-      "max_case_s": 0.052,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.052
-    },
-    "harness/tests/test_named_paths.py": {
-      "max_case_s": 4.681,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 4.689
-    },
-    "harness/tests/test_nightly_jobs.py": {
-      "max_case_s": 0.005,
-      "needs_db": true,
-      "needs_rg": true,
-      "work_s": 0.016
-    },
-    "harness/tests/test_nightly_lake.py": {
-      "max_case_s": 0.003,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.011
-    },
-    "harness/tests/test_parameter_guards.py": {
-      "max_case_s": 0.154,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.3
-    },
-    "harness/tests/test_primitive_duplication.py": {
-      "max_case_s": 0.573,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.235
-    },
-    "harness/tests/test_scenarios.py": {
-      "max_case_s": 5.681,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 5.705
-    },
-    "harness/tests/test_seam_config.py": {
-      "max_case_s": 0.105,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.298
-    },
-    "harness/tests/test_seam_impact.py": {
-      "max_case_s": 0.129,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.355
-    },
-    "harness/tests/test_verification_workflow.py": {
-      "max_case_s": 0.023,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 0.154
-    },
-    "harness/tests/test_verify_dispatch_base.py": {
-      "max_case_s": 0.236,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.311
-    },
-    "harness/tests/test_verify_gate_trim.py": {
-      "max_case_s": 0.052,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.104
-    },
-    "harness/tests/test_verify_jobs.py": {
-      "max_case_s": 0.264,
-      "needs_db": false,
-      "needs_rg": true,
-      "work_s": 0.653
-    },
-    "harness/tests/test_verify_jobs_browser.py": {
-      "max_case_s": 0.094,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.178
-    },
-    "harness/tests/test_verify_jobs_floor.py": {
-      "max_case_s": 0.308,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.408
-    },
-    "harness/tests/test_verify_jobs_selection_install.py": {
-      "max_case_s": 0.066,
-      "needs_db": true,
-      "needs_rg": true,
-      "work_s": 0.132
-    },
-    "harness/tests/test_verify_jobs_shards.py": {
-      "max_case_s": 2.138,
-      "needs_db": true,
-      "needs_rg": true,
-      "work_s": 3.439
-    },
-    "harness/tests/test_verify_plan_gate.py": {
-      "max_case_s": 0.383,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.73
-    },
-    "harness/tests/test_workflow_contexts_are_valid.py": {
-      "max_case_s": 0.089,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.178
-    },
-    "scripts/tests/test_base_refusal.py": {
-      "max_case_s": 0.307,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.703
-    },
-    "scripts/tests/test_blind_inventory.py": {
-      "max_case_s": 14.62,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 18.025
-    },
-    "scripts/tests/test_blind_inventory_scan.py": {
       "max_case_s": 0.047,
       "needs_db": false,
       "needs_rg": false,
       "work_s": 0.047
     },
-    "scripts/tests/test_check_doc_citations.py": {
-      "max_case_s": 1.876,
+    "harness/tests/test_named_paths.py": {
+      "max_case_s": 2.641,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 3.433
+      "work_s": 2.643
     },
-    "scripts/tests/test_check_doc_freshness.py": {
-      "max_case_s": 1.154,
+    "harness/tests/test_nightly_jobs.py": {
+      "max_case_s": 0.002,
+      "needs_db": true,
+      "needs_rg": true,
+      "work_s": 0.007
+    },
+    "harness/tests/test_nightly_lake.py": {
+      "max_case_s": 0.009,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.89
+      "work_s": 0.016
     },
-    "scripts/tests/test_check_doc_headings.py": {
-      "max_case_s": 0.311,
+    "harness/tests/test_primitive_duplication.py": {
+      "max_case_s": 1.616,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.981
+      "work_s": 2.811
     },
-    "scripts/tests/test_check_sizes_write_tree.py": {
-      "max_case_s": 0.001,
+    "harness/tests/test_scenarios.py": {
+      "max_case_s": 7.107,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.001
+      "work_s": 7.135
     },
-    "scripts/tests/test_corpus_stage_coverage.py": {
-      "max_case_s": 6.987,
+    "harness/tests/test_scorecard.py": {
+      "max_case_s": 0.021,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 7.096
+      "work_s": 0.177
     },
-    "scripts/tests/test_derive_manifest.py": {
-      "max_case_s": 0.386,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.467
-    },
-    "scripts/tests/test_explain.py": {
-      "max_case_s": 0.2,
+    "harness/tests/test_verification_workflow.py": {
+      "max_case_s": 0.027,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 1.852
+      "work_s": 0.13
     },
-    "scripts/tests/test_explain_provenance.py": {
-      "max_case_s": 0.256,
+    "harness/tests/test_verify_dispatch_base.py": {
+      "max_case_s": 0.257,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.44
+      "work_s": 0.348
     },
-    "scripts/tests/test_explain_setup_steps.py": {
-      "max_case_s": 0.102,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.102
-    },
-    "scripts/tests/test_impact_base.py": {
-      "max_case_s": 0.343,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 2.4
-    },
-    "scripts/tests/test_impact_conftest_dedupe.py": {
-      "max_case_s": 0.055,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.102
-    },
-    "scripts/tests/test_impact_deleted_test.py": {
-      "max_case_s": 0.061,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.061
-    },
-    "scripts/tests/test_impact_depth_witness.py": {
-      "max_case_s": 1.057,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.057
-    },
-    "scripts/tests/test_impact_frontend.py": {
-      "max_case_s": 2.313,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 2.605
-    },
-    "scripts/tests/test_impact_replaces.py": {
-      "max_case_s": 2.304,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 2.472
-    },
-    "scripts/tests/test_known_reds.py": {
-      "max_case_s": 0.125,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.186
-    },
-    "scripts/tests/test_land_check.py": {
-      "max_case_s": 4.548,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 10.036
-    },
-    "scripts/tests/test_land_check_cheap_first.py": {
-      "max_case_s": 0.394,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 3.028
-    },
-    "scripts/tests/test_land_check_derived_only.py": {
-      "max_case_s": 0.325,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 2.557
-    },
-    "scripts/tests/test_land_check_red.py": {
-      "max_case_s": 0.261,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.059
-    },
-    "scripts/tests/test_land_check_review.py": {
-      "max_case_s": 0.174,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.702
-    },
-    "scripts/tests/test_land_check_sizes.py": {
-      "max_case_s": 1.575,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 2.708
-    },
-    "scripts/tests/test_land_check_static_red.py": {
-      "max_case_s": 0.005,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.068
-    },
-    "scripts/tests/test_land_check_without_owner_tests.py": {
-      "max_case_s": 0.684,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.684
-    },
-    "scripts/tests/test_land_check_workers.py": {
-      "max_case_s": 0.135,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.163
-    },
-    "scripts/tests/test_land_corpus.py": {
-      "max_case_s": 1.095,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 1.227
-    },
-    "scripts/tests/test_land_precheck.py": {
-      "max_case_s": 0.305,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 2.731
-    },
-    "scripts/tests/test_land_precheck_clean.py": {
-      "max_case_s": 24.522,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 24.522
-    },
-    "scripts/tests/test_land_precheck_depth.py": {
-      "max_case_s": 16.903,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 16.903
-    },
-    "scripts/tests/test_land_precheck_owning.py": {
-      "max_case_s": 10.047,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 10.047
-    },
-    "scripts/tests/test_land_precheck_pins.py": {
-      "max_case_s": 7.485,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 7.485
-    },
-    "scripts/tests/test_land_precheck_scratch.py": {
-      "max_case_s": 2.142,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 3.791
-    },
-    "scripts/tests/test_land_suite_scope.py": {
-      "max_case_s": 5.965,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 9.51
-    },
-    "scripts/tests/test_land_suite_selection.py": {
-      "max_case_s": 4.599,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 9.015
-    },
-    "scripts/tests/test_land_train.py": {
-      "max_case_s": 1.032,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 6.558
-    },
-    "scripts/tests/test_land_train_derived_docs.py": {
-      "max_case_s": 1.338,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 7.667
-    },
-    "scripts/tests/test_land_train_refusals.py": {
-      "max_case_s": 0.263,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.047
-    },
-    "scripts/tests/test_land_train_reviews.py": {
+    "harness/tests/test_verify_gate_trim.py": {
       "max_case_s": 0.142,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.272
+      "work_s": 0.287
     },
-    "scripts/tests/test_land_train_tree.py": {
-      "max_case_s": 0.351,
+    "harness/tests/test_verify_jobs.py": {
+      "max_case_s": 0.162,
+      "needs_db": false,
+      "needs_rg": true,
+      "work_s": 0.425
+    },
+    "harness/tests/test_verify_jobs_browser.py": {
+      "max_case_s": 0.069,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.93
+      "work_s": 0.135
     },
-    "scripts/tests/test_landing_obligations.py": {
-      "max_case_s": 0.525,
+    "harness/tests/test_verify_jobs_floor.py": {
+      "max_case_s": 0.272,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 4.602
+      "work_s": 0.591
     },
-    "scripts/tests/test_landing_receipt_evidence.py": {
-      "max_case_s": 0.472,
+    "harness/tests/test_verify_jobs_selection_install.py": {
+      "max_case_s": 0.282,
+      "needs_db": true,
+      "needs_rg": true,
+      "work_s": 0.475
+    },
+    "harness/tests/test_verify_jobs_shards.py": {
+      "max_case_s": 2.357,
+      "needs_db": true,
+      "needs_rg": true,
+      "work_s": 4.839
+    },
+    "harness/tests/test_verify_plan_gate.py": {
+      "max_case_s": 0.37,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 2.444
+      "work_s": 1.971
     },
-    "scripts/tests/test_merge_base_diff.py": {
-      "max_case_s": 0.203,
+    "harness/tests/test_workflow_contexts_are_valid.py": {
+      "max_case_s": 0.065,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.631
+      "work_s": 0.125
     },
-    "scripts/tests/test_merge_resolution_audit.py": {
-      "max_case_s": 0.184,
+    "scripts/tests/test_base_refusal.py": {
+      "max_case_s": 0.295,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.816
+      "work_s": 0.6
     },
-    "scripts/tests/test_openapi_freshness.py": {
-      "max_case_s": 0.002,
+    "scripts/tests/test_blind_inventory.py": {
+      "max_case_s": 11.321,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.009
+      "work_s": 14.124
     },
-    "scripts/tests/test_prepush.py": {
-      "max_case_s": 0.212,
+    "scripts/tests/test_blind_inventory_scan.py": {
+      "max_case_s": 0.064,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.61
+      "work_s": 0.064
     },
-    "scripts/tests/test_prune_on_land.py": {
-      "max_case_s": 0.362,
+    "scripts/tests/test_check_doc_citations.py": {
+      "max_case_s": 2.827,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.079
+      "work_s": 4.86
     },
-    "scripts/tests/test_revamp_ci_audit.py": {
+    "scripts/tests/test_check_doc_freshness.py": {
+      "max_case_s": 0.888,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.476
+    },
+    "scripts/tests/test_check_doc_headings.py": {
+      "max_case_s": 0.294,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.903
+    },
+    "scripts/tests/test_check_sizes_write_tree.py": {
+      "max_case_s": 0.003,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.003
+    },
+    "scripts/tests/test_corpus_stage_coverage.py": {
+      "max_case_s": 4.671,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 4.73
+    },
+    "scripts/tests/test_derive_manifest.py": {
+      "max_case_s": 0.366,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.135
+    },
+    "scripts/tests/test_escape_rate.py": {
+      "max_case_s": 0.342,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.136
+    },
+    "scripts/tests/test_escape_rate_fields.py": {
+      "max_case_s": 0.143,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.143
+    },
+    "scripts/tests/test_escape_rate_gate.py": {
+      "max_case_s": 0.341,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.341
+    },
+    "scripts/tests/test_escape_rate_json.py": {
+      "max_case_s": 0.562,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.649
+    },
+    "scripts/tests/test_explain.py": {
+      "max_case_s": 0.25,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 1.809
+    },
+    "scripts/tests/test_explain_provenance.py": {
+      "max_case_s": 0.332,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.526
+    },
+    "scripts/tests/test_explain_setup_steps.py": {
       "max_case_s": 0.098,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.303
+      "work_s": 0.098
     },
-    "scripts/tests/test_run_drills_watchdog.py": {
-      "max_case_s": 10.024,
+    "scripts/tests/test_explain_targets.py": {
+      "max_case_s": 0.092,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 17.085
+      "work_s": 0.223
     },
-    "scripts/tests/test_scratch_cleanup.py": {
-      "max_case_s": 0.013,
+    "scripts/tests/test_impact_base.py": {
+      "max_case_s": 0.49,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.037
+      "work_s": 2.688
+    },
+    "scripts/tests/test_impact_conftest_dedupe.py": {
+      "max_case_s": 0.064,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.116
+    },
+    "scripts/tests/test_impact_deleted_test.py": {
+      "max_case_s": 0.051,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.051
+    },
+    "scripts/tests/test_impact_depth_witness.py": {
+      "max_case_s": 0.845,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.845
+    },
+    "scripts/tests/test_impact_frontend.py": {
+      "max_case_s": 2.659,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.995
+    },
+    "scripts/tests/test_impact_replaces.py": {
+      "max_case_s": 2.13,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.71
+    },
+    "scripts/tests/test_known_reds.py": {
+      "max_case_s": 0.147,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.219
+    },
+    "scripts/tests/test_land_check.py": {
+      "max_case_s": 4.978,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 9.152
+    },
+    "scripts/tests/test_land_check_cheap_first.py": {
+      "max_case_s": 0.199,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.365
+    },
+    "scripts/tests/test_land_check_derived_only.py": {
+      "max_case_s": 0.462,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 3.572
+    },
+    "scripts/tests/test_land_check_red.py": {
+      "max_case_s": 0.418,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.547
+    },
+    "scripts/tests/test_land_check_review.py": {
+      "max_case_s": 0.22,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.869
+    },
+    "scripts/tests/test_land_check_sizes.py": {
+      "max_case_s": 1.101,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.703
+    },
+    "scripts/tests/test_land_check_static_red.py": {
+      "max_case_s": 0.004,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.05
+    },
+    "scripts/tests/test_land_check_without_owner_tests.py": {
+      "max_case_s": 0.378,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.378
+    },
+    "scripts/tests/test_land_check_workers.py": {
+      "max_case_s": 0.16,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.182
+    },
+    "scripts/tests/test_land_corpus.py": {
+      "max_case_s": 1.775,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 2.036
+    },
+    "scripts/tests/test_land_precheck.py": {
+      "max_case_s": 0.248,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.147
+    },
+    "scripts/tests/test_land_precheck_clean.py": {
+      "max_case_s": 37.026,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 37.026
+    },
+    "scripts/tests/test_land_precheck_depth.py": {
+      "max_case_s": 8.272,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 8.272
+    },
+    "scripts/tests/test_land_precheck_owning.py": {
+      "max_case_s": 14.329,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 14.329
+    },
+    "scripts/tests/test_land_precheck_pins.py": {
+      "max_case_s": 6.603,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 6.603
+    },
+    "scripts/tests/test_land_precheck_scratch.py": {
+      "max_case_s": 3.145,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 6.613
+    },
+    "scripts/tests/test_land_suite_scope.py": {
+      "max_case_s": 6.153,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 9.188
+    },
+    "scripts/tests/test_land_suite_selection.py": {
+      "max_case_s": 5.385,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 9.917
+    },
+    "scripts/tests/test_land_train.py": {
+      "max_case_s": 0.377,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 3.833
+    },
+    "scripts/tests/test_land_train_derived_docs.py": {
+      "max_case_s": 0.617,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 5.367
+    },
+    "scripts/tests/test_land_train_refusals.py": {
+      "max_case_s": 0.293,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.171
+    },
+    "scripts/tests/test_land_train_reviews.py": {
+      "max_case_s": 0.2,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.337
+    },
+    "scripts/tests/test_land_train_tree.py": {
+      "max_case_s": 0.364,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.982
+    },
+    "scripts/tests/test_landing_obligations.py": {
+      "max_case_s": 0.761,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 7.669
+    },
+    "scripts/tests/test_landing_receipt_evidence.py": {
+      "max_case_s": 0.291,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.161
+    },
+    "scripts/tests/test_merge_base_diff.py": {
+      "max_case_s": 0.468,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.163
+    },
+    "scripts/tests/test_merge_resolution_audit.py": {
+      "max_case_s": 0.223,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.229
+    },
+    "scripts/tests/test_openapi_freshness.py": {
+      "max_case_s": 0.015,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.019
+    },
+    "scripts/tests/test_parameter_proofs.py": {
+      "max_case_s": 0.057,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.853
+    },
+    "scripts/tests/test_prepush.py": {
+      "max_case_s": 0.118,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.439
+    },
+    "scripts/tests/test_prune_on_land.py": {
+      "max_case_s": 0.497,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.303
+    },
+    "scripts/tests/test_rederive.py": {
+      "max_case_s": 0.004,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.019
+    },
+    "scripts/tests/test_revamp_ci_audit.py": {
+      "max_case_s": 0.103,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.331
     },
     "scripts/tests/test_script_cli_imports.py": {
-      "max_case_s": 8.141,
+      "max_case_s": 14.134,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 8.672
+      "work_s": 14.678
     },
     "scripts/tests/test_selection_lake_write.py": {
-      "max_case_s": 0.54,
+      "max_case_s": 0.906,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.349
+      "work_s": 2.011
     },
     "scripts/tests/test_selector_data_edges.py": {
-      "max_case_s": 7.301,
+      "max_case_s": 12.452,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 9.45
+      "work_s": 15.171
     },
     "scripts/tests/test_shard_plan.py": {
-      "max_case_s": 0.007,
+      "max_case_s": 0.009,
       "needs_db": false,
       "needs_rg": false,
       "work_s": 0.039
     },
     "scripts/tests/test_shard_plan_plateau.py": {
-      "max_case_s": 0.008,
+      "max_case_s": 0.005,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.011
+      "work_s": 0.007
     },
     "scripts/tests/test_size_debt_reasons.py": {
-      "max_case_s": 0.169,
+      "max_case_s": 0.307,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.33
+      "work_s": 0.587
     },
     "scripts/tests/test_size_pins.py": {
-      "max_case_s": 1.577,
+      "max_case_s": 1.223,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 10.577
+      "work_s": 9.218
     },
     "scripts/tests/test_skip_guard.py": {
-      "max_case_s": 2.491,
+      "max_case_s": 2.902,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 4.294
+      "work_s": 5.005
     },
     "scripts/tests/test_source_api_doc_truth.py": {
-      "max_case_s": 0.042,
+      "max_case_s": 0.009,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.057
+      "work_s": 0.028
     },
     "scripts/tests/test_static_argv_parity.py": {
-      "max_case_s": 1.145,
+      "max_case_s": 0.64,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 2.756
+      "work_s": 1.608
     },
     "scripts/tests/test_suite_green_stdout.py": {
-      "max_case_s": 0.333,
+      "max_case_s": 0.316,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.636
+      "work_s": 0.623
     },
-    "scripts/tests/test_tests_cmd.py": {
-      "max_case_s": 1.964,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 9.869
-    },
-    "scripts/tests/test_tests_cmd_parallel.py": {
-      "max_case_s": 6.979,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 9.759
-    },
-    "scripts/tests/test_tests_reds.py": {
-      "max_case_s": 1.666,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 1.673
-    },
-    "scripts/tests/test_verify_changed.py": {
-      "max_case_s": 0.393,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 4.821
-    },
-    "scripts/tests/test_verify_changed_cache.py": {
-      "max_case_s": 1.836,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 7.27
-    },
-    "scripts/tests/test_verify_changed_corpus_bounds.py": {
-      "max_case_s": 0.352,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.988
-    },
-    "scripts/tests/test_verify_changed_parity_dedupe.py": {
-      "max_case_s": 0.373,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.902
-    },
-    "scripts/tests/test_verify_changed_reconcile.py": {
-      "max_case_s": 0.311,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.334
-    },
-    "scripts/tests/test_verify_changed_selection.py": {
-      "max_case_s": 7.178,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 9.138
-    },
-    "scripts/tests/test_verify_changed_selection_allowed_skips.py": {
-      "max_case_s": 8.223,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 13.307
-    },
-    "scripts/tests/test_verify_changed_selection_env_skips.py": {
-      "max_case_s": 10.233,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 20.273
-    },
-    "scripts/tests/test_verify_changed_selection_run_edges.py": {
-      "max_case_s": 7.876,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 20.119
-    },
-    "scripts/tests/test_verify_changed_static_only.py": {
-      "max_case_s": 0.002,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.002
-    },
-    "scripts/tests/test_verify_shard.py": {
-      "max_case_s": 16.338,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 23.877
-    },
-    "scripts/tests/test_verify_shard_contract.py": {
-      "max_case_s": 0.002,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.004
-    },
-    "scripts/tests/test_wall_certificate_truth.py": {
-      "max_case_s": 3.89,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 10.229
-    },
-    "scripts/tests/test_wave_materialize_size_pins.py": {
-      "max_case_s": 1.257,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 4.59
-    },
-    "tools/test_visibility/tests/test_ci_plan.py": {
-      "max_case_s": 0.071,
-      "needs_db": false,
-      "needs_rg": true,
-      "work_s": 0.155
-    },
-    "tools/test_visibility/tests/test_cli_split.py": {
-      "max_case_s": 5.78,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 52.58
-    },
-    "tools/test_visibility/tests/test_install_plan.py": {
-      "max_case_s": 0.039,
-      "needs_db": false,
-      "needs_rg": false,
-      "work_s": 0.056
-    },
-    "tools/test_visibility/tests/test_merge_shards.py": {
+    "scripts/tests/test_taxonomy.py": {
       "max_case_s": 0.007,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.016
+      "work_s": 0.083
+    },
+    "scripts/tests/test_tests_cmd.py": {
+      "max_case_s": 2.38,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 12.703
+    },
+    "scripts/tests/test_tests_cmd_parallel.py": {
+      "max_case_s": 18.107,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 20.816
+    },
+    "scripts/tests/test_tests_reds.py": {
+      "max_case_s": 2.209,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.217
+    },
+    "scripts/tests/test_tip_audit.py": {
+      "max_case_s": 5.763,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 8.531
+    },
+    "scripts/tests/test_tip_inputs.py": {
+      "max_case_s": 1.587,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.464
+    },
+    "scripts/tests/test_tip_stamps.py": {
+      "max_case_s": 0.425,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 2.653
+    },
+    "scripts/tests/test_tool_inventory.py": {
+      "max_case_s": 0.153,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.176
+    },
+    "scripts/tests/test_verify_changed.py": {
+      "max_case_s": 0.429,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 4.181
+    },
+    "scripts/tests/test_verify_changed_cache.py": {
+      "max_case_s": 0.305,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 3.137
+    },
+    "scripts/tests/test_verify_changed_corpus_bounds.py": {
+      "max_case_s": 0.269,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.766
+    },
+    "scripts/tests/test_verify_changed_parity_dedupe.py": {
+      "max_case_s": 0.457,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 1.146
+    },
+    "scripts/tests/test_verify_changed_reconcile.py": {
+      "max_case_s": 0.284,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.307
+    },
+    "scripts/tests/test_verify_changed_selection.py": {
+      "max_case_s": 5.694,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 7.393
+    },
+    "scripts/tests/test_verify_changed_selection_allowed_skips.py": {
+      "max_case_s": 6.74,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 11.232
+    },
+    "scripts/tests/test_verify_changed_selection_env_skips.py": {
+      "max_case_s": 5.115,
+      "needs_db": true,
+      "needs_rg": false,
+      "work_s": 9.425
+    },
+    "scripts/tests/test_verify_changed_selection_run_edges.py": {
+      "max_case_s": 12.535,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 20.345
+    },
+    "scripts/tests/test_verify_changed_static_only.py": {
+      "max_case_s": 0.003,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.003
+    },
+    "scripts/tests/test_verify_shard.py": {
+      "max_case_s": 18.971,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 27.313
+    },
+    "scripts/tests/test_verify_shard_contract.py": {
+      "max_case_s": 0.003,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.006
+    },
+    "scripts/tests/test_view.py": {
+      "max_case_s": 8.732,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 16.287
+    },
+    "scripts/tests/test_wall_certificate_truth.py": {
+      "max_case_s": 3.427,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 9.495
+    },
+    "scripts/tests/test_wall_doc_metadata.py": {
+      "max_case_s": 2.841,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 4.172
+    },
+    "scripts/tests/test_wall_refresh_safety.py": {
+      "max_case_s": 2.83,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 5.761
+    },
+    "scripts/tests/test_wall_signal.py": {
+      "max_case_s": 3.21,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 6.673
+    },
+    "tools/test_visibility/tests/test_ci_plan.py": {
+      "max_case_s": 0.045,
+      "needs_db": false,
+      "needs_rg": true,
+      "work_s": 0.125
+    },
+    "tools/test_visibility/tests/test_cli_split.py": {
+      "max_case_s": 4.491,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 30.714
+    },
+    "tools/test_visibility/tests/test_install_plan.py": {
+      "max_case_s": 0.03,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.043
+    },
+    "tools/test_visibility/tests/test_merge_shards.py": {
+      "max_case_s": 0.006,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.022
     },
     "tools/test_visibility/tests/test_reconcile.py": {
-      "max_case_s": 0.228,
+      "max_case_s": 0.479,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 0.329
+      "work_s": 0.584
     },
     "tools/test_visibility/tests/test_reconcile_controls.py": {
-      "max_case_s": 1.817,
+      "max_case_s": 1.852,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 3.365
+      "work_s": 3.608
     },
     "tools/test_visibility/tests/test_reconcile_shapes.py": {
-      "max_case_s": 0.141,
+      "max_case_s": 0.121,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.151
+      "work_s": 0.125
     },
     "tools/test_visibility/tests/test_seam_paths.py": {
-      "max_case_s": 0.183,
+      "max_case_s": 0.257,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.508
+      "work_s": 0.647
     },
     "tools/test_visibility/tests/test_visibility_agentloop.py": {
-      "max_case_s": 0.238,
+      "max_case_s": 0.248,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.912
+      "work_s": 2.169
     },
     "tools/test_visibility/tests/test_visibility_cli.py": {
-      "max_case_s": 5.184,
+      "max_case_s": 3.94,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 17.73
+      "work_s": 14.841
     },
     "tools/test_visibility/tests/test_visibility_config.py": {
-      "max_case_s": 0.234,
+      "max_case_s": 0.396,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 0.465
+      "work_s": 0.775
     },
     "tools/test_visibility/tests/test_visibility_escape_base.py": {
-      "max_case_s": 0.182,
+      "max_case_s": 0.209,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.338
+      "work_s": 0.414
+    },
+    "tools/test_visibility/tests/test_visibility_escape_judge.py": {
+      "max_case_s": 0.231,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.514
     },
     "tools/test_visibility/tests/test_visibility_escape_line.py": {
-      "max_case_s": 0.224,
+      "max_case_s": 0.189,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.926
+      "work_s": 0.738
     },
     "tools/test_visibility/tests/test_visibility_escape_scoring.py": {
-      "max_case_s": 0.26,
+      "max_case_s": 0.253,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.234
+      "work_s": 0.731
     },
     "tools/test_visibility/tests/test_visibility_federation.py": {
-      "max_case_s": 3.938,
+      "max_case_s": 4.534,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 7.58
-    },
-    "tools/test_visibility/tests/test_visibility_fixture_closure.py": {
-      "max_case_s": 0.017,
-      "needs_db": true,
-      "needs_rg": false,
-      "work_s": 0.084
+      "work_s": 7.045
     },
     "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py": {
-      "max_case_s": 32.193,
+      "max_case_s": 25.809,
       "needs_db": true,
       "needs_rg": false,
-      "work_s": 54.47
+      "work_s": 48.527
     },
     "tools/test_visibility/tests/test_visibility_honesty.py": {
-      "max_case_s": 3.399,
+      "max_case_s": 6.525,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 12.416
+      "work_s": 19.595
     },
     "tools/test_visibility/tests/test_visibility_impact.py": {
-      "max_case_s": 0.6,
+      "max_case_s": 0.321,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.944
+      "work_s": 1.736
     },
     "tools/test_visibility/tests/test_visibility_lake_catchup.py": {
-      "max_case_s": 3.257,
+      "max_case_s": 3.77,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 8.741
+      "work_s": 10.644
     },
     "tools/test_visibility/tests/test_visibility_mttc.py": {
-      "max_case_s": 0.626,
+      "max_case_s": 0.286,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 2.186
+      "work_s": 1.747
     },
     "tools/test_visibility/tests/test_visibility_obligations.py": {
-      "max_case_s": 1.641,
+      "max_case_s": 1.855,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 2.656
+      "work_s": 3.347
     },
     "tools/test_visibility/tests/test_visibility_receipt_adoption.py": {
-      "max_case_s": 0.77,
+      "max_case_s": 0.818,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 2.002
+      "work_s": 1.946
     },
     "tools/test_visibility/tests/test_visibility_redaction_owner.py": {
-      "max_case_s": 0.687,
+      "max_case_s": 0.796,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.689
+      "work_s": 0.8
     },
     "tools/test_visibility/tests/test_visibility_report_selection.py": {
-      "max_case_s": 0.466,
+      "max_case_s": 0.314,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 0.932
+      "work_s": 0.684
     },
     "tools/test_visibility/tests/test_visibility_risk.py": {
-      "max_case_s": 0.225,
+      "max_case_s": 0.145,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.24
+      "work_s": 0.91
     },
     "tools/test_visibility/tests/test_visibility_run_cache.py": {
-      "max_case_s": 4.622,
+      "max_case_s": 4.337,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 7.541
+      "work_s": 6.611
+    },
+    "tools/test_visibility/tests/test_visibility_selection_universe.py": {
+      "max_case_s": 0.056,
+      "needs_db": false,
+      "needs_rg": false,
+      "work_s": 0.112
     },
     "tools/test_visibility/tests/test_visibility_selector.py": {
-      "max_case_s": 2.682,
+      "max_case_s": 1.183,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 7.928
+      "work_s": 5.121
     },
     "tools/test_visibility/tests/test_visibility_selector_data.py": {
-      "max_case_s": 0.545,
+      "max_case_s": 0.355,
       "needs_db": false,
       "needs_rg": false,
-      "work_s": 1.258
+      "work_s": 0.859
     }
   },
   "kind": "test-durations",
@@ -830,27 +860,27 @@
     "rounding": "0.001 s, round half to even",
     "runs": [
       {
-        "git_sha": "97cfd8ea041d4dace1afa67a517107810eb58731",
-        "label": "PR #372 exact-head sharded verify",
-        "max_case_s": 32.193,
-        "run_id": "52230713935",
+        "git_sha": "5a39ab2b5ff51c12f0c9a1d80d4f514d4f5c83a2",
+        "label": "wave PR #381 exact-head sharded verify (tree == 0a68e1ffb)",
+        "max_case_s": 37.026,
+        "run_id": "52261598234",
         "shard_count": 8,
-        "work_s_total": 619.735
+        "work_s_total": 601.805
       }
     ],
     "selection": {
       "counts": {
         "failed": 0,
         "not_run": 0,
-        "passed": 1369,
+        "passed": 1510,
         "skipped": 0,
         "xfail": 0
       },
-      "digest": "f3be7bf92f81badf3f14f20987f3a95203e0aa3de6d8102deae8877be408fd7b",
-      "files": 137,
-      "nodeids": 1369
+      "digest": "a2bf6caee73b1bcbc8e0481278ba9350b9b438bf40ec404d85c0c6f68fa8fad5",
+      "files": 142,
+      "nodeids": 1510
     },
-    "source": "GitHub Actions verify backend-test shard native pytest JUnit reports (run 52230713935)",
+    "source": "GitHub Actions verify backend-test merged native pytest JUnit report (run 52261598234)",
     "traits": "conservative source scan: backend/tests or database fixture/URL references; ripgrep/repo_search references",
     "work_s": "sum of native pytest testcase time seconds per file"
   },
