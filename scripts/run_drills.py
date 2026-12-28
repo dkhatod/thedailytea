@@ -511,6 +511,7 @@ def d3(use_memguard: bool) -> None:
     t0 = time.monotonic()
     dummy = {
         "DATABASE_URL": "postgresql+psycopg://u:pw@localhost:5432/dailytea_dummy",
+        "DATABASE_DIRECT_URL": "postgresql+psycopg://u:pw@localhost:5432/dailytea_dummy",
         "SECRETS_KEY": "drill-dummy-secrets-key-at-least-32-bytes",
         "PYTHONPATH": str(REPO / "backend"),
     }
