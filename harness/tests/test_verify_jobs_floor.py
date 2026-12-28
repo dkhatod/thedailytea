@@ -12,10 +12,13 @@ derivation itself is proved on real git fixtures in `scripts/tests/test_land_flo
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from harness.core import proc
 
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
@@ -95,10 +98,61 @@ def test_the_seam_gate_skips_only_the_zero_before_new_branch_push() -> None:
 
 def test_the_checks_floor_keeps_postgres_for_integration_mode_pins() -> None:
     floor = _job("backend-floor")
-    postgres = (floor.get("services") or {}).get("postgres") or {}
-    assert postgres.get("image") == "postgres:17", (
-        "backend-floor runs integration-mode land-check for wave/derived PRs; its pins stage "
-        f"migrates a disposable schema-doc database on the configured server: {floor!r}"
+    assert "services" not in floor
+    _at, postgres = _step_at(floor, "Start Postgres (integration-mode pins)")
+    assert postgres.get("timeout-minutes") == 3
+    assert (postgres.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
+    run = str(postgres.get("run") or "")
+    assert "derive_gate.pull_request_source" in run
+    assert "docker run -d --name tdt-postgres" in run
+    assert "-p 5432:5432 postgres:17" in run
+    assert "pg_isready -U dailytea -d dailytea" in run
+    assert run.index("derive_gate.pull_request_source") < run.index("docker run")
+    assert run.index("docker run") < run.index("docker logs tdt-postgres")
+
+
+def test_the_floor_postgres_step_skips_source_mode_and_starts_docker_for_integration(
+    tmp_path: Path,
+) -> None:
+    _at, step = _step_at(_job("backend-floor"), "Start Postgres (integration-mode pins)")
+    run = str(step.get("run") or "")
+    calls = tmp_path / "calls"
+    uv_body = """#!/bin/sh
+printf 'uv %s\n' "$*" >> "$CALLS"
+exit "${UV_RC:-0}"
+"""
+    docker_body = """#!/bin/sh
+printf 'docker %s\n' "$*" >> "$CALLS"
+exit 0
+"""
+    for name, body in (("uv", uv_body), ("docker", docker_body)):
+        stub = tmp_path / name
+        stub.write_text(body)
+        stub.chmod(0o755)
+    base_env = os.environ | {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "CALLS": str(calls),
+        "BASE_SHA": "e8bdd4f663c60689400bf4b803dcee23e00da0ca",
+    }
+    source = proc.run(
+        ["bash", "-euo", "pipefail", "-c", run],
+        cwd=ROOT,
+        env=base_env | {"UV_RC": "0"},
+        timeout=30,
     )
-    assert postgres.get("ports") == ["5432:5432"], postgres
-    assert "pg_isready -U dailytea -d dailytea" in str(postgres.get("options") or ""), postgres
+    assert source.code == 0, source.stderr
+    source_calls = calls.read_text().splitlines()
+    assert any(line.startswith("uv ") for line in source_calls)
+    assert not any(line.startswith("docker ") for line in source_calls)
+    calls.unlink()
+    integration = proc.run(
+        ["bash", "-euo", "pipefail", "-c", run],
+        cwd=ROOT,
+        env=base_env | {"UV_RC": "1"},
+        timeout=30,
+    )
+    assert integration.code == 0, integration.stderr
+    integration_calls = calls.read_text().splitlines()
+    assert any("docker run -d --name tdt-postgres" in line for line in integration_calls)
+    assert any("postgres:17" in line for line in integration_calls)
+    assert any("docker exec tdt-postgres pg_isready" in line for line in integration_calls)

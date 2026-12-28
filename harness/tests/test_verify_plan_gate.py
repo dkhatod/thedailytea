@@ -21,6 +21,7 @@ BLOCKING = (
     "backend-floor",
     "static",
     "frontend",
+    "frontend-check",
     "e2e",
     "security",
     "docker-boot",
@@ -100,6 +101,9 @@ def _results(mode: str) -> dict[str, str]:
     if mode == "doc-only":
         for flag, job in GATED_BOOLS.items():
             results[job] = "success" if _outputs(mode)[flag] == "true" else "skipped"
+        results["frontend-check"] = (
+            "success" if _outputs(mode)["needs_frontend"] == "true" else "skipped"
+        )
     return results
 
 

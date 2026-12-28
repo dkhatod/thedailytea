@@ -59,13 +59,14 @@ REVAMP_REF = "revamp/backend-revamp"
 NIGHTLY_REF_KEY = "github.event.inputs.ref || github.ref_name"
 VERIFY_JOB_PARITY: tuple[tuple[str, str], ...] = (
     ("backend", "required aggregate check; needs every blocking job, rejects non-success"),
-    ("backend-floor", "floor only (land-check); uploads observed run for telemetry"),
+    ("backend-floor", "floor only (land-check); conditional Postgres for integration pins"),
     ("land-suite", "manual workflow_dispatch only"),
-    ("static", "vulture@100 + PII scrub + docs-drift + import-linter + seam gate"),
-    ("frontend", "svelte-check + Vitest"),
+    ("static", "vulture@100 + PII + docs-drift + import-linter + seam + static stage"),
+    ("frontend", "observed Vitest"),
+    ("frontend-check", "svelte-check"),
     ("e2e", "Playwright @smoke"),
     ("security", "zizmor + pip-audit + gitleaks history scan"),
-    ("docker-boot", "migrate + compose boot + /readyz"),
+    ("docker-boot", "build once + migrate + compose boot + /readyz"),
     ("env-matrix", "env -i matte/picture tests"),
     ("drills", "fault drills D1/D2/D4 with Postgres"),
     ("telemetry", "non-blocking if: always() ingest, shadow record, PR comment, upload"),
