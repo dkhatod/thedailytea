@@ -38,6 +38,11 @@ STEP_RULES: tuple[StepRule, ...] = (
         "the floor's full suite and receipt, run from CI on the merge candidate",
     ),
     StepRule(
+        r"scripts/land_precheck\.py",
+        "ci-land-suite",
+        "writes the merged-tree precheck obligations evidence the land-suite receipt requires",
+    ),
+    StepRule(
         r"scripts/tip_audit\.py.*--require-tip",
         "tip-audit",
         "refuses a certificate read at another tree — the check that stops a stale number "

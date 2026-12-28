@@ -212,7 +212,7 @@
   "scripts/derive_manifest.py": "derived commit date provenance: stamp rederive --commit from HEAD author/committer dates and refuse unreadable HEAD within the existing 700-line ceiling",
   "scripts/derived_conflict.py": "post-#283 merged-tip refresh: record wave-hub-union script growth within existing 700/1900 ceilings",
   "scripts/edition_reel/loop.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "scripts/explain_gate_lane.py": "PR-A perf truth slice: check-perf gate explanation now states committed snapshot pin and p95/rss fields",
+  "scripts/explain_gate_lane.py": "ci-test-speedup-3: ci-land-suite explanation now names the precheck obligations evidence step within the 700-line ceiling",
   "scripts/explain_gates.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/explain_non_gates.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/explain_setup_prerequisites.py": "optimize-shard-floor-1: Postgres container setup and folded backend merge step identities within the 700-line ceiling",
@@ -317,5 +317,6 @@
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
+  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
+  "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling"
 }
