@@ -65,6 +65,12 @@ def child_env(base: str = "") -> dict[str, str]:
     """The env a source or integration gate hands to its children."""
     if requested_mode() == "integration":
         return {MODE_ENV: "integration"}
+    if (
+        base
+        and os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
+        and not pull_request_source(base)
+    ):
+        return {MODE_ENV: "integration"}
     env = {MODE_ENV: "source"}
     if base:
         env[BASE_ENV] = base
