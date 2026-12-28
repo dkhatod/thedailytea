@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1499,
-  "inline": 1938,
-  "total": 3437
+  "shared": 1501,
+  "inline": 1937,
+  "total": 3438
  },
  "concepts": [
   {
@@ -1894,7 +1894,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 250,
+   "consumers": 251,
    "lines": 9
   },
   {
@@ -1934,7 +1934,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 119,
+   "consumers": 120,
    "lines": 349
   },
   {
@@ -1944,7 +1944,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 107,
+   "consumers": 108,
    "lines": 45
   },
   {
@@ -4018,6 +4018,16 @@
    "lines": 11
   },
   {
+   "name": "require_proven_pictures",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_binding.py",
+   "symbol": "require_proven_pictures",
+   "area": "backend/curated",
+   "purpose": "Refuse a plan whose source picture cannot prove its owner facts.",
+   "consumers": 5,
+   "lines": 13
+  },
+  {
    "name": "source_display_name",
    "kind": "function",
    "path": "backend/app/curated/contracts/facts.py",
@@ -4573,9 +4583,9 @@
    "path": "backend/app/curated/flow/cut_tables.py",
    "symbol": "cuts_for",
    "area": "backend/curated",
-   "purpose": "Every cut the style draws, loaded from its committed table (§2.6).",
+   "purpose": "Every cut the style draws, loaded once per request from its committed table (§2.6).",
    "consumers": 4,
-   "lines": 3
+   "lines": 6
   },
   {
    "name": "declared",
@@ -4886,16 +4896,6 @@
    "purpose": "Why this size, naming the parameters: the host rule, the density, and any form that fell out.",
    "consumers": 4,
    "lines": 44
-  },
-  {
-   "name": "require_proven_pictures",
-   "kind": "function",
-   "path": "backend/app/curated/flow/picture_binding.py",
-   "symbol": "require_proven_pictures",
-   "area": "backend/curated",
-   "purpose": "Refuse a plan whose source picture cannot prove its owner facts.",
-   "consumers": 4,
-   "lines": 7
   },
   {
    "name": "rundown",
@@ -6798,6 +6798,16 @@
    "lines": 30
   },
   {
+   "name": "PictureBindingRefused",
+   "kind": "class",
+   "path": "backend/app/curated/flow/picture_binding.py",
+   "symbol": "PictureBindingRefused",
+   "area": "backend/curated",
+   "purpose": "A plan picture cannot prove its owner, address, credit or frozen digest.",
+   "consumers": 2,
+   "lines": 8
+  },
+  {
    "name": "PictureCutoutAsset",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_cutout.py",
@@ -6816,6 +6826,16 @@
    "purpose": "The floors and the size ladder: style data, read by any gesture that sizes a picture.",
    "consumers": 2,
    "lines": 18
+  },
+  {
+   "name": "PictureProvenance",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_provenance.py",
+   "symbol": "PictureProvenance",
+   "area": "backend/curated",
+   "purpose": "One facts mapping's memoised owner pictures and proved addresses.",
+   "consumers": 2,
+   "lines": 26
   },
   {
    "name": "PictureQuietCell",
@@ -9445,7 +9465,7 @@
    "area": "backend/curated",
    "purpose": "Why a picture primitive cannot prove its source binding, or None when it can.",
    "consumers": 2,
-   "lines": 57
+   "lines": 72
   },
   {
    "name": "spans_columns",
@@ -10545,7 +10565,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 3,
-   "lines": 33
+   "lines": 42
   },
   {
    "name": "EditionLookupRepo",
@@ -11034,7 +11054,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 41,
+   "consumers": 42,
    "lines": 83
   },
   {
@@ -11535,7 +11555,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 4,
-   "lines": 40
+   "lines": 43
   },
   {
    "name": "replay_edition",
