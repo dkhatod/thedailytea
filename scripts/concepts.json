@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1496,
-  "inline": 1932,
-  "total": 3428
+  "shared": 1497,
+  "inline": 1935,
+  "total": 3432
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 57,
+   "consumers": 58,
    "lines": 31
   },
   {
@@ -1894,7 +1894,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 249,
+   "consumers": 250,
    "lines": 9
   },
   {
@@ -2084,7 +2084,7 @@
    "symbol": "Ledger",
    "area": "backend/curated",
    "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 119
   },
   {
@@ -2178,6 +2178,16 @@
    "lines": 90
   },
   {
+   "name": "Keyed",
+   "kind": "class",
+   "path": "backend/app/curated/flow/keyed.py",
+   "symbol": "Keyed",
+   "area": "backend/curated",
+   "purpose": "Words the paper prints, and the ledger numbers those words state.",
+   "consumers": 22,
+   "lines": 11
+  },
+  {
    "name": "Primitive",
    "kind": "class",
    "path": "backend/app/curated/contracts/block_language.py",
@@ -2196,16 +2206,6 @@
    "purpose": "One stored item version, and the source facts that sit beside it.",
    "consumers": 22,
    "lines": 20
-  },
-  {
-   "name": "Keyed",
-   "kind": "class",
-   "path": "backend/app/curated/flow/keyed.py",
-   "symbol": "Keyed",
-   "area": "backend/curated",
-   "purpose": "Words the paper prints, and the ledger numbers those words state.",
-   "consumers": 21,
-   "lines": 11
   },
   {
    "name": "contrast_ratio",
@@ -2798,6 +2798,16 @@
    "lines": 2
   },
   {
+   "name": "face_cut",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/faces.py",
+   "symbol": "face_cut",
+   "area": "backend/curated",
+   "purpose": "The cut a role names in this scope, falling back to the house hand.",
+   "consumers": 9,
+   "lines": 10
+  },
+  {
    "name": "fixture_editions",
    "kind": "function",
    "path": "backend/app/curated/probes/fixture_inputs.py",
@@ -2908,6 +2918,16 @@
    "lines": 28
   },
   {
+   "name": "collect_more",
+   "kind": "function",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "collect_more",
+   "area": "backend/curated",
+   "purpose": "Every leftover item, once each, in the plan's reading order.",
+   "consumers": 8,
+   "lines": 105
+  },
+  {
    "name": "compose_section",
    "kind": "function",
    "path": "backend/app/curated/flow/section_engine.py",
@@ -2936,16 +2956,6 @@
    "purpose": "Every cover the day can draw, strongest first, from the one group that answers it.",
    "consumers": 8,
    "lines": 39
-  },
-  {
-   "name": "face_cut",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/faces.py",
-   "symbol": "face_cut",
-   "area": "backend/curated",
-   "purpose": "The cut a role names in this scope, falling back to the house hand.",
-   "consumers": 8,
-   "lines": 10
   },
   {
    "name": "gap",
@@ -3148,16 +3158,6 @@
    "lines": 24
   },
   {
-   "name": "collect_more",
-   "kind": "function",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "collect_more",
-   "area": "backend/curated",
-   "purpose": "Every leftover item, once each, in the plan's reading order.",
-   "consumers": 7,
-   "lines": 105
-  },
-  {
    "name": "floor_quarter",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -3326,6 +3326,16 @@
    "purpose": "A route that cannot be honoured.",
    "consumers": 6,
    "lines": 7
+  },
+  {
+   "name": "NativeFace",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "NativeFace",
+   "area": "backend/curated",
+   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
+   "consumers": 6,
+   "lines": 44
   },
   {
    "name": "PrintedIds",
@@ -3658,6 +3668,16 @@
    "lines": 6
   },
   {
+   "name": "FaceError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/faces.py",
+   "symbol": "FaceError",
+   "area": "backend/curated",
+   "purpose": "A face mapping no page could honour, carrying the reason it states.",
+   "consumers": 5,
+   "lines": 10
+  },
+  {
    "name": "Favourites",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3676,16 +3696,6 @@
    "purpose": "The values one form token states.",
    "consumers": 5,
    "lines": 62
-  },
-  {
-   "name": "NativeFace",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "NativeFace",
-   "area": "backend/curated",
-   "purpose": "The Mincho cut to this frame's own native titles, carried in the plan.",
-   "consumers": 5,
-   "lines": 44
   },
   {
    "name": "PaperSectionConfig",
@@ -3906,6 +3916,16 @@
    "purpose": "The lettering boxes a crop must keep clear: `word_min_share` of the frame or more.",
    "consumers": 5,
    "lines": 4
+  },
+  {
+   "name": "more_pages",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/more.py",
+   "symbol": "more_pages",
+   "area": "backend/curated",
+   "purpose": "The back page and its continuation; a day that owes nothing prints nothing.",
+   "consumers": 5,
+   "lines": 52
   },
   {
    "name": "negotiated",
@@ -4156,16 +4176,6 @@
    "purpose": "A keyed exhibit cannot fit together on a fresh page.",
    "consumers": 4,
    "lines": 4
-  },
-  {
-   "name": "FaceError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/faces.py",
-   "symbol": "FaceError",
-   "area": "backend/curated",
-   "purpose": "A face mapping no page could honour, carrying the reason it states.",
-   "consumers": 4,
-   "lines": 10
   },
   {
    "name": "FormIds",
@@ -4706,16 +4716,6 @@
    "purpose": "The item's stated or counted length, or zero when it has none.",
    "consumers": 4,
    "lines": 3
-  },
-  {
-   "name": "more_pages",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/more.py",
-   "symbol": "more_pages",
-   "area": "backend/curated",
-   "purpose": "The back page and its continuation; a day that owes nothing prints nothing.",
-   "consumers": 4,
-   "lines": 154
   },
   {
    "name": "names_by_host",
@@ -6048,6 +6048,16 @@
    "lines": 16
   },
   {
+   "name": "native_face",
+   "kind": "function",
+   "path": "backend/app/curated/typeset/native_face.py",
+   "symbol": "native_face",
+   "area": "backend/curated",
+   "purpose": "The cut to this edition's native titles, or `None` when every title is kana.",
+   "consumers": 3,
+   "lines": 58
+  },
+  {
    "name": "need_px",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -6736,6 +6746,16 @@
    "purpose": "The day's tone, as three bounded numbers, and the reason the paper states for them.",
    "consumers": 2,
    "lines": 51
+  },
+  {
+   "name": "MoreEntries",
+   "kind": "class",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "MoreEntries",
+   "area": "backend/curated",
+   "purpose": "The set the back page prints, with every decision that made it.",
+   "consumers": 2,
+   "lines": 30
   },
   {
    "name": "PackAsset",
@@ -8558,16 +8578,6 @@
    "lines": 11
   },
   {
-   "name": "native_face",
-   "kind": "function",
-   "path": "backend/app/curated/typeset/native_face.py",
-   "symbol": "native_face",
-   "area": "backend/curated",
-   "purpose": "The cut to this edition's native titles, or `None` when every title is kana.",
-   "consumers": 2,
-   "lines": 58
-  },
-  {
    "name": "need",
    "kind": "function",
    "path": "backend/app/curated/flow/columns.py",
@@ -10168,6 +10178,16 @@
    "lines": 74
   },
   {
+   "name": "html_to_blocks",
+   "kind": "function",
+   "path": "backend/app/plugins/blocks.py",
+   "symbol": "html_to_blocks",
+   "area": "backend/plugins",
+   "purpose": "Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty.",
+   "consumers": 10,
+   "lines": 9
+  },
+  {
    "name": "FollowedArtist",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -10196,16 +10216,6 @@
    "purpose": "A plugin's pure URL/handle detection result; no network was used.",
    "consumers": 9,
    "lines": 8
-  },
-  {
-   "name": "html_to_blocks",
-   "kind": "function",
-   "path": "backend/app/plugins/blocks.py",
-   "symbol": "html_to_blocks",
-   "area": "backend/plugins",
-   "purpose": "Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty.",
-   "consumers": 9,
-   "lines": 9
   },
   {
    "name": "ScrapeRecipe",
@@ -10275,7 +10285,7 @@
    "area": "backend/plugins",
    "purpose": "The article, not the page around it: ads, nav and subscribe appeals go.",
    "consumers": 5,
-   "lines": 81
+   "lines": 68
   },
   {
    "name": "ScrapeField",
@@ -11788,6 +11798,16 @@
    "lines": 87
   },
   {
+   "name": "list_library",
+   "kind": "function",
+   "path": "backend/app/services/paper_library.py",
+   "symbol": "list_library",
+   "area": "backend/services",
+   "purpose": "One page of sources and the counts that describe the scope.",
+   "consumers": 3,
+   "lines": 38
+  },
+  {
    "name": "owed_addresses",
    "kind": "function",
    "path": "backend/app/services/picture_owed_walk.py",
@@ -12536,16 +12556,6 @@
    "purpose": "Every item id the plan accounts for, in the order the twin prints them.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "list_library",
-   "kind": "function",
-   "path": "backend/app/services/paper_library.py",
-   "symbol": "list_library",
-   "area": "backend/services",
-   "purpose": "One page of sources and the counts that describe the scope.",
-   "consumers": 2,
-   "lines": 38
   },
   {
    "name": "list_paper_sources",

@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/ backend/app/services/reader_plan.py frontend/src/lib/curated/page-plan.ts frontend/src/lib/curated/page-plan-wire.ts scripts/ext.py scripts/ext_recipe/
-verified: 2026-12-27
+verified: 2026-12-28
 ---
 
 # Extension seams

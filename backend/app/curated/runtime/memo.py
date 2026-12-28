@@ -9,7 +9,8 @@ requests in a long-lived worker.
 **The stores are bounded.** One `BoundedStore` owns each measured store's entries, weights and
 running byte total: render/band stores evict by estimated retained bytes
 (`MAX_MEASURED_BYTES`), composed papers by count and estimated bytes
-(`MAX_COMPOSED`, `MAX_COMPOSED_BYTES`), and briefs by entry count (`MAX_MEASURED`). An entry
+(`MAX_COMPOSED`, `MAX_COMPOSED_BYTES`), More back pages by count and estimated bytes
+(`MAX_MORE`, `MAX_MORE_BYTES`), and briefs by entry count (`MAX_MEASURED`). An entry
 over budget is refused after dropping any stale value for its key.
 
 **The keys are exact.** A wrong key silently changes the page, so each key carries every
@@ -48,6 +49,8 @@ PAGE_BYTES = 2_000
 PRIMITIVE_BYTES = 3_500
 MAX_MEASURED = 50_000
 MAX_MEASURED_BYTES = 16 * 1024 * 1024
+MAX_MORE = 1
+MAX_MORE_BYTES = 8 * 1024 * 1024
 ENTRY_BYTES = 1_024
 PART_BYTES = 3_200
 LINE_BYTES = 440
@@ -77,6 +80,11 @@ def composed_bytes(paper: Any) -> int:
         return COMPOSED_BYTES_BASE
     primitives = sum(len(getattr(page, "primitives", ())) for page in pages)
     return COMPOSED_BYTES_BASE + len(pages) * PAGE_BYTES + primitives * PRIMITIVE_BYTES
+
+
+def pages_bytes(pages: Sequence[Any]) -> int:
+    primitives = sum(len(getattr(page, "primitives", ())) for page in pages)
+    return ENTRY_BYTES + len(pages) * PAGE_BYTES + primitives * PRIMITIVE_BYTES
 
 
 class BoundedStore:
@@ -128,9 +136,10 @@ class MeasureMemo:
             "render": BoundedStore(),
             "band": BoundedStore(),
             "compose": BoundedStore(),
+            "more": BoundedStore(),
         }
-        self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0}
-        self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0}
+        self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0, "more": 0}
+        self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0, "more": 0}
 
     # ---- identity digests (canonical content, computed once per object) ------
     def digest(self, obj: Any) -> str:
@@ -225,6 +234,10 @@ class MeasureMemo:
         return self._stores["compose"].entries
 
     @property
+    def more(self) -> OrderedDict[Any, Any]:
+        return self._stores["more"].entries
+
+    @property
     def render_bytes(self) -> int:
         return self._stores["render"].bytes
 
@@ -243,6 +256,11 @@ class MeasureMemo:
             composed_bytes(paper),
             max_bytes=MAX_COMPOSED_BYTES,
             max_count=MAX_COMPOSED,
+        )
+
+    def remember_more(self, key: Any, entry: Any, weight: int) -> None:
+        self._stores["more"].remember(
+            key, entry, weight, max_bytes=MAX_MORE_BYTES, max_count=MAX_MORE
         )
 
     def remember_render(self, key: Any, entry: Any, weight: int) -> None:
