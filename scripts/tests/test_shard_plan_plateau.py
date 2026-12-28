@@ -22,12 +22,12 @@ def test_unmeetable_budget_chooses_the_plateau_k_and_keeps_the_honest_flag() -> 
         max_case_cap_s=None,
         collection_s=20.0,
     )
-    assert plan["shard_count"] == 6, plan["shard_count"]
+    assert plan["shard_count"] == 14, plan["shard_count"]
     assert plan["within_budget"] is False
     assert plan["within_max_case_cap"] is True
     assert plan["predicted_wall_s"] > 120.0
     assert plan["slowest_shard_s"] == 60.0
-    assert [shard["index"] for shard in plan["shards"]] == list(range(6))
+    assert [shard["index"] for shard in plan["shards"]] == list(range(14))
     shard_plan.validate_plan(plan, files)
 
 

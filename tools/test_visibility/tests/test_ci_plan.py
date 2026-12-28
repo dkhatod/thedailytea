@@ -238,8 +238,10 @@ def _gha_truth(expression: str, shard: dict[str, object], outputs: dict[str, str
     if expr.startswith("$" + "{{") and expr.endswith("}}"):
         expr = expr[3:-3].strip()
     for key, value in (
-        (r"matrix\.shard\.needs_frontend", shard["needs_frontend"]),
-        (r"needs\.plan\.outputs\.needs_frontend", outputs["needs_frontend"]),
+        (r"matrix\.shard\.needs_frontend", shard.get("needs_frontend", False)),
+        (r"matrix\.shard\.needs_db", shard.get("needs_db", False)),
+        (r"matrix\.shard\.needs_rg", shard.get("needs_rg", False)),
+        (r"needs\.plan\.outputs\.needs_frontend", outputs.get("needs_frontend")),
     ):
         match = re.fullmatch(rf"{key}(?:\s*==\s*(\S+))?", expr)
         if match is None:
@@ -301,3 +303,64 @@ def test_frontend_selected_shard_matches_workflow_boolean_condition(tmp_path: Pa
         if "needs.plan.outputs.needs_frontend" in str(step.get("if", ""))
     )
     assert _gha_truth(fallback_if, shards[0], output) is True
+
+
+def test_selected_shard_db_and_rg_setup_conditions_match_workflow(tmp_path: Path) -> None:
+    db_file = "backend/tests/test_db.py"
+    rg_file = "scripts/tests/test_need_rg.py"
+    durations = tmp_path / "durations.json"
+    durations.write_text(
+        json.dumps(
+            {
+                "files": {
+                    db_file: {
+                        "work_s": 5.0,
+                        "max_case_s": 1.0,
+                        "needs_db": True,
+                        "needs_rg": False,
+                    },
+                    rg_file: {
+                        "work_s": 5.0,
+                        "max_case_s": 1.0,
+                        "needs_db": False,
+                        "needs_rg": True,
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    plan = ci_plan.build_plan(
+        _selection(tests=(db_file, rg_file)),
+        _no_fe(),
+        verify_changed.route,
+        event_name="pull_request",
+        changed=["backend/app/core/x.py"],
+        ci_shards=2,
+        durations_path=durations,
+    )
+    assert plan["mode"] == "selected"
+    output = dict(line.split("=", 1) for line in ci_plan.output_lines(plan))
+    shards = json.loads(output["shards"])
+    db_shard = next(s for s in shards if db_file in s["files"])
+    rg_shard = next(s for s in shards if rg_file in s["files"])
+    assert db_shard["needs_db"] is True and db_shard["needs_rg"] is False
+    assert rg_shard["needs_db"] is False and rg_shard["needs_rg"] is True
+    workflow = yaml.safe_load((REPO / ".github/workflows/verify.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["backend-test"]["steps"]
+    db_steps = [s for s in steps if "matrix.shard.needs_db" in str(s.get("if", ""))]
+    rg_steps = [s for s in steps if "matrix.shard.needs_rg" in str(s.get("if", ""))]
+    assert {s.get("name") for s in db_steps} == {
+        "Start Postgres (DB shards)",
+        "Create disposable test database",
+        "Apply migrations to the disposable test database",
+    }
+    assert {s.get("name") for s in rg_steps} == {"Install ripgrep"}
+    for step in db_steps:
+        expression = str(step["if"])
+        assert _gha_truth(expression, db_shard, output) is True, expression
+        assert _gha_truth(expression, rg_shard, output) is False, expression
+    for step in rg_steps:
+        expression = str(step["if"])
+        assert _gha_truth(expression, rg_shard, output) is True, expression
+        assert _gha_truth(expression, db_shard, output) is False, expression

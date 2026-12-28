@@ -18,7 +18,6 @@ BLOCKING = (
     "plan",
     "backend-test",
     "backend-fallback",
-    "merge-reports",
     "backend-floor",
     "static",
     "frontend",
@@ -41,7 +40,12 @@ GATED_BOOLS = {
 
 def _script() -> str:
     loaded = yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
-    body = str(loaded["jobs"]["backend"]["steps"][0]["run"])
+    step = next(
+        step
+        for step in loaded["jobs"]["backend"]["steps"]
+        if step.get("name") == "Aggregate blocking job results"
+    )
+    body = str(step["run"])
     lines = body.splitlines()
     start = next(i for i, line in enumerate(lines) if "<<'AGG'" in line) + 1
     end = next(i for i in range(start, len(lines)) if lines[i].strip() == "AGG")
@@ -80,19 +84,16 @@ def _results(mode: str) -> dict[str, str]:
         backend = {
             "backend-test": "success",
             "backend-fallback": "skipped",
-            "merge-reports": "success",
         }
     elif mode == "fallback":
         backend = {
             "backend-test": "skipped",
             "backend-fallback": "success",
-            "merge-reports": "success",
         }
     else:
         backend = {
             "backend-test": "skipped",
             "backend-fallback": "skipped",
-            "merge-reports": "skipped",
         }
     results = dict.fromkeys(BLOCKING, "success")
     results.update(backend)
@@ -185,16 +186,15 @@ def test_failed_cancelled_or_missing_scheduled_jobs_are_rejected() -> None:
         ran = _run(_needs("selected", results={"frontend": result}))
         assert ran.code == 1 and f"frontend={result}" in ran.stdout, (result, ran.stdout)
     missing = _needs("selected")
-    del missing["merge-reports"]
+    del missing["backend-test"]
     ran = _run(missing)
-    assert ran.code == 1 and "merge-reports=missing" in ran.stdout, ran.stdout
+    assert ran.code == 1 and "backend-test=missing" in ran.stdout, ran.stdout
 
 
 def test_backend_mode_expectations_and_floor_are_strict() -> None:
     for mode, job, result in (
         ("selected", "backend-test", "skipped"),
         ("selected", "backend-fallback", "success"),
-        ("selected", "merge-reports", "skipped"),
         ("fallback", "backend-fallback", "skipped"),
         ("doc-only", "backend-test", "success"),
         ("selected", "backend-floor", "failure"),

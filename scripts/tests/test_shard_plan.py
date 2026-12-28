@@ -168,7 +168,7 @@ def test_k_is_clamped_between_one_and_sixteen() -> None:
 def test_cap_aware_k_is_the_smallest_meeting_target_and_misses_are_honest() -> None:
     files = [f"tests/test_{i:02d}.py" for i in range(8)]
     durations = dict.fromkeys(files, 10.0)
-    target = 90.0
+    target = 116.0
     auto = shard_plan.plan_shards(
         files,
         durations=durations,
@@ -242,6 +242,37 @@ def test_unknown_files_get_the_average_known_weight() -> None:
         requested_shards=1,
     )
     assert plan["predicted_work_s"] == pytest.approx(45.0)
+
+
+def test_unknown_file_traits_fail_closed_and_stored_false_is_honored() -> None:
+    unknown = shard_plan.plan_shards(["scripts/tests/test_new.py"], requested_shards=1)
+    assert unknown["shards"][0]["needs_db"] is True
+    assert unknown["shards"][0]["needs_rg"] is True
+    stored = shard_plan.plan_shards(
+        ["scripts/tests/test_plain.py"],
+        durations={
+            "scripts/tests/test_plain.py": {
+                "work_s": 1.0,
+                "max_case_s": 1.0,
+                "needs_db": False,
+                "needs_rg": False,
+            }
+        },
+        requested_shards=1,
+    )
+    assert stored["shards"][0]["needs_db"] is False
+    assert stored["shards"][0]["needs_rg"] is False
+
+
+def test_small_selection_stays_one_shard_unless_explicitly_requested() -> None:
+    files = [f"tests/test_{i:02d}.py" for i in range(11)]
+    durations = dict.fromkeys(files, 6.0)
+    auto = shard_plan.plan_shards(files, durations=durations)
+    assert auto["shard_count"] == 1
+    assert auto["within_budget"] is False
+    explicit = shard_plan.plan_shards(files, durations=durations, requested_shards=2)
+    assert explicit["shard_count"] == 2
+    assert explicit["predicted_wall_s"] < auto["predicted_wall_s"]
 
 
 def test_needs_db_and_needs_rg_are_reported_per_shard() -> None:
@@ -356,18 +387,23 @@ def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -
     raw = json.loads(profile_path.read_text(encoding="utf-8"))
     assert raw["schema"] == 1
     provenance = raw["provenance"]
-    assert provenance["aggregation"] == "per-file maximum across both same-selection runs"
-    assert {run["run_id"] for run in provenance["runs"]} == {"52195962502", "52199211419"}
-    assert len({run["git_sha"] for run in provenance["runs"]}) == 2
+    assert provenance["aggregation"] == "single run per-file sums and max case"
+    runs = provenance["runs"]
+    assert len(runs) == 1
+    assert runs[0]["run_id"] == "52230713935"
+    assert runs[0]["git_sha"] == "97cfd8ea041d4dace1afa67a517107810eb58731"
+    assert runs[0]["shard_count"] == 8
+    assert runs[0]["work_s_total"] == 619.735
+    assert runs[0]["max_case_s"] == 32.193
     selection = provenance["selection"]
-    assert selection["files"] == 127
-    assert selection["nodeids"] == 1457
-    assert selection["digest"] == "aea0b6c44010d2e1cdc8ae3591c987f98ee2f639fe9c40b784e7b95647cf9cc8"
-    assert selection["universe_files"] == 1140
-    assert selection["counts"]["passed"] == 1457
+    assert selection["files"] == 137
+    assert selection["nodeids"] == 1369
+    assert selection["digest"] == "f3be7bf92f81badf3f14f20987f3a95203e0aa3de6d8102deae8877be408fd7b"
+    assert selection["counts"]["passed"] == 1369
+    assert selection["counts"]["not_run"] == 0
     assert "generated_at" not in raw and "generated_at" not in provenance
     files = raw["files"]
-    assert len(files) == 127
+    assert len(files) == 137
     for path, entry in files.items():
         assert path.endswith(".py")
         assert set(entry) == {"work_s", "max_case_s", "needs_db", "needs_rg"}
@@ -379,6 +415,8 @@ def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -
         assert entry["work_s"] >= entry["max_case_s"]
         assert isinstance(entry["needs_db"], bool)
         assert isinstance(entry["needs_rg"], bool)
+    assert sum(float(entry["work_s"]) for entry in files.values()) == pytest.approx(619.735)
+    assert max(float(entry["max_case_s"]) for entry in files.values()) == pytest.approx(32.193)
 
 
 def test_default_durations_is_cwd_independent_and_deterministic(
@@ -386,7 +424,7 @@ def test_default_durations_is_cwd_independent_and_deterministic(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     loaded = shard_plan.load_durations()
-    assert len(loaded) == 127
+    assert len(loaded) == 137
     monkeypatch.chdir(tmp_path)
     again = shard_plan.load_durations()
     assert again == loaded
@@ -397,31 +435,31 @@ def test_default_durations_is_cwd_independent_and_deterministic(
     assert shard_plan.plan_json(default) == shard_plan.plan_json(explicit)
 
 
-def test_checked_in_profile_splits_post357_selection_and_isolates_heavy_max_case() -> None:
+def test_checked_in_profile_plans_measured_372_selection_with_bounded_fanout() -> None:
     loaded = shard_plan.load_durations()
     files = sorted(loaded)
     plan = shard_plan.plan_from_file(files)
     shard_plan.validate_plan(plan, files)
     uniform = shard_plan.plan_shards(files)
     assert uniform["shard_count"] == 1
-    assert plan["shard_count"] > 1
+    assert plan["shard_count"] == 8
+    assert plan["selection_count"] == len(files) == 137
+    assert sum(len(shard["files"]) for shard in plan["shards"]) == plan["selection_count"]
+    assert sorted(_all_shard_files(plan)) == sorted(files)
     assert plan["predicted_work_s"] == pytest.approx(
         sum(entry["work_s"] for entry in loaded.values())
     )
     assert plan["predicted_work_s"] > uniform["predicted_work_s"]
-    assert plan["predicted_wall_s"] > uniform["predicted_wall_s"]
-    assert plan["max_case_s"] == pytest.approx(59.169, abs=0.001)
-    assert plan["max_case_s"] > shard_plan.MAX_CASE_CAP_S
-    assert plan["within_max_case_cap"] is False
+    assert plan["predicted_wall_s"] < uniform["predicted_wall_s"]
+    assert plan["max_case_s"] == pytest.approx(32.193, abs=0.001)
+    assert plan["max_case_s"] <= shard_plan.MAX_CASE_CAP_S
+    assert plan["within_max_case_cap"] is True
     assert plan["within_budget"] is False
-    heavy = "scripts/tests/test_land_precheck_clean.py"
-    heavy_shards = [shard for shard in plan["shards"] if heavy in shard["files"]]
-    assert len(heavy_shards) == 1
-    assert heavy_shards[0]["files"] == [heavy]
+    nine = shard_plan.plan_from_file(files, requested_shards=9)
+    assert 0 <= plan["predicted_wall_s"] - nine["predicted_wall_s"] < shard_plan.MIN_WALL_GAIN_S
     requested = shard_plan.plan_from_file(files, requested_shards=7)
     assert requested["shard_count"] == 7
     assert requested["predicted_wall_s"] > shard_plan.TARGET_WALL_S
-    assert [shard["files"] for shard in requested["shards"] if heavy in shard["files"]] == [[heavy]]
     assert shard_plan.plan_json(requested) == shard_plan.plan_json(
         shard_plan.plan_from_file(files, requested_shards=7)
     )

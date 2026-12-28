@@ -33,7 +33,7 @@ SETUP_RULES: tuple[StepRule, ...] = (
     StepRule(
         r"\.cache/tdt-shards/shard-|\.cache/tdt-shards",
         SETUP,
-        "writes the fallback shard manifest so merge-reports can join its run dir",
+        "writes the fallback shard manifest so the backend aggregate can join its run dir",
     ),
     StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
     StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),
@@ -44,6 +44,11 @@ SETUP_RULES: tuple[StepRule, ...] = (
         "so its absence is NOT MEASURED, not a fact about the code under review",
     ),
     StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
+    StepRule(
+        r"docker run -d --name tdt-postgres",
+        SETUP,
+        "starts the Postgres container a DB-needed shard requires; ubuntu-latest has no service",
+    ),
     StepRule(r"CREATE DATABASE", SETUP, "creates the disposable test database"),
     StepRule(r"scripts/migrate\.py", SETUP, "applies migrations to the disposable database"),
     StepRule(
