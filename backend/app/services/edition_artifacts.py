@@ -131,10 +131,13 @@ async def open_edition(
     edition_id: uuid.UUID,
     assets_root: ShippedAssets | None = None,
     pinned_resolver: Callable[[str], bytes | None] | None = None,
+    row: Mapping[str, object] | None = None,
 ) -> OpenedEdition | None:
-    row = await _read_row(session, user_id=user_id, edition_id=edition_id)
     if row is None:
-        return None
+        loaded = await _read_row(session, user_id=user_id, edition_id=edition_id)
+        if loaded is None:
+            return None
+        row = loaded
     renderer = str(row["renderer_version"])
     schema = _row_int(row["plan_schema_version"])
     try:
