@@ -1,13 +1,15 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Page from './Page.svelte';
 	import { impose, PAGES_PER_SHEET } from './imposition';
 	import { frameOf, type ReaderPagePlan } from './page-plan';
 
 	interface Props {
 		plan: ReaderPagePlan;
+		foot?: Snippet;
 	}
 
-	let { plan }: Props = $props();
+	let { plan, foot }: Props = $props();
 
 	const frame = $derived(frameOf(plan));
 	const printed = $derived({ ...plan, palette: plan.print_palette ?? plan.palette });
@@ -86,6 +88,7 @@
 			style:width="{sheet.cut.x_end_px - sheet.cut.x_start_px}px"
 			aria-hidden="true"
 		></div>
+		{#if foot}<div class="home-print-stamp">{@render foot()}</div>{/if}
 	</div>
 </div>
 
@@ -147,6 +150,45 @@
 		height: 0;
 		border-top: 1px solid #2b2b2b;
 		pointer-events: none;
+	}
+	.home-print-stamp {
+		position: absolute;
+		right: 6px;
+		bottom: 4px;
+		z-index: 2;
+		max-width: 260px;
+		max-height: 18px;
+		overflow: hidden;
+		padding: 1px 4px;
+		background: rgb(255 255 255 / 0.9);
+		color: #111;
+		text-align: right;
+	}
+	.home-print-stamp :global(.edition-stamp.is-compact) {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		display: flex;
+		gap: 0 6px;
+		color: inherit;
+		font-size: 6.5px;
+		line-height: 1.2;
+	}
+	.home-print-stamp :global(.stamp-head),
+	.home-print-stamp :global(.stamp-meta),
+	.home-print-stamp :global(.stamp-reasons) {
+		display: none;
+	}
+	.home-print-stamp :global(.stamp-artifact),
+	.home-print-stamp :global(.stamp-recipe) {
+		margin: 0;
+		white-space: nowrap;
+	}
+	.home-print-stamp :global(.stamp-key) {
+		color: inherit;
+		font-size: inherit;
+		letter-spacing: 0.06em;
+		opacity: 0.7;
 	}
 	@media print {
 		@page home-zine {

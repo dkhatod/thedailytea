@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Colophon from './Colophon.svelte';
+	import EditionStamp from './EditionStamp.svelte';
+	import { stampHeaderOf } from './editionStamp';
 	import { orderClass } from './columns';
 	import QuietNotice from './QuietNotice.svelte';
 	import EndOfEdition from './EndOfEdition.svelte';
@@ -14,10 +16,11 @@
 	import { popoverOwnsEscape } from './why';
 	import type { EditionPageData } from './types';
 
-	let { slug, edition, previous, editions, hasMore, nextEdition = null }: EditionPageData =
+	let { slug, edition, previous, editions, hasMore, nextEdition = null, editionStamp = null }: EditionPageData =
 		$props();
 
 	const plan = $derived(buildPagePlan(edition));
+	const stampHeader = $derived(stampHeaderOf(edition));
 	const base = $derived(readerBase(slug));
 	const here = $derived(readerPath(slug, edition.number));
 
@@ -113,6 +116,7 @@
 					{nextEdition}
 					settingsHref={settingsPath(slug)}
 				/>
+				<EditionStamp stamp={editionStamp} header={stampHeader} />
 				<Colophon
 					items={edition.items}
 					cuts={edition.cuts}

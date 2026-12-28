@@ -15,6 +15,7 @@
 	import { replaceState } from '$app/navigation';
 	import { warmRoute } from '../nav/preload';
 	import type { EditionPageData } from '../layout/types';
+	import { stampHeaderOf } from '../layout/editionStamp';
 	import EditionPage from '../layout/EditionPage.svelte';
 	import ReaderModalArticle from './ReaderModalArticle.svelte';
 	import FrameNotice from './FrameNotice.svelte';
@@ -362,6 +363,8 @@
 		flash={reader.flashMessage}
 		help={reader.helpText}
 		credits={reader.edition.credits ?? []}
+		stamp={data.editionStamp ?? null}
+		header={stampHeaderOf(data.edition)}
 	/>
 {/if}
 <ReaderPrint data={reader.source} printPlan={reader.printPlan} />

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import EditionPage from './EditionPage.svelte';
 import type { Edition } from './types';
+import type { EditionStampView } from './editionStamp';
+import { unavailableEditionStamp } from './editionStamp';
 
 /**
  * The synthetic paper these render tests draw. Built from the reader's placed
@@ -381,5 +383,61 @@ describe('the next scheduled edition', () => {
 
 	it('says nothing when no edition is scheduled', () => {
 		expect(withNext(null)).not.toContain('Your next edition');
+	});
+});
+
+describe('the back-page render receipt stamp', () => {
+	const STAMP: EditionStampView = {
+		status: 'match',
+		complete: true,
+		recipeRecorded: false,
+		identityDigestPrefix: null,
+		checks: [{ name: 'plan', state: 'pass' }],
+		stages: [{ name: 'verify', state: 'pass' }],
+		reasons: [
+			{
+				kind: 'replay',
+				code: 'recipe_unrecorded',
+				label: 'Recipe not recorded',
+				params: null,
+				known: true
+			}
+		],
+		local: false
+	};
+
+	function withStamp(editionStamp: EditionStampView | null = STAMP): string {
+		return render(EditionPage, {
+			props: { slug: 'paper', edition: PAPER, previous: null, next: null, editions: [], hasMore: false, editionStamp }
+		}).body;
+	}
+
+	it('renders the complete stamp on the About this edition back page without JavaScript', () => {
+		const page = withStamp();
+		const back = page.indexOf('id="page-Back-page"');
+		const stamp = page.indexOf('data-stamp-status="match"');
+		const colophon = page.indexOf('id="how-made"');
+		expect(back).toBeGreaterThan(-1);
+		expect(stamp).toBeGreaterThan(back);
+		expect(colophon).toBeGreaterThan(stamp);
+		expect(page).toContain('Stored pages verified');
+		expect(page).toContain('Not recorded');
+		expect(page).toContain('data-reason-code="recipe_unrecorded"');
+		expect(page).not.toMatch(/<script/);
+	});
+
+	it('keeps the explicit unavailable fallback on the page when the side read failed', () => {
+		const page = withStamp(unavailableEditionStamp());
+		expect(page).toContain('data-stamp-status="unavailable"');
+		expect(page).toContain('Stored pages unavailable');
+		expect(page).toContain('data-reason-code="receipt_unavailable"');
+		expect(page).toContain('Not checked');
+		expect(page).not.toContain('Not recorded');
+		expect(page).toContain('Riverbend Daily');
+		for (const item of PAPER.items) expect(page).toContain(item.title ?? '');
+	});
+
+	it('omits the stamp when the caller has no stamp payload', () => {
+		expect(withStamp(null)).not.toContain('data-stamp-status');
 	});
 });
