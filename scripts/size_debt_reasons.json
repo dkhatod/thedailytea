@@ -340,6 +340,6 @@
   "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
   "backend/app/services/edition_artifacts.py": "bounded render-receipt side reads and edition detail row fold: accept the loaded edition row in open_edition within the 700-line ceiling (592 lines)",
   "backend/app/services/replay_receipt.py": "bounded render-receipt cache: reuse a verified receipt while the edition row, stored plan/wire/inclusion digests and shipped assets match within the 700-line ceiling (326 lines)",
-  "backend/app/repositories/edition_detail.py": "edition detail open fold: select the manifest and renderer columns once for the open path so detail validates the row it already read within the 700-line ceiling (119 lines)",
+  "backend/app/repositories/edition_detail.py": "edition detail open fold: select the manifest and renderer columns once for the open path so detail validates the row it already read within the 700-line ceiling (118 lines)",
   "backend/app/repositories/edition_lookup.py": "edition lookup counts: replace correlated item and cut subqueries with grouped aggregates over selected ids within the 700-line ceiling (84 lines)"
 }

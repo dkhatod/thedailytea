@@ -78,11 +78,8 @@ class EditionDetailReadRepo:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def _read_edition(
-        self, query: Any, *, user_id: uuid.UUID, edition_id: uuid.UUID
-    ) -> dict[str, Any] | None:
-        result = await self._session.execute(query, {"id": edition_id, "u": user_id})
-        row = result.mappings().first()
+    @staticmethod
+    def _record(row: RowMapping | None) -> dict[str, Any] | None:
         if row is None:
             return None
         record: dict[str, Any] = {str(key): value for key, value in row.items()}
@@ -94,12 +91,14 @@ class EditionDetailReadRepo:
     async def read_edition(
         self, *, user_id: uuid.UUID, edition_id: uuid.UUID, version: str | None = None
     ) -> dict[str, Any] | None:
-        return await self._read_edition(_EDITION, user_id=user_id, edition_id=edition_id)
+        result = await self._session.execute(_EDITION, {"id": edition_id, "u": user_id})
+        return self._record(result.mappings().first())
 
     async def read_openable_edition(
         self, *, user_id: uuid.UUID, edition_id: uuid.UUID
     ) -> dict[str, Any] | None:
-        return await self._read_edition(_EDITION_OPEN, user_id=user_id, edition_id=edition_id)
+        result = await self._session.execute(_EDITION_OPEN, {"id": edition_id, "u": user_id})
+        return self._record(result.mappings().first())
 
     async def read_items(self, *, user_id: uuid.UUID, edition_id: uuid.UUID) -> list[RowMapping]:
         result = await self._session.execute(_ITEMS, {"id": edition_id, "u": user_id})
