@@ -20,7 +20,7 @@ both the source and its link, so another reader's source is simply not found.
 window function over the same filtered set, so one statement answers both. The
 "quiet" filter and the "last produced" column read `items_source_created_idx`
 as one backward index probe per source. `backend/tests/test_library_scale_db.py`
-seeds 10,000 sources and records the times.
+seeds 5,001 sources without planner statistics and pins the index-lookup walk.
 """
 
 from __future__ import annotations
@@ -142,8 +142,8 @@ class LibrarySummary:
 # Aliased once here so every statement below reads the same shape.
 _FROM = (
     " FROM sources s"
-    " LEFT JOIN paper_sources ps ON ps.source_id = s.id"
-    "   AND ps.user_id = s.user_id AND ps.paper_id = :paper_id"
+    " LEFT JOIN LATERAL (SELECT * FROM paper_sources ps WHERE ps.paper_id = :paper_id"
+    "   AND ps.source_id = s.id AND ps.user_id = s.user_id LIMIT 1) ps ON true"
     " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
     " LEFT JOIN plugins p ON p.id = s.plugin_id"
     " LEFT JOIN LATERAL ("
