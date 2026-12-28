@@ -1,6 +1,6 @@
 ---
 governs: tools/test_visibility/ tools/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-27
+verified: 2026-12-28
 ---
 
 # Test visibility Lake
@@ -30,4 +30,4 @@ Read-only shadow reconciliation rides the same front door: `make verify-changed 
 
 ## Limits
 
-Absence is not a zero: an absent or unreadable signal prints its reason and exits 2, never green. A fresh clone has no receipts until it has run something. Scrub happens at capture and ingest; artifacts carry no raw failure text. The affected-test selector and error budgets are shadow-only; nothing is skipped because of them. Known gaps are printed by the owning report rather than asserted here. The deletion rung falls back only for a deleted non-test module no survivor names and no `replaces` row maps: a test file is a leaf pytest loads by path, so deleting one needs no namer while a surviving importer that named it still seeds the closure.
+Absence is not a zero: an absent or unreadable signal prints its reason and exits 2, never green. A fresh clone has no receipts until it has run something. Scrub happens at capture and ingest; artifacts carry no raw failure text. The affected-test selector and error budgets are shadow-only; nothing is skipped because of them. The fixture/hook closure helper (`tools/test_visibility/fixture_closure.py`) attributes changed conftest fixture and hook symbols to the tests that statically reach them through parameters, local fixtures, sibling imports and `usefixtures`; autouse fixtures, unknown hooks, dynamic fixture requests, parse failures and unattributed lines fail closed to the directory fanout. It is groundwork only: `scripts/impact.py` selection is unchanged, and the shadow selector consumes the closure only with `observe affected --fixture-closure-preview` (default off). Known gaps are printed by the owning report rather than asserted here. The deletion rung falls back only for a deleted non-test module no survivor names and no `replaces` row maps: a test file is a leaf pytest loads by path, so deleting one needs no namer while a surviving importer that named it still seeds the closure.

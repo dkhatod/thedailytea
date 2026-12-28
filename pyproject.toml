@@ -555,6 +555,54 @@ tests = [
 why = "these global scanners read backend/app source by path/AST instead of importing a module: reason-code census, error registry, clock contract, curated naming/desk rules, layer dirs, raw-spawn pin and argv-path sweep; an edit anywhere under app changes their answer"
 places = false
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/conftest.py"
+tests = [
+  "backend/tests/test_database_urls.py",
+  "backend/tests/test_setup_no_docker.py",
+  "backend/tests/test_setup_test_url_owner.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "backend/tests/test_schema_doc_gate.py",
+  "harness/tests/test_no_docker_ci.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py",
+]
+why = "the shared conftest owns the fixture and hook namespace: these guards pin fixture ownership, the database-marker contract, the database head guard and the no-Docker path when a conftest import, fixture export or hook changes"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/*fixtures*.py"
+tests = [
+  "backend/tests/test_database_urls.py",
+  "backend/tests/test_setup_no_docker.py",
+  "backend/tests/test_setup_test_url_owner.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "backend/tests/test_schema_doc_gate.py",
+  "harness/tests/test_no_docker_ci.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py",
+]
+why = "the fixture modules own the shared pytest fixtures and helpers; these guards read them by path/AST or pin their runtime contract, and no import edge names the guard from a fixture body change"
+places = false
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/db_*.py"
+tests = [
+  "backend/tests/test_database_urls.py",
+  "backend/tests/test_setup_no_docker.py",
+  "backend/tests/test_setup_test_url_owner.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "backend/tests/test_test_architecture.py",
+  "backend/tests/test_the_suite_can_fail.py",
+  "backend/tests/test_schema_doc_gate.py",
+  "harness/tests/test_no_docker_ci.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure.py",
+  "tools/test_visibility/tests/test_visibility_fixture_closure_guard.py",
+]
+why = "the db_urls and db_workers hook modules own the database marker and worker provisioning contract; these guards pin the hook behavior, the no-Docker path and the fixture closure map without an import edge from every hook change"
+places = false
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/**/test_*.py"
 tests = [
   "backend/tests/test_reason_coverage.py",
