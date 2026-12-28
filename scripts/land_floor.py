@@ -1,4 +1,4 @@
-"""The landing floor base: the PR base on pull requests, a bounded push before sha on pushes.
+"""The landing floor base: PR base, workflow_dispatch base input, or bounded push before sha.
 
 A pull-request floor diffs `github.event.pull_request.base.sha` (`--pr-base`), never a landed
 receipt from its ancestry. A push uses its `before` sha as the same bounded base; the newest
@@ -78,8 +78,8 @@ def resolve(
         return compare_base, f"land-check base: {compare_base} (push before sha)"
     landed = f"; landed floor {receipt} is not a bounded push base" if receipt else ""
     return "", (
-        f"land-check base: refused — push before sha {compare_base!r} is not a commit "
-        f"behind {head} in this checkout{landed}"
+        f"land-check base: refused — {compare_base!r} is not a commit behind {head} in this "
+        f"checkout; workflow_dispatch needs the non-empty base input{landed}"
     )
 
 
