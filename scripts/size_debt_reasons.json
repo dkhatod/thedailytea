@@ -93,6 +93,7 @@
   "backend/app/services/ingest_context.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
   "backend/app/services/ingest_store.py": "Taizen art allowlist bump to CONTENT_HASH_VERSION 9 with why constraint comment beside base history; 132 lines, within the 700 ceiling",
   "backend/app/services/job_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/app/services/job_enqueue.py": "worker app-perf slice: batch idempotent job enqueue for scheduler ticks within the 700-line ceiling (146 lines)",
   "backend/app/services/job_replay.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/services/paper_reader_desks.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/app/services/picture_passes.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
@@ -103,7 +104,7 @@
   "backend/app/services/recipe_desk.py": "PR #265 fetch-policy propagation in recipe desk probes within the 700-line ceiling (152 lines)",
   "backend/app/services/recipe_preview.py": "PR #265 fetch-policy propagation in recipe preview within the 700-line ceiling (160 lines)",
   "backend/app/services/refresh.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
-  "backend/app/services/refresh_batch.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
+  "backend/app/services/refresh_batch.py": "worker app-perf slice: bound refresh source concurrency within the 700-line ceiling (158 lines)",
   "backend/app/services/refresh_wait.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
   "backend/app/services/source_capabilities.py": "PR #265 render capability descriptor projection beside #255 source capabilities within the 700-line ceiling (147 lines)",
   "backend/app/worker_boot.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
@@ -157,6 +158,7 @@
   "backend/tests/test_reader_plan.py": "PR #264 edition picture renditions synced onto base ad07d4263: stored/missing picture_rendition projection witnesses beside landed reader-plan tests within the 700-line ceiling (533 lines)",
   "backend/tests/test_reason_coverage.py": "Paper sections routing classifies RelationCode/ChangeCode and adds asserting witnesses for routing and receipt codes within the 700-line ceiling (656 lines)",
   "backend/tests/test_retention_policy.py": "PR #264 edition picture renditions synced onto base ad07d4263: edition_pictures keepsake root retention witness within the 700-line ceiling (100 lines)",
+  "backend/tests/test_scheduler_db.py": "worker app-perf slice: red-first scheduler statement-count and batch conflict witnesses within the 700-line ceiling (480 lines)",
   "backend/tests/test_schema_baseline.py": "PR #264 edition picture renditions synced onto base ad07d4263: 43-table baseline witness adding edition_pictures within the 700-line ceiling (411 lines)",
   "backend/tests/test_schema_doc_gate.py": "post-#314 integration refresh: record merged-tip size 114 lines within existing 700/1900 ceilings; source-mode schema-doc ownership deferral and package import of derive_gate removing one backend suppression: DEFERRED/UNKNOWN disposition and stale/unmigrated refusal witnesses within existing 700 ceiling",
   "backend/tests/test_schema_invariants.py": "PR #264 edition picture renditions synced onto base ad07d4263: edition_pictures constraints and 43-table count witnesses within the 700-line ceiling (613 lines)",
@@ -165,6 +167,7 @@
   "backend/tests/test_source_preview.py": "fix PR #255 blockers: no-plugin_id detection/fallback, timeout and connected-account token tests",
   "backend/tests/test_substack_refresh_db.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
   "backend/tests/test_worker_fair_claims.py": "base sync ba0d2c7c3: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/tests/test_worker_refresh_client.py": "worker app-perf slice: red-first bounded refresh fan-out and deadline-deferral witnesses within the 700-line ceiling (175 lines)",
   "frontend/src/lib/curated/Print.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/curated/primitives/Picture.svelte": "PR #264 edition picture renditions synced onto base ad07d4263: stored/missing rendition fallback beside landed placeholder state within the 1900-line ceiling (167 lines)",
   "frontend/src/lib/curated/primitives/Rows.svelte": "base sync 1f4068364: merged base changes from PR249/PR252 to files recorded in this branch at the old base size; record merged size within the ceiling",
@@ -218,6 +221,7 @@
   "scripts/explain_setup_prerequisites.py": "optimize-shard-floor-1: Postgres container setup and folded backend merge step identities within the 700-line ceiling",
   "scripts/explain_shape_ci.py": "Shard workflow wiring final: ruff-format growth in merge_shards and shard_support within the 700-line ceiling; no ceiling raised",
   "scripts/explain_shape_setup.py": "optimize-shard-floor-1: classify DB-shard Postgres container startup as setup within the 700-line ceiling",
+  "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling",
   "scripts/ext.py": "generic source credit seam: add manifest_bad_credit finding code/fix and document allowed credit field within existing 700 ceiling",
   "scripts/ext_lib/model.py": "portable follows slice adds manifest_bad_consume_follows fix and lists consume_follows in manifest_unknown_field within the 700-line ceiling (145 lines)",
   "scripts/gen_schema_doc.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
@@ -317,6 +321,5 @@
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
-  "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling"
+  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
 }
