@@ -106,9 +106,10 @@ _selected_timeout = land_suite_config.selected_timeout
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
-from scripts import impact_frontend, selection_bounds, skip_guard  # noqa: E402
+from scripts import impact_frontend, selection_bounds, shard_plan, skip_guard  # noqa: E402
 from scripts.impact import MAX_LIST, Selection, selector_closure  # noqa: E402
 from scripts.impact import select as impact_select  # noqa: E402
+from scripts.landing.verify_text import unattributed, verdict  # noqa: E402
 
 #: The selection, injectable for the same reason as the runner: this composition is a function of
 #: two facts -- what is selected, and what a child returned -- so a test states both and proves the
@@ -120,31 +121,6 @@ Selector = Callable[[Path, str], Selection]
 #: A longer selection gets the one command that runs all of it -- the command this gate ran -- so
 #: the plan never shortens its own file list to fit.
 PLAN_FILES = 8
-
-
-def verdict(code: int) -> str:
-    """`green`, or `red, exit N (make's code, not a count)`.
-
-    Both children here are `make` targets, and make returns 2 for any recipe that failed: the
-    parenthesised number read as a failure count, and a lane reported `verify-changed: red (2)` to
-    its manager as "two failures" (14 Dec). The counts are the child's own summary line, printed
-    above this receipt because the child inherits stdio; this line must not look like them.
-    """
-    return "green" if code == 0 else f"red, exit {code} (make's code, not a count)"
-
-
-def unattributed(found: Selection) -> str:
-    """Why no single test file is attributable, in the words the plan prints.
-
-    Three shapes, and each is a measurement rather than a gap: the graph refused to attribute the
-    change (its own reason), the branch changed nothing the selection reads (no python, no
-    deletion, no declared data edge), or the graph named no test.
-    """
-    if found.fallback:
-        return found.fallback
-    if not found.changed and not found.removed and not found.data:
-        return "no python changed against the base — the static stage is the whole answer"
-    return "empty selection: no test reaches these files through an import"
 
 
 #: What the gate does with a selection: the whole suite, the selected files, or nothing at all
@@ -573,6 +549,11 @@ def main(
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
     parser.add_argument("--ci-plan", action="store_true", help="print CI install plan output")
+    parser.add_argument(
+        "--shard-plan", action="store_true", help="print the JSON shard plan and exit"
+    )
+    parser.add_argument("--shards", type=int, default=None, help="requested shard count 1..16")
+    parser.add_argument("--durations", default=None, help="stored durations JSON path")
     reconcile_cli.add_arguments(parser)
     args = parser.parse_args(argv)
     # The base is resolved, not defaulted. A guessed default named a base 1 082 commits behind
@@ -589,6 +570,15 @@ def main(
     base = chosen.ref
     if reconcile_cli.is_scoped(args):
         return reconcile_cli.run_scoped(args, ROOT, base)
+    if args.shard_plan:
+        plan = shard_plan.plan_from_file(
+            select(ROOT, base).tests,
+            durations_path=args.durations,
+            root=ROOT,
+            requested_shards=args.shards,
+        )
+        print(shard_plan.plan_json(plan))
+        return 0
     if args.plan:
         # Only the plan, because this mode is for piping, and its first line carries the base the
         # set was scoped against. No child runs: the plan answers a question about the diff, and
