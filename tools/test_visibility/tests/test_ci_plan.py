@@ -471,7 +471,7 @@ def test_invalid_selection_value_is_rejected_fail_closed(
     assert not (Path.cwd() / "pwned").exists()
 
 
-def test_profile_selection_plans_the_tracked_full_profile_k12_without_the_diff(
+def test_profile_selection_plans_the_tracked_full_profile_without_the_diff(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     code, out, stdout = _run_ci_plan(
@@ -492,14 +492,14 @@ def test_profile_selection_plans_the_tracked_full_profile_k12_without_the_diff(
     assert all(manifest["needs"].values()) is True
     prediction = manifest["prediction"]
     assert prediction["selection_count"] == 142
-    assert prediction["shard_count"] == 12
-    assert prediction["predicted_work_s"] == pytest.approx(601.805, abs=0.001)
-    assert prediction["predicted_wall_s"] == pytest.approx(125.314, abs=0.001)
-    assert prediction["slowest_shard_s"] == pytest.approx(37.026, abs=0.001)
-    assert prediction["max_case_s"] == pytest.approx(37.026, abs=0.001)
+    assert prediction["shard_count"] == 13
+    assert prediction["predicted_work_s"] == pytest.approx(652.239, abs=0.001)
+    assert prediction["predicted_wall_s"] == pytest.approx(125.046, abs=0.001)
+    assert prediction["slowest_shard_s"] == pytest.approx(36.876, abs=0.001)
+    assert prediction["max_case_s"] == pytest.approx(36.876, abs=0.001)
     assert prediction["within_budget"] is False
     assert prediction["within_max_case_cap"] is True
-    assert len(manifest["shards"]) == 12
+    assert len(manifest["shards"]) == 13
     shard_files = [path for shard in manifest["shards"] for path in shard["files"]]
     assert len(shard_files) == 142 and len(set(shard_files)) == 142
     assert set(shard_files) == set(profile)
@@ -508,8 +508,8 @@ def test_profile_selection_plans_the_tracked_full_profile_k12_without_the_diff(
     output = dict(line.split("=", 1) for line in stdout.splitlines())
     assert output["mode"] == "selected"
     assert output["selection_count"] == "142"
-    assert output["shard_count"] == "12"
-    assert len(json.loads(output["shards"])) == 12
+    assert output["shard_count"] == "13"
+    assert len(json.loads(output["shards"])) == 13
 
 
 def test_profile_selection_refuses_a_missing_profile_fail_closed(tmp_path: Path) -> None:

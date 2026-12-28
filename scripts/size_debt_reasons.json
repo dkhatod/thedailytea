@@ -196,7 +196,7 @@
   "harness/tests/test_verification_workflow.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "harness/tests/test_verify_gate_trim.py": "CI Slice 1: moved-gate assertions now name parallel jobs and the aggregate",
   "harness/tests/test_verify_jobs.py": "Shard workflow wiring final: ruff-format growth in merge_shards and shard_support within the 700-line ceiling; no ceiling raised",
-  "harness/tests/test_verify_jobs_browser.py": "Shard workflow wiring final: ruff-format growth in merge_shards and shard_support within the 700-line ceiling; no ceiling raised",
+  "harness/tests/test_verify_jobs_browser.py": "Chromium install anomaly: new workflow witness that Chromium-only Playwright installs skip apt --with-deps while WebKit installs keep it; 98 lines within the 700-line ceiling",
   "harness/tests/test_verify_jobs_floor.py": "critical-path wave: pin tmpfs TCP Postgres readiness and docker boot prebuild guards",
   "harness/tests/test_verify_jobs_selection_install.py": "app-perf integration base sync 0a68e1ffb: merged base derived size rows with recorded reasons within ceilings",
   "harness/tests/test_verify_jobs_shards.py": "critical-path wave: assert tmpfs Postgres reads and single-build docker boot sequence",
