@@ -26,6 +26,8 @@ from app.curated.contracts.composition_identity import (
 )
 from app.curated.contracts.edition_replay import ReplayRecipe, recipe_digest_of
 from app.services.edition_artifacts import verify_edition_artifacts
+from app.services.receipt_fingerprint import content_digest_of, shipped_assets_digest
+from app.services.render_receipt_cache import render_receipt_cache
 
 CheckState = Literal["pass", "fail", "skipped"]
 ReceiptStatus = Literal["match", "diverged", "unavailable"]
@@ -35,8 +37,38 @@ _RENDER_ARTIFACT_CHECKS = ("plan", "wire", "manifest", "assets", "inclusions", "
 _ROW_QUERY = text(
     "SELECT id, paper_id, number, local_date, composed_at, trigger, scheduled_slot,"
     " style_snapshot, source_snapshot, composition_version, plan_schema_version,"
-    " renderer_version, artifact_manifest, replay_recipe"
+    " renderer_version, artifact_manifest, replay_recipe,"
+    " encode(sha256(convert_to(jsonb_build_array(id::text, paper_id::text,"
+    " renderer_version, plan_schema_version, artifact_manifest, replay_recipe)::text,"
+    " 'UTF8')), 'hex') AS row_digest"
     " FROM editions WHERE id = :e AND user_id = :u"
+)
+_CONTENT_DIGEST_QUERY = text(
+    "SELECT"
+    " encode(sha256(convert_to(coalesce(("
+    " SELECT string_agg(frame_id || ':' ||"
+    " encode(sha256(convert_to(page_plan::text, 'UTF8')), 'hex'), E'\\n'"
+    ' ORDER BY frame_id COLLATE "C")'
+    " FROM edition_page_plans WHERE edition_id = :e AND user_id = :u), ''),"
+    " 'UTF8')), 'hex') AS plans_digest,"
+    " encode(sha256(convert_to(coalesce(("
+    " SELECT string_agg(frame_id || ':' || page_n::text || ':' ||"
+    " encode(sha256(gzip), 'hex') || ':' || etag, E'\\n'"
+    ' ORDER BY frame_id COLLATE "C", page_n)'
+    " FROM edition_plan_wire WHERE edition_id = :e AND user_id = :u), ''),"
+    " 'UTF8')), 'hex') AS wires_digest,"
+    " encode(sha256(convert_to(coalesce(("
+    " SELECT string_agg(ei.item_version_id::text || ':' || v.item_id::text || ':' ||"
+    " i.source_id::text || ':' || ei.rundown_group || ':' || ei.position::text || ':' ||"
+    " encode(sha256(convert_to(ei.reasons::text, 'UTF8')), 'hex'), E'\\n'"
+    ' ORDER BY ei.rundown_group COLLATE "C", ei.position,'
+    ' ei.item_version_id::text COLLATE "C", v.item_id::text COLLATE "C",'
+    ' i.source_id::text COLLATE "C")'
+    " FROM edition_items ei"
+    " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = ei.user_id"
+    " JOIN items i ON i.id = v.item_id AND i.user_id = v.user_id"
+    " WHERE ei.edition_id = :e AND ei.user_id = :u), ''),"
+    " 'UTF8')), 'hex') AS inclusions_digest"
 )
 
 
@@ -126,13 +158,45 @@ def parse_recipe(payload: object) -> tuple[ReplayRecipe | None, ReplayReason | N
     return recipe, None
 
 
+async def read_content_digest(
+    session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID
+) -> str:
+    result = await session.execute(_CONTENT_DIGEST_QUERY, {"e": edition_id, "u": user_id})
+    row = result.mappings().one()
+    return content_digest_of(
+        str(row["plans_digest"]), str(row["wires_digest"]), str(row["inclusions_digest"])
+    )
+
+
 async def render_receipt(
     session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID
 ) -> ReplayReceipt | None:
     row = await read_edition_row(session, user_id=user_id, edition_id=edition_id)
     if row is None:
         return None
-    report = await verify_edition_artifacts(session, user_id=user_id, edition_id=edition_id)
+    cache_key: tuple[str, str, str] | None = None
+    assets_digest = ""
+    row_digest = row.get("row_digest")
+    if isinstance(row_digest, str):
+        cache_key = (str(user_id), str(edition_id), row_digest)
+        assets_digest = shipped_assets_digest()
+        entry = render_receipt_cache.lookup(cache_key)
+        if entry is not None:
+            if entry.assets_digest == assets_digest:
+                content_digest = await read_content_digest(
+                    session, user_id=user_id, edition_id=edition_id
+                )
+                if entry.content_digest == content_digest:
+                    return entry.receipt
+            render_receipt_cache.discard(cache_key)
+    fingerprint_sink: dict[str, str] | None = {} if cache_key is not None else None
+    report = await verify_edition_artifacts(
+        session,
+        user_id=user_id,
+        edition_id=edition_id,
+        row=row,
+        fingerprint_sink=fingerprint_sink,
+    )
     if report is None:
         return None
     states: dict[str, CheckState] = dict.fromkeys(CHECK_NAMES, "skipped")
@@ -226,7 +290,7 @@ async def render_receipt(
         "artifacts": "fail" if failed else "pass",
         "verify": "fail" if failed else "pass",
     }
-    return build_receipt(
+    receipt = build_receipt(
         level="render",
         status=status,
         complete=True,
@@ -237,6 +301,16 @@ async def render_receipt(
         stage_states=stages,
         reasons=reasons,
     )
+    if cache_key is not None and fingerprint_sink is not None:
+        content_digest = fingerprint_sink.get("content_digest")
+        if content_digest is not None:
+            render_receipt_cache.store(
+                cache_key,
+                content_digest=content_digest,
+                assets_digest=assets_digest,
+                receipt=receipt,
+            )
+    return receipt
 
 
 __all__ = [

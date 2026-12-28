@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1497,
-  "inline": 1935,
-  "total": 3432
+  "shared": 1499,
+  "inline": 1938,
+  "total": 3437
  },
  "concepts": [
   {
@@ -2698,6 +2698,16 @@
    "lines": 10
   },
   {
+   "name": "ReplayReceipt",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayReceipt",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 10,
+   "lines": 27
+  },
+  {
    "name": "_real_days",
    "kind": "function",
    "path": "backend/app/curated/probes/review.py",
@@ -3096,16 +3106,6 @@
    "purpose": "",
    "consumers": 7,
    "lines": 12
-  },
-  {
-   "name": "ReplayReceipt",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "ReplayReceipt",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 7,
-   "lines": 27
   },
   {
    "name": "TextRun",
@@ -3718,6 +3718,16 @@
    "lines": 40
   },
   {
+   "name": "ReplayScope",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayScope",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 4
+  },
+  {
    "name": "SectionGraph",
    "kind": "class",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -4306,16 +4316,6 @@
    "purpose": "The article's own words the paper sets large, and where they stand (decision 23).",
    "consumers": 4,
    "lines": 22
-  },
-  {
-   "name": "ReplayScope",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "ReplayScope",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 4
   },
   {
    "name": "SectionEvent",
@@ -11238,6 +11238,16 @@
    "lines": 18
   },
   {
+   "name": "shipped_assets",
+   "kind": "function",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "shipped_assets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 2
+  },
+  {
    "name": "validate_manifest",
    "kind": "function",
    "path": "backend/app/services/artifact_contract.py",
@@ -11346,16 +11356,6 @@
    "purpose": "One picture's stated facts from its own bytes, and whether it stated any.",
    "consumers": 5,
    "lines": 68
-  },
-  {
-   "name": "shipped_assets",
-   "kind": "function",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "shipped_assets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 2
   },
   {
    "name": "transition",
@@ -11536,6 +11536,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 40
+  },
+  {
+   "name": "replay_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_replay.py",
+   "symbol": "replay_edition",
+   "area": "backend/services",
+   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
+   "consumers": 4,
+   "lines": 11
   },
   {
    "name": "schedule_due",
@@ -11866,16 +11876,6 @@
    "purpose": "This user's job state and typed error, or `None` for a foreign/absent job.",
    "consumers": 3,
    "lines": 12
-  },
-  {
-   "name": "replay_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_replay.py",
-   "symbol": "replay_edition",
-   "area": "backend/services",
-   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
-   "consumers": 3,
-   "lines": 11
   },
   {
    "name": "squeeze",
@@ -12268,6 +12268,16 @@
    "lines": 21
   },
   {
+   "name": "build_receipt",
+   "kind": "function",
+   "path": "backend/app/services/replay_receipt.py",
+   "symbol": "build_receipt",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 29
+  },
+  {
    "name": "capture_inputs",
    "kind": "function",
    "path": "backend/app/services/curated_inputs.py",
@@ -12336,6 +12346,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 87
+  },
+  {
+   "name": "content_digest_of",
+   "kind": "function",
+   "path": "backend/app/services/receipt_fingerprint.py",
+   "symbol": "content_digest_of",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "count_login_attempt",
@@ -12895,7 +12915,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 132
+   "lines": 202
   },
   {
    "name": "verify_native_fonts",
@@ -12935,7 +12955,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 38
+   "lines": 45
   },
   {
    "name": "wait_for_sources",

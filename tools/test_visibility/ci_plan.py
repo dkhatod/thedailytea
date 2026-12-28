@@ -14,6 +14,7 @@ import json
 import os
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,44 @@ PREDICTIONS = (
     "within_max_case_cap",
     "selection_count",
 )
+SELECTION_ENV = "VERIFY_SELECTION"
+DIFF_SELECTION = "diff"
+PROFILE_SELECTION = "profile"
+
+
+class SelectionError(ValueError):
+    """The requested CI selection input is invalid or forbidden for this event."""
+
+
+def _requested_selection(raw: str, event_name: str) -> str:
+    """Whitelist the dispatch-only selection input; empty keeps the diff selection."""
+    if raw == "":
+        return DIFF_SELECTION
+    if raw != PROFILE_SELECTION:
+        raise SelectionError(f"invalid selection input {raw!r}; allowed values are '' or 'profile'")
+    if event_name != "workflow_dispatch":
+        raise SelectionError(
+            f"selection={raw!r} is only allowed on workflow_dispatch (event={event_name!r})"
+        )
+    return PROFILE_SELECTION
+
+
+def profile_selection(root: Path = ROOT) -> tuple[str, ...]:
+    """The tracked durations profile's exact test-file selection, validated on this tree."""
+    try:
+        files = shard_plan.load_durations(root=root)
+    except shard_plan.ShardPlanError as exc:
+        raise SelectionError(f"profile selection unavailable: {exc}") from exc
+    if not files:
+        raise SelectionError("profile selection unavailable: stored durations profile is empty")
+    paths = tuple(str(path) for path in files)
+    for path in paths:
+        candidate = Path(path)
+        if not path or candidate.is_absolute() or ".." in candidate.parts:
+            raise SelectionError(f"profile selection has an invalid test path: {path!r}")
+        if not (root / candidate).is_file():
+            raise SelectionError(f"profile selection test file is missing: {path}")
+    return paths
 
 
 def _bool_word(value: bool) -> str:
@@ -157,8 +196,17 @@ def build_plan(
     ci_shards: int | None = None,
     durations_path: Path | str | None = None,
     root: Path = ROOT,
+    selection: str = "",
 ) -> dict[str, Any]:
     """One plan manifest: path gates overridden only upward, shards and predictions."""
+    requested_selection = _requested_selection(selection, event_name)
+    if requested_selection == PROFILE_SELECTION:
+        found_python = replace(
+            found_python,
+            tests=profile_selection(root),
+            fallback="",
+            rule="profile",
+        )
     needs = path_gates(event_name, changed)
     py_kind = route(found_python)
     fe_kind = route(found_frontend)
@@ -192,6 +240,7 @@ def build_plan(
         "schema": 1,
         "base": base,
         "event": event_name,
+        "selection": requested_selection,
         "mode": mode,
         "needs": {key: bool(needs[key]) for key in BOOLEANS},
         "shards": shards,
@@ -249,19 +298,24 @@ def run_ci_plan(
                 file=sys.stderr,
             )
             changed = None
-    plan = build_plan(
-        found_python,
-        found_frontend,
-        route,
-        event_name=event_name,
-        changed=changed,
-        base=base,
-        ci_shards=_env_shards(),
-        root=root,
-    )
+    try:
+        plan = build_plan(
+            found_python,
+            found_frontend,
+            route,
+            event_name=event_name,
+            changed=changed,
+            base=base,
+            ci_shards=_env_shards(),
+            root=root,
+            selection=os.environ.get(SELECTION_ENV, ""),
+        )
+    except SelectionError as exc:
+        print(f"ci plan: {exc}", file=sys.stderr)
+        return 2
     print(f"selection install plan: {plan['install_reason']}", file=sys.stderr)
     print(
-        f"ci plan: mode={plan['mode']} event={event_name} booleans="
+        f"ci plan: mode={plan['mode']} selection={plan['selection']} event={event_name} booleans="
         + ",".join(f"{key}={_bool_word(plan['needs'][key])}" for key in BOOLEANS),
         file=sys.stderr,
     )

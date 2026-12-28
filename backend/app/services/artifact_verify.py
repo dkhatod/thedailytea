@@ -272,7 +272,7 @@ def verify_wire_plan_correspondence(
     wire_rows: Sequence[Mapping[str, object]],
 ) -> list[Failure]:
     failures: list[Failure] = []
-    projected: dict[str, Mapping[str, object]] = {}
+    slicers: dict[str, reader_plan.PlanSlicer] = {}
     expected_bytes: dict[tuple[str, int], bytes | None] = {}
     for artifact in wire_rows:
         frame = str(artifact.get("frame_id"))
@@ -287,17 +287,24 @@ def verify_wire_plan_correspondence(
             failures.append(Failure("part", "wire_invalid", frame=frame, page_n=page_n))
             continue
         try:
-            decoded = json.loads(gzip.decompress(bytes(payload)))
+            raw = gzip.decompress(bytes(payload))
         except (OSError, EOFError, ValueError, TypeError, zlib.error):
             failures.append(Failure("part", "wire_invalid", frame=frame, page_n=page_n))
             continue
-        if frame not in projected:
-            projected[frame] = reader_plan.reader_plan(plan)
+        if frame not in slicers:
+            slicers[frame] = reader_plan.plan_slicer(reader_plan.reader_plan(plan))
         key = (frame, page_n)
         if key not in expected_bytes:
-            expected = reader_plan.slice_plan(projected[frame], None if page_n == 0 else page_n)
+            expected = slicers[frame].slice(None if page_n == 0 else page_n)
             expected_bytes[key] = None if expected is None else reader_plan.json_bytes(expected)
         want = expected_bytes[key]
+        if want is not None and raw == want:
+            continue
+        try:
+            decoded = json.loads(raw)
+        except (OSError, EOFError, ValueError, TypeError, zlib.error):
+            failures.append(Failure("part", "wire_invalid", frame=frame, page_n=page_n))
+            continue
         if (
             not isinstance(decoded, Mapping)
             or want is None

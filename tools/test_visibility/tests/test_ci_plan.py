@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sys
@@ -364,3 +365,195 @@ def test_selected_shard_db_and_rg_setup_conditions_match_workflow(tmp_path: Path
         expression = str(step["if"])
         assert _gha_truth(expression, rg_shard, output) is True, expression
         assert _gha_truth(expression, db_shard, output) is False, expression
+
+
+def _run_ci_plan(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    event: str,
+    selection: str | None,
+    found: Selection | None = None,
+) -> tuple[int, Path, str]:
+    monkeypatch.setenv("EVENT_NAME", event)
+    if selection is None:
+        monkeypatch.delenv("VERIFY_SELECTION", raising=False)
+    else:
+        monkeypatch.setenv("VERIFY_SELECTION", selection)
+    out = tmp_path / "plan.json"
+    stream = io.StringIO()
+    code = ci_plan.run_ci_plan(
+        found or _selection(),
+        _no_fe(),
+        verify_changed.route,
+        base=None,
+        plan_out=out,
+        out=stream,
+    )
+    return code, out, stream.getvalue()
+
+
+@pytest.mark.parametrize("selection", [None, ""])
+def test_default_workflow_dispatch_keeps_the_diff_based_plan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, selection: str | None
+) -> None:
+    code, out, stdout = _run_ci_plan(
+        monkeypatch, tmp_path, event="workflow_dispatch", selection=selection
+    )
+    assert code == 0
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    assert manifest["selection"] == "diff"
+    assert manifest["event"] == "workflow_dispatch"
+    assert manifest["mode"] == "selected"
+    assert manifest["prediction"]["selection_count"] == 1
+    assert [shard["files"] for shard in manifest["shards"]] == [["backend/tests/test_x.py"]]
+    assert "mode=selected" in stdout and "selection_count=1" in stdout
+
+
+def test_pull_request_plan_is_unchanged_and_cannot_force_profile(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out, stdout = _run_ci_plan(monkeypatch, tmp_path, event="pull_request", selection=None)
+    assert code == 0
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    assert manifest["selection"] == "diff"
+    assert manifest["event"] == "pull_request"
+    assert manifest["mode"] == "selected"
+    assert manifest["prediction"]["selection_count"] == 1
+    assert "mode=selected" in stdout
+    capsys.readouterr()
+    forced = tmp_path / "forced.json"
+    monkeypatch.setenv("EVENT_NAME", "pull_request")
+    monkeypatch.setenv("VERIFY_SELECTION", "profile")
+    stream = io.StringIO()
+    forced_code = ci_plan.run_ci_plan(
+        _selection(),
+        _no_fe(),
+        verify_changed.route,
+        base=None,
+        plan_out=forced,
+        out=stream,
+    )
+    assert forced_code == 2
+    assert not forced.exists()
+    assert stream.getvalue() == ""
+    assert "workflow_dispatch" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "full",
+        "PROFILE",
+        " profile",
+        "profile ",
+        "diff",
+        "1",
+        "true",
+        "profile; echo pwned",
+        "$(touch pwned)",
+        "profile\n",
+    ],
+)
+def test_invalid_selection_value_is_rejected_fail_closed(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    value: str,
+) -> None:
+    code, out, stdout = _run_ci_plan(
+        monkeypatch, tmp_path, event="workflow_dispatch", selection=value
+    )
+    assert code == 2
+    assert not out.exists()
+    assert stdout == ""
+    assert "selection" in capsys.readouterr().err
+    assert not (Path.cwd() / "pwned").exists()
+
+
+def test_profile_selection_plans_the_tracked_full_profile_k12_without_the_diff(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    code, out, stdout = _run_ci_plan(
+        monkeypatch,
+        tmp_path,
+        event="workflow_dispatch",
+        selection="profile",
+        found=_selection(tests=("backend/tests/test_diff_only.py",)),
+    )
+    assert code == 0
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    profile = json.loads((REPO / "backend/tests/test-durations.json").read_text(encoding="utf-8"))[
+        "files"
+    ]
+    assert manifest["selection"] == "profile"
+    assert manifest["mode"] == "selected"
+    assert manifest["event"] == "workflow_dispatch"
+    assert all(manifest["needs"].values()) is True
+    prediction = manifest["prediction"]
+    assert prediction["selection_count"] == 142
+    assert prediction["shard_count"] == 12
+    assert prediction["predicted_work_s"] == pytest.approx(601.805, abs=0.001)
+    assert prediction["predicted_wall_s"] == pytest.approx(125.314, abs=0.001)
+    assert prediction["slowest_shard_s"] == pytest.approx(37.026, abs=0.001)
+    assert prediction["max_case_s"] == pytest.approx(37.026, abs=0.001)
+    assert prediction["within_budget"] is False
+    assert prediction["within_max_case_cap"] is True
+    assert len(manifest["shards"]) == 12
+    shard_files = [path for shard in manifest["shards"] for path in shard["files"]]
+    assert len(shard_files) == 142 and len(set(shard_files)) == 142
+    assert set(shard_files) == set(profile)
+    assert "backend/tests/test_diff_only.py" not in shard_files
+    assert sum(1 for shard in manifest["shards"] if shard["needs_db"] is False) == 4
+    output = dict(line.split("=", 1) for line in stdout.splitlines())
+    assert output["mode"] == "selected"
+    assert output["selection_count"] == "142"
+    assert output["shard_count"] == "12"
+    assert len(json.loads(output["shards"])) == 12
+
+
+def test_profile_selection_refuses_a_missing_profile_fail_closed(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="profile selection"):
+        ci_plan.build_plan(
+            _selection(),
+            _no_fe(),
+            verify_changed.route,
+            event_name="workflow_dispatch",
+            selection="profile",
+            root=tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["../escape.py", "/etc/passwd", "backend/tests/missing.py", ""],
+)
+def test_profile_selection_refuses_invalid_or_missing_paths(tmp_path: Path, bad: str) -> None:
+    profile = tmp_path / "backend/tests/test-durations.json"
+    profile.parent.mkdir(parents=True)
+    profile.write_text(json.dumps({"files": {bad: {"work_s": 1.0}}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="profile selection"):
+        ci_plan.profile_selection(root=tmp_path)
+
+
+def test_workflow_dispatch_selection_input_is_optional_and_event_guarded() -> None:
+    workflow = yaml.safe_load((REPO / ".github/workflows/verify.yml").read_text(encoding="utf-8"))
+    triggers = workflow.get("on", workflow.get(True))
+    inputs = triggers["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"base", "selection"}
+    spec = inputs["selection"]
+    assert spec["required"] is False
+    assert spec["default"] == ""
+    assert "profile" in spec["description"]
+    plan_step = next(
+        step for step in workflow["jobs"]["plan"]["steps"] if step.get("id") == "ci_plan"
+    )
+    assert (plan_step.get("env") or {}).get("VERIFY_SELECTION") == (
+        "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.selection || '' }}"
+    )
+    assert (REPO / ".github/workflows/verify.yml").read_text(encoding="utf-8").count(
+        "github.event.inputs.selection"
+    ) == 1
+    for job in workflow["jobs"].values():
+        for step in job.get("steps") or []:
+            assert "github.event.inputs.selection" not in str(step.get("run") or "")
