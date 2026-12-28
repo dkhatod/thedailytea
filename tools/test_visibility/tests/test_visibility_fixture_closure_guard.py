@@ -223,15 +223,12 @@ def test_cli_parse_accepts_fixture_closure_preview_flag() -> None:
         False,
         False,
         False,
-    )
-    assert selector_command._parse(["--base", "HEAD", "--fixture-closure-preview"], usage) == (
-        "HEAD",
         None,
-        "local",
-        False,
-        False,
-        True,
     )
+    preview = selector_command._parse(["--base", "HEAD", "--fixture-closure-preview"], usage)
+    assert preview == ("HEAD", None, "local", False, False, True, None)
+    manifest = selector_command._parse(["--base", "HEAD", "--collection-manifest", "m.json"], usage)
+    assert manifest == ("HEAD", None, "local", False, False, False, "m.json")
 
 
 def test_shadow_selection_preview_flag_is_off_by_default_and_narrows_when_on(

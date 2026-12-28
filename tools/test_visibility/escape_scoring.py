@@ -12,20 +12,23 @@ The over-selection counts (``selected_in_run`` / ``selected_passed``) are the
 cost half read from the same truth run. Only the landing's full truth run is the
 universe: a partial fast run at the same sha is not a truth run, because tests it
 never executed would read as "no escapes".
+
+Recall is judged only when the truth run carries at least one failure
+(``failures_total > 0``): a green run proves the selection did not miss a
+failure only vacuously and stays UNPROVEN. Both selection policies are scored:
+nodeid rows (``coverage``/``fallback``/``all``) match exact nodeids or a
+parametrized base nodeid against the observed variants, and file-level
+``verify-changed:*`` gate rows match selected test files against truth nodeids.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from .escape_history import load_prior, load_truth
+from .escape_policy import FILE_POLICY_PREFIX, selection_matcher, selection_metrics
 from .escape_runs import clean_runs_at
-from .selector_common import (
-    _FAIL_OUTCOMES,
-    _PASS_OUTCOMES,
-    _as_naive,
-    _rows,
-    is_flaky,
-)
+from .selector_common import _PASS_OUTCOMES, _as_naive, _rows, is_flaky
 
 # why: a partial run at the same sha would read unexecuted tests as "no escapes" · escape_scoring.py
 TRUTH_STAGE = "land-suite"
@@ -44,12 +47,15 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     before the selection. ``base_excusal`` records ``applied``,
     ``refused_base_equals_head``, ``unknown_missing_base_sha`` or
     ``unknown_no_base_run``; ``base_sha``, ``mode`` and ``selected`` identify the
-    selection scored. ``judged`` is False when no truth run exists at the selection's
-    sha: zero not-selected pairs then mean "not measured", never "zero escapes".
-    ``selected_in_run`` / ``selected_passed`` are the over-selection: selected
-    nodeids the truth run contained, and how many of those passed. ``rate`` is
-    escaped pairs over all not-selected failure pairs (the denominator includes
-    excused and pre-existing pairs). ``persist`` writes the score back onto the
+    selection scored. ``truth_joined`` says a clean truth run exists; ``judged``
+    (and ``recall_judgeable``) is True only when it also has failures_total > 0,
+    so a green truth run is joined but UNPROVEN and its escaped=0 is vacuous.
+    ``selected_in_run`` / ``selected_passed`` are the over-selection: truth
+    nodeids the selection covered (a parametrized base covers its variants) and
+    how many passed. ``universe_size`` / ``selected_fraction`` /
+    ``covered_fraction`` / ``mode_consistent`` report the truth universe and
+    whether a recorded mode=all label matches it. ``rate`` is escaped pairs over
+    all not-selected failure pairs. ``persist`` writes the score back onto the
     selection row only when judged; an unjudged row stays NULL.
     """
     rows = _rows(
@@ -61,49 +67,13 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     if not rows:
         raise ValueError(f"unknown selection run: {selection_run_id}")
     pr, selected_raw, created_raw, base_sha, head_sha, mode = rows[0]
+    mode_text = str(mode or "")
     selected = {str(n) for n in (selected_raw or [])}
+    is_selected = selection_matcher(mode_text, selected)
     created = _as_naive(created_raw)
 
-    truth_ids = clean_runs_at(conn, head_sha, with_tests=True, stage=TRUTH_STAGE)
-    outcomes: dict[str, set[str]] = {}
-    pairs: set[tuple[str, str]] = set()
-    if truth_ids:
-        marks = ", ".join("?" for _ in truth_ids)
-        for nodeid, signature, outcome in _rows(
-            conn,
-            "SELECT t.nodeid, t.signature, lower(coalesce(t.outcome, ''))"  # noqa: S608 - marks='?, ?'
-            " FROM test_results t JOIN runs r ON r.run_id = t.run_id"
-            f" WHERE r.run_id IN ({marks})",
-            truth_ids,
-        ):
-            node = str(nodeid)
-            outcomes.setdefault(node, set()).add(str(outcome))
-            if outcome in _FAIL_OUTCOMES:
-                pairs.add((node, str(signature or "")))
-
-    prior: dict[str, dict[str, Any]] = {}
-    if created is not None:
-        hist_sql = (
-            "SELECT t.nodeid, lower(coalesce(t.outcome, '')), t.signature"
-            " FROM test_results t JOIN runs r ON r.run_id = t.run_id"
-            " WHERE r.started_at <= ?"
-        )
-        hist_params: list[Any] = [created]
-        if truth_ids:
-            # A truth run recorded before the selection row (CI records the
-            # selection after the observed runs) is the evidence being scored,
-            # never "history" that excuses its own failures.
-            marks = ", ".join("?" for _ in truth_ids)
-            hist_sql += f" AND r.run_id NOT IN ({marks})"
-            hist_params += truth_ids
-        for nodeid, outcome, signature in _rows(conn, hist_sql, hist_params):
-            hist = prior.setdefault(str(nodeid), {"fails": 0, "passes": 0, "signatures": set()})
-            if outcome in _FAIL_OUTCOMES:
-                hist["fails"] += 1
-                if signature:
-                    hist["signatures"].add(str(signature))
-            elif outcome in _PASS_OUTCOMES:
-                hist["passes"] += 1
+    truth_ids, outcomes, pairs = load_truth(conn, head_sha, TRUTH_STAGE)
+    prior = load_prior(conn, truth_ids, created)
 
     base_failures: set[str] = set()
     if not base_sha:
@@ -133,8 +103,9 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
                 base_failures.add(str(nodeid))
 
     passed_outcomes = set(_PASS_OUTCOMES)
-    selected_in_run = sum(1 for n in selected if n in outcomes)
-    selected_passed = sum(1 for n in selected if outcomes.get(n) and outcomes[n] <= passed_outcomes)
+    metrics = selection_metrics(mode_text, selected, outcomes, pairs, is_selected, passed_outcomes)
+    failures_total = metrics["failures_total"]
+    file_policy = mode_text.startswith(FILE_POLICY_PREFIX)
 
     escaped_pairs: set[tuple[str, str]] = set()
     excused = 0
@@ -142,7 +113,7 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     in_selected = 0
     not_selected = 0
     for nodeid, signature in pairs:
-        if nodeid in selected:
+        if is_selected(nodeid):
             in_selected += 1
             continue
         not_selected += 1
@@ -155,26 +126,36 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
             escaped_pairs.add((nodeid, signature))
     escaped_nodeids = sorted({n for n, _s in escaped_pairs})
     escaped_signatures = sorted({s for _n, s in escaped_pairs if s})
-    judged = bool(truth_ids)
+    truth_joined = bool(truth_ids)
+    recall_judgeable = failures_total > 0
+    judged = truth_joined and recall_judgeable
     result: dict[str, Any] = {
         "run_id": selection_run_id,
         "pr": str(pr),
         "base_sha": base_sha,
         "head_sha": head_sha,
-        "mode": str(mode or ""),
+        "mode": mode_text,
         "selected": len(selected),
+        "policy": "file" if file_policy else "nodeid",
         "base_excusal": base_excusal,
         "base_runs": base_runs,
+        "truth_joined": truth_joined,
+        "recall_judgeable": recall_judgeable,
         "judged": judged,
         "truth_runs": len(truth_ids),
         "escaped": len(escaped_pairs),
         "excused": excused,
         "pre_existing": pre_existing,
         "failures": not_selected,
-        "failures_total": len(pairs),
+        "failures_total": failures_total,
         "failures_in_selected": in_selected,
-        "selected_in_run": selected_in_run,
-        "selected_passed": selected_passed,
+        "universe_size": metrics["universe_size"],
+        "selected_fraction": metrics["selected_fraction"],
+        "covered_fraction": metrics["covered_fraction"],
+        "mode_consistent": metrics["mode_consistent"],
+        "mode_issue": metrics["mode_issue"],
+        "selected_in_run": metrics["selected_in_run"],
+        "selected_passed": metrics["selected_passed"],
         "rate": (len(escaped_pairs) / not_selected) if not_selected else 0.0,
         "escaped_nodeids": escaped_nodeids,
         "escaped_signatures": escaped_signatures,

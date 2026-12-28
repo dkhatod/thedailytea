@@ -330,8 +330,8 @@ def test_escape_scoring_joins_the_truth_run_at_the_selections_sha_not_a_later_co
     assert (report["judged"], report["pairs"]) == (0, 0), report
 
 
-def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:
-    """`escapes` scores the shadow selector's nodeid rows; a file-level gate row is not one."""
+def test_escape_scoring_scores_file_level_verify_rows(tmp_path: Path) -> None:
+    """`escapes` scores both the nodeid shadow row and the file-level gate row."""
     from datetime import datetime
 
     import duckdb
@@ -362,4 +362,4 @@ def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:
         report = impact_numbers.escape_report(conn, persist=False)
     finally:
         conn.close()
-    assert report["selections"] == 1, report
+    assert report["selections"] == 2 and report["by_policy"]["file"]["selections"] == 1, report

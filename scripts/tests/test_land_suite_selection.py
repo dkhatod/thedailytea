@@ -131,7 +131,7 @@ def _landing_repo(tmp: Path, tests_source: str) -> tuple[Path, str]:
 @pytest.mark.parametrize(
     ("tests_source", "expected_code", "judged", "pairs", "escaped"),
     [
-        ("def test_ok():\n    assert True\n", 0, 1, 0, 0),
+        ("def test_ok():\n    assert True\n", 0, 0, 0, 0),
         ("def test_blind():\n    assert False\n", 1, 1, 1, 1),
     ],
 )
@@ -157,7 +157,7 @@ def test_run_suite_with_base_records_the_selection_and_escape_report_scores_it(
     assert land_check.run_suite(root=root, base=base[:9]) == expected_code
     out = capsys.readouterr().out
     assert "land-suite: selection · exit 0 · recorded mode=" in out, out
-    assert f"nodeid(s) at {head[:12]}" in out, out
+    assert f"nodeid(s) at {head[:12]}" in out and "source=collection_manifest" in out, out
     if expected_code == 0:
         assert (root / land_check.RECEIPT).is_file()
     else:
