@@ -44,16 +44,28 @@ _OPENING_SQL = text(
     )
     SELECT e.id, e.number, e.local_date, e.composed_at, 'ready' AS status,
            e.cut_window_count, e.cut_seen_count,
-           (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
-             WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
-           (SELECT count(*) FROM edition_cuts c
-             WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count,
+           COALESCE(ic.item_count, 0) AS item_count,
+           COALESCE(cc.cut_count, 0) AS cut_count,
            s.is_match, s.is_previous, s.is_next, s.is_recent
       FROM selected s JOIN LATERAL (
           SELECT e.id, e.number, e.local_date, e.composed_at, e.cut_window_count,
                  e.cut_seen_count
             FROM editions e WHERE e.id = s.id AND e.user_id = :u LIMIT 1
       ) e ON true
+      LEFT JOIN (
+          SELECT ei.edition_id AS id, count(DISTINCT ei.item_version_id) AS item_count
+            FROM edition_items ei
+           WHERE ei.user_id = :u
+             AND ei.edition_id = ANY(ARRAY(SELECT id FROM selected))
+           GROUP BY ei.edition_id
+      ) ic ON ic.id = e.id
+      LEFT JOIN (
+          SELECT c.edition_id AS id, count(*) AS cut_count
+            FROM edition_cuts c
+           WHERE c.user_id = :u
+             AND c.edition_id = ANY(ARRAY(SELECT id FROM selected))
+           GROUP BY c.edition_id
+      ) cc ON cc.id = e.id
      ORDER BY s.is_recent DESC, e.composed_at DESC, e.id DESC
     """
 )

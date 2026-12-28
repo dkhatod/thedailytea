@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_EDITION = text(
+_EDITION_SELECT = (
     "SELECT e.id, e.paper_id, e.number, e.local_date, e.composed_at,"
     " 'ready' AS status, e.style_snapshot AS frozen_layout,"
     " e.source_snapshot AS frozen_sources,"
@@ -19,6 +19,8 @@ _EDITION = text(
     "   WHERE c.user_id = :u AND c.scope_key = 'paper:' || e.paper_id::text), 0)"
     "   AS paper_generation,"
     " idx.rows AS plan_index_rows"
+)
+_EDITION_FROM = (
     " FROM editions e"
     " LEFT JOIN LATERAL ("
     "   SELECT page->'index'->>'rows' AS rows"
@@ -31,6 +33,12 @@ _EDITION = text(
     "   ORDER BY ord LIMIT 1"
     " ) idx ON true"
     " WHERE e.id = :id AND e.user_id = :u"
+)
+_EDITION = text(_EDITION_SELECT + _EDITION_FROM)
+_EDITION_OPEN = text(
+    _EDITION_SELECT
+    + ", e.renderer_version, e.plan_schema_version, e.artifact_manifest"
+    + _EDITION_FROM
 )
 
 _ITEMS = text(
@@ -70,10 +78,10 @@ class EditionDetailReadRepo:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def read_edition(
-        self, *, user_id: uuid.UUID, edition_id: uuid.UUID, version: str | None = None
+    async def _read_edition(
+        self, query: Any, *, user_id: uuid.UUID, edition_id: uuid.UUID
     ) -> dict[str, Any] | None:
-        result = await self._session.execute(_EDITION, {"id": edition_id, "u": user_id})
+        result = await self._session.execute(query, {"id": edition_id, "u": user_id})
         row = result.mappings().first()
         if row is None:
             return None
@@ -82,6 +90,16 @@ class EditionDetailReadRepo:
         if isinstance(rows, str):
             record["plan_index_rows"] = int(rows)
         return record
+
+    async def read_edition(
+        self, *, user_id: uuid.UUID, edition_id: uuid.UUID, version: str | None = None
+    ) -> dict[str, Any] | None:
+        return await self._read_edition(_EDITION, user_id=user_id, edition_id=edition_id)
+
+    async def read_openable_edition(
+        self, *, user_id: uuid.UUID, edition_id: uuid.UUID
+    ) -> dict[str, Any] | None:
+        return await self._read_edition(_EDITION_OPEN, user_id=user_id, edition_id=edition_id)
 
     async def read_items(self, *, user_id: uuid.UUID, edition_id: uuid.UUID) -> list[RowMapping]:
         result = await self._session.execute(_ITEMS, {"id": edition_id, "u": user_id})
