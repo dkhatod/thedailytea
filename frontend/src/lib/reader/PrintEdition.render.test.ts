@@ -85,7 +85,7 @@ const STAMP: EditionStampView = {
   local: false,
 };
 
-it("keeps a compact render stamp outside the A4 plan sheets", () => {
+it("keeps a compact render stamp in the last A4 plan sheet foot without adding a sheet", () => {
   const planBytes = plan("a4");
   const before = JSON.stringify(planBytes);
   const stamped = { ...data, editionStamp: STAMP } as EditionPageData;
@@ -93,9 +93,12 @@ it("keeps a compact render stamp outside the A4 plan sheets", () => {
     props: { data: stamped, printPlan: planBytes },
   }).body;
   const sheet = html.indexOf('class="curated-print-sheet');
+  const foot = html.indexOf('class="curated-print-foot');
   const stamp = html.indexOf('data-stamp-compact="true"');
   expect(sheet).toBeGreaterThan(-1);
-  expect(stamp).toBeGreaterThan(sheet);
+  expect(foot).toBeGreaterThan(sheet);
+  expect(stamp).toBeGreaterThan(foot);
+  expect([...html.matchAll(/class="[^"]*\bcurated-print-sheet\b/g)]).toHaveLength(1);
   expect(html).toContain('data-stamp-status="match"');
   expect(html).toContain("Stored pages verified");
   expect(html).toContain("Not recorded");

@@ -6,6 +6,7 @@
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 	const home = $derived(data.homePrint === true);
+	const stampHeader = $derived(stampHeaderOf(data.edition));
 </script>
 
 <svelte:head>
@@ -15,6 +16,10 @@
 			: 'A4 print'}</title
 	>
 </svelte:head>
+
+{#snippet homeStamp()}
+	<EditionStamp stamp={data.editionStamp ?? null} header={stampHeader} compact />
+{/snippet}
 
 <main class="print-output">
 	<nav class="print-mode" aria-label="Print output">
@@ -31,12 +36,12 @@
 				one A4 sheet. Fold and cut along the marks.
 			</p>
 			<div class="home-print-scroll">
-				<HomePrint plan={data.printPlan} />
+				<HomePrint plan={data.printPlan} foot={homeStamp} />
 			</div>
 		{:else}
 			<p class="print-unavailable">The A4 print edition is unavailable for this edition.</p>
+			<EditionStamp stamp={data.editionStamp ?? null} header={stampHeader} compact />
 		{/if}
-		<EditionStamp stamp={data.editionStamp ?? null} header={stampHeaderOf(data.edition)} compact />
 	{:else}
 		<PrintEdition {data} printPlan={data.printPlan} />
 	{/if}

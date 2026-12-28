@@ -16,9 +16,13 @@
 	const stampHeader = $derived(stampHeaderOf(data.edition));
 </script>
 
+{#snippet printFoot()}
+	<EditionStamp stamp={data.editionStamp ?? null} header={stampHeader} compact />
+{/snippet}
+
 {#if plan}
-	<CuratedPrint {plan} credits={data.edition.credits ?? []} />
+	<CuratedPrint {plan} credits={data.edition.credits ?? []} foot={printFoot} />
 {:else}
  <p>The A4 print edition is unavailable for this edition.</p>
+ <EditionStamp stamp={data.editionStamp ?? null} header={stampHeader} compact />
 {/if}
-<EditionStamp stamp={data.editionStamp ?? null} header={stampHeader} compact />

@@ -55,10 +55,17 @@
 			{/if}
 		</p>
 
-		<p class="stamp-recipe" data-recipe-recorded={stamp.recipeRecorded}>
-			<span class="stamp-key">Recipe</span>
-			<strong>{stamp.recipeRecorded ? 'Recorded' : 'Not recorded'}</strong>
-		</p>
+		{#if stamp.local}
+			<p class="stamp-recipe" data-recipe-recorded="unknown">
+				<span class="stamp-key">Recipe</span>
+				<strong>Not checked</strong>
+			</p>
+		{:else}
+			<p class="stamp-recipe" data-recipe-recorded={stamp.recipeRecorded}>
+				<span class="stamp-key">Recipe</span>
+				<strong>{stamp.recipeRecorded ? 'Recorded' : 'Not recorded'}</strong>
+			</p>
+		{/if}
 
 		{#if !compact && header}
 			<p class="stamp-origin">

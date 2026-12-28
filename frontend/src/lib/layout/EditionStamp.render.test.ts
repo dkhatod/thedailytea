@@ -122,12 +122,15 @@ describe('the static edition stamp', () => {
 		expect(page).toContain('future_unknown');
 	});
 
-	it('renders the explicit local unavailable fallback', () => {
+	it('renders the explicit local unavailable fallback without claiming a recipe fact', () => {
 		const page = html(unavailableEditionStamp());
 		expect(page).toContain('data-stamp-status="unavailable"');
 		expect(page).toContain('Stored pages unavailable');
 		expect(page).toContain('data-reason-code="receipt_unavailable"');
 		expect(page).toContain('Render check unavailable');
+		expect(page).toContain('data-recipe-recorded="unknown"');
+		expect(page).toContain('Not checked');
+		expect(page).not.toContain('Not recorded');
 	});
 
 	it('keeps a compact stamp for print and reader chrome with the artifact and recipe facts', () => {

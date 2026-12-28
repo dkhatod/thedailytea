@@ -431,6 +431,8 @@ describe('the back-page render receipt stamp', () => {
 		expect(page).toContain('data-stamp-status="unavailable"');
 		expect(page).toContain('Stored pages unavailable');
 		expect(page).toContain('data-reason-code="receipt_unavailable"');
+		expect(page).toContain('Not checked');
+		expect(page).not.toContain('Not recorded');
 		expect(page).toContain('Riverbend Daily');
 		for (const item of PAPER.items) expect(page).toContain(item.title ?? '');
 	});
