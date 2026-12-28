@@ -7,6 +7,7 @@ import SheetGallery from './SheetGallery.svelte';
 import CoverPage from './CoverPage.svelte';
 import type { DrawnPage } from '../layout/page';
 import type { PageBox } from '../layout/types';
+import type { EditionStampView } from '../layout/editionStamp';
 
 const GRID: PageBox = {
 	columns: 12,
@@ -83,6 +84,25 @@ describe('reader chrome', () => {
 });
 
 describe('the edition without JavaScript', () => {
+	const STAMP: EditionStampView = {
+		status: 'match',
+		complete: true,
+		recipeRecorded: false,
+		identityDigestPrefix: null,
+		checks: [{ name: 'plan', state: 'pass' }],
+		stages: [{ name: 'verify', state: 'pass' }],
+		reasons: [
+			{
+				kind: 'replay',
+				code: 'recipe_unrecorded',
+				label: 'Recipe not recorded',
+				params: null,
+				known: true
+			}
+		],
+		local: false
+	};
+
 	it('still renders every story on the server', () => {
 		const markup = render(Reader, {
 			props: {
@@ -92,5 +112,25 @@ describe('the edition without JavaScript', () => {
 		const titles = PLACED.items.map((entry) => entry.title).filter((title): title is string => !!title);
 		expect(titles.length).toBeGreaterThan(0);
 		for (const title of titles) expect(markup).toContain(title);
+	});
+
+	it('renders the render-receipt stamp in the fallback and print outputs on the server', () => {
+		const markup = render(Reader, {
+			props: {
+				data: {
+					slug: 'demo',
+					edition: PLACED,
+					editionStamp: STAMP,
+					previous: null,
+					next: null,
+					editions: [],
+					hasMore: false
+				}
+			}
+		}).body;
+		expect(markup).toContain('data-stamp-status="match"');
+		expect(markup).toContain('Stored pages verified');
+		expect(markup).toContain('data-stamp-compact="true"');
+		expect(markup).toContain('data-reason-code="recipe_unrecorded"');
 	});
 });

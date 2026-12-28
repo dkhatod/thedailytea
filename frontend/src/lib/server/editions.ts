@@ -10,6 +10,7 @@ import { error, redirect } from '@sveltejs/kit';
 import type { components } from '../api/generated/client';
 import { editionLink, toEdition } from '../layout/adapt';
 import { readCreditConfig } from './creditConfig';
+import { loadEditionStamp } from './editionStamp';
 import type { EditionPageData, NextEdition } from '../layout/types';
 import type { ReaderPagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
@@ -117,9 +118,10 @@ export async function loadEdition(
 	const found = await lookupEdition(reader, token, slug, number);
 	const editionId = found.edition.id;
 
-	const [detail, nextEdition] = await Promise.all([
+	const [detail, nextEdition, editionStamp] = await Promise.all([
 		getJson<EditionDetailResponse>(reader, token, `/v1/editions/${editionId}`),
-		readNextEdition(reader, token, slug)
+		readNextEdition(reader, token, slug),
+		loadEditionStamp(reader, editionId)
 	]);
 	const credit = readCreditConfig();
 	const edition = toEdition(detail, {
@@ -132,6 +134,7 @@ export async function loadEdition(
 		// The id the reader records an open against (ADR-0096 §3c).
 		editionId,
 		edition,
+		editionStamp,
 		editions: found.recent.map((s) => editionLink(s)),
 		hasMore: found.has_more,
 		nextEdition,
