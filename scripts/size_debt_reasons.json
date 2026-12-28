@@ -17,7 +17,7 @@
   "backend/app/curated/contracts/page_plan_parts.py": "PR #264 edition picture renditions synced onto base ad07d4263: extend PictureRendition with optional stored/missing identity fields within the 700-line ceiling (116 lines)",
   "backend/app/curated/contracts/picture_cutout.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
   "backend/app/curated/contracts/picture_facts.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
-  "backend/app/curated/contracts/picture_provenance.py": "PR #242 source-picture seam synced onto post-#315 base 59f476521: record merged sizes within the 700-line ceiling",
+  "backend/app/curated/contracts/picture_provenance.py": "request-scoped PictureProvenance owner and address index preserving exact refusal reasons within the 700-line ceiling (297 lines)",
   "backend/app/curated/contracts/presentation.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "backend/app/curated/contracts/procedural_section.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "backend/app/curated/contracts/style.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
@@ -58,7 +58,7 @@
   "backend/app/curated/flow/sheet_marks.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "backend/app/curated/flow/template_offers.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/wall.py": "PR #242 source-picture seam synced onto post-#315 base 59f476521: credit and picture_digest on the wall still within the 700-line ceiling",
-  "backend/app/curated/runtime/memo.py": "bounded request More back-page store counters and page byte weight",
+  "backend/app/curated/runtime/memo.py": "bounded request More back-page store counters and page byte weight; request-scoped reuse store for style cut tables and facts picture provenance within the 700-line ceiling (464 lines)",
   "backend/app/curated/style_packs.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "backend/app/fetch/__init__.py": "PR #265 safe-default fetch policy seam exports build_client, policy decisions and stealth constants within the 700-line ceiling (73 lines)",
   "backend/app/main.py": "PR #265 fetch-policy/discovery routers and provider_api client scope beside #255/#257/#263 routes within the 700-line ceiling (214 lines)",
@@ -338,6 +338,8 @@
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
-  "backend/app/services/edition_artifacts.py": "bounded render-receipt side reads: pass the loaded edition row and emit one content fingerprint from the same verification run within the 700-line ceiling (589 lines)",
-  "backend/app/services/replay_receipt.py": "bounded render-receipt cache: reuse a verified receipt while the edition row, stored plan/wire/inclusion digests and shipped assets match within the 700-line ceiling (326 lines)"
+  "backend/app/services/edition_artifacts.py": "bounded render-receipt side reads and edition detail row fold: accept the loaded edition row in open_edition within the 700-line ceiling (592 lines)",
+  "backend/app/services/replay_receipt.py": "bounded render-receipt cache: reuse a verified receipt while the edition row, stored plan/wire/inclusion digests and shipped assets match within the 700-line ceiling (326 lines)",
+  "backend/app/repositories/edition_detail.py": "edition detail open fold: select the manifest and renderer columns once for the open path so detail validates the row it already read within the 700-line ceiling (118 lines)",
+  "backend/app/repositories/edition_lookup.py": "edition lookup counts: replace correlated item and cut subqueries with grouped aggregates over selected ids within the 700-line ceiling (84 lines)"
 }

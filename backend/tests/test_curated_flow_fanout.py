@@ -186,7 +186,7 @@ def _settings(**overrides: Any) -> Any:
 
 
 def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> None:
-    """Env unset on the default rung resolves the configured capacity width.
+    """The default profile composes serially for the 350 MB frame budget.
 
     Reverting `_capacity_width` to `parents[3]` finds no harness table and returns serial.
     """
@@ -194,8 +194,8 @@ def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> N
     monkeypatch.delenv("TDTOBS_PROFILE", raising=False)
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr("app.config.load_settings", lambda: _settings(compose_workers=0))
-    assert fanout.resolve_width() == 3
-    assert fanout.executor().width == 3
+    assert fanout.resolve_width() == 1
+    assert isinstance(fanout.executor(), fanout.SerialExecutor)
 
 
 def test_a_settings_value_reaches_the_executor_and_env_overrides_it(monkeypatch) -> None:

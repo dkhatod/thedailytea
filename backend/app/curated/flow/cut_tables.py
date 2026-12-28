@@ -6,11 +6,19 @@ Split from `book.py` so the composer keeps its budget; `book.cuts_for` re-export
 from __future__ import annotations
 
 from app.curated.contracts.style import Style
+from app.curated.runtime import memo as memo_mod
 from app.curated.typeset import Cut, MetricsError, load_cut
 
 
 def cuts_for(style: Style) -> dict[str, Cut]:
-    """Every cut the style draws, loaded from its committed table (§2.6)."""
+    """Every cut the style draws, loaded once per request from its committed table (§2.6)."""
+    memo = memo_mod.active()
+    if memo is None:
+        return _cuts(style)
+    return dict(memo.reuse("cuts", style, lambda: _cuts(style)))
+
+
+def _cuts(style: Style) -> dict[str, Cut]:
     return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
 
 

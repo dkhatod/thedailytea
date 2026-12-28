@@ -14,7 +14,9 @@ running byte total: render/band stores evict by estimated retained bytes
 over budget is refused after dropping any stale value for its key.
 
 **The keys are exact.** A wrong key silently changes the page, so each key carries every
-input its function reads:
+input its function reads. Two helpers, the style's cut tables and a facts mapping's picture
+provenance, reuse one answer per object identity inside the request (MAX_REUSED each) and
+hold the object in the entry so an id cannot be recycled while its answer lives:
 
 - a measure cache keys on the *identity* of the immutable objects it reads (style, cuts
   mapping, the item's `ItemFacts`, the frame's `TypeScale`) and holds strong references to
@@ -51,6 +53,7 @@ MAX_MEASURED = 50_000
 MAX_MEASURED_BYTES = 16 * 1024 * 1024
 MAX_MORE = 1
 MAX_MORE_BYTES = 8 * 1024 * 1024
+MAX_REUSED = 2
 ENTRY_BYTES = 1_024
 PART_BYTES = 3_200
 LINE_BYTES = 440
@@ -132,14 +135,31 @@ class MeasureMemo:
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
         self._identities: dict[tuple[Any, ...], tuple[object, str]] = {}
+        self._reused: dict[str, OrderedDict[int, tuple[object, Any]]] = {}
         self._stores = {
             "render": BoundedStore(),
             "band": BoundedStore(),
             "compose": BoundedStore(),
             "more": BoundedStore(),
         }
-        self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0, "more": 0}
-        self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0, "more": 0}
+        self.hits = {
+            "brief": 0,
+            "render": 0,
+            "band": 0,
+            "compose": 0,
+            "more": 0,
+            "cuts": 0,
+            "provenance": 0,
+        }
+        self.misses = {
+            "brief": 0,
+            "render": 0,
+            "band": 0,
+            "compose": 0,
+            "more": 0,
+            "cuts": 0,
+            "provenance": 0,
+        }
 
     # ---- identity digests (canonical content, computed once per object) ------
     def digest(self, obj: Any) -> str:
@@ -218,6 +238,27 @@ class MeasureMemo:
             (self.identity_for(candidate) + "\0" + "\0".join(reasons)).encode("utf-8")
         ).hexdigest()
         self._candidate_keys[key] = (candidate, value)
+        return value
+
+    def reuse(self, slot: str, obj: Any, build: Callable[[], Any]) -> Any:
+        """One request-scoped answer per object identity, bounded per slot by MAX_REUSED.
+
+        The entry holds the object itself, so a hit proves the same frozen input and an id
+        cannot be recycled while its answer lives. A store never outlives the request.
+        """
+        store = self._reused.setdefault(slot, OrderedDict())
+        key = id(obj)
+        hit = store.get(key)
+        if hit is not None and hit[0] is obj:
+            store.move_to_end(key)
+            self.hits[slot] += 1
+            return hit[1]
+        value = build()
+        store[key] = (obj, value)
+        store.move_to_end(key)
+        while len(store) > MAX_REUSED:
+            store.popitem(last=False)
+        self.misses[slot] += 1
         return value
 
     # ---- bounded stores ------------------------------------------------------
