@@ -519,7 +519,7 @@ def select(root: Path, base: str) -> Selection:
     helpers = [
         path
         for path in touched
-        if not selector._is_test_file(path)
+        if not (selector._is_test_file(path) or path in conftest)
         and not graph.importers_of(path)
         and Path(path).parent.as_posix() in directories
     ]
