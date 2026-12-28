@@ -352,6 +352,7 @@ def test_selected_shard_db_and_rg_setup_conditions_match_workflow(tmp_path: Path
     db_steps = [s for s in steps if "matrix.shard.needs_db" in str(s.get("if", ""))]
     rg_steps = [s for s in steps if "matrix.shard.needs_rg" in str(s.get("if", ""))]
     assert {s.get("name") for s in db_steps} == {
+        "Pull Postgres image (DB shards)",
         "Start Postgres (DB shards)",
         "Create disposable test database",
         "Apply migrations to the disposable test database",
@@ -504,7 +505,7 @@ def test_profile_selection_plans_the_tracked_full_profile_without_the_diff(
     assert len(shard_files) == 142 and len(set(shard_files)) == 142
     assert set(shard_files) == set(profile)
     assert "backend/tests/test_diff_only.py" not in shard_files
-    assert sum(1 for shard in manifest["shards"] if shard["needs_db"] is False) == 4
+    assert all(shard["needs_db"] is False for shard in manifest["shards"])
     output = dict(line.split("=", 1) for line in stdout.splitlines())
     assert output["mode"] == "selected"
     assert output["selection_count"] == "142"
@@ -665,3 +666,25 @@ def test_workflow_dispatch_selection_input_is_optional_and_event_guarded() -> No
     for job in workflow["jobs"].values():
         for step in job.get("steps") or []:
             assert "github.event.inputs.selection" not in str(step.get("run") or "")
+
+
+def test_profile_dispatch_plan_skips_impact_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("VERIFY_SELECTION", "profile")
+    out = tmp_path / "plan.json"
+
+    def _boom(_root: Path, _base: str) -> Selection:
+        raise AssertionError("profile dispatch must not run impact selection")
+
+    code = verify_changed.main(
+        ["--base", "HEAD", "--ci-plan", "--plan-out", str(out)],
+        select=_boom,
+        select_fe=_boom,
+    )
+    assert code == 0
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    assert manifest["selection"] == "profile"
+    assert manifest["mode"] == "selected"
+    assert len(manifest["shards"]) > 1

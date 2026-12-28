@@ -50,9 +50,20 @@ def test_plan_and_floor_resolve_the_same_base_through_one_owner() -> None:
     )
     body = [line.strip() for line in str(plan_step.get("run") or "").splitlines() if line.strip()]
     assert body[0] == (
-        'base="$(uv run python scripts/land_floor.py '
+        'base="$(uv run --no-project --python 3.13 python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
     ), f"the plan step must derive its base through scripts/land_floor.py: {body}"
+    setup = next(
+        step
+        for step in plan["steps"]
+        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+    )
+    assert (setup.get("with") or {}).get("enable-cache") is False
+    assert not any(str(step.get("name") or "") == "Install" for step in plan["steps"]), (
+        "plan uses stdlib scripts only and must not pay uv sync"
+    )
+    assert not any("uv sync" in str(step.get("run") or "") for step in plan["steps"])
+    assert "--no-project --python 3.13" in str(plan_step.get("run") or "")
     assert "--ci-plan --plan-out .cache/tdt-ci/plan.json" in " ".join(body), body
     assert (ROOT / "scripts" / "land_floor.py").is_file()
     floor = _job("backend-floor")
@@ -192,3 +203,24 @@ exit 0
     assert any("--no-sync" in line for line in integration_calls)
     assert any("fsync=off" in line for line in integration_calls)
     assert any("docker exec tdt-postgres pg_isready" in line for line in integration_calls)
+
+
+def test_floor_pulls_postgres_before_checkout_for_non_pr_events() -> None:
+    floor = _job("backend-floor")
+    names = [str(step.get("name") or "") for step in floor["steps"]]
+    pre = floor["steps"][0]
+    assert pre.get("name") == "Pull Postgres image (integration mode)"
+    assert pre.get("if") == "github.event_name != 'pull_request'"
+    run = str(pre.get("run") or "")
+    for token in ("nohup sh -c 'docker pull postgres:17'", "tdt-postgres-pull.log"):
+        assert token in run, token
+    checkout_at = next(
+        index
+        for index, step in enumerate(floor["steps"])
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    )
+    resolve_at = names.index("Start Postgres (integration-mode pins)")
+    assert names.index("Pull Postgres image (integration mode)") < checkout_at < resolve_at
+    resolve = str(_step_at(floor, "Start Postgres (integration-mode pins)")[1].get("run") or "")
+    assert "docker run -d --name tdt-postgres" in resolve
+    assert "tdt-postgres-pull.log" in resolve

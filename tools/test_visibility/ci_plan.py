@@ -92,6 +92,28 @@ def profile_selection(root: Path = ROOT) -> tuple[str, ...]:
     return paths
 
 
+def profile_found(base: str | None, *, root: Path = ROOT) -> Any:
+    """The profile dispatch's found selection without spending the impact diff."""
+    from tools.test_visibility.selection import Selection
+
+    tests = profile_selection(root)
+    return Selection(
+        base=base or "",
+        changed=(),
+        tests=tests,
+        universe=len(tests),
+        importers=0,
+        rule="profile",
+    )
+
+
+def empty_found(base: str | None) -> Any:
+    """An empty found selection for a profile dispatch whose path gates fail open."""
+    from tools.test_visibility.selection import Selection
+
+    return Selection(base=base or "", changed=(), tests=(), universe=0, importers=0)
+
+
 def _bool_word(value: bool) -> str:
     return "true" if value else "false"
 
@@ -288,7 +310,7 @@ def run_ci_plan(
     out = out or sys.stdout
     event_name = os.environ.get("EVENT_NAME", "pull_request") or "pull_request"
     changed: Sequence[str] | None = None
-    if base:
+    if base and event_name == "pull_request":
         try:
             from tools.test_visibility import obligations
 

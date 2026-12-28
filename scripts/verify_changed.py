@@ -573,9 +573,13 @@ def main(
         # the gate that spends the seconds is the default mode.
         return print_plan(select(ROOT, base), select_fe(ROOT, base))
     if args.ci_plan:
+        if os.environ.get(ci_plan.SELECTION_ENV) == ci_plan.PROFILE_SELECTION:
+            found_python, found_frontend = ci_plan.profile_found(base), ci_plan.empty_found(base)
+        else:
+            found_python, found_frontend = select(ROOT, base), select_fe(ROOT, base)
         return ci_plan.run_ci_plan(
-            select(ROOT, base),
-            select_fe(ROOT, base),
+            found_python,
+            found_frontend,
             route,
             base=base,
             plan_out=args.plan_out,

@@ -167,6 +167,7 @@ jobs:
         if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
         with:
           persist-credentials: false
+          sparse-checkout: tools/test_visibility
       - name: Download plan manifest
         if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -354,9 +355,7 @@ jobs:
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
         with:
           python-version: "3.13"
-          enable-cache: true
-      - name: Install
-        run: uv sync --locked
+          enable-cache: false
       - name: Plan base, gates and shards
         id: ci_plan
         env:
@@ -365,9 +364,9 @@ jobs:
           VERIFY_SELECTION: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.selection || '' }}
           CI_SHARDS: ${{ vars.CI_SHARDS }}
         run: |
-          base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
+          base="$(uv run --no-project --python 3.13 python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
           echo "base=$base" >> "$GITHUB_OUTPUT"
-          uv run python scripts/verify_changed.py --base "$base" --ci-plan --plan-out .cache/tdt-ci/plan.json >> "$GITHUB_OUTPUT"
+          uv run --no-project --python 3.13 python scripts/verify_changed.py --base "$base" --ci-plan --plan-out .cache/tdt-ci/plan.json >> "$GITHUB_OUTPUT"
       - name: Upload plan manifest
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -387,6 +386,10 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
+      - name: Pull Postgres image (DB shards)
+        if: matrix.shard.needs_db == true
+        run: |
+          nohup sh -c 'docker pull postgres:17' > /tmp/tdt-postgres-pull.log 2>&1 < /dev/null &
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -411,13 +414,18 @@ jobs:
             -p 5432:5432 postgres:17 \
             -c fsync=off \
             -c synchronous_commit=off \
-            -c full_page_writes=off
+            -c full_page_writes=off || {
+            status=$?
+            cat /tmp/tdt-postgres-pull.log || true
+            exit "$status"
+          }
           for _ in $(seq 1 240); do
             if docker exec tdt-postgres pg_isready -h 127.0.0.1 -U dailytea -d dailytea >/dev/null 2>&1; then
               exit 0
             fi
             sleep 0.25
           done
+          cat /tmp/tdt-postgres-pull.log || true
           docker logs tdt-postgres || true
           exit 1
       - name: Create disposable test database
@@ -613,6 +621,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Pull Postgres image (integration mode)
+        if: github.event_name != 'pull_request'
+        run: |
+          nohup sh -c 'docker pull postgres:17' > /tmp/tdt-postgres-pull.log 2>&1 < /dev/null &
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -645,13 +657,18 @@ jobs:
             -p 5432:5432 postgres:17 \
             -c fsync=off \
             -c synchronous_commit=off \
-            -c full_page_writes=off
+            -c full_page_writes=off || {
+            status=$?
+            cat /tmp/tdt-postgres-pull.log || true
+            exit "$status"
+          }
           for _ in $(seq 1 240); do
             if docker exec tdt-postgres pg_isready -h 127.0.0.1 -U dailytea -d dailytea >/dev/null 2>&1; then
               exit 0
             fi
             sleep 0.25
           done
+          cat /tmp/tdt-postgres-pull.log || true
           docker logs tdt-postgres || true
           exit 1
       - name: Landing floor (make land-check BASE=…)
@@ -960,8 +977,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          # Full history: the in-job path gate diffs the PR base like plan.
-          fetch-depth: 0
+          # Full history for the PR diff gate; non-PR gates fail open and need only HEAD.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Resolve docker-boot path gate
         id: gate
