@@ -1,31 +1,19 @@
 """Optional stealth backend: Scrapling behind the host capability seam.
 
-Safe mode never imports this stack. Stealth mode is only selected after the
-account records an explicit opt-out acknowledgement, and a missing optional
-dependency is a typed refusal rather than an import-time failure or a fake
-result. No secrets are passed to the backend or logged.
+Imports stay lazy: the module never loads Scrapling at import time; availability
+checks and opted-in renders import the fetcher on demand. Stealth mode is only
+selected after the account records an explicit opt-out acknowledgement, and a
+missing or unimportable optional dependency is a typed refusal rather than an
+import-time failure or fake result. No secrets are passed to the backend or
+logged.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from importlib import util as importlib_util
 from typing import Any, Protocol
 
 Check = Callable[[str], Awaitable[None]]
-
-REQUIRED_MODULES = (
-    "scrapling",
-    "click",
-    "curl_cffi",
-    "playwright",
-    "playwright_blocker",
-    "patchright",
-    "browserforge",
-    "apify_fingerprint_datapoints",
-    "anyio",
-    "protego",
-)
 
 INSTALL_HINT = (
     "fix: `uv sync --extra stealth` + `python -m playwright install chromium` "
@@ -46,24 +34,15 @@ class StealthBackend(Protocol):
     ) -> tuple[str, str, int]: ...
 
 
-def _missing_modules() -> tuple[str, ...]:
-    missing: list[str] = []
-    for name in REQUIRED_MODULES:
-        try:
-            if importlib_util.find_spec(name) is None:
-                missing.append(name)
-        except (ImportError, ValueError):
-            missing.append(name)
-    return tuple(missing)
+def _fetcher() -> Any:
+    from scrapling.fetchers import StealthyFetcher
+
+    return StealthyFetcher
 
 
-def _unavailable(missing: tuple[str, ...] | str | None = None) -> str:
-    if isinstance(missing, str):
-        return f"stealth engine unavailable: missing {missing}; {INSTALL_HINT}"
+def _unavailable(missing: str | None = None) -> str:
     if missing:
-        shown = ", ".join(missing[:3])
-        extra = f" (+{len(missing) - 3} more)" if len(missing) > 3 else ""
-        return f"stealth engine unavailable: missing {shown}{extra}; {INSTALL_HINT}"
+        return f"stealth engine unavailable: missing {missing}; {INSTALL_HINT}"
     return f"stealth engine unavailable: scrapling[fetchers]; {INSTALL_HINT}"
 
 
@@ -100,20 +79,20 @@ class ScraplingBackend:
 
     @property
     def available(self) -> bool:
-        return not _missing_modules()
+        try:
+            return _fetcher() is not None
+        except ImportError:
+            return False
 
     async def render(
         self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = False
     ) -> tuple[str, str, int]:
-        missing = _missing_modules()
-        if missing:
-            raise StealthUnavailable(_unavailable(missing))
         try:
-            from scrapling.fetchers import StealthyFetcher
+            fetcher = _fetcher()
         except ImportError as exc:
             raise StealthUnavailable(_unavailable(exc.name)) from exc
         try:
-            page = await StealthyFetcher.async_fetch(
+            page = await fetcher.async_fetch(
                 url,
                 headless=True,
                 disable_resources=True,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import importlib.util
 import sys
 import types
@@ -29,6 +30,7 @@ from app.plugins.sdk import (
 )
 from app.services.fetch_policy import state_from_row
 from app.services.ingest import _render_for_policy
+from app.services.ingest_context import HostContext
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = "93.184.215.14"
@@ -41,11 +43,17 @@ def _resolver(table: dict[str, list[str]]):
     return resolve
 
 
-def _set_specs(monkeypatch: pytest.MonkeyPatch, missing: set[str]) -> None:
-    def fake_spec(name: str, package: str | None = None) -> object | None:
-        return None if name in missing else object()
+def _block_import(
+    monkeypatch: pytest.MonkeyPatch, name: str = "scrapling", missing: str = "playwright_blocker"
+) -> None:
+    real_import = builtins.__import__
 
-    monkeypatch.setattr(importlib.util, "find_spec", fake_spec)
+    def blocked(import_name: str, *args: Any, **kwargs: Any) -> Any:
+        if import_name == name or import_name.startswith(f"{name}."):
+            raise ImportError("blocked", name=missing)
+        return real_import(import_name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", blocked)
 
 
 def _fake_fetcher(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[str, dict[str, Any]]]):
@@ -62,7 +70,6 @@ def _fake_fetcher(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[str, dict[s
     cast(Any, root).fetchers = fetchers
     monkeypatch.setitem(sys.modules, "scrapling", root)
     monkeypatch.setitem(sys.modules, "scrapling.fetchers", fetchers)
-    _set_specs(monkeypatch, set())
 
 
 def _declared_plugin() -> Any:
@@ -80,7 +87,7 @@ def _declared_plugin() -> Any:
 def test_available_is_false_when_fetcher_dependency_is_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _set_specs(monkeypatch, {"playwright_blocker"})
+    _block_import(monkeypatch)
     backend = ScraplingBackend()
     assert backend.available is False
     state = state_from_row({})
@@ -88,27 +95,44 @@ def test_available_is_false_when_fetcher_dependency_is_missing(
     assert state.stealth_engine is None
 
 
-def test_available_is_true_only_when_all_dependencies_resolve(
+def test_available_is_true_when_fetcher_import_resolves(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _set_specs(monkeypatch, set())
+    _fake_fetcher(monkeypatch, [])
     assert ScraplingBackend().available is True
-    _set_specs(monkeypatch, {"scrapling"})
+
+
+def test_available_is_false_when_scrapling_import_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _block_import(monkeypatch, name="scrapling", missing="scrapling")
     assert ScraplingBackend().available is False
 
 
-def test_find_spec_error_is_treated_as_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    def broken(name: str, package: str | None = None) -> object | None:
-        raise ValueError("malformed module name")
-
-    monkeypatch.setattr(importlib.util, "find_spec", broken)
+def test_import_failure_with_module_present_is_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pkg = tmp_path / "scrapling"
+    (pkg / "fetchers").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "fetchers" / "__init__.py").write_text(
+        "import playwright_blocker\nfrom .stealth_chrome import StealthyFetcher\n"
+    )
+    (pkg / "fetchers" / "stealth_chrome.py").write_text("class StealthyFetcher: pass\n")
+    (tmp_path / "playwright_blocker.py").write_text("raise ImportError('blocked')\n")
+    for name in list(sys.modules):
+        if name == "scrapling" or name.startswith("scrapling.") or name == "playwright_blocker":
+            monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    assert importlib.util.find_spec("playwright_blocker") is not None
     assert ScraplingBackend().available is False
 
 
 async def test_unavailable_render_names_missing_module_and_fix(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _set_specs(monkeypatch, {"playwright_blocker"})
+    _block_import(monkeypatch)
     backend = ScraplingBackend()
 
     async def check(url: str) -> None:
@@ -199,7 +223,6 @@ async def test_missing_browser_error_carries_fix_hint(
     cast(Any, root).fetchers = fetchers
     monkeypatch.setitem(sys.modules, "scrapling", root)
     monkeypatch.setitem(sys.modules, "scrapling.fetchers", fetchers)
-    _set_specs(monkeypatch, set())
 
     async def check(url: str) -> None:
         return None
@@ -252,6 +275,33 @@ async def test_render_gate_solves_cloudflare_only_for_acknowledged_stealth() -> 
     stealth = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
     gated = _render_for_policy(render, policy=stealth, plugin=plugin)
     await gated("https://site.test/")
+    assert seen == [("https://site.test/", True)]
+
+
+async def test_plugin_context_render_solves_cloudflare_only_after_acknowledgement() -> None:
+    seen: list[tuple[str, bool]] = []
+
+    async def render(url: str, *, solve_cloudflare: bool = False) -> RenderedPage:
+        seen.append((url, solve_cloudflare))
+        return RenderedPage(html="<html>ok</html>", final_url=url, status=200)
+
+    async def fetch(ctx: Any, config: Any) -> None:
+        await ctx.render("https://site.test/")
+
+    plugin = _declared_plugin()
+    async with httpx.AsyncClient() as http:
+        safe = HostContext(
+            http=http,
+            render=_render_for_policy(render, policy=effective_policy(None), plugin=plugin),
+        )
+        with pytest.raises(RenderError):
+            await fetch(safe, {})
+        stealth = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
+        ctx = HostContext(
+            http=http,
+            render=_render_for_policy(render, policy=stealth, plugin=plugin),
+        )
+        await fetch(ctx, {})
     assert seen == [("https://site.test/", True)]
 
 
