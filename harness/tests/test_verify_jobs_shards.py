@@ -237,6 +237,50 @@ def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None
     assert any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in static_steps)
 
 
+def test_docker_boot_starts_in_parallel_and_skips_its_own_path_gate() -> None:
+    docker = _job("docker-boot")
+    assert "needs" not in docker, (
+        "docker-boot must start in parallel with plan: a serial plan wait put 24 s plan + 6 s "
+        "gap ahead of the 79 s docker-boot in run 52324166902"
+    )
+    assert "if" not in docker, (
+        "docker-boot resolves its path gate inside the job; a job-level needs.plan condition "
+        "serialises it behind plan"
+    )
+    checkout = docker["steps"][0]
+    assert str(checkout.get("uses", "")).startswith("actions/checkout@")
+    with_ = checkout.get("with") or {}
+    assert with_.get("fetch-depth") == 0, with_
+    assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", with_
+    gate = _step("docker-boot", "Resolve docker-boot path gate")
+    assert gate.get("id") == "gate"
+    gate_env = gate.get("env") or {}
+    assert gate_env.get("EVENT_NAME") == "${{ github.event_name }}", gate_env
+    assert gate_env.get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", gate_env
+    gate_run = str(gate.get("run") or "")
+    assert (
+        'gate="$(python3 -m tools.test_visibility.ci_plan --gate needs_docker_boot '
+        '--event "$EVENT_NAME" --base "$PR_BASE")"'
+    ) in gate_run, gate_run
+    assert 'echo "skip=$skip" >> "$GITHUB_OUTPUT"' in gate_run, gate_run
+    assert (docker.get("outputs") or {}).get("skipped") == "${{ steps.gate.outputs.skip }}"
+    gated = {
+        "Build images (migrate and app profiles)": "steps.gate.outputs.skip != 'true'",
+        "Apply migrations explicitly (one-shot migrate profile)": (
+            "steps.gate.outputs.skip != 'true'"
+        ),
+        "Boot the app profile (prebuilt images)": "steps.gate.outputs.skip != 'true'",
+        "Check web form origin and worker storage": "steps.gate.outputs.skip != 'true'",
+        "Stack logs (on failure)": "failure() && steps.gate.outputs.skip != 'true'",
+    }
+    names = _step_names("docker-boot")
+    assert names.index("Resolve docker-boot path gate") < names.index(
+        "Build images (migrate and app profiles)"
+    )
+    for name, condition in gated.items():
+        assert _step("docker-boot", name).get("if") == condition, name
+
+
 def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_frontend() -> None:
     docker_names = _step_names("docker-boot")
     build_name = "Build images (migrate and app profiles)"
@@ -313,6 +357,7 @@ def test_full_history_checkouts_stay_on_seam_shadow_and_floor_jobs() -> None:
         "backend-fallback",
         "backend-floor",
         "static",
+        "docker-boot",
         "drills",
         "telemetry",
     ):
