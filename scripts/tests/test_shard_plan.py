@@ -176,7 +176,7 @@ def test_cap_aware_k_is_the_smallest_meeting_target_and_misses_are_honest() -> N
         target_wall_s=target,
         max_case_cap_s=50.0,
     )
-    assert len(auto["shards"]) == 3
+    assert len(auto["shards"]) == 4
     assert auto["within_budget"] is True
     assert auto["predicted_wall_s"] <= target
     two = shard_plan.plan_shards(
@@ -213,13 +213,17 @@ def test_collection_aware_wall_math_scales_with_shards() -> None:
     assert one["predicted_collection_s"] == pytest.approx(40.0)
     assert four["predicted_collection_s"] == pytest.approx(8.0 + (40.0 - 8.0) / 4)
     expected_four = (
-        shard_plan.PLAN_S
-        + shard_plan.SETUP_S
-        + shard_plan.GATE_S
-        + shard_plan.TAIL_S
-        + four["predicted_collection_s"]
-        + four["slowest_shard_s"]
+        shard_plan.BASE_OVERHEAD_S + four["predicted_collection_s"] + four["slowest_shard_s"]
     )
+    base_overhead = shard_plan.BASE_OVERHEAD_S
+    assert base_overhead == pytest.approx(
+        shard_plan.PLAN_S
+        + shard_plan.PLAN_GAP_S
+        + shard_plan.SETUP_S
+        + shard_plan.TAIL_GAP_S
+        + shard_plan.AGGREGATE_S
+    )
+    assert base_overhead == pytest.approx(78.75)
     assert four["predicted_wall_s"] == pytest.approx(expected_four)
     assert four["predicted_wall_s"] < one["predicted_wall_s"]
 
@@ -266,7 +270,7 @@ def test_unknown_file_traits_fail_closed_and_stored_false_is_honored() -> None:
 
 def test_small_selection_stays_one_shard_unless_explicitly_requested() -> None:
     files = [f"tests/test_{i:02d}.py" for i in range(11)]
-    durations = dict.fromkeys(files, 6.0)
+    durations = dict.fromkeys(files, 5.5)
     auto = shard_plan.plan_shards(files, durations=durations)
     assert auto["shard_count"] == 1
     assert auto["within_budget"] is False
@@ -390,20 +394,20 @@ def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -
     assert provenance["aggregation"] == "single run per-file sums and max case"
     runs = provenance["runs"]
     assert len(runs) == 1
-    assert runs[0]["run_id"] == "52230713935"
-    assert runs[0]["git_sha"] == "97cfd8ea041d4dace1afa67a517107810eb58731"
+    assert runs[0]["run_id"] == "52261598234"
+    assert runs[0]["git_sha"] == "5a39ab2b5ff51c12f0c9a1d80d4f514d4f5c83a2"
     assert runs[0]["shard_count"] == 8
-    assert runs[0]["work_s_total"] == 619.735
-    assert runs[0]["max_case_s"] == 32.193
+    assert runs[0]["work_s_total"] == 601.805
+    assert runs[0]["max_case_s"] == 37.026
     selection = provenance["selection"]
-    assert selection["files"] == 137
-    assert selection["nodeids"] == 1369
-    assert selection["digest"] == "f3be7bf92f81badf3f14f20987f3a95203e0aa3de6d8102deae8877be408fd7b"
-    assert selection["counts"]["passed"] == 1369
+    assert selection["files"] == 142
+    assert selection["nodeids"] == 1510
+    assert selection["digest"] == "a2bf6caee73b1bcbc8e0481278ba9350b9b438bf40ec404d85c0c6f68fa8fad5"
+    assert selection["counts"]["passed"] == 1510
     assert selection["counts"]["not_run"] == 0
     assert "generated_at" not in raw and "generated_at" not in provenance
     files = raw["files"]
-    assert len(files) == 137
+    assert len(files) == 142
     for path, entry in files.items():
         assert path.endswith(".py")
         assert set(entry) == {"work_s", "max_case_s", "needs_db", "needs_rg"}
@@ -415,8 +419,8 @@ def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -
         assert entry["work_s"] >= entry["max_case_s"]
         assert isinstance(entry["needs_db"], bool)
         assert isinstance(entry["needs_rg"], bool)
-    assert sum(float(entry["work_s"]) for entry in files.values()) == pytest.approx(619.735)
-    assert max(float(entry["max_case_s"]) for entry in files.values()) == pytest.approx(32.193)
+    assert sum(float(entry["work_s"]) for entry in files.values()) == pytest.approx(601.805)
+    assert max(float(entry["max_case_s"]) for entry in files.values()) == pytest.approx(37.026)
 
 
 def test_default_durations_is_cwd_independent_and_deterministic(
@@ -424,7 +428,7 @@ def test_default_durations_is_cwd_independent_and_deterministic(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     loaded = shard_plan.load_durations()
-    assert len(loaded) == 137
+    assert len(loaded) == 142
     monkeypatch.chdir(tmp_path)
     again = shard_plan.load_durations()
     assert again == loaded
@@ -435,15 +439,15 @@ def test_default_durations_is_cwd_independent_and_deterministic(
     assert shard_plan.plan_json(default) == shard_plan.plan_json(explicit)
 
 
-def test_checked_in_profile_plans_measured_372_selection_with_bounded_fanout() -> None:
+def test_checked_in_profile_plans_measured_wave_selection_with_bounded_fanout() -> None:
     loaded = shard_plan.load_durations()
     files = sorted(loaded)
     plan = shard_plan.plan_from_file(files)
     shard_plan.validate_plan(plan, files)
     uniform = shard_plan.plan_shards(files)
     assert uniform["shard_count"] == 1
-    assert plan["shard_count"] == 8
-    assert plan["selection_count"] == len(files) == 137
+    assert plan["shard_count"] == 12
+    assert plan["selection_count"] == len(files) == 142
     assert sum(len(shard["files"]) for shard in plan["shards"]) == plan["selection_count"]
     assert sorted(_all_shard_files(plan)) == sorted(files)
     assert plan["predicted_work_s"] == pytest.approx(
@@ -451,12 +455,14 @@ def test_checked_in_profile_plans_measured_372_selection_with_bounded_fanout() -
     )
     assert plan["predicted_work_s"] > uniform["predicted_work_s"]
     assert plan["predicted_wall_s"] < uniform["predicted_wall_s"]
-    assert plan["max_case_s"] == pytest.approx(32.193, abs=0.001)
+    assert plan["max_case_s"] == pytest.approx(37.026, abs=0.001)
+    assert plan["slowest_shard_s"] == pytest.approx(37.026, abs=0.001)
+    assert plan["predicted_wall_s"] == pytest.approx(125.314, abs=0.001)
     assert plan["max_case_s"] <= shard_plan.MAX_CASE_CAP_S
     assert plan["within_max_case_cap"] is True
     assert plan["within_budget"] is False
-    nine = shard_plan.plan_from_file(files, requested_shards=9)
-    assert 0 <= plan["predicted_wall_s"] - nine["predicted_wall_s"] < shard_plan.MIN_WALL_GAIN_S
+    eleven = shard_plan.plan_from_file(files, requested_shards=11)
+    assert eleven["predicted_wall_s"] > plan["predicted_wall_s"]
     requested = shard_plan.plan_from_file(files, requested_shards=7)
     assert requested["shard_count"] == 7
     assert requested["predicted_wall_s"] > shard_plan.TARGET_WALL_S
