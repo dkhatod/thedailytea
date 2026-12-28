@@ -8,13 +8,12 @@ leave, a `fit` child states its own width, and a picture is drawn at its slot's 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .block_parts import BlockContext, Part, leaf, marks
+from .block_parts import BlockContext, Part, copy_part, leaf, marks
 from .marks_width import marks_width
 from .picture_width import picture_width
 from .placement_errors import FlowError
@@ -160,4 +159,4 @@ def natural_part(
     part = leaf(style, primitive, ctx, NATURAL_PX, cuts, 0, [])
     if part is None:
         return None
-    return replace(part, w_px=max((line.width_px for line in part.lines), default=0))
+    return copy_part(part, w_px=max((line.width_px for line in part.lines), default=0))

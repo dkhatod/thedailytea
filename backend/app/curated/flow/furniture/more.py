@@ -16,7 +16,7 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..block_parts import Part
+from ..block_parts import Part, copy_part
 from ..keyed import Keyed, keyed
 from ..measure.block_layout import height_of
 from ..more_entries import MoreEntries, MoreEntry
@@ -406,7 +406,7 @@ def _written(units: list[_Unit]) -> tuple[list[Part], list[Owner]]:
     owners: list[Owner] = []
     y = 0
     for at, unit in enumerate(units):
-        parts.extend(replace(part, y_px=part.y_px + y) for part in unit.parts)
+        parts.extend(copy_part(part, y_px=part.y_px + y) for part in unit.parts)
         owners.extend(unit.owners)
         y += unit.height() + (unit.lead if at + 1 < len(units) else 0)
     return parts, owners
@@ -432,19 +432,19 @@ def _page(
     for side, units in enumerate(columns):
         column, column_owners = _written(units)
         parts.extend(
-            replace(part, x_px=part.x_px + side * (width + gutter), y_px=part.y_px + top)
+            copy_part(part, x_px=part.x_px + side * (width + gutter), y_px=part.y_px + top)
             for part in column
         )
         owners.extend(column_owners)
     base = top + max((_column_height(column) for column in columns), default=0)
     if coming is not None:
         come_y = base + _px_label(style, "more.coming.gap_px")
-        parts.extend(replace(part, y_px=part.y_px + come_y) for part in coming.parts)
+        parts.extend(copy_part(part, y_px=part.y_px + come_y) for part in coming.parts)
         owners.extend(coming.owners)
         base = come_y + coming.height()
     if cue is not None:
         parts.extend(
-            replace(part, y_px=part.y_px + base + _px_label(style, "more.colophon.gap_px"))
+            copy_part(part, y_px=part.y_px + base + _px_label(style, "more.colophon.gap_px"))
             for part in cue.parts
         )
         owners.extend(cue.owners)

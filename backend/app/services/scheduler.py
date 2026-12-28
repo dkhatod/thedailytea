@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import DEFAULT_POLICY, SchedulerPolicy
-from app.services.jobs import COMPOSE, INGEST, enqueue
+from app.services.jobs import COMPOSE, INGEST, JobEnqueue, enqueue_many
 
 logger = logging.getLogger("app.services.scheduler")
 
@@ -53,7 +53,6 @@ async def schedule_due(
     session: AsyncSession, *, now: datetime, policy: SchedulerPolicy = DEFAULT_POLICY
 ) -> int:
     """Enqueue the jobs for every due paper; returns how many were scheduled."""
-    await _seed_unscheduled(session, now=now, policy=policy)
     rows = await session.execute(
         text(
             "SELECT p.id, p.user_id, p.schedule, p.next_compose_at"
@@ -65,72 +64,65 @@ async def schedule_due(
         ),
         {"horizon": now + policy.lead, "batch": BATCH},
     )
+    updates: list[tuple[uuid.UUID, uuid.UUID, datetime | None]] = []
+    jobs: list[JobEnqueue] = []
     scheduled = 0
     for record in rows.mappings().all():
         profile_id: uuid.UUID = record["id"]
         user_id: uuid.UUID = record["user_id"]
         slot: datetime = record["next_compose_at"]
         following = compute_next_compose_at(record["schedule"], max(slot, now))
-        await _set_next(session, profile_id, user_id, following)
+        updates.append((profile_id, user_id, following))
         if following is None:
-            # Malformed schedule: logged by the slot function. Leave the paper
-            # unscheduled rather than stop every other paper (principle 4).
             continue
         missed = not policy.is_on_time(slot, now)
         trigger = "catchup" if missed else "schedule"
         compose_at = now if missed else max(slot, now)
         key = slot.isoformat()
-        await enqueue(
-            session,
-            kind=INGEST,
-            user_id=user_id,
-            profile_id=profile_id,
-            slot=key,
-            run_at=now if missed else max(slot - policy.lead, now),
+        jobs.append(
+            JobEnqueue(
+                kind=INGEST,
+                user_id=user_id,
+                profile_id=profile_id,
+                slot=key,
+                run_at=now if missed else max(slot - policy.lead, now),
+            )
         )
-        await enqueue(
-            session,
-            kind=COMPOSE,
-            user_id=user_id,
-            profile_id=profile_id,
-            slot=key,
-            run_at=compose_at,
-            payload={"trigger": trigger, "slot": key, "timezone": _zone(record["schedule"])},
+        jobs.append(
+            JobEnqueue(
+                kind=COMPOSE,
+                user_id=user_id,
+                profile_id=profile_id,
+                slot=key,
+                run_at=compose_at,
+                payload={
+                    "trigger": trigger,
+                    "slot": key,
+                    "timezone": _zone(record["schedule"]),
+                },
+            )
         )
         scheduled += 1
+    await _set_next_many(session, updates)
+    await enqueue_many(session, jobs)
     if scheduled:
         logger.info("scheduler: %d paper(s) scheduled", scheduled)
     return scheduled
 
 
-async def _seed_unscheduled(
-    session: AsyncSession, *, now: datetime, policy: SchedulerPolicy = DEFAULT_POLICY
+async def _set_next_many(
+    session: AsyncSession,
+    updates: list[tuple[uuid.UUID, uuid.UUID, datetime | None]],
 ) -> None:
-    """Give a paper with no `next_compose_at` its next future slot.
-
-    Papers written before the scheduler existed have none. They start at
-    their next slot; there is nothing to catch up on.
-    """
-    rows = await session.execute(
-        text(
-            "SELECT p.id, p.user_id, p.schedule"
-            " FROM papers p JOIN users u ON u.id = p.user_id"
-            " WHERE p.archived_at IS NULL AND u.disabled_at IS NULL"
-            " AND p.next_compose_at IS NULL"
-            " ORDER BY p.id LIMIT :batch FOR UPDATE OF p SKIP LOCKED"
-        ),
-        {"batch": BATCH},
-    )
-    for record in rows.mappings().all():
-        slot = compute_next_compose_at(record["schedule"], now)
-        if slot is not None:
-            await _set_next(session, record["id"], record["user_id"], slot)
-
-
-async def _set_next(
-    session: AsyncSession, profile_id: uuid.UUID, user_id: uuid.UUID, slot: datetime | None
-) -> None:
+    if not updates:
+        return
+    ids, users, slots = zip(*updates, strict=True)
     await session.execute(
-        text("UPDATE papers SET next_compose_at = :t WHERE id = :p AND user_id = :u"),
-        {"t": slot, "p": profile_id, "u": user_id},
+        text(
+            "UPDATE papers SET next_compose_at = v.slot"
+            " FROM unnest(CAST(:ids AS uuid[]), CAST(:users AS uuid[]),"
+            " CAST(:slots AS timestamptz[])) AS v(id, user_id, slot)"
+            " WHERE papers.id = v.id AND papers.user_id = v.user_id"
+        ),
+        {"ids": list(ids), "users": list(users), "slots": list(slots)},
     )

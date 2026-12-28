@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Mapping, Sequence
+from json.encoder import encode_basestring as _encode_basestring
 
 
 class CanonicalizationError(ValueError):
@@ -27,40 +28,15 @@ def jcs_bytes(value: object, *, reject_floats: bool = False) -> bytes:
     """Canonical RFC 8785 bytes for a JSON value."""
     pieces: list[str] = []
     _serialize(value, reject_floats=reject_floats, out=pieces)
-    return "".join(pieces).encode("utf-8")
+    try:
+        return "".join(pieces).encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise CanonicalizationError("lone surrogate in string") from error
 
 
 def json_digest(value: object) -> tuple[str, int]:
     encoded = jcs_bytes(value)
     return sha256_digest(encoded), len(encoded)
-
-
-def _escape_string(value: str) -> str:
-    pieces: list[str] = ['"']
-    for character in value:
-        codepoint = ord(character)
-        if character == '"':
-            pieces.append('\\"')
-        elif character == "\\":
-            pieces.append("\\\\")
-        elif character == "\b":
-            pieces.append("\\b")
-        elif character == "\f":
-            pieces.append("\\f")
-        elif character == "\n":
-            pieces.append("\\n")
-        elif character == "\r":
-            pieces.append("\\r")
-        elif character == "\t":
-            pieces.append("\\t")
-        elif codepoint < 0x20:
-            pieces.append(f"\\u{codepoint:04x}")
-        elif 0xD800 <= codepoint <= 0xDFFF:
-            raise CanonicalizationError("lone surrogate in string")
-        else:
-            pieces.append(character)
-    pieces.append('"')
-    return "".join(pieces)
 
 
 def _es_number(value: float) -> str:
@@ -114,37 +90,54 @@ def _number(value: int | float, *, reject_floats: bool) -> str:
     return str(value)
 
 
+def _sorted_keys(value: Mapping[object, object]) -> list[str]:
+    keys: list[str] = []
+    for key in value:
+        if not isinstance(key, str):
+            raise CanonicalizationError("object keys must be strings")
+        keys.append(key)
+    if all(key.isascii() for key in keys):
+        keys.sort()
+    else:
+        keys.sort(key=lambda key: key.encode("utf-16-be"))
+    return keys
+
+
 def _serialize(value: object, *, reject_floats: bool, out: list[str]) -> None:
     if value is None:
         out.append("null")
         return
-    if isinstance(value, bool):
-        out.append("true" if value else "false")
+    if value is True:
+        out.append("true")
+        return
+    if value is False:
+        out.append("false")
         return
     if isinstance(value, (int, float)):
         out.append(_number(value, reject_floats=reject_floats))
         return
     if isinstance(value, str):
-        out.append(_escape_string(value))
+        out.append(_encode_basestring(value))
         return
     if isinstance(value, Mapping):
-        if not all(isinstance(key, str) for key in value):
-            raise CanonicalizationError("object keys must be strings")
-        keys = sorted(value, key=lambda key: key.encode("utf-16-be"))
         out.append("{")
-        for index, key in enumerate(keys):
-            if index:
+        first = True
+        for key in _sorted_keys(value):
+            if not first:
                 out.append(",")
-            out.append(_escape_string(key))
+            first = False
+            out.append(_encode_basestring(key))
             out.append(":")
             _serialize(value[key], reject_floats=reject_floats, out=out)
         out.append("}")
         return
     if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray, str)):
         out.append("[")
-        for index, item in enumerate(value):
-            if index:
+        first = True
+        for item in value:
+            if not first:
                 out.append(",")
+            first = False
             _serialize(item, reject_floats=reject_floats, out=out)
         out.append("]")
         return

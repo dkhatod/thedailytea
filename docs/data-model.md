@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-27
+verified: 2026-12-28
 ---
 
 # Data model
@@ -240,7 +240,10 @@ no network.
   part mismatch or invalid manifest and writes no edition row. Owned reopen
   failures are typed 503 (`edition_manifest_invalid`,
   `edition_artifact_unavailable`, `edition_renderer_unavailable`); foreign
-  editions stay 404. `GET /v1/editions/{id}/verify` reports verified/failed
+  editions stay 404. Validation reuses one bounded per-process proof per
+  `manifest_digest` only when the current content is type-identical to the
+  validated snapshot; every miss and any changed, retyped or invalid manifest
+  revalidates and fails closed. `GET /v1/editions/{id}/verify` reports verified/failed
   counts and failure classes with safe ids, and `GET /v1/editions/{id}/provenance`
   derives links from exact inclusion ids, marking missing links unknown. Any
   non-v1 manifest fails closed as an owned typed error; no manifest member carries
@@ -330,6 +333,13 @@ no network.
   `user_id`: item-level across the reader's papers, any printed version counts,
   and later revisions of a printed item stay printed. Whole-pool search remains
   what `seen_only=false` asks for.
+- Saved-reading search reads each latest version's stored generated
+  `search_text` (title, summary and allowed body prose; list string entries)
+  or the live source name. The trigram GIN index on `item_versions.search_text`
+  serves selective terms and `items_user_created_idx` serves ordered paging;
+  source renames and printing need no index backfill, and the generated column
+  is derived at insert and ignored by the append-only guard's pointer-null
+  transition. A version's search text is never updated.
 - There is no second writable watermark and no follow history table. A
   published edition never changes when a reader forgets or clears reading.
 

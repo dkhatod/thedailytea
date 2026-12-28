@@ -2,7 +2,7 @@
 
 	import { afterNavigate } from '$app/navigation';
 	import { onDestroy, onMount, tick } from 'svelte';
-		import { greeting, todayCounts } from './summary';
+	import { greeting } from './summary';
 	import { readEditionView, VIEW_STORAGE_PREFIX } from '../../lib/paper/editionViews';
 	import { homeWeather } from '../../lib/weather/context';
 
@@ -35,7 +35,7 @@
 			return () => clearInterval(timer);
 		});
 		const salutation = $derived(localNow ? greeting(localNow.getHours()) : 'Welcome');
-		const totals = $derived(todayCounts(data.editions ?? null, localNow ?? new Date(data.today), timeZone));
+	const totals = $derived(data.counts);
 	const weather = homeWeather();
 	const theme = $derived(weather?.theme ?? 'neutral');
 	const delivering = $derived(weather?.delivering ?? false);
@@ -97,7 +97,7 @@
 				<div class="seg" role="group" aria-label="Choose view"><button aria-pressed={view === 'covers'} onclick={() => view = 'covers'}>Covers</button><button aria-pressed={view === 'list'} onclick={() => view = 'list'}>List</button></div>
 			</div>
 			<p class="night-greeting">{nightCopy[theme].greeting}</p>
-			<p class="section-head" title="Editions composed today for your current paper: new contains items; quiet contains none.">Today’s editions{localNow ? '' : ' (UTC)'} · {totals ? `${totals.fresh} new, ${totals.quiet} quiet` : 'Counts unavailable'}</p>
+			<p class="section-head" title="Editions stored for today in your paper’s timezone: new contains items; quiet contains none.">Today’s editions · {totals ? `${totals.fresh} new, ${totals.quiet} quiet` : 'Counts unavailable'}</p>
 
 			{#if statusMessage && !data.error}
 				<section class="paper-status" role="status" aria-labelledby="paper-status-title" data-status={statusMessage.code} data-testid="paper-status"><h2 id="paper-status-title">{statusMessage.headline}</h2><p>{statusMessage.body}</p>{#if statusMessage.action}<a href={statusMessage.action.href}>{statusMessage.action.label} <span aria-hidden="true">→</span></a>{/if}</section>
