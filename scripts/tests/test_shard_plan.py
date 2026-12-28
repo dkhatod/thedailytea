@@ -29,16 +29,18 @@ def _temp_visibility_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
 
 
-def _selection(tests: tuple[str, ...], **overrides: Any) -> Selection:
-    base: dict[str, Any] = {
-        "base": "HEAD",
-        "changed": ("scripts/mod.py",),
-        "tests": tests,
-        "universe": 700,
-        "importers": 1,
-    }
-    base.update(overrides)
-    return Selection(**base)  # type: ignore[arg-type]
+def _selection(
+    tests: tuple[str, ...],
+    *,
+    changed: tuple[str, ...] = ("scripts/mod.py",),
+) -> Selection:
+    return Selection(
+        base="HEAD",
+        changed=changed,
+        tests=tests,
+        universe=700,
+        importers=1,
+    )
 
 
 def _no_fe(_root: Path, _base: str) -> Selection:
