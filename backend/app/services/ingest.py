@@ -134,7 +134,7 @@ def _client_for_policy(
     if policy.mode != STEALTH:
         return http, False
     rebuild = getattr(http, "_tea_rebuild", None)
-    if rebuild is None:
+    if not callable(rebuild) or not isinstance(getattr(http, "_tea_mode", None), str):
         return http, False
     return rebuild(STEALTH), True
 
