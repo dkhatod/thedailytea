@@ -1,11 +1,11 @@
 """Optional stealth backend: Scrapling behind the host capability seam.
 
 Imports stay lazy: the module never loads Scrapling at import time; availability
-checks and opted-in renders import the fetcher on demand. Stealth mode is only
-selected after the account records an explicit opt-out acknowledgement, and a
-missing or unimportable optional dependency is a typed refusal rather than an
-import-time failure or fake result. No secrets are passed to the backend or
-logged.
+checks and renders import the fetcher on demand. Stealth is the default fetch
+policy; an account can explicitly opt out to safe, which disables stealth
+renders. A missing or unimportable optional dependency is a typed refusal
+rather than an import-time failure or fake result. No secrets are passed to the
+backend or logged.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ class StealthBackend(Protocol):
     available: bool
 
     async def render(
-        self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = False
+        self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = True
     ) -> tuple[str, str, int]: ...
 
 
@@ -85,7 +85,7 @@ class ScraplingBackend:
             return False
 
     async def render(
-        self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = False
+        self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = True
     ) -> tuple[str, str, int]:
         try:
             fetcher = _fetcher()
@@ -114,7 +114,7 @@ class ScraplingBackend:
 
 
 def stealth_headers() -> dict[str, str]:
-    """Browser-like headers for an opted-in stealth HTTP client.
+    """Browser-like headers for a stealth HTTP client.
 
     Uses Scrapling's optional header generator when installed; otherwise falls
     back to no deceptive header override (the fetch layer's default UA).

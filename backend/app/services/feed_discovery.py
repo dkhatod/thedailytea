@@ -1,10 +1,10 @@
 """Non-mutating feed discovery and preview, policy-aware.
 
-Safe mode reads the page's declared feed links and robots-declared sitemaps
-through the guarded client (robots obeyed). Stealth mode, only after the
-account opts in, also probes common feed paths and can render a JS-heavy page
-through the optional stealth backend. Nothing is stored or added as a source;
-empty or invalid candidates are excluded.
+The default stealth policy also probes common feed paths and can render a
+JS-heavy page through the optional stealth backend (Cloudflare solving on by
+default). Safe opt-out reads only declared feed links and robots-declared
+sitemaps through the guarded client (robots obeyed). Nothing is stored or added
+as a source; empty or invalid candidates are excluded.
 """
 
 from __future__ import annotations

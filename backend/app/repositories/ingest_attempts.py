@@ -27,7 +27,7 @@ class IngestAttemptRepository(BaseRepository):
         source_id: uuid.UUID,
         *,
         started_at: dt.datetime,
-        fetch_policy: str = "safe",
+        fetch_policy: str = "stealth",
         policy_reason: dict[str, Any] | None = None,
     ) -> int:
         row = await self._session.execute(

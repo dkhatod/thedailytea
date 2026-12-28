@@ -31,9 +31,9 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Opt-in stealth browser stack; the default image installs no browser and the
-# safe fetch mode needs none (docs/plugins.md).
-ARG INSTALL_STEALTH=0
+# Default stealth browser stack; set INSTALL_STEALTH=0 for a lean image with no
+# Scrapling fetchers extra or Chromium (safe opt-out mode needs none).
+ARG INSTALL_STEALTH=1
 
 # Dependency files first, so a source change does not invalidate the layer that
 # installs packages. This is the single biggest build-time saving.
@@ -78,7 +78,7 @@ RUN mkdir -p /opt/ms-playwright \
 
 # --- Runtime stage -----------------------------------------------------------
 FROM python:3.13-slim-bookworm AS runtime
-ARG INSTALL_STEALTH=0
+ARG INSTALL_STEALTH=1
 
 # libpq is not needed: psycopg[binary] ships its own libpq. curl is omitted
 # deliberately so nothing in the image can accidentally depend on it.

@@ -23,7 +23,7 @@ from urllib.parse import urljoin
 import httpx
 
 from app.core.errors import AppError
-from app.fetch import build_client
+from app.fetch import SAFE, STEALTH, build_client
 from app.fetch.scrape import (
     FetchedPage,
     ScrapeError,
@@ -116,7 +116,8 @@ def _renderer(
 async def fetch_page(recipe: ScrapeRecipe, *, allow_stealth_render: bool = False) -> FetchedPage:
     """Read the page once, through the host's guarded client. No selectors yet."""
     try:
-        async with build_client(timeout_s=PREVIEW_TIMEOUT_S) as http:
+        mode = STEALTH if allow_stealth_render else SAFE
+        async with build_client(mode=mode, timeout_s=PREVIEW_TIMEOUT_S) as http:
             renderer = _renderer(recipe, allow_stealth_render=allow_stealth_render)
             return await ScrapeService(http=http, render=renderer).read(recipe)
     except ScrapeError as exc:

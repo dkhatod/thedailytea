@@ -19,9 +19,7 @@ def upgrade() -> None:
         sa.Column("password_hash", sa.Text(), nullable=False),
         sa.Column("timezone", sa.Text(), server_default=sa.text("'UTC'"), nullable=False),
         sa.Column("role", sa.Text(), server_default=sa.text("'user'"), nullable=False),
-        sa.Column("fetch_policy", sa.Text(), server_default=sa.text("'safe'"), nullable=False),
-        sa.Column("fetch_policy_warning_version", sa.Text()),
-        sa.Column("fetch_policy_acknowledged_at", sa.DateTime(timezone=True)),
+        sa.Column("fetch_policy", sa.Text(), server_default=sa.text("'stealth'"), nullable=False),
         sa.Column("onboarded_at", sa.DateTime(timezone=True)),
         sa.Column("disabled_at", sa.DateTime(timezone=True)),
         sa.Column(
@@ -41,12 +39,6 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name="users_pkey"),
         sa.CheckConstraint("timezone <> ''", name="users_timezone_check"),
         sa.CheckConstraint("fetch_policy IN ('safe', 'stealth')", name="users_fetch_policy_known"),
-        sa.CheckConstraint(
-            "fetch_policy <> 'stealth' OR"
-            " (fetch_policy_warning_version = 'stealth-fetch-v1'"
-            " AND fetch_policy_acknowledged_at IS NOT NULL)",
-            name="users_fetch_policy_ack_required",
-        ),
         sa.CheckConstraint(
             "username ~ '^[a-z0-9_]{3,}$' AND username <> 'admin'", name="users_username_format"
         ),
@@ -329,7 +321,7 @@ def upgrade() -> None:
         sa.Column("items_new", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("items_invalid", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("duration_ms", sa.Integer()),
-        sa.Column("fetch_policy", sa.Text(), server_default=sa.text("'safe'"), nullable=False),
+        sa.Column("fetch_policy", sa.Text(), server_default=sa.text("'stealth'"), nullable=False),
         sa.Column("policy_reason", pgsql.JSONB()),
         sa.CheckConstraint(
             "fetch_policy IN ('safe', 'stealth')", name="source_runs_fetch_policy_known"

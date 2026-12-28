@@ -1,19 +1,12 @@
-"""Safe fetch policy: robots respected by default, stealth only on explicit opt-out."""
+"""Fetch policy: stealth default, explicit safe opt-out obeys robots."""
 
 from __future__ import annotations
-
-from datetime import UTC, datetime
 
 import httpx
 import pytest
 
 from app.fetch import USER_AGENT, build_client
-from app.fetch.policy import (
-    SAFE,
-    STEALTH,
-    WARNING_VERSION,
-    effective_policy,
-)
+from app.fetch.policy import SAFE, STEALTH, effective_policy
 from app.fetch.stealth import ScraplingBackend, StealthUnavailable
 
 PUBLIC = "93.184.215.14"
@@ -26,31 +19,25 @@ def _resolver(table: dict[str, list[str]]):
     return resolve
 
 
-def test_safe_is_the_default_when_no_acknowledgement_exists() -> None:
+def test_stealth_is_the_default_without_any_policy_or_ack() -> None:
     decision = effective_policy(None)
-    assert decision.mode == SAFE
-    assert decision.reason["kind"] == "fetch_policy"
-    assert decision.reason["code"] == "safe_default"
-
-
-def test_stealth_without_warning_ack_falls_back_to_safe() -> None:
-    decision = effective_policy(STEALTH, WARNING_VERSION, None)
-    assert decision.mode == SAFE
-    assert decision.reason["code"] == "safe_fallback_unacknowledged"
-
-
-def test_stealth_with_wrong_warning_version_falls_back_to_safe() -> None:
-    decision = effective_policy(STEALTH, "old-warning", datetime.now(UTC))
-    assert decision.mode == SAFE
-
-
-def test_stealth_with_current_warning_ack_is_effective() -> None:
-    decision = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
     assert decision.mode == STEALTH
-    assert decision.reason["code"] == "stealth_opt_out_acknowledged"
-    params = decision.reason["params"]
-    assert isinstance(params, dict)
-    assert params["warning_version"] == WARNING_VERSION
+    assert decision.reason["kind"] == "fetch_policy"
+    assert decision.reason["code"] == "stealth_default"
+    assert decision.reason["params"] == {"mode": STEALTH}
+
+
+def test_stealth_stays_stealth_without_a_warning_acknowledgement() -> None:
+    decision = effective_policy(STEALTH)
+    assert decision.mode == STEALTH
+    assert decision.reason["code"] == "stealth_default"
+
+
+def test_safe_is_explicit_opt_out() -> None:
+    decision = effective_policy(SAFE)
+    assert decision.mode == SAFE
+    assert decision.reason["code"] == "safe_opt_out"
+    assert decision.reason["params"] == {"mode": SAFE}
 
 
 async def test_safe_client_checks_robots_and_refuses_a_disallowed_path() -> None:

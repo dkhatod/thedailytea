@@ -89,7 +89,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       args:
-        INSTALL_STEALTH: ${INSTALL_STEALTH:-0}
+        INSTALL_STEALTH: ${INSTALL_STEALTH:-1}
     command: ["python", "scripts/migrate.py"]
     environment:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
@@ -111,7 +111,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       args:
-        INSTALL_STEALTH: ${INSTALL_STEALTH:-0}
+        INSTALL_STEALTH: ${INSTALL_STEALTH:-1}
     command:
       - uvicorn
       - app.main:create_app
@@ -182,7 +182,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       args:
-        INSTALL_STEALTH: ${INSTALL_STEALTH:-0}
+        INSTALL_STEALTH: ${INSTALL_STEALTH:-1}
     command: ["python", "-m", "app.worker"]
     environment:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}

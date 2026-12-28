@@ -37,8 +37,8 @@ def build_client(
 
     `inner` and `resolver` exist for tests: pass an `httpx.MockTransport` and a
     fake resolver to exercise the guard without the network. The returned client
-    remembers how to rebuild itself for another policy (a per-source stealth
-    opt-out shares the same budget and mock transport).
+    remembers how to rebuild itself for another policy (a per-source stealth or
+    safe-opt-out client shares the same budget and mock transport).
     """
     shared_budget = budget if budget is not None else HostBudget()
     guarded = GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes)

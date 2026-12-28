@@ -27,31 +27,15 @@ class AccountRepository(BaseRepository):
         return row
 
     async def get_fetch_policy(self) -> dict:
-        statement = select(
-            users.c.fetch_policy,
-            users.c.fetch_policy_warning_version,
-            users.c.fetch_policy_acknowledged_at,
-        ).where(users.c.id == self.user_id)
+        statement = select(users.c.fetch_policy).where(users.c.id == self.user_id)
         row = (await self._session.execute(statement)).mappings().first()
         if row is None:
             raise NotFoundError("account")
         return dict(row)
 
-    async def set_fetch_policy(
-        self,
-        *,
-        mode: str,
-        warning_version: str | None,
-        acknowledged_at,
-    ) -> None:
+    async def set_fetch_policy(self, *, mode: str) -> None:
         result = await self._session.execute(
-            update(users)
-            .where(users.c.id == self.user_id)
-            .values(
-                fetch_policy=mode,
-                fetch_policy_warning_version=warning_version,
-                fetch_policy_acknowledged_at=acknowledged_at,
-            )
+            update(users).where(users.c.id == self.user_id).values(fetch_policy=mode)
         )
         if getattr(result, "rowcount", 0) == 0:
             raise NotFoundError("account")

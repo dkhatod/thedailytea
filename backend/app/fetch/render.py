@@ -5,14 +5,14 @@ but the Scrapling import stays lazy. It is the only module that imports
 Scrapling; plugins reach the capability through `ctx.render` (SDK 1.1.0),
 so the plugin boundary's "network only via `ctx`" invariant stays intact.
 
-Cost model: one call is one browser launch, plus an explicit Cloudflare
-interstitial solve when the acknowledged stealth path passes
-`solve_cloudflare=True`. Safe and unacknowledged calls leave solving off and
-never auto-bypass. With resource loading disabled (see `_scrapling_solver`) a
-cold render of the walled target takes ~20s in the container; the 180s plugin
-budget leaves wide margin. There is no retry loop and no cookie persistence: a
-walled page is a typed `unreachable` failure on that one source
-(docs/plugins.md §6).
+Cost model: one call is one browser launch, plus a Cloudflare interstitial
+solve on the stealth default path (`solve_cloudflare=True`). A safe-opt-out
+account never reaches this door; callers may pass `solve_cloudflare=False` to
+disable solving explicitly. With resource loading disabled (see
+`_scrapling_solver`) a cold render of the walled target takes ~20s in the
+container; the 180s plugin budget leaves wide margin. There is no retry loop
+and no cookie persistence: a walled page is a typed `unreachable` failure on
+that one source (docs/plugins.md §6).
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ class RenderService:
     async def _check(self, url: str) -> None:
         await _check_public(url, self._resolver)
 
-    async def render(self, url: str, *, solve_cloudflare: bool = False) -> RenderedPage:
+    async def render(self, url: str, *, solve_cloudflare: bool = True) -> RenderedPage:
         await self._check(url)
         solver = self._solver or self._backend.render
         try:

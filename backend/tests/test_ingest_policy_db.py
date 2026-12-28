@@ -1,4 +1,4 @@
-"""Run-level fetch policy audit and render gating (real DB, synthetic plugin)."""
+"""Run-level fetch policy default/opt-out audit and render gating (real DB)."""
 
 from __future__ import annotations
 
@@ -88,9 +88,28 @@ async def _run(session, user_id, source_id, plugin):
     return result
 
 
-async def test_safe_default_refuses_render_and_records_safe_reason(session) -> None:
+async def test_default_stealth_allows_render_and_is_audited(session) -> None:
     user_id = await make_user(session)
     source_id = await _source(session, user_id)
+    result = await _run(session, user_id, source_id, _plugin())
+    assert result.status == "ok"
+    row = await session.execute(
+        text(
+            "SELECT fetch_policy, policy_reason FROM source_runs"
+            " WHERE source_id = :s ORDER BY id DESC LIMIT 1"
+        ),
+        {"s": source_id},
+    )
+    stored = row.mappings().one()
+    assert stored["fetch_policy"] == "stealth"
+    assert stored["policy_reason"]["code"] == "stealth_default"
+
+
+async def test_safe_opt_out_disables_render_and_records_reason(session) -> None:
+    user_id = await make_user(session)
+    source_id = await _source(session, user_id)
+    await set_fetch_policy(session, user_id=user_id, mode="safe")
+    await session.commit()
     result = await _run(session, user_id, source_id, _plugin())
     assert result.status == "failed"
     assert result.error_code == "unreachable"
@@ -103,47 +122,13 @@ async def test_safe_default_refuses_render_and_records_safe_reason(session) -> N
     )
     stored = row.mappings().one()
     assert stored["fetch_policy"] == "safe"
-    assert stored["policy_reason"]["code"] == "safe_default"
-    assert stored["error_detail"] == "stealth render requires explicit opt-out"
+    assert stored["policy_reason"]["code"] == "safe_opt_out"
+    assert stored["error_detail"] == "stealth render disabled by safe opt-out"
 
 
-async def test_acknowledged_stealth_allows_render_and_is_audited(session) -> None:
+async def test_undeclared_render_capability_is_refused_under_default_stealth(session) -> None:
     user_id = await make_user(session)
     source_id = await _source(session, user_id)
-    await set_fetch_policy(
-        session,
-        user_id=user_id,
-        mode="stealth",
-        acknowledge_warning=True,
-        warning_version="stealth-fetch-v1",
-    )
-    await session.commit()
-    result = await _run(session, user_id, source_id, _plugin())
-    assert result.status == "ok"
-    row = await session.execute(
-        text(
-            "SELECT fetch_policy, policy_reason FROM source_runs"
-            " WHERE source_id = :s ORDER BY id DESC LIMIT 1"
-        ),
-        {"s": source_id},
-    )
-    stored = row.mappings().one()
-    assert stored["fetch_policy"] == "stealth"
-    assert stored["policy_reason"]["code"] == "stealth_opt_out_acknowledged"
-    assert stored["policy_reason"]["params"]["warning_version"] == "stealth-fetch-v1"
-
-
-async def test_undeclared_render_capability_is_refused_even_when_stealth(session) -> None:
-    user_id = await make_user(session)
-    source_id = await _source(session, user_id)
-    await set_fetch_policy(
-        session,
-        user_id=user_id,
-        mode="stealth",
-        acknowledge_warning=True,
-        warning_version="stealth-fetch-v1",
-    )
-    await session.commit()
     result = await _run(session, user_id, source_id, _plugin(capabilities=ProviderCapabilities()))
     assert result.status == "failed"
     detail = await session.scalar(
@@ -153,22 +138,21 @@ async def test_undeclared_render_capability_is_refused_even_when_stealth(session
     assert detail == "plugin did not declare the render capability"
 
 
-async def test_one_accounts_stealth_choice_does_not_affect_another(session) -> None:
+async def test_one_accounts_safe_opt_out_does_not_affect_another(session) -> None:
     owner = await make_user(session)
     other = await make_user(session)
-    await set_fetch_policy(
-        session,
-        user_id=owner,
-        mode="stealth",
-        acknowledge_warning=True,
-        warning_version="stealth-fetch-v1",
-    )
+    await set_fetch_policy(session, user_id=owner, mode="safe")
     other_source = await _source(session, other)
     await session.commit()
     result = await _run(session, other, other_source, _plugin())
-    assert result.status == "failed"
-    detail = await session.scalar(
-        text("SELECT error_detail FROM source_runs WHERE source_id = :s ORDER BY id DESC LIMIT 1"),
+    assert result.status == "ok"
+    row = await session.execute(
+        text(
+            "SELECT fetch_policy, policy_reason FROM source_runs"
+            " WHERE source_id = :s ORDER BY id DESC LIMIT 1"
+        ),
         {"s": other_source},
     )
-    assert detail == "stealth render requires explicit opt-out"
+    stored = row.mappings().one()
+    assert stored["fetch_policy"] == "stealth"
+    assert stored["policy_reason"]["code"] == "stealth_default"
