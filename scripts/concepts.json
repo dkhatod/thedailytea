@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 58,
+   "consumers": 59,
    "lines": 31
   },
   {
@@ -10374,7 +10374,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 25,
+   "consumers": 26,
    "lines": 14
   },
   {
@@ -10705,7 +10705,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 106
+   "lines": 108
   },
   {
    "name": "NoteRepository",
@@ -11538,6 +11538,16 @@
    "lines": 16
   },
   {
+   "name": "list_library",
+   "kind": "function",
+   "path": "backend/app/services/paper_library.py",
+   "symbol": "list_library",
+   "area": "backend/services",
+   "purpose": "One page of sources and the counts that describe the scope.",
+   "consumers": 4,
+   "lines": 37
+  },
+  {
    "name": "measure_owed",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -11826,16 +11836,6 @@
    "purpose": "The blocks on this page that repeat, best first.",
    "consumers": 3,
    "lines": 87
-  },
-  {
-   "name": "list_library",
-   "kind": "function",
-   "path": "backend/app/services/paper_library.py",
-   "symbol": "list_library",
-   "area": "backend/services",
-   "purpose": "One page of sources and the counts that describe the scope.",
-   "consumers": 3,
-   "lines": 38
   },
   {
    "name": "owed_addresses",
