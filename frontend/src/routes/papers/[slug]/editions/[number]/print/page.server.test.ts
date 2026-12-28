@@ -86,7 +86,25 @@ interface PlanOptions {
 	planStatus?: number;
 	planThrows?: boolean;
 	editionStatus?: number;
+	replay?: unknown;
+	replayStatus?: number;
 }
+
+const RENDER_RECEIPT = {
+	receipt_version: 1,
+	level: 'render',
+	status: 'match',
+	complete: true,
+	scope: { selection_ran: false, ranking_ran: false, layout_ran: 'none' },
+	identity_digest: null,
+	recipe_recorded: false,
+	checks: [{ name: 'plan', state: 'pass' }],
+	stages: [{ name: 'artifacts', state: 'pass' }],
+	reasons: [
+		{ kind: 'replay', code: 'scope_render_only' },
+		{ kind: 'replay', code: 'recipe_unrecorded' }
+	]
+};
 
 function api(options: PlanOptions = {}) {
 	return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
@@ -107,6 +125,12 @@ function api(options: PlanOptions = {}) {
 			return json({ code: 'not_found' }, 404);
 		}
 		if (url.pathname === `/v1/editions/${EDITION_ID}`) return json(DETAIL);
+		if (url.pathname === `/v1/editions/${EDITION_ID}/replay`) {
+			if (options.replayStatus && options.replayStatus !== 200) {
+				return json({ code: 'error' }, options.replayStatus);
+			}
+			return json(options.replay ?? RENDER_RECEIPT);
+		}
 		if (url.pathname === `/v1/editions/${EDITION_ID}/plan/wire`) {
 			if (options.planThrows) throw new TypeError('fetch failed');
 			if (options.planStatus && options.planStatus !== 200) {
@@ -249,6 +273,44 @@ describe('the static print route load', () => {
 	it('defaults to the standard A4 print mode', async () => {
 		const result = (await loadPrint(event(api()))) as { homePrint: boolean };
 		expect(result.homePrint).toBe(false);
+	});
+
+	it('carries the server-bound render stamp on the print route', async () => {
+		const fetchFn = api();
+		const result = (await loadPrint(event(fetchFn))) as {
+			editionStamp: { status: string; recipeRecorded: boolean; local: boolean; reasons: { code: string }[] };
+		};
+		expect(result.editionStamp).toMatchObject({
+			status: 'match',
+			recipeRecorded: false,
+			local: false
+		});
+		expect(result.editionStamp.reasons.map((reason) => reason.code)).toEqual([
+			'scope_render_only',
+			'recipe_unrecorded'
+		]);
+		const replay = fetchFn.mock.calls.find((call) => String(call[0]).endsWith('/replay?level=render'));
+		expect(String(replay?.[0])).toBe(
+			`http://api.test/v1/editions/${EDITION_ID}/replay?level=render`
+		);
+	});
+
+	it('keeps the print edition when the replay read fails and stamps it unavailable', async () => {
+		const fetchFn = api({ replayStatus: 404 });
+		const result = (await loadPrint(event(fetchFn))) as {
+			printPlan: ReaderPagePlan | null;
+			editionStamp: { status: string; local: boolean; reasons: { code: string }[] };
+		};
+		expect(result.printPlan).toEqual(PLAN);
+		expect(result.editionStamp).toMatchObject({ status: 'unavailable', local: true });
+		expect(result.editionStamp.reasons[0].code).toBe('receipt_unavailable');
+	});
+
+	it('redirects to login when the replay read says the session expired', async () => {
+		await expect(loadPrint(event(api({ replayStatus: 401 })))).rejects.toMatchObject({
+			status: 303,
+			location: '/login'
+		});
 	});
 
 	it('leaves the normal edition route free of any plan request', async () => {

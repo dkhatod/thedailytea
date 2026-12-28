@@ -4,6 +4,7 @@ import { PLACED } from "../server/fixtures";
 import type { EditionPageData } from "../layout/types";
 import type { ReaderPagePlan } from "../curated/page-plan";
 import PrintEdition from "./PrintEdition.svelte";
+import type { EditionStampView } from "../layout/editionStamp";
 
 const palette = {
   stock: "#fff",
@@ -63,6 +64,52 @@ it("refuses a phone plan passed as print output", () => {
   }).body;
   expect(html).toContain("A4 print edition is unavailable");
   expect(html).not.toContain("390px");
+});
+
+const STAMP: EditionStampView = {
+  status: "match",
+  complete: true,
+  recipeRecorded: false,
+  identityDigestPrefix: null,
+  checks: [{ name: "plan", state: "pass" }],
+  stages: [{ name: "verify", state: "pass" }],
+  reasons: [
+    {
+      kind: "replay",
+      code: "recipe_unrecorded",
+      label: "Recipe not recorded",
+      params: null,
+      known: true,
+    },
+  ],
+  local: false,
+};
+
+it("keeps a compact render stamp outside the A4 plan sheets", () => {
+  const planBytes = plan("a4");
+  const before = JSON.stringify(planBytes);
+  const stamped = { ...data, editionStamp: STAMP } as EditionPageData;
+  const html = render(PrintEdition, {
+    props: { data: stamped, printPlan: planBytes },
+  }).body;
+  const sheet = html.indexOf('class="curated-print-sheet');
+  const stamp = html.indexOf('data-stamp-compact="true"');
+  expect(sheet).toBeGreaterThan(-1);
+  expect(stamp).toBeGreaterThan(sheet);
+  expect(html).toContain('data-stamp-status="match"');
+  expect(html).toContain("Stored pages verified");
+  expect(html).toContain("Not recorded");
+  expect(JSON.stringify(planBytes)).toBe(before);
+  expect(before).not.toContain("editionStamp");
+});
+
+it("still prints the compact stamp when the A4 plan is unavailable", () => {
+  const stamped = { ...data, editionStamp: STAMP } as EditionPageData;
+  const html = render(PrintEdition, {
+    props: { data: stamped, printPlan: null },
+  }).body;
+  expect(html).toContain("A4 print edition is unavailable");
+  expect(html).toContain('data-stamp-compact="true"');
 });
 
 it("prints the edition source credits once in the print footer", () => {

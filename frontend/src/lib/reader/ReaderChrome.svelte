@@ -10,6 +10,8 @@
 
 	import CreditLine from '../layout/CreditLine.svelte';
 	import type { Credit } from '../layout/credits';
+	import EditionStamp from '../layout/EditionStamp.svelte';
+	import type { EditionStampHeader, EditionStampView } from '../layout/editionStamp';
 
 	interface Props {
 		edgeHint: string | null;
@@ -17,9 +19,19 @@
 		flash: string | null;
 		help: string;
 		credits?: readonly Credit[];
+		stamp?: EditionStampView | null;
+		header?: EditionStampHeader | null;
 	}
 
-	let { edgeHint, edgeSide, flash, help, credits = [] }: Props = $props();
+	let {
+		edgeHint,
+		edgeSide,
+		flash,
+		help,
+		credits = [],
+		stamp = null,
+		header = null
+	}: Props = $props();
 </script>
 
 {#if edgeHint}
@@ -34,6 +46,15 @@
 
 {#if credits.length > 0}
 	<footer class="reader-credit"><CreditLine {credits} compact /></footer>
+{/if}
+
+{#if stamp}
+	<details class="stamp-disclosure">
+		<summary>Edition check</summary>
+		<div class="stamp-panel">
+			<EditionStamp {stamp} {header} compact />
+		</div>
+	</details>
 {/if}
 
 <style>
@@ -108,11 +129,68 @@
 			display: none;
 		}
 	}
+	.stamp-disclosure {
+		position: fixed;
+		left: 12px;
+		bottom: 28px;
+		z-index: 44;
+		max-width: min(46vw, 420px);
+		color: rgb(244 236 217 / 0.72);
+		font-size: 10px;
+	}
+	.stamp-disclosure summary {
+		cursor: pointer;
+		list-style: none;
+		padding: 2px 4px;
+		letter-spacing: 0.06em;
+	}
+	.stamp-disclosure summary::-webkit-details-marker {
+		display: none;
+	}
+	.stamp-disclosure summary::before {
+		content: '▸ ';
+	}
+	.stamp-disclosure[open] summary::before {
+		content: '▾ ';
+	}
+	.stamp-disclosure summary:focus-visible {
+		outline: 2px solid #cfc5ac;
+		outline-offset: 2px;
+	}
+	.stamp-panel {
+		margin-top: 4px;
+		padding: 8px 10px;
+		max-height: 60vh;
+		overflow-y: auto;
+		border: 1px solid rgb(255 255 255 / 0.12);
+		border-radius: 8px;
+		background: rgb(24 21 17 / 0.94);
+		color: #f2e8d4;
+		backdrop-filter: blur(14px);
+	}
+	.stamp-panel :global(.edition-stamp) {
+		--ink: #f2e8d4;
+		--ink-soft: #d8cdb8;
+		--muted: #a89c85;
+		--rule: rgb(255 255 255 / 0.18);
+		--rule-strong: rgb(255 255 255 / 0.28);
+		--accent: #e9e2d2;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		color: inherit;
+	}
+	@media (max-width: 700px) {
+		.stamp-disclosure {
+			max-width: calc(100vw - 24px);
+		}
+	}
 	@media print {
 		.flash,
 		.edge-hint,
 		.help,
-		.reader-credit {
+		.reader-credit,
+		.stamp-disclosure {
 			display: none !important;
 		}
 	}

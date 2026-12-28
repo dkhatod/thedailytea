@@ -1,5 +1,7 @@
 <script lang="ts">
 	import HomePrint from '#lib/curated/HomePrint.svelte';
+	import EditionStamp from '../../../../../../lib/layout/EditionStamp.svelte';
+	import { stampHeaderOf } from '../../../../../../lib/layout/editionStamp';
 	import PrintEdition from '#lib/reader/PrintEdition.svelte';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
@@ -34,6 +36,7 @@
 		{:else}
 			<p class="print-unavailable">The A4 print edition is unavailable for this edition.</p>
 		{/if}
+		<EditionStamp stamp={data.editionStamp ?? null} header={stampHeaderOf(data.edition)} compact />
 	{:else}
 		<PrintEdition {data} printPlan={data.printPlan} />
 	{/if}
