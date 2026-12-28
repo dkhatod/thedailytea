@@ -94,7 +94,7 @@ def test_fallback_and_checks_floor_keep_no_suite_in_the_checks_job() -> None:
     _, run = _step_at(fallback, "Run whole-suite fallback (observed)")
     assert 'scripts/verify_changed.py --base "$BASE" --pr' in _flat(run)
     floor = _jobs()["backend-floor"]
-    assert "services" not in floor
+    assert set(floor.get("services") or {}) == {"postgres"}
     steps = floor["steps"]
     assert not any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in steps)
     _, floor_step = _step_at(floor, FLOOR_STEP)
@@ -102,7 +102,6 @@ def test_fallback_and_checks_floor_keep_no_suite_in_the_checks_job() -> None:
     assert not floor_step.get("continue-on-error")
     _, static = _step_at(floor, "Static stage (verify-changed)")
     assert "--static-only" in _flat(static)
-    assert (
-        "postgres"
-        not in VERIFY.read_text().split("  backend-floor:", 1)[1].split("  static:", 1)[0]
-    )
+    floor_text = VERIFY.read_text().split("  backend-floor:", 1)[1].split("  static:", 1)[0]
+    assert "postgres:17" in floor_text
+    assert "--static-only" in floor_text

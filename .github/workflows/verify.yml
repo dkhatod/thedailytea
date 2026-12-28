@@ -17,8 +17,9 @@
 #                merged-pytest.xml + merge-manifest.json (NOT RUN rows for missing shards).
 #   backend-floor checks-only landing floor (make land-check ARGS=--without-owner-tests plus
 #                verify_changed --static-only): parity trio, check_sizes --changed, static delta,
-#                whole-tree check_comments.py, pins re-derived and tip-audit --require-tip; no
-#                Postgres, no Node and no test suite (tests are the matrix/fallback).
+#                whole-tree check_comments.py, pins re-derived and tip-audit --require-tip;
+#                Postgres only for the integration-mode disposable schema-doc check; no Node
+#                and no test suite (tests are the matrix/fallback).
 #   drills       the fault drills D1/D2/D4 in their own Postgres job, parallel to the floor.
 #   telemetry    if: always() observer ingest, the single selector shadow record, error budget,
 #                PR visibility comment and canonical evidence upload; never gates merge.
@@ -580,6 +581,20 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

@@ -91,3 +91,14 @@ def test_the_seam_gate_skips_only_the_zero_before_new_branch_push() -> None:
         "pull_request gate; every other base reaches the harness explicit-base check: "
         f"{body!r}"
     )
+
+
+def test_the_checks_floor_keeps_postgres_for_integration_mode_pins() -> None:
+    floor = _job("backend-floor")
+    postgres = (floor.get("services") or {}).get("postgres") or {}
+    assert postgres.get("image") == "postgres:17", (
+        "backend-floor runs integration-mode land-check for wave/derived PRs; its pins stage "
+        f"migrates a disposable schema-doc database on the configured server: {floor!r}"
+    )
+    assert postgres.get("ports") == ["5432:5432"], postgres
+    assert "pg_isready -U dailytea -d dailytea" in str(postgres.get("options") or ""), postgres
