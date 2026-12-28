@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 if str(REPO) not in sys.path:
@@ -208,3 +210,94 @@ def test_run_ci_plan_writes_manifest_and_output_lines(
     assert "ci plan: mode=selected" in captured.err
     output = dict(line.split("=", 1) for line in captured.out.splitlines())
     assert output["mode"] == "selected" and "shards" in output
+
+
+def _gha_equal(left: object, right: object) -> bool:
+    """GitHub Actions loose equality: boolean true is 1 and string 'true' is NaN."""
+    if not (isinstance(left, bool) or isinstance(right, bool)):
+        return left == right
+
+    def number(value: object) -> float | None:
+        if isinstance(value, bool):
+            return 1.0 if value else 0.0
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            try:
+                return float(value)
+            except ValueError:
+                return None
+        return None
+
+    a, b = number(left), number(right)
+    return a is not None and b is not None and a == b
+
+
+def _gha_truth(expression: str, shard: dict[str, object], outputs: dict[str, str]) -> bool:
+    expr = expression.strip()
+    if expr.startswith("$" + "{{") and expr.endswith("}}"):
+        expr = expr[3:-3].strip()
+    for key, value in (
+        (r"matrix\.shard\.needs_frontend", shard["needs_frontend"]),
+        (r"needs\.plan\.outputs\.needs_frontend", outputs["needs_frontend"]),
+    ):
+        match = re.fullmatch(rf"{key}(?:\s*==\s*(\S+))?", expr)
+        if match is None:
+            continue
+        literal = match.group(1)
+        return bool(value) if literal is None else _gha_equal(value, yaml.safe_load(literal))
+    raise AssertionError(f"unsupported workflow expression: {expression!r}")
+
+
+def test_frontend_selected_shard_matches_workflow_boolean_condition(tmp_path: Path) -> None:
+    frontend_test = "tools/test_visibility/tests/test_visibility_vitest_e2e.py"
+    durations = tmp_path / "durations.json"
+    durations.write_text(
+        json.dumps({"files": {frontend_test: {"work_s": 10.0, "max_case_s": 2.0}}}),
+        encoding="utf-8",
+    )
+    plan = ci_plan.build_plan(
+        _selection(tests=(frontend_test,)),
+        _no_fe(),
+        verify_changed.route,
+        event_name="pull_request",
+        changed=["backend/app/core/x.py"],
+        ci_shards=1,
+        durations_path=durations,
+    )
+    assert plan["mode"] == "selected"
+    output = dict(line.split("=", 1) for line in ci_plan.output_lines(plan))
+    shards = json.loads(output["shards"])
+    assert len(shards) == 1 and shards[0]["needs_frontend"] is True
+    workflow = yaml.safe_load((REPO / ".github/workflows/verify.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["backend-test"]["steps"]
+    conditional = [
+        step for step in steps if "matrix.shard.needs_frontend" in str(step.get("if", ""))
+    ]
+    assert len(conditional) == 4, [step.get("name") or step.get("uses") for step in conditional]
+    for step in conditional:
+        expression = str(step["if"])
+        assert _gha_truth(expression, shards[0], output) is True, (step.get("name"), expression)
+        assert _gha_truth(expression, {"needs_frontend": False}, output) is False, expression
+
+    def at(prefix: str) -> int:
+        return next(
+            index
+            for index, step in enumerate(steps)
+            if prefix in str(step.get("name") or step.get("uses") or "")
+        )
+
+    assert (
+        at("actions/setup-node@")
+        < at("Install frontend tree")
+        < at("Install Chromium and WebKit")
+        < at("Verify verify-changed selection install witness")
+        < at("Run shard (observed)")
+    )
+    fallback_steps = workflow["jobs"]["backend-fallback"]["steps"]
+    fallback_if = next(
+        str(step.get("if"))
+        for step in fallback_steps
+        if "needs.plan.outputs.needs_frontend" in str(step.get("if", ""))
+    )
+    assert _gha_truth(fallback_if, shards[0], output) is True

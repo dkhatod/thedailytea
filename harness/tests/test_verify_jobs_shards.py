@@ -182,7 +182,7 @@ def test_telemetry_is_non_blocking_always_runs_and_owns_the_single_shadow_record
 def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None:
     test_steps = _job("backend-test")["steps"]
     node = [s for s in test_steps if str(s.get("uses", "")).startswith("actions/setup-node@")]
-    assert len(node) == 1 and node[0].get("if") == "matrix.shard.needs_frontend == 'true'"
+    assert len(node) == 1 and node[0].get("if") == "matrix.shard.needs_frontend == true"
     fallback_steps = _job("backend-fallback")["steps"]
     node = [s for s in fallback_steps if str(s.get("uses", "")).startswith("actions/setup-node@")]
     assert len(node) == 1 and node[0].get("if") == "needs.plan.outputs.needs_frontend == 'true'"

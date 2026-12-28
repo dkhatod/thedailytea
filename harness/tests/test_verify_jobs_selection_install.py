@@ -67,7 +67,7 @@ def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
         npm.get("if")
         == browser.get("if")
         == witness.get("if")
-        == ("matrix.shard.needs_frontend == 'true'")
+        == "matrix.shard.needs_frontend == true"
     )
     assert env_value(witness, "NEEDS_FRONTEND") == "${{ matrix.shard.needs_frontend }}"
     assert "timeout 240 npm ci --no-audit --no-fund" in _flat(npm)
