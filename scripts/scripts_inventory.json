@@ -15,6 +15,7 @@
         "tests": [
           "backend/tests/test_migrate.py",
           "harness/tests/test_tenant_scope.py",
+          "harness/tests/test_verify_dispatch_base.py",
           "scripts/edition_reel/tests/test_page_shots.py",
           "scripts/tests/test_land_floor.py",
           "scripts/tests/test_rederive_docs.py",
@@ -1993,6 +1994,7 @@
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_blind_inventory_scan.py",
           "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_impact_conftest_dedupe.py",
           "scripts/tests/test_impact_deleted_test.py",
           "scripts/tests/test_impact_depth_witness.py",
           "scripts/tests/test_impact_replaces.py",
