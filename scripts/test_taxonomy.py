@@ -89,6 +89,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections.abc import Sequence
@@ -133,7 +134,7 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        409,
+        49,
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
         " file-granular. Six maps added 16 Dec (`main`, `services/compose`, `config`, `worker`,"
@@ -167,15 +168,9 @@ PINNED: dict[str, tuple[int, str]] = {
         " on 27 Dec when the queue was regenerated on the current tree with the re-probed matte map"
         " (judged 16 -> 15, killed 15 -> 14): stale rows for moved or retired tests dropped and"
         " current rows entered, including test_cutout_absence.py as a matte detector file; no map"
-        " module or rule was added.",
-    ),
-    "scripts/tests": (
-        30,
-        "THE FIRST PIN ON THIS ROOT -- it was unpinned-and-unmeasured until 16 Dec. The map of"
-        " `backend/app/config.py` (12 mutants, 10 killed) made scripts/tests/test_config_explain.py"
-        " and scripts/tests/test_kit_receipts.py detector files: a scripts test does import an app"
-        " module, so they are judgeable rows. It ROSE 26 -> 30 on 27 Dec when the queue was"
-        " regenerated: five new tests in those detector files entered and one left; no new map.",
+        " module or rule was added. THE PIN FELL 409 -> 49 on 28 Dec: nine stale/orphan maps"
+        " (incl. deleted layouts/source_tag_report) were removed, not re-probed; current maps"
+        " matte and picture_scope remain and unmeasured rose 8989 -> 9920 of 10633.",
     ),
 }
 
@@ -185,6 +180,7 @@ PINNED: dict[str, tuple[int, str]] = {
 #: read as "the suite is lean".
 PINNED_UNMEASURED: dict[str, str] = {
     "harness/tests": "no map covers a harness/ module: every test here is unmeasured, not a mirror",
+    "scripts/tests": "no remaining map reaches a scripts test: config map was stale and removed",
 }
 
 Documents = Sequence[dict[str, Any]]
@@ -432,15 +428,7 @@ def committed(path: Path = QUEUE_FILE) -> dict[str, Any]:
 
 
 def map_drift(document_: dict[str, Any], maps_dir: Path = COMMITTED_MAPS) -> list[str]:
-    """The evidence the queue claims, against the evidence that ships with the repo.
-
-    Without this, `--check` is green on a stale file: it compares the committed numbers with the
-    committed pins, and both stay put while a new kill map is added or an old one is re-probed. It
-    happened in this very lane -- `picture_scope.py` landed a second map, a fresh measurement said
-    34 mirrors against a pin of 22, and `--check` still reported green because nobody had
-    regenerated. The queue now records the sha of every map it was built from, so a map that
-    appears, disappears or changes its file is caught without a collection and without a probe.
-    """
+    """The evidence the queue claims, against every committed map and today's module bytes."""
     recorded = document_.get("maps") or {}
     on_disk: dict[str, str] = {}
     base = Path(maps_dir)
@@ -453,6 +441,11 @@ def map_drift(document_: dict[str, Any], maps_dir: Path = COMMITTED_MAPS) -> lis
             on_disk[str(one.get("module"))] = str(one.get("file_sha256"))
     problems: list[str] = []
     for module, sha in sorted(on_disk.items()):
+        module_path = ROOT / module
+        if not module_path.is_file():
+            problems.append(f"{module} names a gone module -- delete its map or re-probe")
+        elif hashlib.sha256(module_path.read_bytes()).hexdigest() != sha:
+            problems.append(f"{module} map sha differs from module bytes -- expired evidence")
         if module not in recorded:
             problems.append(
                 f"{module} has a kill map the queue was not built from -- regenerate with"

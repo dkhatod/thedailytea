@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import sys
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -305,7 +306,7 @@ def _documents() -> list[dict[str, Any]]:
     return [
         {
             "module": "backend/app/core/matte.py",
-            "file_sha256": "synthetic-sha",
+            "file_sha256": sha256((ROOT / "backend/app/core/matte.py").read_bytes()).hexdigest(),
             "all_killers": True,
             "seconds": 2.0,
             "judged": 2,
@@ -447,9 +448,7 @@ def test_the_committed_map_still_measures_todays_file() -> None:
     longer has — and nothing else in the tree would notice, because the queue is a committed file
     the ratchet reads without touching the module.
     """
-    import hashlib
-
-    for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.rglob("*.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
         module = ROOT / str(document["module"])
         assert module.is_file(), f"{path.name} names {document['module']}, which is gone"
@@ -463,7 +462,7 @@ def test_the_committed_map_still_measures_todays_file() -> None:
                 f"{document['module']} is mutated in place right now by pid {standing.get('pid')}"
                 " -- the sha check cannot run mid-mutation"
             )
-        measured = hashlib.sha256(module.read_bytes()).hexdigest()
+        measured = sha256(module.read_bytes()).hexdigest()
         assert measured == document["file_sha256"], (
             f"{path.name} was measured against a different {module.name} -- the queue's"
             " denominator is expired evidence. Re-probe it: uv run python"
@@ -474,7 +473,7 @@ def test_the_committed_map_still_measures_todays_file() -> None:
 
 def test_the_maps_declare_a_denominator_that_would_notice_a_stop_first_failure_run() -> None:
     """`all_killers` false means 'only this test noticed' would be alphabetical order."""
-    for path in sorted(test_taxonomy.COMMITTED_MAPS.glob("*.json")):
+    for path in sorted(test_taxonomy.COMMITTED_MAPS.rglob("*.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
         assert document.get("all_killers"), (
             f"{path.name} was built with a stop-at-first-failure run"
@@ -512,7 +511,8 @@ def test_a_map_the_queue_never_saw_reds(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     problems = test_taxonomy.map_drift(document, tmp_path)
-    assert problems and "was not built from" in problems[0]
+    assert problems and "gone" in problems[0]
+    assert any("was not built from" in one for one in problems)
 
 
 def test_a_map_that_measured_a_different_file_reds(tmp_path: Path) -> None:
@@ -530,7 +530,7 @@ def test_a_map_that_measured_a_different_file_reds(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     problems = test_taxonomy.map_drift(document, store)
-    assert problems and "different file" in problems[0]
+    assert problems and "expired evidence" in problems[0]
 
 
 # --- why the detector gate is file-granular, kept honest ---------------------------------------

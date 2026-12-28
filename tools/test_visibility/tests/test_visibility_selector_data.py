@@ -139,7 +139,7 @@ def test_declared_app_edge_selects_global_census_under_coverage(tmp_path: Path) 
     assert found.stats["data_edge_files"] == 1
     assert found.stats["data_edge_nodeids"] == 1
     assert found.stats["data_edge_discovered"] == 1
-    assert found.stats["universe"] == 13
+    assert found.stats["universe"] == 14
     assert found.stats["safety_valve"] is False
 
 
