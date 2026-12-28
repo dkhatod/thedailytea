@@ -229,6 +229,63 @@ def slice_plan(projected: Mapping[str, Any], page_n: int | None) -> dict[str, An
     return out
 
 
+class PlanSlicer:
+    def __init__(self, projected: Mapping[str, Any]) -> None:
+        self._projected = projected
+        self._pages = projected.get("pages", [])
+        self._page_map: dict[object, list[Any]] | None = {}
+        try:
+            for page in self._pages:
+                self._page_map.setdefault(page.get("n"), []).append(page)
+        except (AttributeError, TypeError):
+            self._page_map = None
+        self._has_order = "reading_order" in projected
+        self._order: Any = projected["reading_order"] if self._has_order else []
+        self._ref_map: dict[object, list[Any]] | None = {}
+        if self._has_order:
+            try:
+                for ref in self._order:
+                    self._ref_map.setdefault(ref.get("page_n"), []).append(ref)
+            except (AttributeError, TypeError):
+                self._ref_map = None
+
+    def slice(self, page_n: int | None) -> dict[str, Any] | None:
+        if page_n is None:
+            return dict(self._projected)
+        chosen = self._chosen_pages(page_n)
+        if not chosen:
+            return None
+        out = {
+            key: value
+            for key, value in self._projected.items()
+            if key not in ("pages", "reading_order")
+        }
+        if self._has_order:
+            out["reading_order"] = self._chosen_refs(page_n)
+        out["pages"] = chosen
+        return out
+
+    def _chosen_pages(self, page_n: int | None) -> list[Any]:
+        if self._page_map is not None:
+            try:
+                return list(self._page_map.get(page_n, []))
+            except TypeError:
+                pass
+        return [page for page in self._pages if page.get("n") == page_n]
+
+    def _chosen_refs(self, page_n: int | None) -> list[Any]:
+        if self._ref_map is not None:
+            try:
+                return list(self._ref_map.get(page_n, []))
+            except TypeError:
+                pass
+        return [ref for ref in self._order if ref.get("page_n") == page_n]
+
+
+def plan_slicer(projected: Mapping[str, Any]) -> PlanSlicer:
+    return PlanSlicer(projected)
+
+
 def json_bytes(document: Mapping[str, Any]) -> bytes:
     """Canonical JSON bytes: sorted keys, compact separators, UTF-8.
 
