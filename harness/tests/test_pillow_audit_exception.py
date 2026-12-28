@@ -18,7 +18,7 @@ from harness.tests.test_verification_workflow import (  # noqa: E402
 def test_pip_audit_pillow_exception_is_narrow_dated_and_unexploitable() -> None:
     """Both audit commands ignore only the reported CVE, with evidence and an expiry."""
     verify_audit = _step_block(
-        _verify_job("backend"), "Audit Python dependencies (pip-audit, PyPI CVEs)"
+        _verify_job("security"), "Audit Python dependencies (pip-audit, PyPI CVEs)"
     )
     nightly_audit = _step_block(_nightly_job("deps"), "Audit tonight's lock (pip-audit, PyPI CVEs)")
     for audit in (verify_audit, nightly_audit):

@@ -3,8 +3,8 @@ excused / pre-existing exclusions, and the over-selection counts.
 
 The falsifier's must-not-find side lives here, one test per rule: a selected
 test that ran lands in `selected_in_run` (and passed ones in `selected_passed`);
-a repeat signature moves to `excused`; a base-sha failure to `pre_existing`; a
-run at another sha (or on a dirty tree) never counts.
+a repeat signature moves to `excused`; a base-sha failure to `pre_existing` at a
+clean `base_sha != head_sha`; a run at another sha (or on a dirty tree) never counts.
 """
 
 from __future__ import annotations
@@ -116,8 +116,8 @@ def test_compute_escapes_counts_only_a_clean_run_at_the_selection_sha(tmp_path: 
     _seed_result(conn, "dirty-tree", API, "failed", "sigNEW")
 
     result = selector.compute_escapes(conn, run_id)
-    assert result["judged"] is False
-    assert result["failures"] == 0 and result["escaped"] == 0
+    assert result["judged"] is False and result["base_excusal"] == "unknown_no_base_run"
+    assert result["failures"] == 0 and result["escaped"] == 0 and result["selected"] > 0
     assert result["escaped_nodeids"] == []
     persisted = conn.execute(
         "SELECT escaped_nodeids FROM selection_runs WHERE run_id = ?", [run_id]
@@ -187,8 +187,8 @@ def test_compute_escapes_a_base_sha_failure_is_pre_existing(tmp_path: Path) -> N
     _seed_result(conn, "truth-1", API, "failed", "sigNEW")
 
     result = selector.compute_escapes(conn, run_id)
-    assert result["judged"] is True
-    assert result["failures"] == 1 and result["pre_existing"] == 1
+    assert result["judged"] is True and result["base_excusal"] == "applied"
+    assert result["failures"] == 1 and result["pre_existing"] == 1 and result["base_sha"] == base
     assert result["escaped"] == 0 and result["excused"] == 0
 
 

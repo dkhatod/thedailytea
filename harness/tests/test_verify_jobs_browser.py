@@ -43,12 +43,12 @@ def test_the_backend_installs_chromium_before_the_landing_floor() -> None:
         for name, spec in jobs.items()
         if any(step.get("name") == CHROMIUM_STEP for step in spec.get("steps") or [])
     ]
-    assert with_browser == ["backend"], (
+    assert with_browser == ["backend-floor"], (
         "only the backend job runs verify-changed's `make tests-fe` fallback; the e2e job has "
         f"its own install step: {with_browser}"
     )
-    chromium_at, chromium = _step_at(jobs["backend"], CHROMIUM_STEP)
-    floor_at, _ = _step_at(jobs["backend"], FLOOR_STEP)
+    chromium_at, chromium = _step_at(jobs["backend-floor"], CHROMIUM_STEP)
+    floor_at, _ = _step_at(jobs["backend-floor"], FLOOR_STEP)
     assert chromium.get("working-directory") == "frontend", chromium
     assert BACKEND_BROWSER_INSTALL in str(chromium.get("run")), chromium
     assert chromium_at < floor_at, "Browsers are installed after the floor that needs them"
