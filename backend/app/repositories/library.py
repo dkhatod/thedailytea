@@ -16,8 +16,8 @@ both the source and its link, so another reader's source is simply not found.
 `user_id` is on every table statement below, including the aggregate subqueries.
 
 **Scales to 10,000 sources.** The page is a keyset over `(lower(name), id)`:
-`sources_user_name_idx` makes it an index scan, and the page's total count is a
-window function over the same filtered set, so one statement answers both. The
+`sources_user_name_idx` makes the page an index scan with limit pushdown and a
+scalar count in the same statement keeps the remaining total exact. The
 "quiet" filter and the "last produced" column read `items_source_created_idx`
 as one backward index probe per source. `backend/tests/test_library_scale_db.py`
 seeds 5,001 sources without planner statistics and pins the index-lookup walk.
@@ -137,11 +137,7 @@ class LibrarySummary:
     by_kind: list[Count]
 
 
-# The account's live sources, this paper's link (when a paper is named), the
-# worker's health, the plugin's declared kinds and the source's newest item.
-# Aliased once here so every statement below reads the same shape.
-_FROM = (
-    " FROM sources s"
+_JOINS = (
     " LEFT JOIN LATERAL (SELECT * FROM paper_sources ps WHERE ps.paper_id = :paper_id"
     "   AND ps.source_id = s.id AND ps.user_id = s.user_id LIMIT 1) ps ON true"
     " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
@@ -159,31 +155,9 @@ _FROM = (
     "   WHERE i.source_id = s.id AND i.user_id = s.user_id"
     " ) li ON true"
 )
-
-# A filter that is off is a constant `false`, so the planner folds it away and a
-# keyset page never pays for a chip the reader did not press.
-_FILTERS = (
-    " AND (NOT :has_q OR ("
-    "   strpos(lower(s.name), lower(:q)) > 0"
-    "   OR strpos(lower(coalesce(s.config ->> 'url', '')), lower(:q)) > 0"
-    "   OR strpos(lower(coalesce(ps.alias, '')), lower(:q)) > 0"
-    "   OR EXISTS ("
-    "     SELECT 1 FROM unnest(s.tags) t WHERE strpos(lower(t), lower(:q)) > 0"
-    "   )))"
-    " AND (NOT :has_desk OR ps.section_key = :desk)"
-    " AND (NOT :has_kind OR :kind = ANY(k.kinds))"
-    " AND (NOT :has_bundle OR EXISTS ("
-    "   SELECT 1 FROM unnest(s.tags) b WHERE lower(b) = lower(:bundle)"
-    " ))"
-    " AND (NOT :changed OR ps.section_key IS NOT NULL OR ps.treatment IS NOT NULL)"
-    " AND (NOT :in_paper OR ps.source_id IS NOT NULL)"
-    " AND (NOT :failing OR coalesce(st.health, 'unknown') IN ('failed', 'degraded'))"
-    " AND (NOT :quiet OR li.last_at IS NULL"
-    "   OR li.last_at < now() - make_interval(days => :quiet_days))"
-)
-
-_PAGE = (
-    "SELECT s.id, s.plugin_id, s.name, s.config -> 'url' AS url, s.tags,"
+_FROM = " FROM sources s" + _JOINS
+_FIELDS = (
+    "s.id, s.plugin_id, s.name, s.config -> 'url' AS url, s.tags,"
     " coalesce(st.health, 'unknown') AS health,"
     " ps.alias, ps.section_key AS desk, ps.treatment, coalesce(ps.muted, false) AS muted,"
     " (ps.source_id IS NOT NULL) AS in_paper,"
@@ -191,13 +165,76 @@ _PAGE = (
     " coalesce(st.health, 'unknown') IN ('failed', 'degraded') AS failing,"
     " coalesce(li.last_at IS NULL OR li.last_at < now()"
     "   - make_interval(days => :quiet_days), true) AS quiet,"
-    " li.last_at, coalesce(k.kinds, '{}'::text[]) AS kinds,"
-    " count(*) OVER () AS total"
-    + _FROM
-    + " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
+    " li.last_at, coalesce(k.kinds, '{}'::text[]) AS kinds"
+)
+_FILTERS = (
+    " AND (NOT :has_q OR ("
+    "   strpos(lower(s.name), lower(:q)) > 0"
+    "   OR strpos(lower(coalesce(s.config ->> 'url', '')), lower(:q)) > 0"
+    "   OR strpos(lower(coalesce(("
+    "     SELECT ps.alias FROM paper_sources ps"
+    "     WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "     AND ps.user_id = s.user_id LIMIT 1), '')), lower(:q)) > 0"
+    "   OR EXISTS ("
+    "     SELECT 1 FROM unnest(s.tags) t WHERE strpos(lower(t), lower(:q)) > 0"
+    "   )))"
+    " AND (NOT :has_desk OR EXISTS ("
+    "   SELECT 1 FROM paper_sources ps"
+    "   WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "   AND ps.user_id = s.user_id AND ps.section_key = :desk"
+    " ))"
+    " AND (NOT :has_kind OR EXISTS ("
+    "   SELECT 1 FROM plugins p"
+    "   CROSS JOIN LATERAL jsonb_array_elements_text("
+    "     coalesce(p.manifest -> 'produces', '[]'::jsonb)"
+    "   ) e"
+    "   WHERE p.id = s.plugin_id AND :kind = split_part(e, '@', 1)"
+    " ))"
+    " AND (NOT :has_bundle OR EXISTS ("
+    "   SELECT 1 FROM unnest(s.tags) b WHERE lower(b) = lower(:bundle)"
+    " ))"
+    " AND (NOT :changed OR EXISTS ("
+    "   SELECT 1 FROM paper_sources ps"
+    "   WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "   AND ps.user_id = s.user_id"
+    "   AND (ps.section_key IS NOT NULL OR ps.treatment IS NOT NULL)"
+    " ))"
+    " AND (NOT :in_paper OR EXISTS ("
+    "   SELECT 1 FROM paper_sources ps"
+    "   WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "   AND ps.user_id = s.user_id"
+    " ))"
+    " AND (NOT :failing OR EXISTS ("
+    "   SELECT 1 FROM source_state st"
+    "   WHERE st.source_id = s.id AND st.user_id = s.user_id"
+    "   AND st.health IN ('failed', 'degraded')"
+    " ))"
+    " AND (NOT :quiet OR NOT EXISTS ("
+    "   SELECT 1 FROM items i"
+    "   WHERE i.source_id = s.id AND i.user_id = s.user_id"
+    "   AND i.created_at >= now() - make_interval(days => :quiet_days)"
+    " ))"
+)
+_PAGE = (
+    "SELECT " + _FIELDS + ","  # noqa: S608
+    " (SELECT count(*) FROM sources s"
+    " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
     + _FILTERS
-    + " AND (lower(s.name), s.id) > (:after_name, :after_id)"
-    " ORDER BY lower(s.name), s.id LIMIT :limit"
+    + " AND (lower(s.name), s.id) > (:after_name, :after_id)) AS total"
+    " FROM papers own"
+    " LEFT JOIN LATERAL ("
+    "   SELECT s.id, lower(s.name) AS sort_name FROM sources s"
+    "   WHERE s.user_id = :user_id AND s.removed_at IS NULL"
+    + _FILTERS
+    + "   AND lower(s.name) >= :after_name"
+    "   AND (lower(s.name), s.id) > (:after_name, :after_id)"
+    "   ORDER BY lower(s.name), s.id LIMIT :limit"
+    " ) pg ON true"
+    " LEFT JOIN sources s ON s.id = pg.id"
+    + _JOINS
+    + " WHERE own.id = :paper_id AND own.user_id = :user_id"
+    " AND own.archived_at IS NULL"
+    " ORDER BY pg.sort_name, pg.id"
 )
 
 _TOTALS = (
@@ -284,7 +321,9 @@ class LibraryRepository(BaseRepository):
         )
         records = rows.mappings().all()
         if not records:
-            return LibraryPage(items=[], total=0)
+            raise NotFoundError("paper")
+        if records[0]["id"] is None:
+            return LibraryPage(items=[], total=records[0]["total"])
         return LibraryPage(items=[_source(r) for r in records], total=records[0]["total"])
 
     async def summary(self, filters: LibraryFilters) -> LibrarySummary:

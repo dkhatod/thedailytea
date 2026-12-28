@@ -54,7 +54,6 @@ async def list_library(
     limit: int = 25,
 ) -> LibraryResult:
     """One page of sources and the counts that describe the scope."""
-    await _own_paper(session, user_id=user_id, profile_id=profile_id)
     filters = LibraryFilters(
         q=q,
         paper_id=profile_id,

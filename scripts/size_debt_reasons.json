@@ -339,5 +339,9 @@
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
   "backend/app/services/edition_artifacts.py": "bounded render-receipt side reads: pass the loaded edition row and emit one content fingerprint from the same verification run within the 700-line ceiling (589 lines)",
-  "backend/app/services/replay_receipt.py": "bounded render-receipt cache: reuse a verified receipt while the edition row, stored plan/wire/inclusion digests and shipped assets match within the 700-line ceiling (326 lines)"
+  "backend/app/services/replay_receipt.py": "bounded render-receipt cache: reuse a verified receipt while the edition row, stored plan/wire/inclusion digests and shipped assets match within the 700-line ceiling (326 lines)",
+  "backend/app/repositories/library.py": "Library cursor SQL: fold paper ownership into one static page statement, remove the per-page window count and compute the exact remaining total with a scalar subquery beside index-ordered limit pushdown; fixed filter SQL keeps tenant scope statically inspectable (469 lines within the 700-line ceiling)",
+  "backend/tests/test_library_scale_db.py": "Library scale witness: pin cursor-page SQL shape (4 first / 1 per cursor page), exact remaining totals, index-ordered plan without a window node and limit-bounded paper link probes (173 lines within the 700-line ceiling)",
+  "backend/tests/test_paper_library_summary_db.py": "Library summary query-count witness: first page 4 SQL, cursor page 1 SQL with no window count and no separate paper ownership read plus exact cursor remaining totals (85 lines within the 700-line ceiling)",
+  "backend/tests/test_library_cursor_parity_db.py": "Library cursor parity witness: exact rows, remaining totals, filters, empty/foreign/archived 404 contract and one-statement cursor SQL shape (357 lines within the 700-line ceiling)"
 }
