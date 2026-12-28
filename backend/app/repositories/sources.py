@@ -34,9 +34,7 @@ class Source:
     archived: bool
     health: str
     consecutive_failures: int
-    fetch_policy: str = "safe"
-    fetch_policy_warning_version: str | None = None
-    fetch_policy_acknowledged_at: dt.datetime | None = None
+    fetch_policy: str = "stealth"
 
 
 @dataclass(frozen=True)
@@ -159,8 +157,7 @@ class SourceRepository(BaseRepository):
                 " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
-                " u.fetch_policy, u.fetch_policy_warning_version,"
-                " u.fetch_policy_acknowledged_at"
+                " u.fetch_policy"
                 " FROM sources s JOIN users u ON u.id = s.user_id"
                 " LEFT JOIN source_state st"
                 "   ON st.source_id = s.id AND st.user_id = s.user_id"
@@ -192,8 +189,7 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " s.secrets_encrypted,"
                 " p.manifest -> 'config_schema' AS config_schema,"
-                " u.fetch_policy, u.fetch_policy_warning_version,"
-                " u.fetch_policy_acknowledged_at"
+                " u.fetch_policy"
                 " FROM sources s JOIN users u ON u.id = s.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " LEFT JOIN plugins p ON p.id = s.plugin_id AND p.loaded"
@@ -288,8 +284,7 @@ class SourceRepository(BaseRepository):
                 " r.status AS run_status, r.error_code AS run_error,"
                 " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
-                " u.fetch_policy, u.fetch_policy_warning_version,"
-                " u.fetch_policy_acknowledged_at,"
+                " u.fetch_policy,"
                 " (SELECT max(started_at) FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   AND status IN ('ok', 'partial')) AS success_at"
@@ -544,7 +539,5 @@ def _source(record: RowMapping) -> Source:
         archived=record["archived"],
         health=record["health"],
         consecutive_failures=record["consecutive_failures"],
-        fetch_policy=record.get("fetch_policy") or "safe",
-        fetch_policy_warning_version=record.get("fetch_policy_warning_version"),
-        fetch_policy_acknowledged_at=record.get("fetch_policy_acknowledged_at"),
+        fetch_policy=record.get("fetch_policy") or "stealth",
     )

@@ -6,9 +6,9 @@ Scrapling; plugins reach the capability through `ctx.render` (SDK 1.1.0),
 so the plugin boundary's "network only via `ctx`" invariant stays intact.
 
 Cost model: one call is one browser launch, plus an explicit Cloudflare
-interstitial solve when the acknowledged stealth path passes
-`solve_cloudflare=True`. Safe and unacknowledged calls leave solving off and
-never auto-bypass. With resource loading disabled (see `_scrapling_solver`) a
+interstitial solve when a stealth policy path passes `solve_cloudflare=True`.
+Direct calls default solving off, and the safe fetch opt-out disables this
+render path entirely. With resource loading disabled (see `_scrapling_solver`) a
 cold render of the walled target takes ~20s in the container; the 180s plugin
 budget leaves wide margin. There is no retry loop and no cookie persistence: a
 walled page is a typed `unreachable` failure on that one source
