@@ -31,7 +31,6 @@ BLOCKING = (
 GATED_BOOLS = {
     "needs_frontend": "frontend",
     "needs_e2e": "e2e",
-    "needs_docker_boot": "docker-boot",
     "needs_env_matrix": "env-matrix",
     "needs_static": "static",
     "needs_security": "security",
@@ -121,6 +120,9 @@ def _needs(mode: str = "selected", **overrides: Any) -> dict[str, Any]:
             results[key] = value
     needs: dict[str, Any] = {name: {"result": result} for name, result in results.items()}
     needs["plan"]["outputs"] = outputs
+    needs["docker-boot"]["outputs"] = {
+        "skipped": "true" if outputs["needs_docker_boot"] == "false" else "false"
+    }
     return needs
 
 
@@ -172,6 +174,24 @@ def test_mode_must_agree_with_needs_backend() -> None:
     outputs["mode"] = "mystery"
     ran = _run(_needs(outputs=outputs))
     assert ran.code == 1 and "mode='mystery'" in ran.stdout, ran.stdout
+
+
+def test_docker_boot_must_succeed_and_its_in_job_gate_must_agree_with_plan() -> None:
+    for result in ("failure", "cancelled", "skipped"):
+        ran = _run(_needs("selected", results={"docker-boot": result}))
+        assert ran.code == 1 and f"docker-boot={result}" in ran.stdout, (result, ran.stdout)
+    mismatch = _needs("selected")
+    mismatch["docker-boot"]["outputs"] = {"skipped": "true"}
+    ran = _run(mismatch)
+    assert ran.code == 1 and "docker-boot skipped='true'" in ran.stdout, ran.stdout
+    extra = _needs("doc-only")
+    extra["docker-boot"]["outputs"] = {"skipped": "false"}
+    ran = _run(extra)
+    assert ran.code == 1 and "docker-boot skipped='false'" in ran.stdout, ran.stdout
+    missing = _needs("selected")
+    missing["docker-boot"]["outputs"] = {}
+    ran = _run(missing)
+    assert ran.code == 1 and "docker-boot skipped=None" in ran.stdout, ran.stdout
 
 
 def test_skipped_gated_jobs_are_accepted_only_when_the_boolean_is_false() -> None:

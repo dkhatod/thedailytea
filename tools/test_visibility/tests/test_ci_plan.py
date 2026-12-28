@@ -20,7 +20,7 @@ if str(REPO / "scripts") not in sys.path:
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
 
-from tools.test_visibility import ci_plan  # noqa: E402
+from tools.test_visibility import ci_plan, proc  # noqa: E402
 
 
 def _selection(
@@ -534,6 +534,114 @@ def test_profile_selection_refuses_invalid_or_missing_paths(tmp_path: Path, bad:
     profile.write_text(json.dumps({"files": {bad: {"work_s": 1.0}}}), encoding="utf-8")
     with pytest.raises(ValueError, match="profile selection"):
         ci_plan.profile_selection(root=tmp_path)
+
+
+def test_path_gate_cli_reuses_the_plan_path_gates_for_a_frontend_only_pr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[tuple[Path, str]] = []
+
+    def changed(root: Path, base: str) -> tuple[str, ...]:
+        calls.append((root, base))
+        return ("frontend/src/lib/a.ts",)
+
+    monkeypatch.setattr("tools.test_visibility.obligations.changed_paths", changed)
+    stream = io.StringIO()
+    code = ci_plan.path_gate_cli(
+        ["--gate", "needs_docker_boot", "--event", "pull_request", "--base", "abc123"],
+        root=tmp_path,
+        out=stream,
+    )
+    assert code == 0
+    assert stream.getvalue().strip() == "false"
+    assert calls == [(tmp_path, "abc123")]
+
+
+def test_path_gate_cli_fails_open_true_on_diff_error_or_non_pr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken(root: Path, base: str) -> tuple[str, ...]:
+        raise RuntimeError("cannot diff")
+
+    monkeypatch.setattr("tools.test_visibility.obligations.changed_paths", broken)
+    stream = io.StringIO()
+    code = ci_plan.path_gate_cli(
+        ["--gate", "needs_docker_boot", "--event", "pull_request", "--base", "abc123"],
+        root=tmp_path,
+        out=stream,
+    )
+    assert code == 0 and stream.getvalue().strip() == "true"
+    assert "diff unavailable" in capsys.readouterr().err
+    monkeypatch.setattr(
+        "tools.test_visibility.obligations.changed_paths",
+        lambda root, base: pytest.fail("non-PR events must not read a diff"),
+    )
+    stream = io.StringIO()
+    code = ci_plan.path_gate_cli(
+        ["--gate", "needs_docker_boot", "--event", "workflow_dispatch", "--base", ""],
+        root=tmp_path,
+        out=stream,
+    )
+    assert code == 0 and stream.getvalue().strip() == "true"
+
+
+def test_path_gate_cli_reads_a_real_docs_only_pr_diff(tmp_path: Path) -> None:
+    def git(*args: str) -> str:
+        done = proc.run(("git", *args), cwd=tmp_path, timeout=30)
+        assert done.code == 0, done.stderr
+        return str(done.stdout).strip()
+
+    git("init", "-q", "-b", "main")
+    git(
+        "-c",
+        "user.email=ci@example.invalid",
+        "-c",
+        "user.name=ci",
+        "commit",
+        "--allow-empty",
+        "-q",
+        "-m",
+        "base",
+    )
+    base = git("rev-parse", "HEAD")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "tooling.md").write_text("# docs\n", encoding="utf-8")
+    stream = io.StringIO()
+    code = ci_plan.path_gate_cli(
+        ["--gate", "needs_docker_boot", "--event", "pull_request", "--base", base],
+        root=tmp_path,
+        out=stream,
+    )
+    assert code == 0 and stream.getvalue().strip() == "false"
+    (tmp_path / "backend" / "app").mkdir(parents=True)
+    (tmp_path / "backend" / "app" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    stream = io.StringIO()
+    code = ci_plan.path_gate_cli(
+        ["--gate", "needs_docker_boot", "--event", "pull_request", "--base", base],
+        root=tmp_path,
+        out=stream,
+    )
+    assert code == 0 and stream.getvalue().strip() == "true"
+
+
+def test_module_cli_prints_the_gate_for_a_non_pr_event() -> None:
+    ran = proc.run(
+        (
+            sys.executable,
+            "-m",
+            "tools.test_visibility.ci_plan",
+            "--gate",
+            "needs_docker_boot",
+            "--event",
+            "workflow_dispatch",
+            "--base",
+            "",
+        ),
+        cwd=REPO,
+        timeout=60,
+    )
+    assert ran.code == 0, ran.stderr
+    assert str(ran.stdout).strip() == "true"
 
 
 def test_workflow_dispatch_selection_input_is_optional_and_event_guarded() -> None:

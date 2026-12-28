@@ -1602,7 +1602,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 69,
+      "lines": 74,
       "callers": {
         "make": [],
         "scripts": [
