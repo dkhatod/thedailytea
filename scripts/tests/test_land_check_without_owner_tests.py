@@ -56,3 +56,23 @@ def test_without_owner_tests_skips_only_verify_changed_stage(
     assert any("check_sizes.py" in call for call in without)
     assert "obligation owner-tests · UNKNOWN · owner tests run by CI" in out
     assert "land-check: red" not in out
+
+
+def test_ci_floor_delegates_static_owned_pins_only_for_non_pr_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    code, calls = _run_checks(tmp_path / "dispatch", include_owner=False)
+    assert code == 0
+    pins = [call for call in calls if "rederive.py" in call]
+    assert pins and all("--skip-static-owned" in call for call in pins)
+
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    code, calls = _run_checks(tmp_path / "pull", include_owner=False)
+    assert code == 0
+    assert not any("--skip-static-owned" in call for call in calls if "rederive.py" in call)
+
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    code, calls = _run_checks(tmp_path / "full", include_owner=True)
+    assert code == 0
+    assert not any("--skip-static-owned" in call for call in calls if "rederive.py" in call)

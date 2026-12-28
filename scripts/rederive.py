@@ -155,6 +155,12 @@ def _stamps(root: Path, clean: bool) -> int:
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     """Run the writers in their order; return the worst exit: 0 ok · 1 hand decision · 2 refused."""
     args = [arg for arg in (sys.argv[1:] if argv is None else argv) if arg]
+    skip_static = bool(args) and args[0] == "--skip-static-owned"
+    if skip_static:
+        if len(args) > 1:
+            print(f"rederive: unexpected argument(s) {args[1:]}; nothing changed", file=sys.stderr)
+            return REFUSED
+        args = []
     if args and args[0] == "--source-check":
         if len(args) > 1:
             print(f"rederive: unexpected argument(s) {args[1:]}; nothing changed", file=sys.stderr)
@@ -176,16 +182,20 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max(
-        [
-            _docs(root, _say),
-            _script_count(root),
-            _reachable(root),
-            _openapi_codegen(root),
-            _schema_doc(root),
-        ]
-    )
-    worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
+    tree_writers = [
+        _docs(root, _say),
+        _script_count(root),
+        _reachable(root),
+    ]
+    if not skip_static:
+        tree_writers.append(_openapi_codegen(root))
+    tree_writers.append(_schema_doc(root))
+    pins = max(tree_writers)
+    commit_writers = []
+    if not skip_static:
+        commit_writers.append(_report(root, _clean(root)))
+    commit_writers.append(_stamps(root, _clean(root)))
+    worst = max([pins, *commit_writers])
     if worst == 0:
         _say("done", "every pin matches this tree")
     elif worst == UNDERIVED:

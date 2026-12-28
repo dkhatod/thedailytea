@@ -1431,7 +1431,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/check_examples.py"
+        "via": "import from scripts/reachable_graph.py"
       }
     },
     "explain_non_gates": {
@@ -1602,7 +1602,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 74,
+      "lines": 79,
       "callers": {
         "make": [],
         "scripts": [
@@ -2181,7 +2181,7 @@
       "test": "scripts/tests/test_kill_map.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/report_facts.py"
+        "via": "import from scripts/mutation_probe.py"
       }
     },
     "known_reds": {
@@ -2210,7 +2210,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 662,
+      "lines": 671,
       "callers": {
         "make": [
           "land-check",
@@ -2896,7 +2896,7 @@
       "test": "scripts/tests/test_mutation_probe.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/kill_map.py"
+        "via": "import from scripts/tests/test_test_value.py"
       }
     },
     "mutation_residue": {
@@ -3668,7 +3668,7 @@
     "rederive": {
       "role": "gate",
       "owner": "harness",
-      "lines": 199,
+      "lines": 209,
       "callers": {
         "make": [],
         "scripts": [
@@ -3790,7 +3790,9 @@
           "docs/tooling.md",
           "harness/CONTEXT.md"
         ],
-        "ci": []
+        "ci": [
+          ".github/workflows/verify.yml"
+        ]
       },
       "selftest": [
         "registered"
@@ -3798,7 +3800,7 @@
       "test": "scripts/tests/test_report.py",
       "reached": {
         "state": "live",
-        "via": "argv from scripts/rederive.py"
+        "via": ".github/workflows/verify.yml"
       }
     },
     "report_facts": {
@@ -3823,7 +3825,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/report.py"
+        "via": "import from scripts/tests/test_report_studies.py"
       }
     },
     "reset_dev_db": {
