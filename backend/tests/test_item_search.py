@@ -200,6 +200,63 @@ async def test_latest_ties_and_textual_blocks(
     ).json()["items"] == []
 
 
+async def test_search_matches_source_name_and_mixed_source_body_terms(
+    api: httpx.AsyncClient, session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    owner = await reader(api, session, cleanup)
+    source = await seed_source(session, user_id=owner, alias="Orchid Gazette")
+    other = await seed_source(session, user_id=owner, alias="Other Journal")
+    matching, _ = await item(
+        session,
+        owner,
+        source,
+        title="unrelated",
+        payload={"body": [{"kind": "paragraph", "text": "otherword"}]},
+    )
+    await item(session, owner, other, title="alpha", payload={})
+    for query, expected in [
+        ("gazette", {str(matching)}),
+        ("gazette otherword", {str(matching)}),
+        ("otherword gazette", {str(matching)}),
+        ("gazette missingword", set()),
+        ("alphagazette", set()),
+    ]:
+        response = await api.post("/v1/items/search", json={"query": query, "seen_only": False})
+        assert response.status_code == 200
+        assert {row["item_id"] for row in response.json()["items"]} == expected
+
+
+async def test_search_prose_terms_do_not_cross_field_or_block_boundaries(
+    api: httpx.AsyncClient, session: AsyncSession, cleanup: list[uuid.UUID]
+) -> None:
+    owner = await reader(api, session, cleanup)
+    source = await seed_source(session, user_id=owner, alias="Boundary Journal")
+    matching, _ = await item(
+        session,
+        owner,
+        source,
+        title="left",
+        payload={
+            "summary": "middle",
+            "body": [
+                {"kind": "paragraph", "text": "right"},
+                {"kind": "list", "items": ["upper", "lower"]},
+            ],
+        },
+    )
+    for query, expected in [
+        ("leftright", set()),
+        ("middleright", set()),
+        ("upper lower", {str(matching)}),
+        ("left middle right", {str(matching)}),
+        ("right lower", {str(matching)}),
+        ("middle lower", {str(matching)}),
+    ]:
+        response = await api.post("/v1/items/search", json={"query": query, "seen_only": False})
+        assert response.status_code == 200
+        assert {row["item_id"] for row in response.json()["items"]} == expected
+
+
 async def test_cursor_rejects_decodable_invalid_shapes(
     api: httpx.AsyncClient, session: AsyncSession, cleanup: list[uuid.UUID]
 ) -> None:

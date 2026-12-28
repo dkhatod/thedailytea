@@ -290,22 +290,34 @@ async def test_live_checks_indexes_and_constraints_match_metadata(session: Async
             " WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
         )
     )
+
+    def split_opclass(item: str) -> tuple[str, str]:
+        match = re.match(r"^(.*?)\s+([a-z_][a-z0-9_]*_ops)$", item.strip())
+        if match is None:
+            return item, ""
+        return match.group(1), match.group(2)
+
     live_indexes = {}
     for table, name, definition in index_rows:
-        match = re.match(r"CREATE (UNIQUE )?INDEX \S+ ON public\.\S+ USING btree ", definition)
+        match = re.match(r"CREATE (UNIQUE )?INDEX \S+ ON public\.\S+ USING ([a-z]+) ", definition)
         assert match is not None, definition
-        rest = definition.split(" USING btree ", 1)[1]
+        method = match.group(2)
+        rest = definition.split(f" USING {method} ", 1)[1]
         if " WHERE " in rest:
             columns_part, where = rest.split(" WHERE ", 1)
         else:
             columns_part, where = rest, ""
-        columns = tuple(
-            _normalize_index_expression(column, table)
-            for column in _split_top_level(columns_part.strip()[1:-1])
-        )
+        columns = []
+        ops = []
+        for item in _split_top_level(columns_part.strip()[1:-1]):
+            expression, opclass = split_opclass(item)
+            columns.append(_normalize_index_expression(expression, table))
+            ops.append(opclass)
         live_indexes[(table, name)] = (
             bool(match.group(1)),
-            columns,
+            method,
+            tuple(columns),
+            tuple(ops),
             _normalize_sql(where) if where else "",
         )
     constraint_indexes = set()
@@ -319,12 +331,18 @@ async def test_live_checks_indexes_and_constraints_match_metadata(session: Async
                 constraint_indexes.add((table, constraint.name))
         for index in Base.tables[table].indexes:
             where = index.dialect_kwargs.get("postgresql_where")
+            ops_map = index.dialect_kwargs.get("postgresql_ops") or {}
+            expressions = []
+            ops = []
+            for expression in index.expressions:
+                normalized = _normalize_index_expression(str(expression), table)
+                expressions.append(normalized)
+                ops.append(str(ops_map.get(normalized, "")))
             expected_indexes[(table, index.name)] = (
                 bool(index.unique),
-                tuple(
-                    _normalize_index_expression(str(expression), table)
-                    for expression in index.expressions
-                ),
+                str(index.dialect_kwargs.get("postgresql_using") or "btree"),
+                tuple(expressions),
+                tuple(ops),
                 _normalize_sql(str(where)) if where is not None else "",
             )
     assert set(live_indexes) - constraint_indexes == set(expected_indexes)
