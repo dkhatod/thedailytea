@@ -9,10 +9,10 @@ measured 2026-12-02 (docs/composition-engine.md).
 
 Rules:
 
-- **Bounded, and the deadline defers.** Every live source is fetched concurrently until
-  `deadline_s`; a source cut short writes `next_fetch_at = now + DEFER_AFTER_S` and is
-  owed until then — never a silent cancel (`refresh_defer`). A refused source states its
-  reason on its run, never the edition (principle 4).
+- **Bounded, and the deadline defers.** Live sources are fetched with bounded
+  concurrency until `deadline_s`; a source cut short writes `next_fetch_at = now +
+  DEFER_AFTER_S` and is owed until then — never a silent cancel (`refresh_defer`). A
+  refused source states its reason on its run, never the edition (principle 4).
 - **One transaction per source**, committed as soon as it finishes, so one
   source's database error cannot roll back another's items.
 - **Never raises** for a source failure. The returned results say what

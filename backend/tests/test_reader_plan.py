@@ -526,6 +526,27 @@ def test_canonical_envelope_splice_reads_schema_version_without_parsing_the_plan
     assert calls == []
 
 
+def test_wire_correspondence_rejects_a_slice_moved_to_another_page() -> None:
+    from app.services.artifact_verify import verify_wire_plan_correspondence
+
+    plan = {
+        "schema_version": "16",
+        "frame_id": "a4",
+        "pages": [
+            {"n": n, "primitives": [{"type": "text", "lines": [f"page {n}"]}]} for n in (1, 2)
+        ],
+    }
+    wires = reader_plan.wire_artifacts(plan)
+    rows = [
+        {"frame_id": "a4", "page_n": page_n, "gzip": one.gzip, "etag": one.etag}
+        for page_n, one in sorted(wires.items())
+    ]
+    assert verify_wire_plan_correspondence({"a4": plan}, rows) == []
+    swapped = [{**row, "gzip": wires[2].gzip} if row["page_n"] == 1 else row for row in rows]
+    failures = verify_wire_plan_correspondence({"a4": plan}, swapped)
+    assert [(one.code, one.page_n) for one in failures] == [("wire_mismatch", 1)]
+
+
 def test_the_plan_router_declares_no_duplicate_tag() -> None:
     """The editions router adds the tag; repeating it here emitted ["editions", "editions"]."""
     from app.api.v1.edition_plan import router as plan_router

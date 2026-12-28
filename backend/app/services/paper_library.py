@@ -29,7 +29,7 @@ from app.repositories.profiles import ProfileRepository
 @dataclass(frozen=True)
 class LibraryResult:
     page: LibraryPage
-    summary: LibrarySummary
+    summary: LibrarySummary | None
 
 
 async def _own_paper(session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
@@ -72,7 +72,7 @@ async def list_library(
         after_id=after_id or uuid.UUID(int=0),
         limit=limit,
     )
-    summary = await repo.summary(filters)
+    summary = None if after_name or after_id is not None else await repo.summary(filters)
     return LibraryResult(page=page, summary=summary)
 
 
