@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
@@ -633,4 +634,5 @@ def record_selection(
     base: str, root: Path = ROOT, run=None, python: str | None = None
 ) -> tuple[int, str]:
     """Record this tree's nodeid-level shadow selection with `observe affected --record`."""
-    return record_landing_selection(base, root, SUITE_PATHS, run, python)
+    runner = proc.run if run is None else run
+    return record_landing_selection(base, root, SUITE_PATHS, runner, python)

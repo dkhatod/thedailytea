@@ -24,13 +24,11 @@ def record_landing_selection(
     base: str,
     root: Path,
     paths: Sequence[str],
-    run: Any = None,
+    run: Any,
     python: str | None = None,
 ) -> tuple[int, str]:
     """Record the shadow selection at this tree's head sha, naming its collection universe."""
-    from harness.core import proc
-
-    runner = proc.run if run is None else run
+    runner = run
     head = _head(root, runner)
     if not head:
         return 1, "no head sha in this tree — selection not recorded"
