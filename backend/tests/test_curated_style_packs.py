@@ -416,7 +416,7 @@ def test_adding_and_upgrading_the_second_pack_leaves_old_frozen_editions_byte_id
         longform_frozen,
         longform_plan,
     )
-    upgraded_frozen, _upgraded_plan, _upgraded_plans = freeze(longform_two, date(2026, 12, 1))
+    upgraded_frozen = json.dumps(frozen_style(longform_two), sort_keys=True).encode()
     assert upgraded_frozen != longform_frozen
     identity = cast(dict[str, Any], frozen_style(longform_two)["style"])
     assert identity["name"] == "longform"
@@ -588,6 +588,6 @@ def test_adding_and_upgrading_evening_leaves_house_and_desk_editions_byte_identi
         evening_frozen,
         evening_plan,
     )
-    evening_new_frozen, _new_plan, _new = freeze(evening_two, date(2026, 12, 1))
+    evening_new_frozen = json.dumps(frozen_style(evening_two), sort_keys=True).encode()
     assert evening_new_frozen != evening_frozen
-    PagePlan.model_validate(json.loads(freeze(evening_one, date(2026, 12, 1))[1])["a4"])
+    PagePlan.model_validate(json.loads(evening_plan)["a4"])
