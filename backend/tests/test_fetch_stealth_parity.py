@@ -311,8 +311,8 @@ async def test_discovery_opt_in_render_solves_cloudflare(
     monkeypatch.setattr(fd, "resolve_effective_policy", fake_policy)
     monkeypatch.setattr(fd, "build_client", lambda **kwargs: FakeClient())
     monkeypatch.setattr(fd, "RenderService", FakeRenderService)
-    await fd.discover_feeds_for_user(None, user_id=None, url="https://site.test/")  # type: ignore[arg-type]
-    assert seen == [("https://site.test/", True)]
+    await fd.discover_feeds_for_user(cast(Any, None), user_id=cast(Any, None), url="https://x/")
+    assert seen == [("https://x/", True)]
 
 
 def test_warning_text_discloses_cloudflare_challenge_solving() -> None:
