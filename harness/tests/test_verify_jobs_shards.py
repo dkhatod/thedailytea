@@ -24,6 +24,7 @@ BLOCKING = (
     "backend-floor",
     "static",
     "frontend",
+    "frontend-check",
     "e2e",
     "security",
     "docker-boot",
@@ -77,8 +78,8 @@ def test_backend_is_the_required_fail_closed_aggregate_job() -> None:
 
 def test_moved_checks_live_in_parallel_blocking_jobs_not_the_floor() -> None:
     floor = _step_names("backend-floor")
-    for present in ("Landing floor (make land-check BASE=…)", "Static stage (verify-changed)"):
-        assert present in floor, present
+    assert "Landing floor (make land-check BASE=…)" in floor
+    assert "Static stage (verify-changed)" not in floor
     for moved in (
         "OpenAPI/client drift (regenerate, fail on diff; §10)",
         "Audit Python dependencies (pip-audit, PyPI CVEs)",
@@ -97,8 +98,12 @@ def test_moved_checks_live_in_parallel_blocking_jobs_not_the_floor() -> None:
         "OpenAPI/client drift (regenerate, fail on diff; §10)",
         "Import-linter (backend/app layering; CI-only, not a floor stage)",
         "Seam gate (executable check per touched seam, explicit base)",
+        "Static stage (verify-changed)",
     ):
         assert present in static, present
+    assert "svelte-check" not in static
+    assert "svelte-check" not in _step_names("frontend")
+    assert "svelte-check" in _step_names("frontend-check")
     assert "Audit Python dependencies (pip-audit, PyPI CVEs)" in _step_names("security")
     assert "Fault drills (absent corpus/models, drifted DB)" in _step_names("drills")
     telemetry = _step_names("telemetry")
@@ -220,6 +225,59 @@ def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None
             assert "if" not in step
     static_steps = _job("static")["steps"]
     assert any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in static_steps)
+
+
+def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_frontend() -> None:
+    docker_names = _step_names("docker-boot")
+    build_name = "Build images (migrate and app profiles)"
+    assert docker_names.index(build_name) < docker_names.index(
+        "Apply migrations explicitly (one-shot migrate profile)"
+    )
+    build_run = str(_step("docker-boot", build_name).get("run") or "")
+    assert "docker compose --profile migrate --profile app pull --ignore-buildable &" in build_run
+    assert "docker compose --profile migrate --profile app build migrate web" in build_run
+    assert 'wait "$pull_pid"' in build_run
+    migrate = _step("docker-boot", "Apply migrations explicitly (one-shot migrate profile)")
+    assert str(migrate.get("run")) == "docker compose --profile migrate run --rm migrate"
+    boot = _step("docker-boot", "Boot the app profile (builds backend and web images)")
+    assert "docker compose --profile app up -d --build" in str(boot.get("run"))
+    floor = _job("backend-floor")
+    assert "services" not in floor
+    assert "Static stage (verify-changed)" not in _step_names("backend-floor")
+    pg = _step("backend-floor", "Start Postgres (integration-mode pins)")
+    assert pg.get("timeout-minutes") == 3
+    assert (pg.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
+    pg_run = str(pg.get("run") or "")
+    decision = pg_run.index("derive_gate.pull_request_source")
+    docker_at = pg_run.index("docker run -d --name tdt-postgres")
+    assert decision < docker_at
+    assert "exit 0" in pg_run[decision:docker_at]
+    for token in (
+        "postgres:17",
+        "POSTGRES_USER=dailytea",
+        "POSTGRES_PASSWORD=dailytea",
+        "POSTGRES_DB=dailytea",
+        "POSTGRES_INITDB_ARGS",
+        "pg_isready -U dailytea -d dailytea",
+    ):
+        assert token in pg_run, token
+    frontend_check = _job("frontend-check")
+    assert frontend_check.get("needs") == "plan"
+    assert frontend_check.get("if") == (
+        "needs.plan.result == 'success' && needs.plan.outputs.needs_frontend == 'true'"
+    )
+    install = _step("frontend-check", "Install")
+    check = _step("frontend-check", "svelte-check")
+    defaults = frontend_check.get("defaults") or {}
+    assert (defaults.get("run") or {}).get("working-directory") == "frontend"
+    assert "npm ci --no-audit --no-fund" in str(install.get("run"))
+    assert str(check.get("run")) == "npm run check"
+    static_stage = _step("static", "Static stage (verify-changed)")
+    assert (static_stage.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
+    assert "--static-only" in str(static_stage.get("run"))
+    assert "npm run check" not in " ".join(
+        str(step.get("run") or "") for step in _job("frontend")["steps"]
+    )
 
 
 def test_full_history_checkouts_stay_on_seam_shadow_and_floor_jobs() -> None:

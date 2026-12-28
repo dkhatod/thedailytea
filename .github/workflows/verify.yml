@@ -1,6 +1,6 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Fourteen jobs; the one required check name is backend, a fail-closed aggregate over every
+# Fifteen jobs; the one required check name is backend, a fail-closed aggregate over every
 # blocking job. Independent gates run in parallel instead of serially inside the backend floor.
 #   backend      aggregate required check (if: always(), needs: every blocking job): downloads
 #                the plan and shard reports, merges merged-pytest.xml + merge-manifest.json
@@ -15,11 +15,10 @@
 #                needs_frontend, Postgres/migrations on needs_db and pinned ripgrep on needs_rg.
 #   backend-fallback whole-suite route for unattributable diffs, with the same conditional
 #                installs/witness and report shape as a shard.
-#   backend-floor checks-only landing floor (make land-check ARGS=--without-owner-tests plus
-#                verify_changed --static-only): parity trio, check_sizes --changed, static delta,
-#                whole-tree check_comments.py, pins re-derived and tip-audit --require-tip;
-#                Postgres only for the integration-mode disposable schema-doc check; no Node
-#                and no test suite (tests are the matrix/fallback).
+#   backend-floor checks-only landing floor (make land-check ARGS=--without-owner-tests): parity
+#                trio, check_sizes --changed, static delta, whole-tree check_comments.py, pins
+#                re-derived and tip-audit --require-tip; Postgres starts only for the
+#                integration-mode disposable schema-doc check; no Node and no test suite.
 #   drills       the fault drills D1/D2/D4 in their own Postgres job, parallel to the floor.
 #   telemetry    if: always() observer ingest, the single selector shadow record, error budget,
 #                PR visibility comment and canonical evidence upload; never gates merge.
@@ -40,12 +39,12 @@
 #                clean head sha beside the truth run, then scripts/escape_rate.py judges the
 #                join.
 #   static       the whole-tree checks the landing floor does not own: vulture at 100%
-#                confidence, the PII scrub, OpenAPI/client drift, import-linter and the seam gate
-#                (no services, 5-minute ceiling).
-#   frontend     svelte-check, then Vitest through observe run so the run
-#                lands in the visibility lake (deferred verdict: tests failing
-#                or observation untrustworthy both fail the job). Unit tests only:
-#                no Playwright browser is needed (the e2e job owns Chromium).
+#                confidence, the PII scrub, OpenAPI/client drift, import-linter, the seam gate
+#                and the verify-changed static stage (no services, 5-minute ceiling).
+#   frontend-check  svelte-check over the frontend tree when needs_frontend is true.
+#   frontend     Vitest through observe run so the run lands in the visibility lake (deferred
+#                verdict: tests failing or observation untrustworthy both fail the job). Unit
+#                tests only: no Playwright browser is needed (the e2e job owns Chromium).
 #   e2e          the @smoke Playwright subset: one flow per surface, for a
 #                fail-fast signal. The full verification runs nightly
 #                (nightly.yml), the whole 358 and the slow Python lane
@@ -53,8 +52,8 @@
 #                make verify-full is the local equivalent, and the only
 #                place the local-only Playwright files run.
 #   security     workflow lint (zizmor), pip-audit (PyPI CVEs) and a secret scan of full history.
-#   docker-boot  apply migrations with --profile migrate, build the images,
-#                compose up --profile app, assert /readyz on the api container.
+#   docker-boot  build migrate/web images once while pulling Postgres, apply migrations with
+#                --profile migrate, compose up --profile app reusing cached images, assert /readyz.
 #   env-matrix   the matte/picture subset and the no-Docker test-database path
 #                under env -i (make test-env-stripped). DB-free backend test
 #                files only: no Postgres, node, browser or ripgrep.
@@ -143,6 +142,7 @@ jobs:
       - backend-floor
       - static
       - frontend
+      - frontend-check
       - e2e
       - security
       - docker-boot
@@ -213,6 +213,7 @@ jobs:
               "needs_drills": "drills",
           }
           GATED = {job: flag for flag, job in BOOLEAN_JOBS.items() if job != "backend-test"}
+          GATED["frontend-check"] = "needs_frontend"
           needs = json.loads(os.environ["NEEDS_JSON"])
 
           def result(name):
@@ -578,20 +579,6 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: dailytea
-          POSTGRES_PASSWORD: dailytea
-          POSTGRES_DB: dailytea
-          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U dailytea -d dailytea"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -604,15 +591,34 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Start Postgres (integration-mode pins)
+        timeout-minutes: 3
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+        run: |
+          if uv run python -c 'import sys; sys.path.insert(0, "scripts"); import derive_gate; raise SystemExit(0 if derive_gate.pull_request_source(sys.argv[1]) else 1)' "$BASE_SHA"; then
+            echo "source mode owns pins; no Postgres needed"
+            exit 0
+          fi
+          docker run -d --name tdt-postgres \
+            -e POSTGRES_USER=dailytea \
+            -e POSTGRES_PASSWORD=dailytea \
+            -e POSTGRES_DB=dailytea \
+            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C" \
+            -p 5432:5432 postgres:17
+          for _ in $(seq 1 30); do
+            if docker exec tdt-postgres pg_isready -U dailytea -d dailytea >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs tdt-postgres || true
+          exit 1
       - name: Landing floor (make land-check BASE=…)
         env:
           BASE_SHA: ${{ needs.plan.outputs.base }}
         run: |
           make land-check BASE="$BASE_SHA" ARGS=--without-owner-tests
-      - name: Static stage (verify-changed)
-        env:
-          BASE_SHA: ${{ needs.plan.outputs.base }}
-        run: uv run python scripts/verify_changed.py --base "$BASE_SHA" --static-only
   static:
     needs: plan
     if: needs.plan.result == 'success' && needs.plan.outputs.needs_static == 'true'
@@ -675,6 +681,32 @@ jobs:
             exit 0
           fi
           uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
+      - name: Static stage (verify-changed)
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+        run: uv run python scripts/verify_changed.py --base "$BASE_SHA" --static-only
+
+  frontend-check:
+    needs: plan
+    if: needs.plan.result == 'success' && needs.plan.outputs.needs_frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: svelte-check
+        run: npm run check
 
   frontend:
     needs: plan
@@ -699,8 +731,6 @@ jobs:
       # gate is the explicit, bounded audit step below.
       - name: Install
         run: npm ci --no-audit --no-fund
-      - name: svelte-check
-        run: npm run check
       # The observer is Python, so this job now carries the Python toolchain
       # too (the backend job's setup, same pins and cache). `npx vitest --run`
       # is exactly what `npm run test:unit -- --run` resolves; the adapter
@@ -889,8 +919,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Build images (migrate and app profiles)
+        run: |
+          docker compose --profile migrate --profile app pull --ignore-buildable &
+          pull_pid=$!
+          docker compose --profile migrate --profile app build migrate web
+          wait "$pull_pid"
       - name: Apply migrations explicitly (one-shot migrate profile)
-        run: docker compose --profile migrate run --rm --build migrate
+        run: docker compose --profile migrate run --rm migrate
       - name: Boot the app profile (builds backend and web images)
         run: |
           docker compose --profile app up -d --build

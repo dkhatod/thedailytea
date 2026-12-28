@@ -27,15 +27,13 @@ list, then to no changes at all.
 from __future__ import annotations
 
 import re
-import shlex
 import uuid
-from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .config import seam_checks
+from .collection_manifest import collection_nodeids
 from .coverage_collect import expand_lines
 from .escape_scoring import compute_escapes as compute_escapes  # re-exported public name
 from .run_completion import latest_complete_coverage_run
@@ -48,6 +46,7 @@ from .selector_common import (
     _rows,
     is_flaky,
 )
+from .selector_core import _core_nodeids
 from .selector_data import _discover_test_nodeids, add_declared_edges
 from .selector_diff import changed as diff_changed
 from .selector_imports import _import_candidates, _module_of
@@ -127,34 +126,6 @@ def _test_file_desk(file: str) -> str:
     return tokens[0] if tokens else ""
 
 
-def _seam_checks_table(root: Path) -> dict[str, Any]:
-    _, checks = seam_checks(root)
-    return checks
-
-
-def _core_nodeids(root: Path, universe_by_file: dict[str, list[str]]) -> dict[str, str]:
-    core: dict[str, str] = {}
-    for prefix, commands in _seam_checks_table(root).items():
-        if not isinstance(commands, list):
-            continue
-        for command in commands:
-            if not isinstance(command, str):
-                continue
-            with suppress(ValueError):
-                tokens = shlex.split(command)
-                for tok in tokens:
-                    if ".py::" in tok:
-                        core[tok] = f"core:seam_checks:{prefix}"
-                    elif tok.endswith(".py") and "test" in Path(tok).name:
-                        reason = f"core:seam_checks:{prefix}"
-                        discovered = _discover_test_nodeids(root, tok) or universe_by_file.get(
-                            tok, []
-                        )
-                        for nid in discovered:
-                            core[nid] = reason
-    return core
-
-
 def select_tests(
     conn: Any,
     base_ref: str,
@@ -162,6 +133,7 @@ def select_tests(
     head_sha: str | None = None,
     root: str | Path | None = None,
     fixture_closure_preview: bool = False,
+    collection_manifest: str | Path | None = None,
 ) -> Selection:
     """Spike algorithm over the lake; see module docstring for the shape."""
     root_path = Path(root).resolve() if root else Path(__file__).resolve().parents[2]
@@ -199,6 +171,16 @@ def select_tests(
         elif outcome in _PASS_OUTCOMES:
             hist["passes"] += 1
     universe: set[str] = set(history)
+    collected = collection_nodeids(collection_manifest) if collection_manifest else set()
+    for nid in collected:
+        universe.add(nid)
+        file_of.setdefault(nid, nid.split("::")[0])
+    if collected:
+        known_universe, universe_source = collected, "collection_manifest"
+    elif history:
+        known_universe, universe_source = set(history), "lake"
+    else:
+        known_universe, universe_source = set(), "none"
 
     # Newest coverage run whose own record says it finished. A killed run is skipped by
     # name, never consumed silently: `run_completion.latest_complete_coverage_run` owns the
@@ -390,14 +372,16 @@ def select_tests(
         sel.add(nid, why)
         universe.add(nid)
 
+    universe_size = len(universe)
+    requested_fraction = len(sel.selected) / universe_size if universe_size else 0.0
     sel.stats = {
         "selected": len(sel.selected),
-        # The universe the valve and the printed breadth are measured
-        # against: the lake's tests, not that set plus the closure's answer.
-        "universe": len(universe)
-        - len(closure_discovered)
-        - edge_stats["discovered_nodeids"]
-        - len(fixture_discovered),
+        "universe": universe_size,
+        "universe_size": universe_size if known_universe else 0,
+        "universe_source": universe_source,
+        "requested_fraction": requested_fraction,
+        "selected_fraction": requested_fraction,
+        "valve_judged": bool(known_universe),
         "changed_files": len(changed_files),
         "coverage_run_id": coverage_run,
         "coverage_note": pick.note,
@@ -425,12 +409,17 @@ def select_tests(
         sel.stats["fixture_closure_nodeids"] = len(fixture_selected - fixture_discovered)
         sel.stats["fixture_closure_discovered"] = len(fixture_discovered)
         sel.stats["fixture_closure_fail_closed"] = fixture_fail_closed
-    if sel.stats["universe"] and len(sel.selected) > MAX_FRACTION * sel.stats["universe"]:
+    if (
+        sel.stats["valve_judged"]
+        and universe_size
+        and len(sel.selected) > MAX_FRACTION * universe_size
+    ):
         for nid in sorted(universe):
             sel.add(nid, "safety-valve:selection-too-broad")
         sel.mode = "all"
         sel.stats["safety_valve"] = True
         sel.stats["selected"] = len(sel.selected)
+        sel.stats["selected_fraction"] = 1.0
     return sel
 
 

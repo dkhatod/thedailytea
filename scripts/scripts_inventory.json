@@ -1163,7 +1163,7 @@
     "escape_rate": {
       "role": null,
       "owner": null,
-      "lines": 148,
+      "lines": 126,
       "callers": {
         "make": [
           "escape-rate"
@@ -1582,7 +1582,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 100,
+      "lines": 102,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2394,7 +2394,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 673,
+      "lines": 638,
       "callers": {
         "make": [],
         "scripts": [
@@ -3383,7 +3383,7 @@
     "prepush": {
       "role": "gate",
       "owner": "landing",
-      "lines": 437,
+      "lines": 438,
       "callers": {
         "make": [
           "prepush"
@@ -4519,7 +4519,7 @@
     "test_taxonomy": {
       "role": "view",
       "owner": "lake",
-      "lines": 658,
+      "lines": 651,
       "callers": {
         "make": [
           "test-taxonomy"

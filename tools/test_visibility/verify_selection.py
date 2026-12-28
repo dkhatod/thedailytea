@@ -31,8 +31,9 @@ What the columns can honestly say:
   that selected them; on a fallback the whole suite ran and nothing was selected, so the list is
   **empty** rather than the pre-fallback candidate files (pass-2 followup 4). `scripts/impact.py`
   selects at file granularity, so `mode` is ``verify-changed:selected`` or
-  ``verify-changed:fallback``, and ``impact_numbers.escape_report`` scores only the shadow
-  selector's modes (``coverage``/``fallback``/``all``). Escapes stay NULL on both.
+  ``verify-changed:fallback``, and ``impact_numbers.escape_report`` scores both these file-level
+  gate rows (selected files joined to truth nodeids) and the nodeid-level shadow modes
+  (``coverage``/``fallback``/``all``). Escapes stay NULL until a failure judges them.
 - `changed_files` — the python files (changed and removed against the base) the selection was
   drawn for; for a fallback it is what could not be attributed.
 - `base_sha` / `head_sha` — resolved commits (`git rev-parse`), falling back to the ref text for
@@ -69,8 +70,7 @@ __all__ = [
     "selection_id",
 ]
 
-#: The two file-level modes this gate writes; distinct from the shadow selector's modes on
-#: purpose so `impact_numbers.escape_report` (nodeid-level scoring) never reads a file-level row.
+# why: file-level modes are matched as files, not nodeids · verify_selection.py
 MODES = ("verify-changed:selected", "verify-changed:fallback")
 
 #: The fallback route: the whole suite ran, so no subset was selected (see `record`).
