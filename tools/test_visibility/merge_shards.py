@@ -1,6 +1,6 @@
 """Merge shard reports into one pytest XML and a fail-closed merge manifest.
 
-The merge-reports CI job downloads the plan manifest, the shard manifests and every shard's
+The backend aggregate CI job downloads the plan manifest, the shard manifests and every shard's
 observed run dir, then runs this module. Each scheduled shard must report the files the plan
 assigned it; a missing, cancelled or unreadable shard never turns green: every expected file it
 did not report gets an explicit NOT RUN error case in the merged XML and a row in the manifest.
