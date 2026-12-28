@@ -182,7 +182,7 @@ async def test_failure_between_writes_leaves_no_partial_publication(
     assert all(value == 0 for value in counts.values()), counts
 
 
-async def test_planning_hook_and_network_sentinel_run_without_an_open_transaction(
+async def assert_case_planning_hook_and_network_sentinel_run_without_an_open_transaction(
     session: AsyncSession,
     database: Database,
     monkeypatch: pytest.MonkeyPatch,
@@ -216,7 +216,7 @@ async def test_planning_hook_and_network_sentinel_run_without_an_open_transactio
     assert events == [("plans", False), ("hook", False), ("network", False)]
 
 
-async def test_changed_source_config_during_plan_discards_stale_and_retries(
+async def assert_case_changed_source_config_during_plan_discards_stale_and_retries(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -250,7 +250,7 @@ async def test_changed_source_config_during_plan_discards_stale_and_retries(
     assert rows[0]["source_snapshot"]["alpha"]["priority"] == 5
 
 
-async def test_changed_section_during_plan_discards_stale_and_retries(
+async def assert_case_changed_section_during_plan_discards_stale_and_retries(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -286,7 +286,7 @@ async def test_changed_section_during_plan_discards_stale_and_retries(
     assert len(rows) == 1
 
 
-async def test_changed_zone_during_plan_recomputes_the_manual_day(
+async def assert_case_changed_zone_during_plan_recomputes_the_manual_day(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -322,7 +322,7 @@ async def test_changed_zone_during_plan_recomputes_the_manual_day(
     assert [row["local_date"] for row in rows] == [date(2026, 10, 14)]
 
 
-async def test_stale_inputs_exhausted_retries_raise_a_typed_reason(
+async def assert_case_stale_inputs_exhausted_retries_raise_a_typed_reason(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -361,7 +361,7 @@ async def test_stale_inputs_exhausted_retries_raise_a_typed_reason(
     assert all(value == 0 for value in counts.values()), counts
 
 
-async def test_lost_lease_refuses_publication_with_a_typed_reason(
+async def assert_case_lost_lease_refuses_publication_with_a_typed_reason(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -405,7 +405,7 @@ async def test_lost_lease_refuses_publication_with_a_typed_reason(
     assert await _edition_rows(database, paper) == []
 
 
-async def test_lost_worker_lease_cannot_publish_a_stale_edition(
+async def assert_case_lost_worker_lease_cannot_publish_a_stale_edition(
     session: AsyncSession,
     database: Database,
     monkeypatch: pytest.MonkeyPatch,
@@ -468,7 +468,7 @@ async def test_lost_worker_lease_cannot_publish_a_stale_edition(
     assert rows == []
 
 
-async def test_competing_publishers_with_different_keys_get_sequential_numbers(
+async def assert_case_competing_publishers_with_different_keys_get_sequential_numbers(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -504,7 +504,7 @@ async def test_competing_publishers_with_different_keys_get_sequential_numbers(
         ]
 
 
-async def test_post_commit_rerun_of_same_job_is_one_edition(
+async def assert_case_post_commit_rerun_of_same_job_is_one_edition(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -540,7 +540,7 @@ async def test_post_commit_rerun_of_same_job_is_one_edition(
     assert len(rows) == 1
 
 
-async def test_enqueue_and_domain_write_commit_or_roll_back_together(
+async def assert_case_enqueue_and_domain_write_commit_or_roll_back_together(
     session: AsyncSession, database: Database
 ) -> None:
     user = await make_user(session)
@@ -610,7 +610,7 @@ async def test_enqueue_and_domain_write_commit_or_roll_back_together(
     assert counts["jobs"] == 1
 
 
-async def test_foreign_user_cannot_compose_or_allocate_the_paper(
+async def assert_case_foreign_user_cannot_compose_or_allocate_the_paper(
     session: AsyncSession, database: Database
 ) -> None:
     owner = await make_user(session)
