@@ -682,6 +682,9 @@ tests = [
   "tools/test_visibility/tests/test_visibility_skip_reason.py",
   "tools/test_visibility/tests/test_visibility_vitest_e2e.py",
   "scripts/tests/test_verify_changed_selection.py",
+  "scripts/tests/test_verify_changed_selection_env_skips.py",
+  "scripts/tests/test_verify_changed_selection_allowed_skips.py",
+  "scripts/tests/test_verify_changed_selection_run_edges.py",
 ]
 why = "tools/observe is the extensionless observer entry script every test above spawns as a child; no import statement names it, and the extensionless script is not a pytest test file"
 [[tool.tdt.visibility.data_edges]]
@@ -816,6 +819,9 @@ tests = [
   "scripts/tests/test_impact_base.py",
   "scripts/tests/test_verify_changed.py",
   "scripts/tests/test_verify_changed_selection.py",
+  "scripts/tests/test_verify_changed_selection_env_skips.py",
+  "scripts/tests/test_verify_changed_selection_allowed_skips.py",
+  "scripts/tests/test_verify_changed_selection_run_edges.py",
   "scripts/tests/test_verify_changed_reconcile.py",
   "tools/test_visibility/tests/test_visibility_obligations.py",
   "tools/test_visibility/tests/test_reconcile.py",
