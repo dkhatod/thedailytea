@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import base64
 import gzip
-import hashlib
 import json
 import zlib
 from collections.abc import Callable, Mapping, Sequence
@@ -120,7 +119,7 @@ def verify_wire_bytes(part: Mapping[str, object], payload: bytes, etag: object) 
         failures.append(Failure("part", "digest_mismatch", frame=frame, page_n=page_text))
     if part.get("size") != len(payload):
         failures.append(Failure("part", "size_mismatch", frame=frame, page_n=page_text))
-    expected_etag = '"' + hashlib.sha256(payload).hexdigest() + '"'
+    expected_etag = '"' + digest.removeprefix("sha256:") + '"'
     if etag != expected_etag:
         failures.append(Failure("part", "etag_mismatch", frame=frame, page_n=page_text))
     return failures
@@ -273,6 +272,8 @@ def verify_wire_plan_correspondence(
     wire_rows: Sequence[Mapping[str, object]],
 ) -> list[Failure]:
     failures: list[Failure] = []
+    projected: dict[str, Mapping[str, object]] = {}
+    expected_bytes: dict[tuple[str, int], bytes | None] = {}
     for artifact in wire_rows:
         frame = str(artifact.get("frame_id"))
         raw_page = artifact.get("page_n")
@@ -290,13 +291,17 @@ def verify_wire_plan_correspondence(
         except (OSError, EOFError, ValueError, TypeError, zlib.error):
             failures.append(Failure("part", "wire_invalid", frame=frame, page_n=page_n))
             continue
-        expected = reader_plan.slice_plan(
-            reader_plan.reader_plan(plan), None if page_n == 0 else page_n
-        )
+        if frame not in projected:
+            projected[frame] = reader_plan.reader_plan(plan)
+        key = (frame, page_n)
+        if key not in expected_bytes:
+            expected = reader_plan.slice_plan(projected[frame], None if page_n == 0 else page_n)
+            expected_bytes[key] = None if expected is None else reader_plan.json_bytes(expected)
+        want = expected_bytes[key]
         if (
             not isinstance(decoded, Mapping)
-            or expected is None
-            or reader_plan.json_bytes(decoded) != reader_plan.json_bytes(expected)
+            or want is None
+            or reader_plan.json_bytes(decoded) != want
         ):
             failures.append(Failure("part", "wire_mismatch", frame=frame, page_n=page_n))
     return failures

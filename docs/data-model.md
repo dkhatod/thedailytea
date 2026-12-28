@@ -240,7 +240,10 @@ no network.
   part mismatch or invalid manifest and writes no edition row. Owned reopen
   failures are typed 503 (`edition_manifest_invalid`,
   `edition_artifact_unavailable`, `edition_renderer_unavailable`); foreign
-  editions stay 404. `GET /v1/editions/{id}/verify` reports verified/failed
+  editions stay 404. Validation reuses one bounded per-process proof per
+  `manifest_digest` only when the current content is type-identical to the
+  validated snapshot; every miss and any changed, retyped or invalid manifest
+  revalidates and fails closed. `GET /v1/editions/{id}/verify` reports verified/failed
   counts and failure classes with safe ids, and `GET /v1/editions/{id}/provenance`
   derives links from exact inclusion ids, marking missing links unknown. Any
   non-v1 manifest fails closed as an owned typed error; no manifest member carries
