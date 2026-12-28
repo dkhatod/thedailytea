@@ -280,9 +280,7 @@ LANE_GATES: tuple[Gate, ...] = (
             "the whole Python suite (`scripts/tests backend/tests harness/tests`) passed on a "
             "clean tree at this content and wrote `evidence/suite_green.json` with `scope` naming "
             "those dirs: the digest over `git ls-files -s` minus the receipt itself; `suite_green` "
-            "refuses a narrower scope; the dispatch job first runs `scripts/land_precheck.py` "
-            "against the dispatch base so `.cache/land/precheck_obligations.json` evidence exists "
-            "and travels in the artifact"
+            "refuses a narrower scope"
         ),
         cost=(
             "~18 min of pytest at 4 workers in a fresh clone at floor 8b4a44baa (scripts 718 s, "
