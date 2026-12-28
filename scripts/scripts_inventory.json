@@ -1431,13 +1431,13 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/reachable_graph.py"
+        "via": "import from scripts/check_examples.py"
       }
     },
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 575,
+      "lines": 601,
       "callers": {
         "make": [],
         "scripts": [
@@ -1537,7 +1537,7 @@
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
-      "lines": 509,
+      "lines": 525,
       "callers": {
         "make": [],
         "scripts": [
@@ -1602,7 +1602,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 79,
+      "lines": 74,
       "callers": {
         "make": [],
         "scripts": [
@@ -2181,7 +2181,7 @@
       "test": "scripts/tests/test_kill_map.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/mutation_probe.py"
+        "via": "import from scripts/report_facts.py"
       }
     },
     "known_reds": {
@@ -2210,7 +2210,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 671,
+      "lines": 662,
       "callers": {
         "make": [
           "land-check",
@@ -2896,7 +2896,7 @@
       "test": "scripts/tests/test_mutation_probe.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_test_value.py"
+        "via": "import from scripts/kill_map.py"
       }
     },
     "mutation_residue": {
@@ -3668,7 +3668,7 @@
     "rederive": {
       "role": "gate",
       "owner": "harness",
-      "lines": 209,
+      "lines": 199,
       "callers": {
         "make": [],
         "scripts": [
@@ -3790,9 +3790,7 @@
           "docs/tooling.md",
           "harness/CONTEXT.md"
         ],
-        "ci": [
-          ".github/workflows/verify.yml"
-        ]
+        "ci": []
       },
       "selftest": [
         "registered"
@@ -3800,7 +3798,7 @@
       "test": "scripts/tests/test_report.py",
       "reached": {
         "state": "live",
-        "via": ".github/workflows/verify.yml"
+        "via": "argv from scripts/rederive.py"
       }
     },
     "report_facts": {
@@ -3825,7 +3823,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_report_studies.py"
+        "via": "import from scripts/report.py"
       }
     },
     "reset_dev_db": {
@@ -4876,7 +4874,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 690,
+      "lines": 692,
       "callers": {
         "make": [
           "trial-report"

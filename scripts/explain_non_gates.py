@@ -159,6 +159,32 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="cache-prune",
+        does=(
+            "reports kept, removed and freed bytes for the local compose cache under its TTL "
+            "and byte bound; dry-run by default, `ARGS=--apply` removes inactive units, flags "
+            "and COMPOSE_CACHE_* environment variables set the policy"
+        ),
+        because=(
+            "a local maintenance report, not a verdict on the tree: its exit code only says the "
+            "scan or removal ran (2 is a refused policy or busy maintenance lock), and no gate "
+            "or CI job turns its kept/removed table into a pass or fail"
+        ),
+    ),
+    NonGate(
+        target="cache-clear",
+        does=(
+            "reports every managed compose-cache unit and clears the inactive ones to free the "
+            "whole local cache; dry-run by default, `ARGS=--apply` removes only units with no "
+            "recent activity, adjacent night lock or temporary sibling"
+        ),
+        because=(
+            "an explicit local disk operation whose answer is the printed kept/removed/bytes "
+            "report rather than a tree judgement; no gate, workflow or suite runs it, and its "
+            "non-zero exit is only a refusal or a removal error"
+        ),
+    ),
+    NonGate(
         target="cost",
         does=(
             "prices a pytest command before you run it, from the memory lake and the duration lake"

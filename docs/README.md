@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py scripts/derive_manifest.py scripts/wave_materialize.py
-verified: 2026-12-27
+verified: 2026-12-28
 ---
 
 # Documentation
