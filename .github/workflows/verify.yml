@@ -72,7 +72,7 @@ on:
       selection:
         description: >-
           Optional dispatch-only measurement selection: "profile" replaces diff selection
-          with the tracked 142-file full-suite profile in selected/K12 mode; empty keeps
+          with the tracked 142-file full-suite profile in selected mode; empty keeps
           the diff-based selection; any other value fails the plan closed
         required: false
         default: ""
@@ -855,9 +855,12 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       # Chromium only. The suite runs one engine by default; Gecko is an opt-in
-      # hunt (`TDT_FIREFOX=1`), not a push gate.
+      # hunt (`TDT_FIREFOX=1`), not a push gate. Browser-only install: `--with-deps`
+      # spends minutes on apt fonts/xfonts over a slow mirror (343 s of 355 s in run
+      # 52291736111); ubuntu-latest already has every Chromium shared library, and
+      # WebKit installs keep `--with-deps`.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Playwright smoke (one flow per surface)
         run: npm run test:e2e:smoke
 
@@ -1188,9 +1191,10 @@ jobs:
         working-directory: frontend
         run: npm ci --no-audit --no-fund
       # why: edition_reel page shots launch Playwright chromium from frontend/node_modules · ci-playwright-install-1
+      # why: browser-only install skips apt fonts/xfonts (343 s of 355 s in run 52291736111) the runner image does not need · fix-ci-chromium-anomaly-1
       - name: Install Chromium (edition_reel shots)
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 CHROMIUM_STEP = "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)"
 LAND_SUITE_CHROMIUM_STEP = "Install Chromium (edition_reel shots)"
-CHROMIUM_INSTALL = "npx playwright install --with-deps chromium"
+CHROMIUM_INSTALL = "npx playwright install chromium"
 BACKEND_BROWSER_INSTALL = "npx playwright install --with-deps chromium webkit"
 E2E_STEP = "Install Chromium"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
@@ -65,6 +65,22 @@ def test_the_backend_installs_chromium_before_the_landing_floor() -> None:
     assert jobs["e2e"]["timeout-minutes"] >= 25, (
         "a slow apt mirror cancelled run 51030142069 at 15 min during the Chromium install"
     )
+
+
+def test_chromium_only_installs_skip_apt_system_dependencies() -> None:
+    for workflow in ("verify.yml", "nightly.yml"):
+        loaded = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        )
+        for job_name, job in loaded["jobs"].items():
+            for step in job.get("steps") or []:
+                run = str(step.get("run") or "")
+                if "playwright install" not in run:
+                    continue
+                if "webkit" in run:
+                    assert "--with-deps" in run, (workflow, job_name, step.get("name"))
+                else:
+                    assert "--with-deps" not in run, (workflow, job_name, step.get("name"))
 
 
 def test_the_land_suite_job_installs_chromium_before_the_suite() -> None:
