@@ -135,7 +135,6 @@ class LibrarySummary:
     quiet: int
     by_desk: list[Count]
     by_kind: list[Count]
-    by_bundle: list[Count]
 
 
 # The account's live sources, this paper's link (when a paper is named), the
@@ -230,12 +229,6 @@ _KINDS = (
     " GROUP BY e ORDER BY count(*) DESC, e"
 )
 
-_BUNDLES = (
-    "SELECT t AS key, count(*) AS count" + _FROM + " CROSS JOIN LATERAL unnest(s.tags) t"
-    " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
-    " GROUP BY t ORDER BY count(*) DESC, t"
-)
-
 # `set_*` say which field the reader stated; an unstated field keeps its value,
 # so a PATCH of one field never clears the others (`None` does clear a field).
 _UPDATE_LINKS = (
@@ -300,7 +293,6 @@ class LibraryRepository(BaseRepository):
         totals = (await self._session.execute(text(_TOTALS), params)).mappings().one()
         by_desk = await self._counts(_DESKS, params) if filters.paper_id else []
         by_kind = await self._counts(_KINDS, params)
-        by_bundle = await self._counts(_BUNDLES, params)
         return LibrarySummary(
             total=totals["total"],
             in_paper=totals["in_paper"],
@@ -309,7 +301,6 @@ class LibraryRepository(BaseRepository):
             quiet=totals["quiet"],
             by_desk=by_desk,
             by_kind=by_kind,
-            by_bundle=by_bundle,
         )
 
     async def link(self, *, profile_id: uuid.UUID, source_id: uuid.UUID) -> PaperSource:
