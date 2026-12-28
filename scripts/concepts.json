@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1487,
+  "shared": 1488,
   "inline": 1920,
-  "total": 3407
+  "total": 3408
  },
  "concepts": [
   {
@@ -13808,6 +13808,16 @@
    "lines": 33
   },
   {
+   "name": "run_check",
+   "kind": "function",
+   "path": "scripts/run_drills.py",
+   "symbol": "run_check",
+   "area": "scripts",
+   "purpose": "Run one proving check (memguard-wrapped), log it, return timing/excerpt.",
+   "consumers": 2,
+   "lines": 90
+  },
+  {
    "name": "suite_workers",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -14138,6 +14148,16 @@
    "lines": 7
   },
   {
+   "name": "_rows",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "_rows",
+   "area": "tools/test_visibility",
+   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
    "name": "_scrub_paths",
    "kind": "function",
    "path": "tools/test_visibility/evidence_scrub.py",
@@ -14246,16 +14266,6 @@
    "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
    "consumers": 3,
    "lines": 17
-  },
-  {
-   "name": "_rows",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_common.py",
-   "symbol": "_rows",
-   "area": "tools/test_visibility",
-   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
-   "consumers": 3,
-   "lines": 7
   },
   {
    "name": "blind-spots",
@@ -14495,7 +14505,7 @@
    "area": "tools/test_visibility",
    "purpose": "Score a recorded selection against the truth run at its sha.",
    "consumers": 2,
-   "lines": 132
+   "lines": 155
   },
   {
    "name": "data_edges",

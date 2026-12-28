@@ -34,7 +34,17 @@ ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 
 #: One line, the same apt invocation nightly's `guards` job already uses for `make selftest`.
-RIPGREP_INSTALL = "sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep"
+RIPGREP_INSTALL = (
+    'url="https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/'
+    'ripgrep-14.1.1-x86_64-unknown-linux-musl.tar.gz"\n'
+    'curl -fsSL --retry 2 --max-time 60 "$url" -o /tmp/rg.tar.gz\n'
+    'echo "4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e  '
+    '/tmp/rg.tar.gz" | sha256sum -c -\n'
+    "tar -xzf /tmp/rg.tar.gz -C /tmp\n"
+    "sudo install -m 0755 /tmp/ripgrep-14.1.1-x86_64-unknown-linux-musl/rg "
+    "/usr/local/bin/rg\n"
+    "rg --version\n"
+)
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
 FRONTEND_STEP = "Install frontend tree (verify-changed frontend/fallback selection)"
 SUITE_STEP = "Full suite and receipt (make land-suite)"
@@ -66,16 +76,17 @@ def test_the_jobs_that_run_scripts_tests_install_ripgrep_before_them() -> None:
         for name, spec in jobs.items()
         if any(step.get("name") == "Install ripgrep" for step in spec.get("steps") or [])
     ]
-    assert with_install == ["backend", "land-suite"], (
+    assert with_install == ["backend-floor", "land-suite"], (
         "the two jobs that run `scripts/tests` (and so scripts/check_search_truth.py's `rg`) are "
         f"the only ones that need the install, one line each: {with_install}"
     )
-    for job_name, before_step in (("backend", FLOOR_STEP), ("land-suite", SUITE_STEP)):
+    for job_name, before_step in (("backend-floor", FLOOR_STEP), ("land-suite", SUITE_STEP)):
         install_at, install = _step_at(jobs[job_name], "Install ripgrep")
         before_at, _ = _step_at(jobs[job_name], before_step)
         assert install.get("run") == RIPGREP_INSTALL, (
-            f"{job_name}'s ripgrep install is not the one-line apt command: {install!r}"
+            f"{job_name}'s ripgrep install is not the pinned checksummed binary: {install!r}"
         )
+        assert "apt-get" not in str(install.get("run"))
         assert install_at < before_at, (
             f"{job_name} installs ripgrep after {before_step!r}, so the step that shells `rg` "
             "still refuses"
@@ -83,7 +94,7 @@ def test_the_jobs_that_run_scripts_tests_install_ripgrep_before_them() -> None:
 
 
 def test_the_backend_installs_the_frontend_tree_before_the_landing_floor() -> None:
-    backend = _job("backend")
+    backend = _job("backend-floor")
     npm_at, npm = _step_at(backend, FRONTEND_STEP)
     floor_at, _ = _step_at(backend, FLOOR_STEP)
     assert npm.get("working-directory") == "frontend", npm
@@ -96,7 +107,7 @@ def test_the_backend_installs_the_frontend_tree_before_the_landing_floor() -> No
 
 
 def test_the_backend_floor_tests_the_pull_request_head_not_the_merge_commit() -> None:
-    backend_checkout = _job("backend")["steps"][0]
+    backend_checkout = _job("backend-floor")["steps"][0]
     with_ = backend_checkout.get("with") or {}
     assert with_.get("fetch-depth") == 0, with_
     assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", (
