@@ -330,6 +330,13 @@ no network.
   `user_id`: item-level across the reader's papers, any printed version counts,
   and later revisions of a printed item stay printed. Whole-pool search remains
   what `seen_only=false` asks for.
+- Saved-reading search reads each latest version's stored generated
+  `search_text` (title, summary and allowed body prose; list string entries)
+  or the live source name. The trigram GIN index on `item_versions.search_text`
+  serves selective terms and `items_user_created_idx` serves ordered paging;
+  source renames and printing need no index backfill, and the generated column
+  is derived at insert and ignored by the append-only guard's pointer-null
+  transition. A version's search text is never updated.
 - There is no second writable watermark and no follow history table. A
   published edition never changes when a reader forgets or clears reading.
 
