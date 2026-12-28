@@ -539,13 +539,13 @@ def report(
     for one in statuses:
         print(f"{label}: obligation {one.id} · {one.state} · {one.why}", file=out)
     counts = _counts(statuses)
-    deferred = [one.id for one in statuses if one.state == UNKNOWN and not one.blocking]
+    deferred_ids = [one.id for one in statuses if one.state == UNKNOWN and not one.blocking]
     green = counts["blocking"] == 0 and counts["failed"] == 0
     print(
         f"{label}: obligations — {counts['passed']} PASSED, {counts['failed']} FAILED,"
         f" {counts['unknown']} UNKNOWN ({counts['blocking']} blocking,"
         f" {counts['deferred']} deferred to their landing path); local_green={str(green).lower()};"
-        f" deferred: {', '.join(deferred) if deferred else 'none'}",
+        f" deferred: {', '.join(deferred_ids) if deferred_ids else 'none'}",
         file=out,
     )
     blocked = [one for one in statuses if one.blocking]

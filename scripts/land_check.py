@@ -127,6 +127,9 @@ from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from scripts.landing.review_gate import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CODE_NAMES,  # noqa: F401 - re-exported for callers and tests
+    CODE_PATTERNS,  # noqa: F401 - re-exported for callers and tests
+    CODE_SUFFIXES,  # noqa: F401 - re-exported for callers and tests
     REVIEWS,  # noqa: F401 - re-exported for callers and tests
     is_code,  # noqa: F401 - re-exported for callers and tests
     lane_stem,  # noqa: F401 - re-exported for callers and tests

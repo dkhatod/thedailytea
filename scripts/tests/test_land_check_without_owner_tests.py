@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).resolve().parent
 for entry in (str(SCRIPTS), str(HERE)):
@@ -41,10 +43,16 @@ def _run_checks(tmp_path: Path, *, include_owner: bool) -> tuple[int, list[str]]
     return code, calls
 
 
-def test_without_owner_tests_skips_only_verify_changed_stage(tmp_path: Path) -> None:
+def test_without_owner_tests_skips_only_verify_changed_stage(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     with_code, with_owner = _run_checks(tmp_path / "a", include_owner=True)
+    capsys.readouterr()
     without_code, without = _run_checks(tmp_path / "b", include_owner=False)
+    out = capsys.readouterr().out
     assert with_code == 0 and without_code == 0
     assert any("scripts/verify_changed.py" in call for call in with_owner)
     assert not any("scripts/verify_changed.py" in call for call in without)
     assert any("check_sizes.py" in call for call in without)
+    assert "obligation owner-tests · UNKNOWN · owner tests run by CI" in out
+    assert "land-check: red" not in out

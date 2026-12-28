@@ -271,6 +271,24 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
     assert "land-check: obligations red — blocking: sizes-changed (FAILED:" in out
 
 
+def test_floor_owner_tests_absent_blocks_unless_explicitly_deferred() -> None:
+    ledger = _ledger()
+    exits = _land_check_exits()
+    del exits["land-check:owner-tests"]
+    strict = {one.id: one for one in lo.evaluate(ledger, exits)}
+    assert strict["owner-tests"].state == lo.UNKNOWN
+    assert strict["owner-tests"].blocking is True
+    assert "stage absent" in strict["owner-tests"].why
+    reason = "owner tests run by CI backend-test/backend-fallback; aggregate backend requires them"
+    relaxed = {
+        one.id: one
+        for one in lo.evaluate(ledger, exits, deferred={"land-check:owner-tests": reason})
+    }
+    assert relaxed["owner-tests"].state == lo.UNKNOWN
+    assert relaxed["owner-tests"].blocking is False
+    assert relaxed["owner-tests"].why == reason
+
+
 def test_a_report_with_no_ledger_is_red_not_silently_green(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
