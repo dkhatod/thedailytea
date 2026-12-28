@@ -8,7 +8,7 @@ which tests a changed fixture or hook symbol actually reaches. Unknown hooks, au
 fixtures, dynamic fixture requests, parse failures and lines outside a known fixture, hook,
 import or export block fail closed to the directory fanout instead of guessing.
 
-The module is pure AST and file reading: no pytest run, no git call, no mutable cache. The
+The module is pure AST and file reading: no pytest run, no git call, no global mutable cache. The
 shadow selector consumes it behind an explicit preview flag; `scripts/impact.py` selection
 is not changed here.
 """

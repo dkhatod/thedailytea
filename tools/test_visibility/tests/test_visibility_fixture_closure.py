@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.test_visibility import fixture_closure  # noqa: E402
+from tools.test_visibility import fixture_closure, fixture_graph  # noqa: E402
 
 TOML = '[tool.tdt.visibility]\npath_roots = ["backend/", ""]\nscan_roots = ["backend"]\n'
 
@@ -416,3 +419,21 @@ def test_dynamic_fixture_request_fails_closed_and_preview_reports_decisions(tmp_
     assert preview.tests == ("backend/tests/test_web_only.py",)
     assert preview.fail_closed == ()
     assert preview.decisions[0].symbols == ("web",)
+
+
+def test_module_resolution_is_memoized_inside_one_graph(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path)
+    calls: dict[str, int] = {}
+    original = fixture_graph.module_file_candidates
+
+    def counting(module: str, roots: Any) -> Any:
+        calls[module] = calls.get(module, 0) + 1
+        return original(module, roots)
+
+    monkeypatch.setattr(fixture_graph, "module_file_candidates", counting)
+    closure = fixture_closure.build(root)
+    assert closure.tests_by_fixture["database"]
+    assert calls
+    assert max(calls.values()) == 1, {module: count for module, count in calls.items() if count > 1}

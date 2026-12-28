@@ -29,9 +29,11 @@ work seconds, or `{"files": {path: {...}}}` where each entry may carry `work_s` 
 weight (pytest-split's unknown-file rule); an empty timing store uses 1 s. A file with no stored
 max-case weight uses its work weight, a conservative bound.
 
-Wall arithmetic follows the measured profile model: `base + collection_shard + slowest_shard`,
-where `base = plan + setup + gate + tail` uses the observed 25 s plan job and 37 s average shard
-setup, per-shard collection is fixed plus the linear collection cost split across K, and
+Wall arithmetic follows the measured wave run 52261598234 model:
+`base + collection_shard + slowest_shard`, where
+`base = plan 23 s + plan-to-worker gap 6 s + average shard setup 32.75 s + last-blocking-to-
+aggregate gap 7 s + aggregate 10 s = 78.75 s`, per-shard collection is fixed plus the linear
+collection cost split across K, and
 `slowest_shard = max(max_case, beta * max_shard_work / eta)` with the measured effective
 throughput eta 1.76 and beta 1.25 for K >= 2 (1 for K == 1). The shard count K is the smallest
 1..16 meeting the wall target (or the requested count clamped to 1..16); an unmeasured selection
@@ -54,11 +56,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 ETA = 1.76
 BETA = 1.25
-PLAN_S = 25.0
-SETUP_S = 37.0
-GATE_S = 3.0
-TAIL_S = 10.0
-BASE_OVERHEAD_S = PLAN_S + SETUP_S + GATE_S + TAIL_S
+PLAN_S = 23.0
+PLAN_GAP_S = 6.0
+SETUP_S = 32.75
+TAIL_GAP_S = 7.0
+AGGREGATE_S = 10.0
+BASE_OVERHEAD_S = PLAN_S + PLAN_GAP_S + SETUP_S + TAIL_GAP_S + AGGREGATE_S
 COLLECT_FIXED_S = 8.0
 COLLECTION_PER_FILE_S = 0.13
 TARGET_WALL_S = 120.0

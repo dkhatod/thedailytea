@@ -6,6 +6,8 @@ import ast
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 if str(ROOT) not in sys.path:
@@ -69,12 +71,13 @@ def _test_funcs(tree: ast.Module) -> list[tuple[str, list[str]]]:
 def _independent_database_nodeids(root: Path) -> set[str]:
     tests_dir = root / "backend" / "tests"
     modules = {path.stem: path for path in sorted(tests_dir.rglob("*.py"))}
-    defs: dict[Path, dict[str, list[str]]] = {}
-    for path in sorted(tests_dir.rglob("*.py")):
-        defs[path] = _fixture_defs(_parse(path))
+    trees = {path: _parse(path) for path in sorted(tests_dir.rglob("*.py"))}
+    defs: dict[Path, dict[str, list[str]]] = {
+        path: _fixture_defs(tree) for path, tree in trees.items()
+    }
     conftest = tests_dir / "conftest.py"
     conf_defs = dict(defs.get(conftest, {}))
-    for node in _parse(conftest).body:
+    for node in trees[conftest].body:
         if isinstance(node, ast.ImportFrom) and node.module:
             path = modules.get(node.module.split(".")[-1])
             if path is None:
@@ -83,10 +86,10 @@ def _independent_database_nodeids(root: Path) -> set[str]:
                 if alias.name in defs.get(path, {}):
                     conf_defs[alias.name] = defs[path][alias.name]
     found: set[str] = set()
-    for path in sorted(tests_dir.rglob("*.py")):
+    for path in sorted(trees):
         if not path.name.startswith("test_"):
             continue
-        tree = _parse(path)
+        tree = trees[path]
         local_defs = dict(defs.get(path, {}))
         extra_defs: dict[str, list[str]] = {}
         for node in tree.body:
@@ -130,8 +133,15 @@ def _conftest_owned_fixtures(root: Path) -> set[str]:
     return owned
 
 
-def test_every_real_database_reaching_test_is_in_the_closure_table() -> None:
-    closure = fixture_closure.build(ROOT)
+@pytest.fixture(scope="module")
+def real_closure() -> fixture_closure.FixtureClosure:
+    return fixture_closure.build(ROOT)
+
+
+def test_every_real_database_reaching_test_is_in_the_closure_table(
+    real_closure: fixture_closure.FixtureClosure,
+) -> None:
+    closure = real_closure
     expected = _independent_database_nodeids(ROOT)
     actual = set(closure.tests_by_fixture["database"])
     assert expected, "the independent database probe found no tests"
@@ -141,8 +151,10 @@ def test_every_real_database_reaching_test_is_in_the_closure_table() -> None:
     assert closure.shadows == ()
 
 
-def test_every_real_conftest_owned_fixture_and_conftest_is_discoverable() -> None:
-    closure = fixture_closure.build(ROOT)
+def test_every_real_conftest_owned_fixture_and_conftest_is_discoverable(
+    real_closure: fixture_closure.FixtureClosure,
+) -> None:
+    closure = real_closure
     owned = _conftest_owned_fixtures(ROOT)
     assert {"database", "client", "stack", "migration_database"} <= owned
     assert owned <= set(closure.fixture_sources)

@@ -163,16 +163,22 @@ class FixtureGraph:
         self.layout: Layout = layout_of(self.root)
         self.conftests: tuple[str, ...] = ()
         self._parsed: dict[str, _Parsed | None] = {}
+        self._resolved: dict[str, str | None] = {}
         self._namespaces: dict[str, dict[str, _Symbol]] = {}
         self._problems: list[str] = []
         self._fixture_names: set[str] = set()
         self._dynamic_paths: set[str] = set()
 
     def _resolve(self, module: str) -> str | None:
+        if module in self._resolved:
+            return self._resolved[module]
+        found: str | None = None
         for candidate in module_file_candidates(module, self.layout.path_roots):
             if (self.root / candidate).is_file():
-                return candidate
-        return None
+                found = candidate
+                break
+        self._resolved[module] = found
+        return found
 
     def _walk_python(self) -> list[str]:
         found: set[str] = set()
