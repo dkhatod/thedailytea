@@ -108,7 +108,7 @@ class ScratchPool:
         self.opened = False
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def scratch_pool(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ScratchPool]:
     pool = ScratchPool(tmp_path_factory.mktemp("lpm-scratch"))
     try:
@@ -159,20 +159,18 @@ def _focused_precheck(tree: Path, base: str, real: str) -> tuple[Ran, float]:
 
 
 def _rederive(tree: Path) -> None:
-    """The lander's step before the precheck: re-derive the pins."""
+    """The lander's size-pin write before the precheck; the precheck's derived-pins stage
+    proves the tree pins."""
     python = str(tree / ".venv" / "bin" / "python")
-    pins = proc.run(
+    sized = proc.run(
         (
             python,
-            "-c",
-            "import sys; sys.path.insert(0, 'scripts'); sys.path.insert(0, '.');"
-            " import land_precheck as lp; print(lp.tree_pins()[0])",
+            "scripts/size_pins.py",
+            "--write",
         ),
         cwd=tree,
-        timeout=600,
+        timeout=300,
     )
-    assert pins.code == 0, pins.stderr
-    sized = proc.run((python, "scripts/size_pins.py", "--write"), cwd=tree, timeout=300)
     assert sized.code == 0, sized.stderr
 
 
@@ -476,7 +474,9 @@ _OBLIGATION_ROW = {
         "test_land_precheck.py",
         "test_land_precheck_clean.py",
         "test_land_precheck_scratch.py",
-        "test_land_precheck_stages.py",
+        "test_land_precheck_pins.py",
+        "test_land_precheck_owning.py",
+        "test_land_precheck_depth.py",
     ],
 )
 def test_every_scratch_case_module_skips_inside_a_precheck_depth(name: str) -> None:
