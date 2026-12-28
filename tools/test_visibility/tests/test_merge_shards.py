@@ -128,6 +128,49 @@ def test_all_present_shards_count_sum_equals_baseline(tmp_path: Path) -> None:
     assert report.valid and report.tests == 5 and report.failures == 0
 
 
+def test_count_sum_equals_sum_of_shard_rows_including_not_run(tmp_path: Path) -> None:
+    visibility = tmp_path / "visibility"
+    _write_run(
+        visibility,
+        "run0",
+        [("a.py", "test_a1", False), ("a.py", "test_a2", False)],
+    )
+    _write_run(visibility, "run1", [("b.py", "test_b1", True), ("b.py", "test_b2", False)])
+    _shard_meta(tmp_path, 0, "run0")
+    _shard_meta(tmp_path, 1, "run1", rc=1)
+    plan = _plan(
+        tmp_path,
+        [
+            {"index": 0, "files": ["a.py"]},
+            {"index": 1, "files": ["b.py"]},
+            {"index": 2, "files": ["c.py"]},
+        ],
+    )
+    out = tmp_path / "merged.xml"
+    assert (
+        merge_shards.main(
+            [
+                "--plan",
+                str(plan),
+                "--visibility",
+                str(visibility),
+                "--shards",
+                str(tmp_path / "shards"),
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    manifest = json.loads((out.parent / "merge-manifest.json").read_text(encoding="utf-8"))
+    for key in merge_shards.COUNT_KEYS:
+        assert manifest["counts"][key] == sum(row["counts"][key] for row in manifest["shards"])
+    assert manifest["counts"]["tests"] == 5
+    assert manifest["counts"]["passed"] == 3
+    assert manifest["counts"]["failed"] == 2
+    assert manifest["counts"]["not_run"] == 1
+
+
 def test_corrupt_plan_and_unreadable_report_exit_nonzero(tmp_path: Path) -> None:
     bad_plan = tmp_path / "bad.json"
     bad_plan.write_text("{not json", encoding="utf-8")
