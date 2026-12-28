@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1491,
-  "inline": 1925,
-  "total": 3416
+  "shared": 1494,
+  "inline": 1926,
+  "total": 3420
  },
  "concepts": [
   {
@@ -24,7 +24,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 56,
+   "consumers": 57,
    "lines": 31
   },
   {
@@ -1924,7 +1924,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 126,
+   "consumers": 127,
    "lines": 77
   },
   {
@@ -1934,7 +1934,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 117,
+   "consumers": 119,
    "lines": 349
   },
   {
@@ -1944,8 +1944,18 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 105,
+   "consumers": 107,
    "lines": 45
+  },
+  {
+   "name": "Part",
+   "kind": "class",
+   "path": "backend/app/curated/flow/block_parts.py",
+   "symbol": "Part",
+   "area": "backend/curated",
+   "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
+   "consumers": 71,
+   "lines": 105
   },
   {
    "name": "CuratedModel",
@@ -1956,16 +1966,6 @@
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
    "consumers": 70,
    "lines": 4
-  },
-  {
-   "name": "Part",
-   "kind": "class",
-   "path": "backend/app/curated/flow/block_parts.py",
-   "symbol": "Part",
-   "area": "backend/curated",
-   "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
-   "consumers": 70,
-   "lines": 105
   },
   {
    "name": "of",
@@ -2078,6 +2078,16 @@
    "lines": 39
   },
   {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 30,
+   "lines": 119
+  },
+  {
    "name": "RuleRow",
    "kind": "class",
    "path": "backend/app/curated/critic/rules/rule_finding.py",
@@ -2086,16 +2096,6 @@
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
    "consumers": 30,
    "lines": 25
-  },
-  {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 29,
-   "lines": 119
   },
   {
    "name": "height_of",
@@ -3428,6 +3428,16 @@
    "lines": 109
   },
   {
+   "name": "copy_part",
+   "kind": "function",
+   "path": "backend/app/curated/flow/block_parts.py",
+   "symbol": "copy_part",
+   "area": "backend/curated",
+   "purpose": "A changed copy of a measured part, copied without rerunning its many-field init.",
+   "consumers": 6,
+   "lines": 12
+  },
+  {
    "name": "floor_family",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/covers.py",
@@ -3468,6 +3478,16 @@
    "lines": 20
   },
   {
+   "name": "json_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "json_digest",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 3
+  },
+  {
    "name": "positive",
    "kind": "function",
    "path": "backend/app/curated/facts/values.py",
@@ -3476,6 +3496,16 @@
    "purpose": "A whole number above zero, or `None`.",
    "consumers": 6,
    "lines": 4
+  },
+  {
+   "name": "printed_words_by_item",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/minutes.py",
+   "symbol": "printed_words_by_item",
+   "area": "backend/curated",
+   "purpose": "The one definition of the words an item printed on the paper.",
+   "consumers": 6,
+   "lines": 26
   },
   {
    "name": "prose",
@@ -3848,16 +3878,6 @@
    "lines": 9
   },
   {
-   "name": "json_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/canonical.py",
-   "symbol": "json_digest",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 3
-  },
-  {
    "name": "judge_form",
    "kind": "function",
    "path": "backend/app/curated/contracts/form.py",
@@ -3956,16 +3976,6 @@
    "purpose": "What this item spends of the sitting, from the words its mode prints.",
    "consumers": 5,
    "lines": 13
-  },
-  {
-   "name": "printed_words_by_item",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/minutes.py",
-   "symbol": "printed_words_by_item",
-   "area": "backend/curated",
-   "purpose": "The one definition of the words an item printed on the paper.",
-   "consumers": 5,
-   "lines": 31
   },
   {
    "name": "refusal_of",
@@ -4648,6 +4658,16 @@
    "lines": 17
   },
   {
+   "name": "jcs_bytes",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "jcs_bytes",
+   "area": "backend/curated",
+   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
+   "consumers": 4,
+   "lines": 8
+  },
+  {
    "name": "load_rules",
    "kind": "function",
    "path": "backend/app/curated/facts/chrome_pictures.py",
@@ -5016,6 +5036,16 @@
    "purpose": "A payload's body: its blocks, the chrome it dropped, and what it withholds.",
    "consumers": 3,
    "lines": 14
+  },
+  {
+   "name": "CanonicalizationError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "CanonicalizationError",
+   "area": "backend/curated",
+   "purpose": "A value outside the I-JSON subset this contract can serialize.",
+   "consumers": 3,
+   "lines": 2
   },
   {
    "name": "ContourReading",
@@ -5898,16 +5928,6 @@
    "lines": 45
   },
   {
-   "name": "jcs_bytes",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/canonical.py",
-   "symbol": "jcs_bytes",
-   "area": "backend/curated",
-   "purpose": "Canonical RFC 8785 bytes for a JSON value.",
-   "consumers": 3,
-   "lines": 5
-  },
-  {
    "name": "keeps_pages",
    "kind": "function",
    "path": "backend/app/curated/flow/pages/page_keep.py",
@@ -6526,16 +6546,6 @@
    "purpose": "What the page does with the chosen still: parameters the renderer reads.",
    "consumers": 2,
    "lines": 9
-  },
-  {
-   "name": "CanonicalizationError",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/canonical.py",
-   "symbol": "CanonicalizationError",
-   "area": "backend/curated",
-   "purpose": "A value outside the I-JSON subset this contract can serialize.",
-   "consumers": 2,
-   "lines": 2
   },
   {
    "name": "CheckPredicate",
@@ -10648,6 +10658,16 @@
    "lines": 77
   },
   {
+   "name": "ItemSearchRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/item_search.py",
+   "symbol": "ItemSearchRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 48
+  },
+  {
    "name": "LibraryRepository",
    "kind": "class",
    "path": "backend/app/repositories/library.py",
@@ -10655,7 +10675,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 108
+   "lines": 106
   },
   {
    "name": "NoteRepository",
@@ -11215,7 +11235,7 @@
    "area": "backend/services",
    "purpose": "Validate a stored or freshly built manifest; raise ManifestInvalid on any breach.",
    "consumers": 6,
-   "lines": 25
+   "lines": 34
   },
   {
    "name": "version_row",
@@ -11378,6 +11398,16 @@
    "lines": 4
   },
   {
+   "name": "IngestResult",
+   "kind": "class",
+   "path": "backend/app/services/ingest_result.py",
+   "symbol": "IngestResult",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 18
+  },
+  {
    "name": "SettingsUnavailableError",
    "kind": "class",
    "path": "backend/app/services/plugins.py",
@@ -11505,7 +11535,7 @@
    "area": "backend/services",
    "purpose": "Enqueue the jobs for every due paper; returns how many were scheduled.",
    "consumers": 4,
-   "lines": 52
+   "lines": 59
   },
   {
    "name": "utcnow",
@@ -11586,16 +11616,6 @@
    "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
    "consumers": 3,
    "lines": 10
-  },
-  {
-   "name": "IngestResult",
-   "kind": "class",
-   "path": "backend/app/services/ingest_result.py",
-   "symbol": "IngestResult",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 18
   },
   {
    "name": "MatteBudget",
@@ -12518,6 +12538,16 @@
    "lines": 6
   },
   {
+   "name": "list_library",
+   "kind": "function",
+   "path": "backend/app/services/paper_library.py",
+   "symbol": "list_library",
+   "area": "backend/services",
+   "purpose": "One page of sources and the counts that describe the scope.",
+   "consumers": 2,
+   "lines": 38
+  },
+  {
    "name": "list_paper_sources",
    "kind": "function",
    "path": "backend/app/services/papers.py",
@@ -12895,7 +12925,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 32
+   "lines": 38
   },
   {
    "name": "wait_for_sources",

@@ -437,6 +437,7 @@ CREATE TABLE items (
 ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
+CREATE INDEX items_user_created_idx ON items USING btree (user_id, created_at DESC, id DESC);
 CREATE INDEX items_user_id_idx ON items USING btree (user_id);
 ```
 
@@ -458,6 +459,7 @@ CREATE TABLE item_versions (
     fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     revision BIGINT NOT NULL,
     source_run_id BIGINT,
+    search_text TEXT NOT NULL GENERATED ALWAYS AS ... STORED,
     PRIMARY KEY (id),
     CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
     CHECK ((octet_length(content_hash) = 32)),
@@ -474,6 +476,7 @@ ALTER TABLE item_versions ADD CONSTRAINT item_versions_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE item_versions ADD CONSTRAINT item_versions_source_run_id_user_fkey
   FOREIGN KEY (source_run_id, user_id) REFERENCES source_runs(id, user_id) ON DELETE SET NULL (source_run_id);
+CREATE INDEX item_versions_search_text_trgm_idx ON item_versions USING gin (search_text gin_trgm_ops);
 CREATE INDEX item_versions_source_run_idx ON item_versions USING btree (source_run_id, user_id) WHERE (source_run_id IS NOT NULL);
 CREATE INDEX item_versions_uid_canonical_idx ON item_versions USING btree (user_id, canonical_url) WHERE (canonical_url IS NOT NULL);
 CREATE INDEX item_versions_user_id_idx ON item_versions USING btree (user_id);
