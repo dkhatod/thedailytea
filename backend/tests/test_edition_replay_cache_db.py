@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -37,9 +38,9 @@ def proof_counter(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     calls = [0]
     original = edition_artifacts.verify_wire_plan_correspondence
 
-    def counting(*args: object, **kwargs: object) -> object:
+    def counting(*args: Any, **kwargs: Any) -> Any:
         calls[0] += 1
-        return original(*args, **kwargs)  # type: ignore[arg-type]
+        return original(*args, **kwargs)
 
     monkeypatch.setattr(edition_artifacts, "verify_wire_plan_correspondence", counting)
     return calls

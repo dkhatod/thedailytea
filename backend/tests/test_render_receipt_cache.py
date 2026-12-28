@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from app.curated.contracts.composition_identity import ReplayReceipt, ReplayScope
 from app.services import render_receipt_cache
-from app.services.replay_receipt import build_receipt
+from app.services.replay_receipt import ReceiptStatus, build_receipt
 
 
-def _receipt(status: str = "match") -> ReplayReceipt:
+def _receipt(status: ReceiptStatus = "match") -> ReplayReceipt:
     return build_receipt(
         level="render",
-        status=status,  # type: ignore[arg-type]
+        status=status,
         complete=True,
         scope=ReplayScope(selection_ran=False, ranking_ran=False, layout_ran="none"),
         identity_digest=None,
