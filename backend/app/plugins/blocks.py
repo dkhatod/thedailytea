@@ -203,9 +203,12 @@ class _BlockBuilder(TableParse, LinkParse, HTMLParser):
         """Whether a paragraph is really a section title.
 
         Only the whole paragraph being bold counts — a sentence with a bold
-        lead-in stays a paragraph — and a title ends without a full stop.
+        lead-in stays a paragraph — and a title ends without a full stop. The
+        caller has already folded whitespace to single spaces.
         """
-        letters = sum(1 for char in text if not char.isspace())
+        if bold_chars == 0:
+            return False
+        letters = len(text) - text.count(" ")
         if letters == 0 or bold_chars < letters:
             return False
         if len(text) > _SUBHEAD_MAX_CHARS:

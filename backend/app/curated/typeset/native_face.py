@@ -22,8 +22,6 @@ Refusals:
 
 from __future__ import annotations
 
-import base64
-import hashlib
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -35,6 +33,7 @@ from app.curated.contracts.page_plan import NativeFace
 from app.curated.contracts.style import Style
 
 from . import glyph_coverage
+from .face_cache import cached_face, remember_drawn, source_state, struck_face
 from .face_subset import subset_woff2
 
 #: The build inputs a face is struck from, beside the module that reads them. A source is
@@ -54,11 +53,6 @@ def extra_glyphs(titles: Iterable[str | None]) -> str:
     """The characters the kana cut cannot draw, in code-point order: what this face adds."""
     seen = {char for title in titles if title for char in title if ord(char) not in KANA}
     return "".join(sorted(seen))
-
-
-def _hash(glyphs: str) -> str:
-    """The glyph set's hash: the cache key, stable across title order and editions."""
-    return hashlib.sha256(glyphs.encode("utf-8")).hexdigest()[:12]
 
 
 def native_face(
@@ -98,27 +92,27 @@ def native_face(
             f"typeset/sources/{row.source} is missing; Fix: restore the source the "
             f"`{base}` cut is struck from.",
         )
-    face = TTFont(source)
-    drawn = face.getBestCmap() or {}
-    for char in glyphs:
-        if ord(char) not in drawn:
-            raise _refuse(
-                "native.glyph_missing",
-                {"glyph": char, "codepoint": f"U+{ord(char):04X}", "cut": base},
-                f"the {row.typeface or base} source cannot draw {char!r} "
-                f"(U+{ord(char):04X}); Fix: a source that draws it, or set the title in "
-                f"the script the source states.",
-            )
-    data = subset_woff2(source, (ord(char) for char in glyphs), font=face)
-    digest = _hash(glyphs)
-    return NativeFace(
-        hash=digest,
-        family=f"curated-native-{digest}",
-        base=base,
-        glyphs=glyphs,
-        bytes=len(data),
-        woff2_b64=base64.b64encode(data).decode("ascii"),
-    )
+    state = source_state(source)
+    key = (base, scope, state.digest, glyphs)
+    cached = cached_face(key)
+    if cached is not None:
+        return cached.model_copy()
+    with TTFont(source) as face:
+        drawn = state.drawn
+        if drawn is None:
+            drawn = frozenset(face.getBestCmap() or ())
+            remember_drawn(source, state, drawn)
+        for char in glyphs:
+            if ord(char) not in drawn:
+                raise _refuse(
+                    "native.glyph_missing",
+                    {"glyph": char, "codepoint": f"U+{ord(char):04X}", "cut": base},
+                    f"the {row.typeface or base} source cannot draw {char!r} "
+                    f"(U+{ord(char):04X}); Fix: a source that draws it, or set the title in "
+                    f"the script the source states.",
+                )
+        data = subset_woff2(source, (ord(char) for char in glyphs), font=face)
+    return struck_face(key, base, glyphs, data)
 
 
 __all__ = ["KANA", "SOURCES", "extra_glyphs", "native_face"]
