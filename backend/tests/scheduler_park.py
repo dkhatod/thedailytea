@@ -1,9 +1,8 @@
 """Parking other papers' slots for the scheduler end-to-end tests.
 
-Leftover profiles from earlier test files in the same worker database may have no
-`next_compose_at` (never scheduled). `schedule_due` treats a paper with no slot as
-unscheduled and seeds it one inside the lead window, so those profiles must be parked too;
-only the paper the running test makes should be due.
+Leftover profiles from earlier test files in the same worker database may be due. They
+are parked out of reach so only the paper the running test makes is due; a profile with no
+`next_compose_at` has no schedule and is restored to NULL afterwards.
 """
 
 from __future__ import annotations

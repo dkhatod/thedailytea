@@ -206,6 +206,21 @@ def test_rollback_env_selects_integration_and_source_env_selects_source(
     assert wrapped(("ok",))["env"][derive_gate.MODE_ENV] == "source"
 
 
+def test_pull_request_child_env_is_integration_for_wave_or_derived_only_pr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(derive_gate.MODE_ENV, raising=False)
+    monkeypatch.delenv(derive_gate.SOURCE_ONLY_ENV, raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setattr(derive_gate, "pull_request_source", lambda base: False)
+    assert derive_gate.child_env("abc") == {derive_gate.MODE_ENV: "integration"}
+    monkeypatch.setattr(derive_gate, "pull_request_source", lambda base: True)
+    assert derive_gate.child_env("abc") == {
+        derive_gate.MODE_ENV: "source",
+        derive_gate.BASE_ENV: "abc",
+    }
+
+
 @pytest.fixture
 def source_tree(tmp_path: Path):
     target = tmp_path / "tree"

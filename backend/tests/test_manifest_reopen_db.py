@@ -83,6 +83,28 @@ async def test_owned_missing_wire_is_503_foreign_is_404(
         await _problem(await client.get(path), 404, "not_found")
 
 
+async def test_warm_reader_requests_reuse_the_manifest_proof(
+    session: AsyncSession, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await make_user(session)
+    edition_id, _ = await publish_edition(session, user_id=owner)
+    await auth(client, session, owner)
+    digest_calls = 0
+    compute = artifact_contract.compute_manifest_digest
+
+    def counting(value: Any) -> str:
+        nonlocal digest_calls
+        digest_calls += 1
+        return compute(value)
+
+    monkeypatch.setattr(artifact_contract, "compute_manifest_digest", counting)
+    detail = await client.get(f"/v1/editions/{edition_id}")
+    assert detail.status_code == 200, detail.text
+    plan = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    assert plan.status_code == 200, plan.text
+    assert digest_calls == 0
+
+
 async def test_unsupported_renderer_is_503_and_never_falls_back(
     session: AsyncSession, client: httpx.AsyncClient
 ) -> None:

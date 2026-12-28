@@ -4,6 +4,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
+    Computed,
     DateTime,
     ForeignKeyConstraint,
     Index,
@@ -73,6 +74,12 @@ item_versions = Table(
     Column("fetched_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     Column("revision", BigInteger, nullable=False),
     Column("source_run_id", BigInteger),
+    Column(
+        "search_text",
+        Text,
+        Computed("item_version_search_text(title, payload)", persisted=True),
+        nullable=False,
+    ),
     PrimaryKeyConstraint("id", name="item_versions_pkey"),
     UniqueConstraint("id", "user_id", name="item_versions_id_user_id_key"),
     UniqueConstraint("item_id", "revision", name="item_versions_item_revision_uq"),
@@ -106,7 +113,19 @@ item_versions = Table(
 
 Index("items_source_created_idx", items.c.source_id, desc(items.c.created_at))
 Index("items_user_id_idx", items.c.user_id)
+Index(
+    "items_user_created_idx",
+    items.c.user_id,
+    desc(items.c.created_at),
+    desc(items.c.id),
+)
 Index("item_versions_user_id_idx", item_versions.c.user_id)
+Index(
+    "item_versions_search_text_trgm_idx",
+    item_versions.c.search_text,
+    postgresql_using="gin",
+    postgresql_ops={"search_text": "gin_trgm_ops"},
+)
 Index(
     "item_versions_uid_canonical_idx",
     item_versions.c.user_id,

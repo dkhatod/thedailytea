@@ -569,6 +569,7 @@ const DETAILS = {
 const summary = (d) => ({
 	id: d.id,
 	number: d.number,
+	local_date: d.composed_at.slice(0, 10),
 	composed_at: d.composed_at,
 	status: d.status,
 	item_count: d.items.length,
@@ -1704,8 +1705,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	// TASK-U0004: a session cookie `status-<code>` picks the paper's status, so
 	// each case seeds its own without shared state. Anything else is on track.
-	const paperStatus = url.pathname.match(/^\/v1\/papers\/([^/]+)\/status$/);
-	if (paperStatus && req.method === 'GET') {
+	const statusBody = (req) => {
 		const scenario = /^status-(.+)$/.exec(sessionOf(req) ?? '')?.[1] ?? null;
 		const reasons = {
 			running_late: { code: 'running_late', params: { slot: '2026-11-06T07:00:00+00:00' } },
@@ -1717,7 +1717,28 @@ const server = http.createServer(async (req, res) => {
 		const notes = scenario === 'catchup'
 			? [{ kind: 'edition_note', code: 'catchup', params: { edition_number: 3, composed_at: '2026-11-06T09:12:00+00:00' } }]
 			: [];
-		return send(res, 200, { status, notes });
+		return { status, notes };
+	};
+	const paperStatus = url.pathname.match(/^\/v1\/papers\/([^/]+)\/status$/);
+	if (paperStatus && req.method === 'GET') {
+		return send(res, 200, statusBody(req));
+	}
+	const home = url.pathname.match(/^\/v1\/papers\/([^/]+)\/home$/);
+	if (home && req.method === 'GET') {
+		if (home[1] !== PROFILE) return send(res, 404, { code: 'not_found' });
+		const latest = summary(DETAILS[CURATED_ID]);
+		return send(res, 200, {
+			paper: {
+				id: PROFILE,
+				name: 'Popup test paper',
+				timezone: 'America/New_York',
+				as_of: '2026-10-13T10:30:00Z',
+				today: '2026-10-13'
+			},
+			latest,
+			counts: { fresh: 2, quiet: 0 },
+			status: statusBody(req)
+		});
 	}
 	const v5DesksRoute = url.pathname.match(/^\/v1\/papers\/([^/]+)\/desks$/);
 	if (v5DesksRoute) {

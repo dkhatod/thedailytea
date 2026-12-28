@@ -171,6 +171,8 @@ def test_shard_child_sees_source_mode_env_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("DERIVED_GATE_MODE", raising=False)
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+    monkeypatch.delenv("BASE", raising=False)
     suite = _suite(
         tmp_path,
         {
