@@ -133,15 +133,16 @@ def test_verify_has_one_pr_run_no_lane_push_and_distinct_event_concurrency() -> 
     assert "merge_group" not in triggers
     group = doc["concurrency"]["group"]
     assert "${{ github.event_name }}" in group and "${{ github.ref }}" in group
-    backend = doc["jobs"]["backend"]
+    backend = doc["jobs"]["backend-floor"]
     checkout = next(
         step
         for step in backend["steps"]
         if str(step.get("uses", "")).startswith("actions/checkout@")
     )
     assert checkout["with"]["ref"] == "${{ github.event.pull_request.head.sha || github.sha }}"
-    for job in ("static", "frontend", "e2e", "security", "docker-boot", "env-matrix"):
-        assert job in doc["jobs"], job
+    expected = {"backend", "backend-floor", "static", "frontend", "e2e", "security"}
+    expected |= {"docker-boot", "env-matrix", "drills", "telemetry"}
+    assert expected <= set(doc["jobs"]), expected - set(doc["jobs"])
 
 
 def test_public_docs_name_one_local_prepush_route() -> None:

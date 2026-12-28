@@ -39,7 +39,12 @@ def _step_block(section: str, name: str) -> str:
 
 
 def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> None:
-    section = _verify_job("backend")
+    backend = _verify_job("backend")
+    floor = _verify_job("backend-floor")
+    static = _verify_job("static")
+    security = _verify_job("security")
+    drills = _verify_job("drills")
+    telemetry = _verify_job("telemetry")
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
     # why: the duplicate observed suites and their deferred verdict are gone · r12-ci-time
     for gone in (
@@ -51,18 +56,21 @@ def test_backend_runs_no_duplicate_full_suite_and_keeps_structural_floor() -> No
         "CI_BACKEND_SLOW_RC",
         "Test gate verdict (observed rc)",
     ):
-        assert gone not in section, gone
-    # why: the floor keeps land-check owner-tests=verify-changed and CI-only gates · r12-ci-time
-    step = _step_block(section, "Landing floor (make land-check BASE=…)")
+        assert gone not in floor, gone
+    # why: the floor keeps land-check owner-tests=verify-changed · r12-ci-time
+    step = _step_block(floor, "Landing floor (make land-check BASE=…)")
     assert "make land-check BASE=" in step
     for present in (
         "OpenAPI/client drift",
-        "Audit Python dependencies",
         "Import-linter",
-        "Fault drills (absent corpus/models, drifted DB)",
         "Seam gate (executable check per touched seam, explicit base)",
     ):
-        assert present in section, present
+        assert present in static, present
+    assert "Audit Python dependencies" in security
+    assert "Fault drills (absent corpus/models, drifted DB)" in drills
+    assert "Record selector shadow selection" in telemetry
+    assert "Upload visibility evidence" in telemetry
+    assert "make land-check" not in backend
     # why: land-suite is optional/manual truth only · r12-receipt
     land_suite = _verify_job("land-suite")
     assert "make land-suite" in land_suite

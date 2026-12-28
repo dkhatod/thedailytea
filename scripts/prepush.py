@@ -58,17 +58,17 @@ DEFAULT_BRANCH = "main"
 REVAMP_REF = "revamp/backend-revamp"
 NIGHTLY_REF_KEY = "github.event.inputs.ref || github.ref_name"
 VERIFY_JOB_PARITY: tuple[tuple[str, str], ...] = (
-    (
-        "backend",
-        "floor only; CI-only docs-drift, pip-audit, drills D1/D2/D4, import-linter, seam gate",
-    ),
+    ("backend", "required aggregate check; needs every blocking job, rejects non-success"),
+    ("backend-floor", "floor only (land-check); uploads observed run for telemetry"),
     ("land-suite", "manual workflow_dispatch only"),
-    ("static", "whole-tree vulture@100 + PII scrub"),
+    ("static", "vulture@100 + PII scrub + docs-drift + import-linter + seam gate"),
     ("frontend", "svelte-check + Vitest"),
     ("e2e", "Playwright @smoke"),
-    ("security", "zizmor workflow lint + gitleaks history scan"),
+    ("security", "zizmor + pip-audit + gitleaks history scan"),
     ("docker-boot", "migrate + compose boot + /readyz"),
     ("env-matrix", "env -i matte/picture tests"),
+    ("drills", "fault drills D1/D2/D4 with Postgres"),
+    ("telemetry", "non-blocking if: always() ingest, shadow record, PR comment, upload"),
 )
 NIGHTLY_BROAD_JOBS = ("e2e", "coverage", "slow-tests", "drills", "schemathesis")
 
@@ -240,8 +240,8 @@ def verify_parity(root: Path = ROOT) -> tuple[tuple[str, ...], str, str]:
     parts = [f"{job}: {parity.get(job, 'unclassified — review CI parity')}" for job in jobs]
     not_reproduced = "; ".join(parts) if parts else "verify.yml jobs not readable"
     aggregator = (
-        "no expected-job aggregator in verify.yml; required checks/protection are external and"
-        " owner-gated; a skipped or cancelled job is not a pass"
+        "verify.yml job backend is the required aggregate: needs every blocking job, always()"
+        " rejects missing/failure/cancelled/skipped; telemetry is not in needs"
     )
     return jobs, not_reproduced, aggregator
 

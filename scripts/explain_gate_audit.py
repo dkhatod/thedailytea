@@ -1,4 +1,4 @@
-"""The audit's own gate entries, kept out of a catalogue that is full.
+"""The audit and CI-aggregate gate entries, kept out of a catalogue that is full.
 
 `scripts/explain_gates.py` is at its recorded budget (948 lines) and 282 over the 700-line hard
 ceiling, so a new gate cannot be added there without either raising a ceiling or splitting the file.
@@ -40,6 +40,34 @@ AUDIT_GATES: tuple[Gate, ...] = (
             ("0", "every declared probe refused its malformed input"),
             ("1", "an instrument answered an input it cannot measure - the red this exists for"),
             ("2", "the filter selected no probe: a check that measured nothing is not a green"),
+        ),
+    ),
+    Gate(
+        id="ci-aggregate",
+        kind="ci",
+        decision="trust one required check name, or merge while a blocking job is missing or red",
+        proves=(
+            "every blocking verify job (backend-floor, static, frontend, e2e, security, "
+            "docker-boot, env-matrix, drills) is present and succeeded"
+        ),
+        cost="seconds after the slowest blocking job; no services and no checkout",
+        when="every verify workflow run: the backend job is the one required aggregate check",
+        sha="2d9d2b3b3",
+        prevents=(
+            "a required check that reads green while an independent gate failed, was skipped, "
+            "was cancelled, or never ran: the aggregate rejects every non-success need"
+        ),
+        causes=(
+            "a job skipped by a condition reports skipped, never success: the aggregate reds",
+            "a missing needs entry or a cancelled dependency is not green: the failure names it",
+            "the needs list is one owner: add a new blocking job there or it does not gate",
+        ),
+        fix="read the aggregate log line naming the unsuccessful job, then open that job",
+        reproduce="make prepush ARGS=--dry-run",
+        exits=(
+            ("0", "every blocking job is present and succeeded"),
+            ("1", "at least one blocking job failed, was cancelled, skipped or missing"),
+            ("2", "no needs context was readable; fail closed"),
         ),
     ),
 )
