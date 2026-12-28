@@ -269,6 +269,7 @@
   "scripts/tests/test_script_cli_imports.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_scripts_inventory.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_selector_data_edges.py": "base sync e246f2b70: merged base derived guard-row budgets and pins on top of the style-pack slice",
+  "scripts/tests/test_shard_plan.py": "build-shard-timings-1: checked-in measured duration profile schema, default-path loader and realistic split/isolation tests within the 700-line ceiling",
   "scripts/tests/test_size_pins.py": "post-#295 integration refresh: record merged witness tests at 684 lines within the 700 ceiling",
   "scripts/tests/test_tests_cmd.py": "test for workers/cores summary suffix",
   "scripts/tests/test_tests_cmd_parallel.py": "tests for ci logical-core width and recorded workers",
