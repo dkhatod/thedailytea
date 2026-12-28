@@ -54,8 +54,11 @@
 #                make verify-full is the local equivalent, and the only
 #                place the local-only Playwright files run.
 #   security     workflow lint (zizmor), pip-audit (PyPI CVEs) and a secret scan of full history.
-#   docker-boot  build migrate/web images once while pulling Postgres, apply migrations with
-#                --profile migrate, compose up --profile app reusing cached images, assert /readyz.
+#   docker-boot  starts in parallel with plan; resolves its own needs_docker_boot path gate
+#                through tools.test_visibility.ci_plan from a full-history checkout, skips the
+#                build steps when the gate is off, then builds migrate/web images once while
+#                pulling Postgres, applies migrations with --profile migrate, composes up
+#                --profile app reusing cached images, and asserts /readyz.
 #   env-matrix   the matte/picture subset and the no-Docker test-database path
 #                under env -i (make test-env-stripped). DB-free backend test
 #                files only: no Postgres, node, browser or ripgrep.
@@ -221,7 +224,11 @@ jobs:
               "needs_security": "security",
               "needs_drills": "drills",
           }
-          GATED = {job: flag for flag, job in BOOLEAN_JOBS.items() if job != "backend-test"}
+          GATED = {
+              job: flag
+              for flag, job in BOOLEAN_JOBS.items()
+              if job not in ("backend-test", "docker-boot")
+          }
           GATED["frontend-check"] = "needs_frontend"
           needs = json.loads(os.environ["NEEDS_JSON"])
 
@@ -260,18 +267,21 @@ jobs:
                   ("backend-test", "success"),
                   ("backend-fallback", "skipped"),
                   ("backend-floor", "success"),
+                  ("docker-boot", "success"),
               ]
           elif needs_backend == "true" and mode == "fallback":
               expected = [
                   ("backend-test", "skipped"),
                   ("backend-fallback", "success"),
                   ("backend-floor", "success"),
+                  ("docker-boot", "success"),
               ]
           else:
               expected = [
                   ("backend-test", "skipped"),
                   ("backend-fallback", "skipped"),
                   ("backend-floor", "success"),
+                  ("docker-boot", "success"),
               ]
           for job, want in expected:
               got = result(job)
@@ -284,6 +294,15 @@ jobs:
                   errors.append(
                       f"{job}={got} (expected {want} from {flag}={outputs[flag]})"
                   )
+          docker_skipped = (
+              ((needs.get("docker-boot") or {}).get("outputs") or {}).get("skipped")
+          )
+          expected_skip = "true" if outputs["needs_docker_boot"] == "false" else "false"
+          if docker_skipped != expected_skip:
+              errors.append(
+                  f"docker-boot skipped={docker_skipped!r} (expected {expected_skip} from "
+                  f"needs_docker_boot={outputs['needs_docker_boot']})"
+              )
           if errors:
               print(
                   "::error title=backend aggregate gate::blocking job(s) not successful: "
@@ -295,6 +314,7 @@ jobs:
               "backend-test",
               "backend-fallback",
               "backend-floor",
+              "docker-boot",
               *GATED,
           ):
               print(f"backend aggregate gate: {job}={result(job)}")
@@ -925,10 +945,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker-boot:
-    needs: plan
-    if: needs.plan.result == 'success' && needs.plan.outputs.needs_docker_boot == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      skipped: ${{ steps.gate.outputs.skip }}
     # Compose's migrate, api and worker run inside Docker and reach postgres by
     # service name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
@@ -940,7 +960,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Full history: the in-job path gate diffs the PR base like plan.
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Resolve docker-boot path gate
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # why: docker-boot must start in parallel with plan (126 s gate = plan 24 + gap 6 + docker 79 + gap 6 + aggregate 11 in run 52324166902) · build-ci-critical-path-4
+          gate="$(python3 -m tools.test_visibility.ci_plan --gate needs_docker_boot --event "$EVENT_NAME" --base "$PR_BASE")"
+          echo "needs_docker_boot=$gate"
+          if [ "$gate" = "true" ]; then skip=false; else skip=true; fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - name: Build images (migrate and app profiles)
+        if: steps.gate.outputs.skip != 'true'
         run: |
           docker compose --profile migrate --profile app pull --ignore-buildable &
           pull_pid=$!
@@ -950,8 +985,10 @@ jobs:
           docker compose --profile migrate --profile app build migrate web api worker
           wait "$pg_pid"
       - name: Apply migrations explicitly (one-shot migrate profile)
+        if: steps.gate.outputs.skip != 'true'
         run: docker compose --profile migrate run --rm migrate
       - name: Boot the app profile (prebuilt images)
+        if: steps.gate.outputs.skip != 'true'
         run: |
           docker compose --profile app up -d --no-build
           for i in $(seq 1 60); do
@@ -963,9 +1000,10 @@ jobs:
           done
           exit 1
       - name: Check web form origin and worker storage
+        if: steps.gate.outputs.skip != 'true'
         run: ./scripts/docker-smoke.sh
       - name: Stack logs (on failure)
-        if: failure()
+        if: failure() && steps.gate.outputs.skip != 'true'
         run: docker compose --profile app logs || true
 
   # Env-stripped lane: the matte/picture subset and the no-Docker setup test
