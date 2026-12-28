@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol
 
-from .block_parts import Part
+from .block_parts import Part, copy_part
 from .makeup_row import MAX_BRIEF_LINES
 from .measure.block_layout import height_of
 from .page_templates import BRIEF_BLOCK, Spine, Zone
@@ -380,14 +380,14 @@ def moved(parts: Sequence[Part], x: int, y: int, item_id: str, group_id: str) ->
     every-item-once guard, the contents' page numbers and the running head all read them.
     """
     return [
-        replace(part, x_px=part.x_px + x, y_px=part.y_px + y, item_id=item_id, group_id=group_id)
+        copy_part(part, x_px=part.x_px + x, y_px=part.y_px + y, item_id=item_id, group_id=group_id)
         for part in parts
     ]
 
 
 def shift_x(parts: Sequence[Part], dx: int) -> list[Part]:
     """The same parts, moved across the page: a spine column's own measure."""
-    return [replace(part, x_px=part.x_px + dx) for part in parts]
+    return [copy_part(part, x_px=part.x_px + dx) for part in parts]
 
 
 def without_tail_rule(parts: Sequence[Part]) -> list[Part]:

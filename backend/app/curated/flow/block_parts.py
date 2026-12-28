@@ -12,7 +12,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from typing import Any, Literal
 
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber
@@ -303,6 +303,23 @@ class Part:
     that draws no new ink. The plan states these; the reader resolves nothing."""
 
 
+_PART_FIELDS = frozenset(Part.__dataclass_fields__)
+
+
+def copy_part(part: Part, /, **changes: Any) -> Part:
+    """A changed copy of a measured part, copied without rerunning its many-field init."""
+    if type(part) is not Part:
+        return replace(part, **changes)
+    for name in changes:
+        if name not in _PART_FIELDS:
+            raise TypeError(f"Part has no field {name!r}")
+    clone = object.__new__(Part)
+    clone.__dict__.update(part.__dict__)
+    for name, value in changes.items():
+        object.__setattr__(clone, name, value)
+    return clone
+
+
 @dataclass(frozen=True)
 class BlockContext:
     """What a block may print: the words, the item, and the rows a list part holds."""
@@ -499,11 +516,11 @@ def _with_clip(
     clip, refusal = clip_of(stated, part.picture or ctx.picture, part.w_px, style)
     if refusal is not None:
         findings.append(refusal)
-        part = replace(part, finding=part.finding or refusal)
+        part = copy_part(part, finding=part.finding or refusal)
     if clip is None and part.drawn is None:
         return part
     drawn = part.drawn or Drawn()
-    return replace(part, drawn=replace(drawn, clip=clip) if clip is not None else drawn)
+    return copy_part(part, drawn=replace(drawn, clip=clip) if clip is not None else drawn)
 
 
 def _rows(

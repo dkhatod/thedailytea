@@ -174,20 +174,15 @@ def printed_words_by_item(pages: Iterable[Page], *, body_only: bool = False) -> 
             continue
         for prim in page.primitives:
             item_id = prim.item_id or prim.picture_item_id
-            if item_id is None or (prim.group_id or "").startswith(FRONT_INDEX_GROUPS):
+            group = prim.group_id or ""
+            if item_id is None or group.startswith(FRONT_INDEX_GROUPS):
                 continue
-            by_item[item_id] = by_item.get(item_id, 0) + printed_atom_words(
-                [
-                    WordAtom(
-                        words=len(line.text.split()),
-                        role=str(prim.role),
-                        block_kind=prim.kind,
-                        group_id=prim.group_id,
-                    )
-                    for line in prim.lines
-                ],
-                body_only=body_only,
-            )
+            total = by_item.get(item_id, 0)
+            if not body_only or (
+                str(prim.role) == "body" and prim.kind in PROSE_KINDS and group.startswith("body:")
+            ):
+                total += sum(len(line.text.split()) for line in prim.lines)
+            by_item[item_id] = total
     return by_item
 
 
