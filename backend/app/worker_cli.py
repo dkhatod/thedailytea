@@ -61,7 +61,7 @@ def main() -> None:
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     policy = SchedulerPolicy.from_settings(settings)
     secrets_key = settings.secrets_key.get_secret_value()
-    render = RenderService()  # the worker's stealth door (ADR-0036); never rendered by the API
+    render = RenderService()
     telemetry = start_worker_recorder(settings, worker_id=wid)
     try:
         catalog_blocking(session_factory, loaded)

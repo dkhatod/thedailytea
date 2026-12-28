@@ -100,7 +100,7 @@ source_runs = Table(
     Column("items_new", Integer, nullable=False, server_default=text("0")),
     Column("items_invalid", Integer, nullable=False, server_default=text("0")),
     Column("duration_ms", Integer),
-    Column("fetch_policy", Text, nullable=False, server_default=text("'safe'")),
+    Column("fetch_policy", Text, nullable=False, server_default=text("'stealth'")),
     Column("policy_reason", JSONB),
     UniqueConstraint("id", "user_id", name="source_runs_id_user_uq"),
     ForeignKeyConstraint(

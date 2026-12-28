@@ -28,7 +28,7 @@ dependencies = [
   # The plugin SDK's ctx.http is typed against this. Plugins get nothing else.
   "httpx>=0.28,<0.29",
   # Host-owned selector parsing. Scrapling is BSD-3-Clause; the optional
-  # [stealth] extra adds its [fetchers] engines for opted-in browser renders.
+  # [stealth] extra adds its [fetchers] engines for default-on stealth browser renders.
   "scrapling>=0.5.4,<1",
   # --- ingestion (§5) --------------------------------------------------------
   # Boilerplate removal: the RSS plugin asks for the article, not the page
@@ -53,8 +53,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Opt-in only: install with `uv sync --extra stealth`; browser binaries stay
-# an explicit operator step and are never downloaded by package install.
+# Installed by default in the Docker image (INSTALL_STEALTH=1); INSTALL_STEALTH=0
+# builds the lean image. Native installs use `uv sync --extra stealth`; browser
+# binaries remain an explicit operator step and are never downloaded by package install.
 stealth = [
   "scrapling[fetchers]>=0.5.4,<1",
 ]

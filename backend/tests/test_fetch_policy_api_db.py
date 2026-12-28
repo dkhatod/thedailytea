@@ -45,7 +45,7 @@ async def reader(client: httpx.AsyncClient, session: AsyncSession) -> uuid.UUID:
     return user_id
 
 
-async def test_fetch_policy_defaults_safe_and_requires_ack_for_stealth(database) -> None:
+async def test_fetch_policy_defaults_stealth_and_safe_is_explicit_opt_out(database) -> None:
     async with app_with_client(database) as (_app, client):
         session = database.session_factory()
         async with session:
@@ -54,27 +54,13 @@ async def test_fetch_policy_defaults_safe_and_requires_ack_for_stealth(database)
             assert first.status_code == 200, first.text
             assert first.headers["cache-control"] == "private, no-store"
             body = first.json()
-            assert body["mode"] == "safe"
-            assert body["warning_version"] == "stealth-fetch-v1"
+            assert body["mode"] == "stealth"
+            assert body["warning_version"] == "stealth-opt-out-v1"
             assert body["warning"]
-            assert body["acknowledged_at"] is None
-            assert body["reason"]["code"] == "safe_default"
+            assert "acknowledged_at" not in body
+            assert body["reason"]["code"] == "stealth_default"
 
-            refused = await client.put(URL, json={"mode": "stealth"})
-            assert refused.status_code == 422
-            assert refused.json()["code"] == "stealth_acknowledgement_required"
-            wrong = await client.put(
-                URL,
-                json={
-                    "mode": "stealth",
-                    "acknowledge_warning": True,
-                    "warning_version": "old",
-                },
-            )
-            assert wrong.status_code == 422
-            assert (await client.get(URL)).json()["mode"] == "safe"
-
-            enabled = await client.put(
+            legacy_ack = await client.put(
                 URL,
                 json={
                     "mode": "stealth",
@@ -82,34 +68,31 @@ async def test_fetch_policy_defaults_safe_and_requires_ack_for_stealth(database)
                     "warning_version": "stealth-fetch-v1",
                 },
             )
-            assert enabled.status_code == 200, enabled.text
-            enabled_body = enabled.json()
-            assert enabled_body["mode"] == "stealth"
-            assert enabled_body["acknowledged_at"] is not None
-            assert enabled_body["reason"]["code"] == "stealth_opt_out_acknowledged"
+            assert legacy_ack.status_code == 422
+            assert (await client.get(URL)).json()["mode"] == "stealth"
+
+            opted_out = await client.put(URL, json={"mode": "safe"})
+            assert opted_out.status_code == 200, opted_out.text
+            opted_body = opted_out.json()
+            assert opted_body["mode"] == "safe"
+            assert opted_body["reason"]["code"] == "safe_opt_out"
             row = await session.execute(
-                text(
-                    "SELECT fetch_policy, fetch_policy_warning_version,"
-                    " fetch_policy_acknowledged_at FROM users WHERE id = :u"
-                ),
+                text("SELECT fetch_policy FROM users WHERE id = :u"),
                 {"u": user},
             )
-            stored = row.mappings().one()
-            assert stored["fetch_policy"] == "stealth"
-            assert stored["fetch_policy_warning_version"] == "stealth-fetch-v1"
-            assert stored["fetch_policy_acknowledged_at"] is not None
+            assert row.scalar_one() == "safe"
 
             other = await make_user(session)
             await session.commit()
             other_row = await session.execute(
                 text("SELECT fetch_policy FROM users WHERE id = :u"), {"u": other}
             )
-            assert other_row.scalar_one() == "safe"
+            assert other_row.scalar_one() == "stealth"
 
-            back = await client.put(URL, json={"mode": "safe"})
+            back = await client.put(URL, json={"mode": "stealth"})
             assert back.status_code == 200
-            assert back.json()["mode"] == "safe"
-            assert back.json()["acknowledged_at"] is None
+            assert back.json()["mode"] == "stealth"
+            assert back.json()["reason"]["code"] == "stealth_default"
 
 
 async def test_source_preview_obeys_robots_through_the_real_http_factory(
@@ -224,10 +207,19 @@ async def test_discovery_returns_candidates_without_creating_a_source(
             before = await session.scalar(
                 text("SELECT count(*) FROM sources WHERE user_id = :u"), {"u": user}
             )
+            default = await client.post(DISCOVER, json={"url": "https://site.test/"})
+            assert default.status_code == 200, default.text
+            assert default.json()["policy"]["mode"] == "stealth"
+            assert "/rss" in paths
+
+            opted = await client.put(URL, json={"mode": "safe"})
+            assert opted.status_code == 200, opted.text
+            paths.clear()
             response = await client.post(DISCOVER, json={"url": "https://site.test/"})
             assert response.status_code == 200, response.text
             body = response.json()
             assert body["policy"]["mode"] == "safe"
+            assert body["policy"]["reason"]["code"] == "safe_opt_out"
             assert [c["url"] for c in body["candidates"]] == ["https://site.test/feed.xml"]
             assert body["candidates"][0]["sample_items"][0]["title"] == "One"
             after = await session.scalar(

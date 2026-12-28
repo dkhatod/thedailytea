@@ -108,7 +108,7 @@ def _render_for_policy(
     if policy.mode != STEALTH:
 
         async def refused_stealth(url: str) -> RenderedPage:
-            raise RenderError("unreachable", "stealth render requires explicit opt-out")
+            raise RenderError("unreachable", "stealth render is disabled in safe fetch policy")
 
         return refused_stealth
     if not plugin.manifest.capabilities.render:
@@ -130,7 +130,7 @@ def _render_for_policy(
 def _client_for_policy(
     http: httpx.AsyncClient, policy: FetchPolicyDecision
 ) -> tuple[httpx.AsyncClient, bool]:
-    """A per-source client for an opted-in stealth account; safe uses the shared client."""
+    """A per-source stealth client; safe opt-out uses the shared safe client."""
     if policy.mode != STEALTH:
         return http, False
     rebuild = getattr(http, "_tea_rebuild", None)

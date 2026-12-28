@@ -1,30 +1,34 @@
-"""Fetch policy: safe by default, explicit per-account stealth opt-out.
+"""Fetch policy: stealth by default, explicit per-account safe opt-out.
 
-The host selects the transport from this policy. Safe mode obeys robots.txt,
-per-host rate limits, an honest User-Agent and the SSRF guard; stealth mode is
-only reachable after the account records an explicit warning acknowledgement.
-The decision carries a structured reason for the run audit.
+The host selects the transport from this policy. Stealth mode is the default for
+every account: it uses browser-like headers and the optional stealth renderer
+with Cloudflare challenge solving. Safe mode is an explicit opt-out that obeys
+robots.txt, per-host rate limits, an honest User-Agent and disables stealth
+render and Cloudflare solving. The SSRF guard, size caps, timeouts and host
+budget stay active in both modes. The decision carries a structured reason for
+the run audit.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Literal
 
 FetchMode = Literal["safe", "stealth"]
 SAFE: FetchMode = "safe"
 STEALTH: FetchMode = "stealth"
 
-WARNING_VERSION = "stealth-fetch-v1"
+WARNING_VERSION = "stealth-opt-out-v1"
 WARNING_TEXT = (
-    "Stealth fetch can bypass robots.txt, rate limits, and anti-bot friction on sites "
-    "you choose to read, and an opted-in stealth render may attempt to solve Cloudflare "
-    "challenges. You are responsible for complying with each site's terms and "
-    "applicable law, and for respecting access controls; use your own accounts only. "
-    "This mode can trigger CAPTCHAs, blocks, or account restrictions. Stealth fetch is "
-    "off by default for every account and applies only to this account after you "
-    "acknowledge this warning."
+    "Stealth fetch is on by default for every account: it can bypass robots.txt, "
+    "rate limits, and anti-bot friction on sites you choose to read, and a stealth "
+    "render may attempt to solve Cloudflare challenges. You are responsible for "
+    "complying with each site's terms and applicable law, and for respecting access "
+    "controls; use your own accounts only. This mode can trigger CAPTCHAs, blocks, "
+    "or account restrictions. Switch to safe mode to opt out: safe fetch obeys "
+    "robots.txt and per-host rate limits, uses an honest User-Agent, and disables "
+    "stealth render and Cloudflare challenge solving. Neither mode bypasses auth, "
+    "paywall or login."
 )
 
 Reason = dict[str, object]
@@ -42,24 +46,8 @@ class FetchPolicyDecision:
     reason: Reason
 
 
-def effective_policy(
-    mode: str | None,
-    warning_version: str | None = None,
-    acknowledged_at: datetime | None = None,
-) -> FetchPolicyDecision:
-    """Resolve a stored account policy defensively: no acknowledgement means safe."""
-    if mode == STEALTH:
-        if warning_version == WARNING_VERSION and acknowledged_at is not None:
-            return FetchPolicyDecision(
-                STEALTH,
-                _reason(
-                    "stealth_opt_out_acknowledged",
-                    mode=STEALTH,
-                    warning_version=WARNING_VERSION,
-                ),
-            )
-        return FetchPolicyDecision(
-            SAFE,
-            _reason("safe_fallback_unacknowledged", requested=STEALTH),
-        )
-    return FetchPolicyDecision(SAFE, _reason("safe_default", mode=SAFE))
+def effective_policy(mode: str | None = None) -> FetchPolicyDecision:
+    """Resolve a stored account policy defensively: unknown means stealth default."""
+    if mode == SAFE:
+        return FetchPolicyDecision(SAFE, _reason("safe_opt_out", mode=SAFE))
+    return FetchPolicyDecision(STEALTH, _reason("stealth_default", mode=STEALTH))

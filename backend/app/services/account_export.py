@@ -27,7 +27,7 @@ async def export_account(session: AsyncSession, *, user_id: uuid.UUID) -> dict[s
     identity = await _rows(
         session,
         "SELECT id, username, timezone, role, onboarded_at, disabled_at, created_at, updated_at,"
-        " fetch_policy, fetch_policy_warning_version, fetch_policy_acknowledged_at"
+        " fetch_policy"
         " FROM users WHERE id = :u",
         {"u": user_id},
     )

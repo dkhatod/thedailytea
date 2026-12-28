@@ -1,11 +1,10 @@
 """Optional stealth backend: Scrapling behind the host capability seam.
 
 Imports stay lazy: the module never loads Scrapling at import time; availability
-checks and opted-in renders import the fetcher on demand. Stealth mode is only
-selected after the account records an explicit opt-out acknowledgement, and a
-missing or unimportable optional dependency is a typed refusal rather than an
-import-time failure or fake result. No secrets are passed to the backend or
-logged.
+checks and stealth renders import the fetcher on demand. Stealth mode is the
+account default and safe mode is an explicit opt-out; a missing or unimportable
+optional dependency is a typed refusal rather than an import-time failure or
+fake result. No secrets are passed to the backend or logged.
 """
 
 from __future__ import annotations
@@ -114,7 +113,7 @@ class ScraplingBackend:
 
 
 def stealth_headers() -> dict[str, str]:
-    """Browser-like headers for an opted-in stealth HTTP client.
+    """Browser-like headers for a stealth HTTP client.
 
     Uses Scrapling's optional header generator when installed; otherwise falls
     back to no deceptive header override (the fetch layer's default UA).

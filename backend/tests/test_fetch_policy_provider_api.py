@@ -95,7 +95,7 @@ async def test_safe_content_client_exempts_provider_api_endpoints_used_by_plugin
     ]
 
 
-async def test_safe_default_plugin_fetches_reach_provider_apis_under_disallow_all_robots(
+async def test_safe_client_plugin_fetches_reach_provider_apis_under_disallow_all_robots(
     provider_modules: dict[str, Any],
 ) -> None:
     modules = provider_modules
