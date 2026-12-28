@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 216,
+  "count": 217,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -1986,6 +1986,7 @@
           "harness/scenarios/observe.py",
           "scripts/impact_frontend.py",
           "scripts/land_precheck.py",
+          "scripts/landing/verify_text.py",
           "scripts/verify_changed.py"
         ],
         "tests": [
@@ -1999,6 +2000,7 @@
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_selector_data_edges.py",
+          "scripts/tests/test_shard_plan.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_corpus_bounds.py",
@@ -4184,6 +4186,28 @@
         "via": "import from scripts/setup.py"
       }
     },
+    "shard_plan": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 414,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/verify_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/test_shard_plan.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_shard_plan.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_shard_plan.py"
+      }
+    },
     "showcase_png": {
       "role": "probe",
       "owner": "composition",
@@ -5113,7 +5137,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 698,
+      "lines": 688,
       "callers": {
         "make": [
           "verify-changed"
@@ -5129,6 +5153,7 @@
           "scripts/tests/test_prepush.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_selector_data_edges.py",
+          "scripts/tests/test_shard_plan.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_corpus_bounds.py",
