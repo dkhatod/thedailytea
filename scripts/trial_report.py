@@ -181,6 +181,8 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "setup-check",
         "showcase-png",
         # Lane and process commands: they record or route work, not answer a question about it.
+        "cache-clear",
+        "cache-prune",
         "concepts",
         "evidence",
         "flake-quarantine",
