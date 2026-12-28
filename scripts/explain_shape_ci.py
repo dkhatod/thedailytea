@@ -38,6 +38,11 @@ CI_STEP_RULES: tuple[StepRule, ...] = (
         "verify-changed",
         "the changed-path gate's whole-suite fallback, run from CI",
     ),
+    StepRule(
+        r"scripts/report\.py --check",
+        "verify-static",
+        "the report page drift check, static job",
+    ),
     StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
     StepRule(
         r"\bschemathesis_app\b",
