@@ -785,7 +785,7 @@
     "config_explain": {
       "role": "view",
       "owner": "product",
-      "lines": 316,
+      "lines": 317,
       "callers": {
         "make": [
           "config"
