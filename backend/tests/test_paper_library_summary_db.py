@@ -56,8 +56,13 @@ async def test_summary_is_first_page_only_and_has_no_dead_bundle_aggregate(
         first = await list_library(session, user_id=user_id, profile_id=paper_id, limit=1)
         first_count = len(statements)
         assert first.summary is not None
+        assert first.page.total == 3
         assert not hasattr(first.summary, "by_bundle")
         assert not any("GROUP BY t ORDER BY count(*) DESC, t" in sql for sql in statements)
+        assert not any("count(*) OVER ()" in sql for sql in statements)
+        assert not any(
+            "SELECT id, name, schedule, next_compose_at FROM papers" in sql for sql in statements
+        )
         statements.clear()
         last = first.page.items[-1]
         second = await list_library(
@@ -69,8 +74,12 @@ async def test_summary_is_first_page_only_and_has_no_dead_bundle_aggregate(
             after_id=last.id,
         )
         second_count = len(statements)
+        second_sql = list(statements)
     finally:
         event.remove(engine, "before_cursor_execute", count)
-    assert first_count == 5, [sql[:80] for sql in statements]
+    assert first_count == 4, [sql[:80] for sql in statements]
     assert second.summary is None
-    assert second_count == 2, [sql[:80] for sql in statements]
+    assert second.page.total == 2
+    assert second_count == 1, [sql[:80] for sql in second_sql]
+    assert "count(*) OVER ()" not in second_sql[0]
+    assert "SELECT id, name, schedule, next_compose_at FROM papers" not in second_sql[0]
