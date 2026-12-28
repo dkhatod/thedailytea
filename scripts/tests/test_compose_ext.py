@@ -14,13 +14,14 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = SCRIPTS.parent
-for _path in (str(SCRIPTS), str(REPO), str(REPO / "backend")):
+for _path in (str(SCRIPTS), str(SCRIPTS / "tests"), str(REPO), str(REPO / "backend")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
 import compose_ext  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_core  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_ext_names  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_ext_scan  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
 from app.curated.contracts.page_plan import PagePlan  # noqa: E402
@@ -43,6 +44,11 @@ def longform_preview() -> dict[str, Any]:
 EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_desk"
 STYLE_EXAMPLE = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "recipe_style"
 DOCS = REPO / "docs" / "composition-packs.md"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoize_scans(request: pytest.FixtureRequest) -> None:
+    request.addfinalizer(compose_ext_scan.install())
 
 
 def _copy_pack(tmp_path: Path, name: str = "essays") -> Path:
@@ -304,9 +310,7 @@ def test_a_supplied_cutout_pack_asset_validates_digest_licence_and_alignment(
     assert any(one.code == "cutout_asset_unreadable" and one.fix for one in findings)
 
 
-def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(
-    tmp_path: Path,
-) -> None:
+def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(tmp_path: Path) -> None:
     with pytest.raises(compose_ext_core.ExtError) as raised:
         compose_ext_core.scaffold("desk", "briefs", directory=tmp_path / "packs", name="Briefs")
     assert raised.value.code == "id_house_vocabulary"
@@ -346,9 +350,7 @@ def test_colliding_pack_and_desk_ids_are_refused_with_base_role_and_fix(
     assert "unique" in findings[0].fix
 
 
-def test_core_name_scan_flags_any_pack_id_and_refuses_colliding_ids(
-    tmp_path: Path,
-) -> None:
+def test_core_name_scan_flags_any_pack_id_and_refuses_colliding_ids(tmp_path: Path) -> None:
     root = tmp_path / "tree"
     core = root / "backend" / "app" / "curated" / "flow" / "names.py"
     core.parent.mkdir(parents=True)
@@ -489,9 +491,7 @@ def test_new_scaffold_changes_stored_paper_data_from_house(tmp_path: Path) -> No
     assert _stored_a4(style) != _stored_a4(load_style())
 
 
-def test_preview_shows_no_pages_when_a_desk_claim_matches_no_fixture_fact(
-    tmp_path: Path,
-) -> None:
+def test_preview_shows_no_pages_when_a_desk_claim_matches_no_fixture_fact(tmp_path: Path) -> None:
     target = compose_ext_core.scaffold(
         "desk", "quiet_desk", directory=tmp_path, name="Quiet Desk", owner="Edition/Compiler"
     )
