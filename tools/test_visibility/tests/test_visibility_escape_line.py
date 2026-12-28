@@ -125,11 +125,9 @@ def test_escape_line_is_not_measured_without_a_truth_run_at_the_selection_sha(
     assert "0 %" not in line
 
 
-def test_escape_line_judges_a_green_truth_run_as_zero_escapes(tmp_path: Path) -> None:
-    """The live defect: a recorded selection with a truth run at its sha and no
-    not-selected failure printed NOT REPORTED because `scored` counted selections
-    with >=1 failure pair. It is judged: 0 not-selected failure pairs, plus
-    over-selection (selected tests the run contained and that passed)."""
+def test_escape_line_does_not_call_a_green_truth_run_judged_recall(tmp_path: Path) -> None:
+    """A truth run with zero failures joined the selection but proved no recall:
+    it is NOT PROVEN, never a judged zero-failure pass."""
     root, base = _repo(tmp_path)
     conn = seed_conn()
     _seed_history(conn)
@@ -150,15 +148,13 @@ def test_escape_line_judges_a_green_truth_run_as_zero_escapes(tmp_path: Path) ->
     )
 
     report = impact_numbers.escape_report(conn)
-    assert report["selections"] == 1 and report["judged"] == 1
+    assert report["selections"] == 1 and report["joined"] == 1
+    assert report["judged"] == 0 and report["unproven"] == 1
     assert report["pairs"] == 0 and report["escaped"] == 0
     assert report["selected_in_run"] == 1 and report["selected_passed"] == 1
     line = impact_numbers.escape_line(report)
-    assert line.startswith(
-        "escapes: judged — 0 not-selected failure pairs · 1 selection(s) judged"
-        " · over-selection 1/1"
-    )
-    assert "NOT MEASURED" not in line
+    assert line.startswith("escapes: NOT PROVEN — 1 truth run(s) had 0 failures")
+    assert "judged — 0" not in line and "NOT MEASURED" not in line
 
 
 def test_escape_line_reports_a_real_rate_with_its_denominator(tmp_path: Path) -> None:
@@ -197,7 +193,7 @@ def test_escape_line_reports_a_real_rate_with_its_denominator(tmp_path: Path) ->
     line = impact_numbers.escape_line(report)
     assert line.startswith(
         "escapes: 1/3 not-selected failure pairs (33.3 %) · excused 1 · pre-existing 1"
-        " · 1 selection(s) judged · over-selection 0/1"
+        " · 1 selection(s) judged · failures_total=4 · over-selection 0/1"
     )
     assert conn.execute(
         "SELECT escaped_nodeids FROM selection_runs WHERE run_id = ?", [run_id]

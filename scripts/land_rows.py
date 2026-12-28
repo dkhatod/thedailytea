@@ -27,14 +27,22 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
+    SUITE_PATHS,
     corpus_present,
 )
 from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_RECEIPT,
     EVIDENCE,
+)
+from tools.test_visibility.land_run_pointer import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    published_run_id as published_run_id,
+)
+from tools.test_visibility.land_selection import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    record_landing_selection,
 )
 
 from scripts.landing import red_rows as _red_rows  # noqa: E402
@@ -622,52 +630,9 @@ def finish_floor(
     return 0
 
 
-def published_run_id(path: Path) -> str | None:
-    """The run id `observe run` published to the caller's private file, or ``None``."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    run_id = data.get("run") if isinstance(data, dict) else None
-    return run_id if isinstance(run_id, str) and run_id else None
-
-
 def record_selection(
     base: str, root: Path = ROOT, run=None, python: str | None = None
 ) -> tuple[int, str]:
     """Record this tree's nodeid-level shadow selection with `observe affected --record`."""
-    import land_check  # pyrefly: ignore[missing-import] - a sibling script
-    from harness.core import proc  # pyrefly: ignore[missing-import]
-
     runner = proc.run if run is None else run
-    head = land_check.head_sha(root, runner)
-    if not head:
-        return 1, "no head sha in this tree — selection not recorded"
-    exe = python or sys.executable
-    ran = runner(
-        (
-            exe,
-            str(land_check.OBSERVE),
-            "affected",
-            "--base",
-            base,
-            "--head",
-            head,
-            "--pr",
-            head,
-            "--record",
-            "--json",
-        ),
-        cwd=root,
-        timeout=600,
-    )
-    if ran.code != 0:
-        return ran.code, f"observe affected exited {ran.code} — selection not recorded"
-    try:
-        data = json.loads(ran.stdout)
-    except ValueError:
-        return 1, "observe affected printed no JSON — selection not recorded"
-    selected = len(data.get("selected") or [])
-    return 0, (
-        f"recorded mode={data.get('mode')} · {selected} nodeid(s) at {head[:12]} (pr {head[:12]})"
-    )
+    return record_landing_selection(base, root, SUITE_PATHS, runner, python)

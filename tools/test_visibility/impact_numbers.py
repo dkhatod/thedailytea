@@ -34,6 +34,7 @@ from typing import Any
 
 from .coverage_collect import _SOURCE_PREFIXES
 from .escape_scoring import compute_escapes
+from .escape_totals import escape_totals
 from .selector_common import _rows
 
 #: Frontend files a vitest coverage run can attribute lines to. This module
@@ -110,106 +111,89 @@ def graph_line(size: dict[str, Any]) -> str:
 def escape_scores(
     conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = False
 ) -> list[dict]:
-    """The last ``limit`` recorded shadow selections, each scored by ``compute_escapes``.
+    """The last ``limit`` shadow and gate selections, each scored by ``compute_escapes``.
 
-    One query, one scorer: ``escape_report`` sums these and the escape-rate line prints
-    them per landing, so the set of selections scored and the rule that scores each cannot
-    drift between the line and the page. The shadow selector's nodeid-level modes only:
-    `verify-changed` logs file-level selections (`verify-changed:*`), and scoring a file path
-    against failing nodeids would call every failure an escape.
+    One scorer, two selection policies: nodeid-level shadow rows
+    (``coverage``/``fallback``/``all``) and file-level ``verify-changed:*`` gate rows are
+    both scored, each policy bounded to its own ``limit`` so a stream of gate rows cannot
+    starve shadow rows out of the window.
     """
-    run_ids = [
-        str(row[0])
-        for row in _rows(
-            conn,
-            "SELECT run_id FROM selection_runs"
-            " WHERE mode IN ('coverage', 'fallback', 'all')"
-            " ORDER BY (created_at IS NULL), created_at DESC, run_id DESC LIMIT ?",
-            [limit],
-        )
-    ]
+    queries = (
+        "SELECT run_id FROM selection_runs"
+        " WHERE mode IN ('coverage', 'fallback', 'all')"
+        " ORDER BY (created_at IS NULL), created_at DESC, run_id DESC LIMIT ?",
+        "SELECT run_id FROM selection_runs"
+        " WHERE mode LIKE 'verify-changed:%'"
+        " ORDER BY (created_at IS NULL), created_at DESC, run_id DESC LIMIT ?",
+    )
+    run_ids: list[str] = []
+    for sql in queries:
+        run_ids.extend(str(row[0]) for row in _rows(conn, sql, [limit]))
     return [compute_escapes(conn, run_id, persist=persist) for run_id in run_ids]
 
 
 def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = False) -> dict:
     """Score the most recent recorded selections against the truth run at their sha.
 
-    A selection is *judged* only when a trusted observed run measured the same
-    clean tree (``git_snapshots.sha == selection_runs.head_sha``, ``dirty =
-    false``, ``stage = 'land-suite'`` -- the landing's full truth run, see
-    ``escape_scoring.TRUTH_STAGE``). ``judged`` is the rate's denominator: a selection with no
-    truth run at its sha is not measured (zero judged, zero pairs), while a judged selection
-    with no not-selected failure pair is zero escapes -- two different answers the old
-    ``scored`` counter collapsed into NOT REPORTED. ``pairs`` is the not-selected failure pairs
-    (escaped + excused + pre-existing); ``selected_in_run`` / ``selected_passed`` the
-    over-selection. ``persist`` writes each judged score back onto its selection row; scoring
-    in a read-only lake is the default because that is how the command opens it.
+    A selection is *judged* only when a clean full ``land-suite`` truth run measured its sha
+    and that run carried at least one failure (``failures_total > 0``): a green truth run is
+    joined but recall stays UNPROVEN, never a clean zero. ``pairs`` is the not-selected failure
+    pairs (escaped + excused + pre-existing); ``selected_in_run`` / ``selected_passed`` are
+    the over-selection. ``by_policy`` splits the same totals into nodeid shadow and file
+    gate rows. ``persist`` writes each recall-judged score back onto its selection row.
     """
-    scores = escape_scores(conn, limit=limit, persist=persist)
-    return escape_totals(scores)
+    return report_totals(escape_scores(conn, limit=limit, persist=persist))
 
 
-def escape_totals(scores: list[dict]) -> dict:
-    """Sum scored selections (``escape_scores``) into the report ``escape_line`` prints.
-
-    Unjudged selections count in ``selections`` only: they are recorded but not measured, so
-    they change no pair, no escape and no over-selection.
-    """
-    totals: dict[str, int | float] = {
-        "selections": len(scores),
-        "judged": 0,
-        "pairs": 0,
-        "escaped": 0,
-        "excused": 0,
-        "pre_existing": 0,
-        "selected_in_run": 0,
-        "selected_passed": 0,
+def report_totals(scores: list[dict]) -> dict:
+    """Totals plus the nodeid shadow / file gate policy split of the same scores."""
+    report = escape_totals(scores)
+    report["by_policy"] = {
+        policy: escape_totals([one for one in scores if one.get("policy") == policy])
+        for policy in ("nodeid", "file")
     }
-    for scored in scores:
-        if not scored["judged"]:
-            continue
-        totals["judged"] += 1
-        totals["pairs"] += scored["failures"]
-        totals["escaped"] += scored["escaped"]
-        totals["excused"] += scored["excused"]
-        totals["pre_existing"] += scored["pre_existing"]
-        totals["selected_in_run"] += scored["selected_in_run"]
-        totals["selected_passed"] += scored["selected_passed"]
-    totals["rate"] = (totals["escaped"] / totals["pairs"]) if totals["pairs"] else 0.0
-    return totals
+    return report
 
 
 def escape_line(report: dict) -> str:
-    """One printed line with three distinct states, never a bare ``0 %``.
+    """One printed line with honest states, never a bare ``0 %`` or a vacuous pass.
 
-    * ``NOT MEASURED`` -- no recorded selection, or none with a truth run at
-      its sha: there is nothing to judge, so no rate exists.
-    * ``judged — 0 not-selected failure pairs`` -- a truth run judged the
-      selection and every failure it had was inside the selection: zero
-      escapes, a fact rather than an absence.
-    * ``pairs`` -- escaped K over the N not-selected failure pairs, with the
-      excused/pre-existing split and the over-selection fraction.
+    * ``NOT MEASURED`` -- no recorded selection with a truth run at its sha.
+    * ``NOT PROVEN`` -- a truth run is joined but has zero failures, so recall has no
+      failing case to catch and ``escaped=0`` proves nothing.
+    * ``judged`` -- the truth run carried failures and every one was inside the selection
+      (zero escapes) or escaped K of N not-selected pairs, with ``failures_total`` beside it.
     """
-    if not report["judged"]:
-        if not report["selections"]:
-            return (
-                "escapes: NOT MEASURED (n=0 selections judged) — no recorded selection;"
-                " record one (`observe affected --record`) and run a truth run at its sha"
-            )
+    if not report["selections"]:
+        return (
+            "escapes: NOT MEASURED (n=0 selections judged) — no recorded selection;"
+            " record one (`observe affected --record`) and run a truth run at its sha"
+        )
+    if not report["joined"]:
         return (
             f"escapes: NOT MEASURED (n=0 selections judged of {report['selections']} recorded)"
             " — no truth run at a recorded selection's sha (`git_snapshots.sha == head_sha`,"
             " dirty=false)"
         )
     over = f"over-selection {report['selected_passed']}/{report['selected_in_run']}"
-    if not report["pairs"]:
+    if not report["judged"]:
         return (
-            "escapes: judged — 0 not-selected failure pairs ·"
-            f" {report['judged']} selection(s) judged · {over}"
+            f"escapes: NOT PROVEN — {report['unproven']} truth run(s) had 0 failures"
+            " (recall needs a failing case; escaped=0 is vacuous) ·"
+            f" {report['joined']} joined · {over}"
         )
-    return (
-        f"escapes: {report['escaped']}/{report['pairs']} not-selected failure pairs"
-        f" ({100 * report['rate']:.1f} %) · excused {report['excused']}"
-        f" · pre-existing {report['pre_existing']}"
-        f" · {report['judged']} selection(s) judged · {over}"
+    tail = (
+        f" · {report['judged']} selection(s) judged"
+        f" · failures_total={report['failures_total']} · {over}"
     )
+    if report["pairs"]:
+        head = (
+            f"escapes: {report['escaped']}/{report['pairs']} not-selected failure pairs"
+            f" ({100 * report['rate']:.1f} %) · excused {report['excused']}"
+            f" · pre-existing {report['pre_existing']}"
+        )
+    else:
+        head = "escapes: judged — 0 not-selected failure pairs"
+    if report.get("unproven"):
+        tail += f" · {report['unproven']} unproven truth run(s) with 0 failures"
+    return head + tail
