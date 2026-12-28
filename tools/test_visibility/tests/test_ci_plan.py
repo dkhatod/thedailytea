@@ -660,9 +660,16 @@ def test_workflow_dispatch_selection_input_is_optional_and_event_guarded() -> No
     assert (plan_step.get("env") or {}).get("VERIFY_SELECTION") == (
         "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.selection || '' }}"
     )
-    assert (REPO / ".github/workflows/verify.yml").read_text(encoding="utf-8").count(
-        "github.event.inputs.selection"
-    ) == 1
+    text = (REPO / ".github/workflows/verify.yml").read_text(encoding="utf-8")
+    assert text.count("github.event.inputs.selection") == 2
+    setup = next(
+        step
+        for step in workflow["jobs"]["plan"]["steps"]
+        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+    )
+    assert setup.get("if") == (
+        "github.event_name != 'workflow_dispatch' || github.event.inputs.selection != 'profile'"
+    )
     for job in workflow["jobs"].values():
         for step in job.get("steps") or []:
             assert "github.event.inputs.selection" not in str(step.get("run") or "")
