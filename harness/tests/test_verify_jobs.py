@@ -76,11 +76,15 @@ def test_the_jobs_that_run_scripts_tests_install_ripgrep_before_them() -> None:
         for name, spec in jobs.items()
         if any(step.get("name") == "Install ripgrep" for step in spec.get("steps") or [])
     ]
-    assert with_install == ["backend-floor", "land-suite"], (
-        "the two jobs that run `scripts/tests` (and so scripts/check_search_truth.py's `rg`) are "
+    assert with_install == ["backend-test", "backend-fallback", "land-suite"], (
+        "the jobs that run pytest/scripts tests (and so scripts/check_search_truth.py's `rg`) are "
         f"the only ones that need the install, one line each: {with_install}"
     )
-    for job_name, before_step in (("backend-floor", FLOOR_STEP), ("land-suite", SUITE_STEP)):
+    for job_name, before_step in (
+        ("backend-test", "Run shard (observed)"),
+        ("backend-fallback", "Run whole-suite fallback (observed)"),
+        ("land-suite", SUITE_STEP),
+    ):
         install_at, install = _step_at(jobs[job_name], "Install ripgrep")
         before_at, _ = _step_at(jobs[job_name], before_step)
         assert install.get("run") == RIPGREP_INSTALL, (
@@ -93,17 +97,22 @@ def test_the_jobs_that_run_scripts_tests_install_ripgrep_before_them() -> None:
         )
 
 
-def test_the_backend_installs_the_frontend_tree_before_the_landing_floor() -> None:
-    backend = _job("backend-floor")
-    npm_at, npm = _step_at(backend, FRONTEND_STEP)
-    floor_at, _ = _step_at(backend, FLOOR_STEP)
-    assert npm.get("working-directory") == "frontend", npm
-    assert "npm ci --no-audit --no-fund" in str(npm.get("run")), npm
-    assert npm_at < floor_at, (
-        "the floor runs verify-changed, whose frontend fallback calls `make tests-fe` → "
-        "`npx vitest --run`; with node_modules installed after it, that fallback reds on "
-        "`Could not resolve 'vitest/config'` instead of on its own tests"
-    )
+def test_the_backend_installs_the_frontend_tree_before_the_selected_run() -> None:
+    for job_name, run_step in (
+        ("backend-test", "Run shard (observed)"),
+        ("backend-fallback", "Run whole-suite fallback (observed)"),
+    ):
+        backend = _job(job_name)
+        npm_at, npm = _step_at(backend, FRONTEND_STEP)
+        run_at, _ = _step_at(backend, run_step)
+        assert npm.get("working-directory") == "frontend", npm
+        assert "npm ci --no-audit --no-fund" in str(npm.get("run")), npm
+        assert npm_at < run_at, (
+            f"{job_name} runs verify-changed's frontend fallback/selected tests; node_modules "
+            "must be installed before the run"
+        )
+    floor = _job("backend-floor")
+    assert FRONTEND_STEP not in [str(step.get("name") or "") for step in floor["steps"]]
 
 
 def test_the_backend_floor_tests_the_pull_request_head_not_the_merge_commit() -> None:

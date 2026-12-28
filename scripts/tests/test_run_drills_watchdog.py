@@ -159,7 +159,7 @@ def test_run_check_watchdog_samples_a_uv_run_python_child() -> None:
     c = run_check(
         "watchdog-uv-spin",
         ["uv", "run", "python", "-c", _SPIN_CODE],
-        timeout_s=15,
+        timeout_s=5,
         use_memguard=False,
         log_name="watchdog-uv-spin",
         expect_timeout=True,
@@ -186,7 +186,7 @@ def test_run_check_watchdog_samples_a_pytest_child(tmp_path: Path) -> None:
     c = run_check(
         "watchdog-pytest-spin",
         ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", str(target)],
-        timeout_s=25,
+        timeout_s=10,
         use_memguard=False,
         log_name="watchdog-pytest-spin",
         expect_timeout=True,

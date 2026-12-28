@@ -37,23 +37,30 @@ def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
     raise AssertionError(f"job has no step named {name!r}")
 
 
-def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -> None:
-    backend = _job("backend-floor")
-    _floor_at, floor = _step_at(backend, FLOOR_STEP)
-    assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (
-        "the floor step hands the PR base to its one derivation owner as PR_BASE (empty on a push "
-        f"run, where the floor uses the bounded push before sha or a recent landed receipt): "
-        f"{floor.get('env')!r}"
+def test_the_plan_derives_the_base_and_the_checks_floor_consumes_it() -> None:
+    plan = _job("plan")
+    _plan_at, plan_step = _step_at(plan, "Plan base, gates and shards")
+    assert (plan_step.get("env") or {}).get(
+        "PR_BASE"
+    ) == "${{ github.event.pull_request.base.sha }}", (
+        f"the plan step hands the PR base to its one derivation owner as PR_BASE: {plan_step!r}"
     )
-    body = [line.strip() for line in str(floor.get("run") or "").splitlines() if line.strip()]
-    assert body == [
+    body = [line.strip() for line in str(plan_step.get("run") or "").splitlines() if line.strip()]
+    assert body[0] == (
         'base="$(uv run python scripts/land_floor.py '
-        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"',
-        'make land-check BASE="$base"',
-    ], f"the floor step must derive its base through scripts/land_floor.py: {body}"
-    assert (ROOT / "scripts" / "land_floor.py").is_file(), (
-        "the floor step names scripts/land_floor.py, the one owner of the derivation"
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ), f"the plan step must derive its base through scripts/land_floor.py: {body}"
+    assert "--ci-plan --plan-out .cache/tdt-ci/plan.json" in " ".join(body), body
+    assert (ROOT / "scripts" / "land_floor.py").is_file()
+    floor = _job("backend-floor")
+    _floor_at, floor_step = _step_at(floor, FLOOR_STEP)
+    assert (floor_step.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}", (
+        f"the checks floor consumes the plan's base: {floor_step!r}"
     )
+    floor_body = [
+        line.strip() for line in str(floor_step.get("run") or "").splitlines() if line.strip()
+    ]
+    assert floor_body == ['make land-check BASE="$BASE_SHA" ARGS=--without-owner-tests'], floor_body
     _seam_at, seam = _step_at(_job("static"), SEAM_STEP)
     assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}", (
         "the seam gate keeps the workflow's COMPARE_BASE (the PR base): it asks what this diff "
@@ -84,3 +91,14 @@ def test_the_seam_gate_skips_only_the_zero_before_new_branch_push() -> None:
         "pull_request gate; every other base reaches the harness explicit-base check: "
         f"{body!r}"
     )
+
+
+def test_the_checks_floor_keeps_postgres_for_integration_mode_pins() -> None:
+    floor = _job("backend-floor")
+    postgres = (floor.get("services") or {}).get("postgres") or {}
+    assert postgres.get("image") == "postgres:17", (
+        "backend-floor runs integration-mode land-check for wave/derived PRs; its pins stage "
+        f"migrates a disposable schema-doc database on the configured server: {floor!r}"
+    )
+    assert postgres.get("ports") == ["5432:5432"], postgres
+    assert "pg_isready -U dailytea -d dailytea" in str(postgres.get("options") or ""), postgres

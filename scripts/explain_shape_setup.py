@@ -30,6 +30,11 @@ SETUP_RULES: tuple[StepRule, ...] = (
         "computes verify-changed's backend install plan or witnesses its prerequisite install; "
         "judges no fact about the code under review",
     ),
+    StepRule(
+        r"\.cache/tdt-shards/shard-|\.cache/tdt-shards",
+        SETUP,
+        "writes the fallback shard manifest so merge-reports can join its run dir",
+    ),
     StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
     StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),
     StepRule(

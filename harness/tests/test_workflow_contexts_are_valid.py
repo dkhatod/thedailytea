@@ -39,7 +39,6 @@ JOB_BLOCKS = (
     "if",
     "concurrency",
     "strategy",
-    "outputs",
     "continue-on-error",
     "timeout-minutes",
     "permissions",

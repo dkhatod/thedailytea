@@ -355,6 +355,7 @@ def plan_shards(
         if not candidates:
             candidates = [min(MAX_SHARDS, max(MIN_SHARDS, len(selection)))]
     chosen: dict[str, Any] | None = None
+    plateau_candidate: dict[str, Any] | None = None
     for k in candidates:
         shards = _partition(selection, weights, flags, isolated_pool, k)
         collect_shard, slowest, wall = _wall_for(
@@ -365,6 +366,11 @@ def plan_shards(
             k=k,
         )
         within_cap = cap is None or max_case_s <= cap
+        beta = 1.0 if k == 1 else BETA
+        max_shard_work = max(
+            (sum(weights[path] for path in shard["files"]) for shard in shards), default=0.0
+        )
+        at_plateau = beta * max_shard_work / ETA <= max_case_s
         plan = {
             "shards": shards,
             "shard_count": k,
@@ -381,10 +387,14 @@ def plan_shards(
         }
         validate_plan(plan, selection)
         chosen = plan
+        if at_plateau and plateau_candidate is None:
+            plateau_candidate = plan
         if wall <= target:
             break
     if chosen is None:
         raise ShardPlanError("no shard plan could be built")
+    if plateau_candidate is not None and not chosen["within_budget"]:
+        chosen = plateau_candidate
     return chosen
 
 

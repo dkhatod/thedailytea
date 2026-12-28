@@ -27,13 +27,14 @@ from .provenance import dirty_tree_warning, lake_path_text
 from .selector import record_selection, select_tests
 
 
-def _parse(args: list[str], usage: str) -> tuple[str, str | None, str, bool, bool] | None:
-    """(--base, --head, --pr, --json, --record) or ``None`` after usage."""
+def _parse(args: list[str], usage: str) -> tuple[str, str | None, str, bool, bool, bool] | None:
+    """(--base, --head, --pr, --json, --record, --fixture-closure-preview) or ``None``."""
     base: str | None = None
     head: str | None = None
     pr = "local"
     as_json = False
     record = False
+    preview = False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -42,6 +43,9 @@ def _parse(args: list[str], usage: str) -> tuple[str, str | None, str, bool, boo
             i += 1
         elif arg == "--record":
             record = True
+            i += 1
+        elif arg == "--fixture-closure-preview":
+            preview = True
             i += 1
         elif arg in ("--base", "--pr", "--head") and i + 1 < len(args):
             if arg == "--base":
@@ -60,7 +64,7 @@ def _parse(args: list[str], usage: str) -> tuple[str, str | None, str, bool, boo
     if base is None:
         print(usage, file=sys.stderr)
         return None
-    return base, head, pr, as_json, record
+    return base, head, pr, as_json, record, preview
 
 
 def _repo_root() -> Path:
@@ -85,11 +89,13 @@ def affected_command(args: list[str], usage: str) -> int:
     parsed = _parse(args, usage)
     if parsed is None:
         return 2
-    base, head, pr, as_json, record = parsed
+    base, head, pr, as_json, record, preview = parsed
     root = _repo_root()
     conn = connect(read_only=not record)
     try:
-        selection = select_tests(conn, base, head_sha=head, root=root)
+        selection = select_tests(
+            conn, base, head_sha=head, root=root, fixture_closure_preview=preview
+        )
         if record:
             record_selection(conn, selection, pr)
         size = graph_size(conn, root)
