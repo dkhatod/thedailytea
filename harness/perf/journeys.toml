@@ -321,6 +321,8 @@ p95_keys = ["compose_p95_ms"]
 rss_keys = ["compose_per_frame_a4_mb", "compose_per_frame_phone_mb"]
 
 [targets]
+# Fresh single-frame process `ru_maxrss` with TDT_COMPOSE_WORKERS=1 (production default serial;
+# forked compose children copy ~250-320 MB each, see backend/app/curated/runtime/fanout.py).
 compose_per_frame_rss_mb = 350
 stored_wire_identity_p50_ms = 250
 stored_wire_sql_statements = 3
