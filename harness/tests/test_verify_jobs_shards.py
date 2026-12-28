@@ -265,8 +265,9 @@ def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_fr
     assert "Static stage (verify-changed)" not in _step_names("backend-floor")
     pg = _step("backend-floor", "Start Postgres (integration-mode pins)")
     assert pg.get("timeout-minutes") == 3
-    assert (pg.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
+    assert (pg.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}"
     pg_run = str(pg.get("run") or "")
+    assert 'echo "BASE_SHA=$base" >> "$GITHUB_ENV"' in pg_run
     decision = pg_run.index("derive_gate.pull_request_source")
     docker_at = pg_run.index("docker run -d --name tdt-postgres")
     assert decision < docker_at

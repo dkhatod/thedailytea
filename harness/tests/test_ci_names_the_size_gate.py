@@ -77,7 +77,19 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
         "the checks floor runs through the bare verb on the plan base variable, without owner "
         f"tests (they moved to the shard matrix), not a re-spelled check list: {lines}"
     )
-    assert (step.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}", step
+    assert "BASE_SHA" not in (step.get("env") or {}), step
+    floor = _workflow()["jobs"]["backend-floor"]
+    assert "needs" not in floor, "the floor starts in parallel with plan, not after it"
+    floor_pg = next(
+        s for s in floor["steps"] if s.get("name") == "Start Postgres (integration-mode pins)"
+    )
+    floor_pg_run = _executed(floor_pg)
+    assert floor_pg_run[0] == (
+        'base="$(python3 scripts/land_floor.py '
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ), f"the floor derives its base through the one owner script: {floor_pg_run}"
+    assert floor_pg_run[1] == 'echo "BASE_SHA=$base" >> "$GITHUB_ENV"', floor_pg_run
+    assert (floor_pg.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}"
     plan_step = next(
         s
         for s in _workflow()["jobs"]["plan"]["steps"]

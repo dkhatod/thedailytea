@@ -7,9 +7,9 @@
 #                (NOT RUN rows for missing shards), then validates the plan booleans/mode and
 #                rejects missing, failure, cancelled and skipped scheduled jobs; prints one line
 #                per blocking job.
-#   plan         resolves the one base (scripts/land_floor.py), runs verify_changed --ci-plan and
-#                uploads the plan manifest: fail-open path-gate booleans, mode selected/fallback/
-#                doc-only, compact shard matrix and predictions.
+#   plan         resolves the compare base (scripts/land_floor.py), runs verify_changed --ci-plan
+#                and uploads the plan manifest: fail-open path-gate booleans, mode selected/
+#                fallback/doc-only, compact shard matrix and predictions.
 #   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 140 on its
 #                files only; frontend/browser installs stay conditional on the shard's
 #                needs_frontend, Postgres/migrations on needs_db and pinned ripgrep on needs_rg.
@@ -17,8 +17,10 @@
 #                installs/witness and report shape as a shard.
 #   backend-floor checks-only landing floor (make land-check ARGS=--without-owner-tests): parity
 #                trio, check_sizes --changed, static delta, whole-tree check_comments.py, pins
-#                re-derived and tip-audit --require-tip; Postgres starts only for the
-#                integration-mode disposable schema-doc check; no Node and no test suite.
+#                re-derived and tip-audit --require-tip; resolves its own base through the same
+#                scripts/land_floor.py owner script so it starts in parallel with plan rather than
+#                after it; Postgres starts only for the integration-mode disposable schema-doc
+#                check; no Node and no test suite.
 #   drills       the fault drills D1/D2/D4 in their own Postgres job, parallel to the floor.
 #   telemetry    if: always() observer ingest, the single selector shadow record, error budget,
 #                PR visibility comment and canonical evidence upload; never gates merge.
@@ -588,7 +590,6 @@ jobs:
           retention-days: 14
 
   backend-floor:
-    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -606,9 +607,12 @@ jobs:
       - name: Start Postgres (integration-mode pins)
         timeout-minutes: 3
         env:
-          BASE_SHA: ${{ needs.plan.outputs.base }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if uv run python -c 'import sys; sys.path.insert(0, "scripts"); import derive_gate; raise SystemExit(0 if derive_gate.pull_request_source(sys.argv[1]) else 1)' "$BASE_SHA"; then
+          # why: the floor must start in parallel with plan (24 s plan + 8 s queue gap sat ahead of the 98 s floor in run 52303815519) · build-ci-critical-path-3
+          base="$(python3 scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
+          echo "BASE_SHA=$base" >> "$GITHUB_ENV"
+          if uv run python -c 'import sys; sys.path.insert(0, "scripts"); import derive_gate; raise SystemExit(0 if derive_gate.pull_request_source(sys.argv[1]) else 1)' "$base"; then
             echo "source mode owns pins; no Postgres needed"
             exit 0
           fi
@@ -631,8 +635,6 @@ jobs:
           docker logs tdt-postgres || true
           exit 1
       - name: Landing floor (make land-check BASE=…)
-        env:
-          BASE_SHA: ${{ needs.plan.outputs.base }}
         run: |
           make land-check BASE="$BASE_SHA" ARGS=--without-owner-tests
   static:
