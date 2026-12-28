@@ -29,12 +29,16 @@ work seconds, or `{"files": {path: {...}}}` where each entry may carry `work_s` 
 weight (pytest-split's unknown-file rule); an empty timing store uses 1 s. A file with no stored
 max-case weight uses its work weight, a conservative bound.
 
-Wall arithmetic follows the profile-grounded model: `base + collection_shard + slowest_shard`, where
-`base = plan + setup + gate + tail`, per-shard collection is fixed plus the linear collection cost
-split across K, and `slowest_shard = max(max_case, beta * max_shard_work / eta)` with beta 1.25 for
-K >= 2 and 1 for K == 1. The shard count K is the smallest 1..16 meeting the wall target (or the
-requested count clamped to 1..16); when even K=16 misses the target, or the max case is over the
-case cap, `within_budget` is false rather than reporting a green plan.
+Wall arithmetic follows the measured profile model: `base + collection_shard + slowest_shard`,
+where `base = plan + setup + gate + tail` uses the observed 25 s plan job and 37 s average shard
+setup, per-shard collection is fixed plus the linear collection cost split across K, and
+`slowest_shard = max(max_case, beta * max_shard_work / eta)` with the measured effective
+throughput eta 1.76 and beta 1.25 for K >= 2 (1 for K == 1). The shard count K is the smallest
+1..16 meeting the wall target (or the requested count clamped to 1..16); an unmeasured selection
+or one whose measured work is below `SMALL_SELECTION_WORK_S` stays K=1, an unmeetable budget
+chooses the max-case plateau when present, and otherwise stops adding shards once the next shard
+buys less than `MIN_WALL_GAIN_S`. When the target is missed or the max case is over the case cap,
+`within_budget` is false rather than reporting a green plan.
 """
 
 from __future__ import annotations
@@ -42,21 +46,24 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 
-ETA = 3.8
+ETA = 1.76
 BETA = 1.25
-PLAN_S = 15.0
-SETUP_S = 26.0
+PLAN_S = 25.0
+SETUP_S = 37.0
 GATE_S = 3.0
 TAIL_S = 10.0
 BASE_OVERHEAD_S = PLAN_S + SETUP_S + GATE_S + TAIL_S
 COLLECT_FIXED_S = 8.0
 COLLECTION_PER_FILE_S = 0.13
 TARGET_WALL_S = 120.0
+MIN_WALL_GAIN_S = 7.0
+SMALL_SELECTION_WORK_S = 2.0 * SETUP_S
 MIN_SHARDS = 1
 MAX_SHARDS = 16
 MAX_CASE_CAP_S = 50.0
@@ -180,12 +187,12 @@ def _flags_for(
     needs_db = (
         path in db_files
         if db_files is not None
-        else (timing.needs_db if timing.needs_db is not None else path.startswith("backend/tests/"))
+        else (timing.needs_db if timing.needs_db is not None else True)
     )
     needs_rg = (
         path in rg_files
         if rg_files is not None
-        else (timing.needs_rg if timing.needs_rg is not None else False)
+        else (timing.needs_rg if timing.needs_rg is not None else True)
     )
     return needs_db, needs_rg
 
@@ -341,6 +348,8 @@ def plan_shards(
         if collection_s is not None
         else COLLECT_FIXED_S + COLLECTION_PER_FILE_S * len(selection)
     )
+    measured = any(path in timings for path in selection)
+    total_work = sum(weights.values())
     if requested_shards is not None:
         if isinstance(requested_shards, bool) or not isinstance(requested_shards, int):
             raise ShardPlanError(f"requested_shards must be an integer, got {requested_shards!r}")
@@ -348,13 +357,15 @@ def plan_shards(
         if isolated_pool and k < isolation_min:
             k = isolation_min
         candidates = [k]
+    elif not measured or (total_work <= SMALL_SELECTION_WORK_S and not isolated_pool):
+        candidates = [MIN_SHARDS]
     else:
         upper = min(MAX_SHARDS, max(MIN_SHARDS, len(selection)))
         upper = max(upper, isolation_min)
         candidates = list(range(isolation_min, upper + 1))
         if not candidates:
             candidates = [min(MAX_SHARDS, max(MIN_SHARDS, len(selection)))]
-    chosen: dict[str, Any] | None = None
+    plans: list[dict[str, Any]] = []
     plateau_candidate: dict[str, Any] | None = None
     for k in candidates:
         shards = _partition(selection, weights, flags, isolated_pool, k)
@@ -386,16 +397,22 @@ def plan_shards(
             "within_budget": wall <= target and within_cap,
         }
         validate_plan(plan, selection)
-        chosen = plan
+        plans.append(plan)
         if at_plateau and plateau_candidate is None:
             plateau_candidate = plan
-        if wall <= target:
-            break
-    if chosen is None:
+    if not plans:
         raise ShardPlanError("no shard plan could be built")
-    if plateau_candidate is not None and not chosen["within_budget"]:
-        chosen = plateau_candidate
-    return chosen
+    if requested_shards is not None:
+        return plans[0]
+    for plan in plans:
+        if plan["within_budget"]:
+            return plan
+    if plateau_candidate is not None:
+        return plateau_candidate
+    for current, following in pairwise(plans):
+        if current["predicted_wall_s"] - following["predicted_wall_s"] < MIN_WALL_GAIN_S:
+            return current
+    return plans[-1]
 
 
 def plan_from_file(
