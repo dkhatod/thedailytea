@@ -1,20 +1,20 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Fifteen jobs; the one required check name is backend, a fail-closed aggregate over every
+# Fourteen jobs; the one required check name is backend, a fail-closed aggregate over every
 # blocking job. Independent gates run in parallel instead of serially inside the backend floor.
-#   backend      aggregate required check (if: always(), needs: every blocking job): validates
-#                the plan booleans/mode and rejects missing, failure, cancelled and skipped
-#                scheduled jobs; prints one line per blocking job.
+#   backend      aggregate required check (if: always(), needs: every blocking job): downloads
+#                the plan and shard reports, merges merged-pytest.xml + merge-manifest.json
+#                (NOT RUN rows for missing shards), then validates the plan booleans/mode and
+#                rejects missing, failure, cancelled and skipped scheduled jobs; prints one line
+#                per blocking job.
 #   plan         resolves the one base (scripts/land_floor.py), runs verify_changed --ci-plan and
 #                uploads the plan manifest: fail-open path-gate booleans, mode selected/fallback/
 #                doc-only, compact shard matrix and predictions.
 #   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 140 on its
 #                files only; frontend/browser installs stay conditional on the shard's
-#                needs_frontend; Postgres and pinned ripgrep are available to every shard.
+#                needs_frontend, Postgres/migrations on needs_db and pinned ripgrep on needs_rg.
 #   backend-fallback whole-suite route for unattributable diffs, with the same conditional
 #                installs/witness and report shape as a shard.
-#   merge-reports downloads the plan and shard reports, ingests the runs and writes
-#                merged-pytest.xml + merge-manifest.json (NOT RUN rows for missing shards).
 #   backend-floor checks-only landing floor (make land-check ARGS=--without-owner-tests plus
 #                verify_changed --static-only): parity trio, check_sizes --changed, static delta,
 #                whole-tree check_comments.py, pins re-derived and tip-audit --require-tip; no
@@ -135,7 +135,6 @@ jobs:
       - plan
       - backend-test
       - backend-fallback
-      - merge-reports
       - backend-floor
       - static
       - frontend
@@ -147,7 +146,49 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        with:
+          persist-credentials: false
+      - name: Download plan manifest
+        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache/tdt-ci
+      - name: Download shard reports
+        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache
+          merge-multiple: true
+      - name: Merge shard reports
+        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        run: |
+          python3 -m tools.test_visibility.merge_shards \
+            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
+            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
+      - name: Upload merged visibility
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-visibility/merged-pytest.xml
+            .cache/tdt-visibility/merge-manifest.json
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
       - name: Aggregate blocking job results
+        if: always()
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
@@ -203,21 +244,18 @@ jobs:
               expected = [
                   ("backend-test", "success"),
                   ("backend-fallback", "skipped"),
-                  ("merge-reports", "success"),
                   ("backend-floor", "success"),
               ]
           elif needs_backend == "true" and mode == "fallback":
               expected = [
                   ("backend-test", "skipped"),
                   ("backend-fallback", "success"),
-                  ("merge-reports", "success"),
                   ("backend-floor", "success"),
               ]
           else:
               expected = [
                   ("backend-test", "skipped"),
                   ("backend-fallback", "skipped"),
-                  ("merge-reports", "skipped"),
                   ("backend-floor", "success"),
               ]
           for job, want in expected:
@@ -241,7 +279,6 @@ jobs:
               "plan",
               "backend-test",
               "backend-fallback",
-              "merge-reports",
               "backend-floor",
               *GATED,
           ):
@@ -313,20 +350,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: dailytea
-          POSTGRES_PASSWORD: dailytea
-          POSTGRES_DB: dailytea
-          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U dailytea -d dailytea"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -339,9 +362,29 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Start Postgres (DB shards)
+        if: matrix.shard.needs_db == true
+        timeout-minutes: 3
+        run: |
+          docker run -d --name tdt-postgres \
+            -e POSTGRES_USER=dailytea \
+            -e POSTGRES_PASSWORD=dailytea \
+            -e POSTGRES_DB=dailytea \
+            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C" \
+            -p 5432:5432 postgres:17
+          for _ in $(seq 1 30); do
+            if docker exec tdt-postgres pg_isready -U dailytea -d dailytea >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs tdt-postgres || true
+          exit 1
       - name: Create disposable test database
+        if: matrix.shard.needs_db == true
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database
+        if: matrix.shard.needs_db == true
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
@@ -382,6 +425,7 @@ jobs:
           NEEDS_FRONTEND: ${{ matrix.shard.needs_frontend }}
         run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"
       - name: Install ripgrep
+        if: matrix.shard.needs_rg == true
         timeout-minutes: 3
         run: |
           url="https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-unknown-linux-musl.tar.gz"
@@ -522,57 +566,6 @@ jobs:
             .cache/tdt-visibility/runs/*/native/pytest.xml
             .cache/tdt-visibility/runs/*/logs/*.log
             .cache/tdt-shards/shard-*.json
-          if-no-files-found: warn
-          retention-days: 14
-
-  merge-reports:
-    needs: [plan, backend-test, backend-fallback]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
-      - name: Install
-        run: uv sync --locked
-      - name: Download plan manifest
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache/tdt-ci
-      - name: Download shard reports
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache
-          merge-multiple: true
-      - name: Merge shard reports
-        run: |
-          uv run python tools/observe ingest
-          uv run python -m tools.test_visibility.merge_shards \
-            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
-            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
-      - name: Upload merged visibility
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            .cache/tdt-visibility/runs/*/manifest.json
-            .cache/tdt-visibility/runs/*/events.jsonl
-            .cache/tdt-visibility/runs/*/snapshot.json
-            .cache/tdt-visibility/runs/*/summary.json
-            .cache/tdt-visibility/runs/*/summary.md
-            .cache/tdt-visibility/runs/*/native/pytest.xml
-            .cache/tdt-visibility/runs/*/logs/*.log
-            .cache/tdt-visibility/merged-pytest.xml
-            .cache/tdt-visibility/merge-manifest.json
-            .cache/tdt-visibility/visibility.duckdb
           if-no-files-found: warn
           retention-days: 14
 
@@ -990,7 +983,7 @@ jobs:
     if: always()
     needs:
       - backend-floor
-      - merge-reports
+      - backend
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
