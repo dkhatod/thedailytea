@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import importlib
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -220,6 +221,32 @@ def _links_as_text(html: str) -> str:
     return _ANCHOR.sub(r"\1", html)
 
 
+def _extract_html(page: str, url: str | None) -> str | None:
+    """The extractor's HTML without the content fingerprint every non-text format computes.
+
+    `bare_extraction` plus the pinned HTML serializer returns the same bytes as
+    `trafilatura.extract(...)`; the parity test fails if a dependency upgrade moves that seam.
+    """
+    try:
+        trafilatura = importlib.import_module("trafilatura")
+        document = trafilatura.bare_extraction(
+            page,
+            url=url,
+            output_format="html",
+            include_images=True,
+            include_links=False,
+            include_tables=True,
+            include_formatting=False,
+            favor_precision=True,
+        )
+        if document is None:
+            return None
+        serializer = importlib.import_module("trafilatura.htmlprocessing")
+        return unicodedata.normalize("NFC", serializer.build_html_output(document))
+    except (ValueError, TypeError):  # pragma: no cover - defensive
+        return None
+
+
 def article_blocks(
     html: str, url: str | None = None, *, page: bool = False
 ) -> list[dict[str, object]]:
@@ -250,23 +277,10 @@ def article_blocks(
         result = plain
     else:
         try:
-            trafilatura = importlib.import_module("trafilatura")
+            extracted = _extract_html(_links_as_text(html), url)
         except ImportError:  # pragma: no cover - the dependency is declared
             result = [] if page else plain
         else:
-            try:
-                extracted = trafilatura.extract(
-                    _links_as_text(html),
-                    url=url,
-                    output_format="html",
-                    include_images=True,
-                    include_links=False,
-                    include_tables=True,
-                    include_formatting=False,
-                    favor_precision=True,
-                )
-            except (ValueError, TypeError):  # pragma: no cover - defensive
-                extracted = None
             if not extracted or not extracted.strip():
                 result = [] if page else plain
             else:

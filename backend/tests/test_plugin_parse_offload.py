@@ -39,7 +39,7 @@ def _ctx(handler) -> HostContext:
     return HostContext(http=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
 
 
-def _heavy_feed(items: int = 40, paragraphs: int = 40) -> bytes:
+def _heavy_feed(items: int = 40, paragraphs: int = 70) -> bytes:
     """A Substack feed large enough that parsing it takes a measurable slice of CPU."""
     para = "<p>" + "word " * 60 + "<b>bold</b> &amp; more.</p>"
     parts = [
@@ -114,8 +114,8 @@ async def test_parsing_a_feed_does_not_stall_the_event_loop(substack) -> None:
     )
 
 
-def _heavy_rss(items: int = 10, paragraphs: int = 140) -> bytes:
-    """An RSS feed whose entries carry the whole article (NPR's shape: 106 ms to parse)."""
+def _heavy_rss(items: int = 10, paragraphs: int = 320) -> bytes:
+    """An NPR-shaped feed of whole articles, heavy enough to time a loop stall."""
     para = "<p>" + "word " * 60 + "<b>bold</b> &amp; more.</p>"
     parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
