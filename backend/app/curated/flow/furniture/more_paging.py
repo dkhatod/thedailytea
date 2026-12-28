@@ -205,25 +205,28 @@ def _with_row_at(
     return pos, (last_row if rows else pos - 1)
 
 
-_Span = tuple[list[int], list[int], list[bool], list[int], list[int], list[int]]
+_Span = tuple[
+    list[int], list[int], list[bool], list[int], list[str], list[int], dict[str, int] | None
+]
 _ColumnSpan = tuple[int, int, int]
 
 
 def _balanced_span(
     span: _Span, start: int, end: int, per_column: int, columns: int
-) -> tuple[list[_ColumnSpan], int]:
-    heights, leads, starts, holds, prefix_h, prefix_lead = span
-    out: list[_ColumnSpan] = []
+) -> tuple[int, int, int, bool, bool]:
+    heights, leads, starts, holds, sources, combined, kickers = span
     pos = start
+    tallest = 0
+    used = 0
+    nonempty = False
+    bad = False
+    end_lead = leads[end - 1]
+    cp_end = combined[end]
     for column in range(columns):
         if pos >= end:
-            out.append((pos, pos, -1))
             continue
-        share = (
-            (prefix_h[end] - prefix_h[pos])
-            + (prefix_lead[end - 1] - prefix_lead[pos] if end - 1 > pos else 0)
-        ) / (columns - column)
         col_start = pos
+        share = (cp_end - combined[pos] - end_lead) / (columns - column)
         height = 0
         while pos < end:
             candidate = height + (leads[pos - 1] if pos > col_start else 0) + heights[pos]
@@ -238,15 +241,40 @@ def _balanced_span(
                 break
             height = candidate
             pos += 1
-        pos, last = _with_row_at(starts, holds, col_start, pos, end)
-        out.append((col_start, pos, last))
-    return out, pos
+        if pos > col_start and starts[pos - 1]:
+            needed = holds[pos - 1]
+            rows = 0
+            last_row = -1
+            while pos < end and (starts[pos] or rows < needed):
+                if not starts[pos]:
+                    rows += 1
+                    last_row = pos
+                pos += 1
+                if rows and rows >= needed:
+                    break
+            last = last_row if rows else pos - 1
+        else:
+            last = pos - 1
+        if col_start < pos:
+            nonempty = True
+            if starts[last]:
+                bad = True
+            col_height = combined[pos] - combined[col_start] - leads[last]
+            if kickers is not None:
+                if not starts[col_start] and sources[col_start]:
+                    col_height += kickers[sources[col_start]]
+                if col_height > per_column:
+                    bad = True
+            if col_height > tallest:
+                tallest = col_height
+            used += col_height
+    return pos, tallest, used, bad, nonempty
 
 
 def _take_span(
     span: _Span, start: int, end: int, per_column: int, columns: int
 ) -> tuple[list[_ColumnSpan], int]:
-    heights, leads, starts, holds, _prefix_h, _prefix_lead = span
+    heights, leads, starts, holds, _sources, _combined, _kickers = span
     out: list[_ColumnSpan] = []
     pos = start
     for _column in range(columns):
@@ -304,42 +332,37 @@ def paginate(
     head_flags = [unit.starts for unit in remaining]
     holds = [unit.hold for unit in remaining]
     sources = [unit.source for unit in remaining]
-    prefix_h = [0] * (count + 1)
-    prefix_lead = [0] * (count + 1)
+    combined = [0] * (count + 1)
     suffix_rows = [0] * (count + 1)
     for index in range(count):
-        prefix_h[index + 1] = prefix_h[index] + heights[index]
-        prefix_lead[index + 1] = prefix_lead[index] + leads[index]
+        combined[index + 1] = combined[index] + heights[index] + leads[index]
     for index in range(count - 1, -1, -1):
         suffix_rows[index] = suffix_rows[index + 1] + (0 if head_flags[index] else 1)
-    kicker_extra_cache: dict[str, int] = {}
-
-    def kicker_extra(source: str) -> int:
-        extra = kicker_extra_cache.get(source)
-        if extra is None:
-            unit = use_kicker(source) if use_kicker is not None else _Unit((), ())
-            extra = unit.height() + unit.lead
-            kicker_extra_cache[source] = extra
-        return extra
-
-    span: _Span = (heights, leads, head_flags, holds, prefix_h, prefix_lead)
+    kickers: dict[str, int] | None = None
+    if use_kicker is not None:
+        kickers = {}
+        for source in dict.fromkeys(sources):
+            if source:
+                unit = use_kicker(source)
+                kickers[source] = unit.height() + unit.lead
+    max_kicker = max(kickers.values(), default=0) if kickers is not None else 0
+    span: _Span = (heights, leads, head_flags, holds, sources, combined, kickers)
 
     def measure(start: int, end: int, limit: int) -> tuple[int, int, int]:
-        total = (prefix_h[end] - prefix_h[start]) + (
-            prefix_lead[end - 1] - prefix_lead[start] if end - 1 > start else 0
-        )
-        cols: list[_ColumnSpan] | None = None
+        total = combined[end] - combined[start] - leads[end - 1]
         if columns > 1 and total <= limit * columns:
-            balanced, over = _balanced_span(span, start, end, limit, columns)
-            if over == end:
-                cols = balanced
-        if cols is None:
-            took, left = _take_span(span, start, end, limit, columns)
-            if left != end:
-                return 0, 0, 0
-            cols = took
+            pos, tallest, used, bad, nonempty = _balanced_span(span, start, end, limit, columns)
+            if pos == end:
+                if bad:
+                    return 1, 0, 0
+                if not nonempty:
+                    return 0, 0, 0
+                return 2, tallest, used
+        took, left = _take_span(span, start, end, limit, columns)
+        if left != end:
+            return 0, 0, 0
         nonempty = False
-        for col_start, col_end, last in cols:
+        for col_start, col_end, last in took:
             if col_start < col_end:
                 nonempty = True
                 if head_flags[last]:
@@ -348,22 +371,13 @@ def paginate(
             return 0, 0, 0
         tallest = 0
         used = 0
-        for col_start, col_end, last in cols:
+        for col_start, col_end, last in took:
             if col_start == col_end:
                 continue
-            height = (
-                (prefix_h[col_end] - prefix_h[col_start])
-                + (
-                    prefix_lead[col_end - 1] - prefix_lead[col_start]
-                    if col_end - 1 > col_start
-                    else 0
-                )
-                + leads[col_end - 1]
-                - leads[last]
-            )
-            if use_kicker is not None:
+            height = combined[col_end] - combined[col_start] - leads[last]
+            if kickers is not None:
                 if not head_flags[col_start] and sources[col_start]:
-                    height += kicker_extra(sources[col_start])
+                    height += kickers[sources[col_start]]
                 if height > limit:
                     return 1, 0, 0
             if height > tallest:
@@ -371,6 +385,8 @@ def paginate(
             used += height
         return 2, tallest, used
 
+    fill_floor = floor * denom - column_top if denom > 0 else None
+    min_height = min(heights)
     pages: list[int | None] = [None] * (count + 1)
     costs: list[float] = [0.0] * (count + 1)
     prev: list[int | None] = [None] * (count + 1)
@@ -380,6 +396,13 @@ def paginate(
         if already is None:
             continue
         for end in range(start + 1, count):
+            if fill_floor is not None and min_height > 0:
+                span_height = combined[end] - combined[start]
+                if (
+                    span_height + max_kicker < fill_floor
+                    and span_height + max_kicker <= nonlast_limit
+                ):
+                    continue
             state, tallest, used = measure(start, end, nonlast_limit)
             if state == 0:
                 break
