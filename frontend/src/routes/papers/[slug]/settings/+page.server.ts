@@ -46,7 +46,9 @@ export const load: PageServerLoad = async (event) => {
 	let summary: LibraryPage['summary'] | null = null;
 	let nextName: string | null = null;
 	let nextId: string | null = null;
-	for (let pageNo = 0; pageNo < 50; pageNo++) {
+	const cursors = new Set<string>();
+	const latestPromise = latestEdition(event);
+	for (;;) {
 		const search = new URLSearchParams({ limit: '100', all_sources: 'true' });
 		if (nextName) search.set('after_name', nextName);
 		if (nextId) search.set('after_id', nextId);
@@ -62,6 +64,9 @@ export const load: PageServerLoad = async (event) => {
 		nextName = page.data.next_name;
 		nextId = page.data.next_id;
 		if (!nextName || !nextId) break;
+		const cursor = `${nextName}\u0000${nextId}`;
+		if (cursors.has(cursor)) error(502, 'Something went wrong.');
+		cursors.add(cursor);
 	}
 
 	return {
@@ -78,7 +83,7 @@ export const load: PageServerLoad = async (event) => {
 		sourceWorkspace: view === 'library' ? await loadSourceWorkspace(event as never) : null,
 		q,
 		scope,
-		latest: await latestEdition(event),
+		latest: await latestPromise,
 		next_name: null,
 		next_id: null,
 		tab: event.url.searchParams.get('tab') ?? 'following',

@@ -57,7 +57,7 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   ).toBeVisible();
 });
 
-test("greeting and summary share the reader local day across midnight", async ({ browser }) => {
+test("greeting follows the reader local day while summary keeps the paper observation", async ({ browser }) => {
   const context = await browser.newContext({ timezoneId: "America/Los_Angeles", baseURL: PREVIEW_URL });
     await context.addCookies([{ name: "tdt_session", value: "e2e", url: PREVIEW_URL }]);
   const page = await context.newPage();
@@ -66,14 +66,14 @@ test("greeting and summary share the reader local day across midnight", async ({
     await page.goto("/home");
     await skipEntrance(page);
     await expect(page.locator("h1#papers")).toHaveText("Good night, reader");
-    // Edition 1 is on the second API page and was composed on local October 12.
-    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
     await page.clock.runFor(60_000);
+    await expect(page.locator("h1#papers")).toHaveText("Good night, reader");
     await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
     await page.clock.setSystemTime(new Date("2026-10-14T12:00:00Z"));
     await page.clock.runFor(60_000);
     await expect(page.locator("h1#papers")).toHaveText("Good morning, reader");
-    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 0 new, 0 quiet");
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
   } finally {
     await context.close();
   }
