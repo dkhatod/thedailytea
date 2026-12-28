@@ -45,9 +45,10 @@ SETUP_RULES: tuple[StepRule, ...] = (
     ),
     StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
     StepRule(
-        r"docker run -d --name tdt-postgres",
+        r"docker run -d --name tdt-postgres|docker pull postgres:17",
         SETUP,
-        "starts the Postgres container a DB-needed shard requires; ubuntu-latest has no service",
+        "starts or pre-pulls the Postgres image a DB-needed shard or integration floor requires; "
+        "ubuntu-latest has no service",
     ),
     StepRule(r"CREATE DATABASE", SETUP, "creates the disposable test database"),
     StepRule(r"scripts/migrate\.py", SETUP, "applies migrations to the disposable database"),
