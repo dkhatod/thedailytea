@@ -190,6 +190,14 @@ export SCRIPTS_TESTS := scripts/tests
 warm-compose:
 	uv run python -c "from app.curated.probes.review import build_real_bundles; build_real_bundles()"
 
+# Compose-cache retention: dry-run by default; ARGS=--apply removes. Policy comes from COMPOSE_CACHE_TTL_DAYS
+# (14), COMPOSE_CACHE_MAX_BYTES (2 GiB) and COMPOSE_CACHE_ACTIVE_GRACE_SECONDS (300); docs/tooling.md owns the contract.
+.PHONY: cache-prune cache-clear
+cache-prune:
+	uv run python scripts/edition_reel/cache_retention.py prune $(ARGS)
+cache-clear:
+	uv run python scripts/edition_reel/cache_retention.py clear $(ARGS)
+
 # The static lane of verify-fast, on its own: lint, format, types and file
 # sizes in seconds, with no test suite, corpus warm-up or frontend install.
 # Run `make verify-static` before committing type or style changes so type
