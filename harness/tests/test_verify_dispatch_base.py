@@ -26,10 +26,19 @@ def test_dispatch_base_input_populates_compare_base_for_floor_and_seam() -> None
     assert "github.event.pull_request.base.sha" in compare and "github.event.before" in compare
     plan = workflow["jobs"]["plan"]["steps"]
     assert sum('--compare-base "$COMPARE_BASE"' in str(s.get("run") or "") for s in plan) == 1
-    floor = workflow["jobs"]["backend-floor"]["steps"]
-    assert not any('--compare-base "$COMPARE_BASE"' in str(s.get("run") or "") for s in floor)
+    floor_job = workflow["jobs"]["backend-floor"]
+    assert "needs" not in floor_job, "the floor resolves the base itself in parallel with plan"
+    floor = floor_job["steps"]
+    assert sum('--compare-base "$COMPARE_BASE"' in str(s.get("run") or "") for s in floor) == 1
+    base_step = next(s for s in floor if s.get("name") == "Start Postgres (integration-mode pins)")
+    assert (base_step.get("env") or {}).get(
+        "PR_BASE"
+    ) == "${{ github.event.pull_request.base.sha }}"
+    base_run = str(base_step.get("run") or "")
+    assert 'scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE"' in base_run
+    assert 'echo "BASE_SHA=$base" >> "$GITHUB_ENV"' in base_run
     floor_step = next(s for s in floor if s.get("name") == "Landing floor (make land-check BASE=…)")
-    assert (floor_step.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
+    assert "BASE_SHA" not in (floor_step.get("env") or {})
     seam = next(s for s in workflow["jobs"]["static"]["steps"] if s.get("name") == SEAM)
     assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}"
     suite = next(
