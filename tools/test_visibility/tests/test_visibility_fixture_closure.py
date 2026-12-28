@@ -329,8 +329,12 @@ def test_a_new_fixture_module_is_discovered_without_a_list(tmp_path: Path) -> No
             "backend/tests/db_urls.py": DB_URLS,
             "backend/tests/db_workers.py": DB_WORKERS,
             "backend/tests/fresh_fixtures.py": (
-                "import pytest\n\n@pytest.fixture()\ndef fresh():\n    return 3\n\n"
-                "def soft_helper():\n    return 4\n"
+                "import pytest\n\n"
+                + "@pytest.fixture()\n"
+                + "def fresh():\n"
+                + "    return 3\n\n"
+                + "def soft_helper():\n"
+                + "    return 4\n"
             ),
             "backend/tests/test_fresh.py": "def test_fresh_only(fresh):\n    assert fresh\n",
         },
@@ -361,7 +365,7 @@ def test_nested_conftest_shadow_is_detected_and_fails_closed(tmp_path: Path) -> 
             "backend/tests/db_urls.py": DB_URLS,
             "backend/tests/db_workers.py": DB_WORKERS,
             "backend/tests/sub/conftest.py": (
-                "import pytest\n\n@pytest.fixture()\ndef database():\n    return 9\n"
+                "import pytest\n\n" + "@pytest.fixture()\n" + "def database():\n" + "    return 9\n"
             ),
             "backend/tests/sub/test_sub.py": "def test_sub(database):\n    assert database\n",
         },

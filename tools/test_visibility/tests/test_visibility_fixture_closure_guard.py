@@ -177,12 +177,12 @@ def test_real_guard_fires_on_a_new_fixture_module_and_nested_conftest_shadow(
     _write(
         root,
         "backend/tests/base_fixtures.py",
-        "import pytest\n\n@pytest.fixture()\ndef base():\n    return 1\n",
+        "import pytest\n\n" + "@pytest.fixture()\n" + "def base():\n" + "    return 1\n",
     )
     _write(
         root,
         "backend/tests/sub/conftest.py",
-        "import pytest\n\n@pytest.fixture()\ndef base():\n    return 2\n",
+        "import pytest\n\n" + "@pytest.fixture()\n" + "def base():\n" + "    return 2\n",
     )
     _write(root, "backend/tests/test_base.py", "def test_base(base):\n    assert base\n")
     closure = fixture_closure.build(root)
@@ -251,7 +251,7 @@ def test_shadow_selection_preview_flag_is_off_by_default_and_narrows_when_on(
     _write(
         root,
         "backend/tests/fixtures_db.py",
-        "import pytest\n\n@pytest.fixture()\ndef database():\n    return 1\n",
+        "import pytest\n\n" + "@pytest.fixture()\n" + "def database():\n" + "    return 1\n",
     )
     _write(
         root,
