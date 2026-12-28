@@ -39,7 +39,8 @@
   "backend/app/curated/flow/compose_page.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/deskflow.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/draw.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
-  "backend/app/curated/flow/furniture/more_paging.py": "base sync f08bb0ce: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
+  "backend/app/curated/flow/furniture/more.py": "request-scoped bounded More page cache key and wrapper preserve the exact plan",
+  "backend/app/curated/flow/furniture/more_paging.py": "balanced-span summary and fill-floor fast skip cut More pagination DP measurement",
   "backend/app/curated/flow/notices.py": "base sync 852d565: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/app/curated/flow/page_primitives.py": "PR #242 source-picture seam synced onto post-#315 base 59f476521: record merged sizes within the 700-line ceiling",
   "backend/app/curated/flow/page_templates.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
@@ -57,6 +58,7 @@
   "backend/app/curated/flow/sheet_marks.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "backend/app/curated/flow/template_offers.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/wall.py": "PR #242 source-picture seam synced onto post-#315 base 59f476521: credit and picture_digest on the wall still within the 700-line ceiling",
+  "backend/app/curated/runtime/memo.py": "bounded request More back-page store counters and page byte weight",
   "backend/app/curated/style_packs.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
   "backend/app/fetch/__init__.py": "PR #265 safe-default fetch policy seam exports build_client, policy decisions and stealth constants within the 700-line ceiling (73 lines)",
   "backend/app/main.py": "PR #265 fetch-policy/discovery routers and provider_api client scope beside #255/#257/#263 routes within the 700-line ceiling (214 lines)",
@@ -220,6 +222,7 @@
   "scripts/explain_setup_prerequisites.py": "optimize-shard-floor-1: Postgres container setup and folded backend merge step identities within the 700-line ceiling",
   "scripts/explain_shape_ci.py": "Shard workflow wiring final: ruff-format growth in merge_shards and shard_support within the 700-line ceiling; no ceiling raised",
   "scripts/explain_shape_setup.py": "optimize-shard-floor-1: classify DB-shard Postgres container startup as setup within the 700-line ceiling",
+  "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling",
   "scripts/ext.py": "generic source credit seam: add manifest_bad_credit finding code/fix and document allowed credit field within existing 700 ceiling",
   "scripts/ext_lib/model.py": "portable follows slice adds manifest_bad_consume_follows fix and lists consume_follows in manifest_unknown_field within the 700-line ceiling (145 lines)",
   "scripts/gen_schema_doc.py": "portable follows slice: music_follows database constraint/clear tests and shared pacer witness, MusicBrainz import/injection, music_releases and concerts consumers",
@@ -319,6 +322,5 @@
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
-  "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling"
+  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
 }
