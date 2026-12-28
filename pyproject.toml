@@ -757,6 +757,12 @@ tests = [
 ]
 why = "test_the_docs_place_the_full_verification_in_nightly reads this page's prose directly; a docs edit must run the guard that pins it"
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/test-durations.json"
+tests = [
+  "scripts/tests/test_shard_plan.py",
+]
+why = "the checked-in duration profile is read by path through shard_plan.load_durations and pinned by its schema/split tests; no import statement names JSON"
+[[tool.tdt.visibility.data_edges]]
 glob = "AGENTS.md"
 tests = [
   "harness/tests/test_nightly_jobs.py",
