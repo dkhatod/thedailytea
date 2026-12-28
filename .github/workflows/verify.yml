@@ -373,16 +373,20 @@ jobs:
         timeout-minutes: 3
         run: |
           docker run -d --name tdt-postgres \
+            --tmpfs /var/lib/postgresql/data:rw,size=512m \
             -e POSTGRES_USER=dailytea \
             -e POSTGRES_PASSWORD=dailytea \
             -e POSTGRES_DB=dailytea \
-            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C" \
-            -p 5432:5432 postgres:17
-          for _ in $(seq 1 30); do
-            if docker exec tdt-postgres pg_isready -U dailytea -d dailytea >/dev/null 2>&1; then
+            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C --no-sync" \
+            -p 5432:5432 postgres:17 \
+            -c fsync=off \
+            -c synchronous_commit=off \
+            -c full_page_writes=off
+          for _ in $(seq 1 240); do
+            if docker exec tdt-postgres pg_isready -h 127.0.0.1 -U dailytea -d dailytea >/dev/null 2>&1; then
               exit 0
             fi
-            sleep 2
+            sleep 0.25
           done
           docker logs tdt-postgres || true
           exit 1
@@ -601,16 +605,20 @@ jobs:
             exit 0
           fi
           docker run -d --name tdt-postgres \
+            --tmpfs /var/lib/postgresql/data:rw,size=512m \
             -e POSTGRES_USER=dailytea \
             -e POSTGRES_PASSWORD=dailytea \
             -e POSTGRES_DB=dailytea \
-            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C" \
-            -p 5432:5432 postgres:17
-          for _ in $(seq 1 30); do
-            if docker exec tdt-postgres pg_isready -U dailytea -d dailytea >/dev/null 2>&1; then
+            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C --no-sync" \
+            -p 5432:5432 postgres:17 \
+            -c fsync=off \
+            -c synchronous_commit=off \
+            -c full_page_writes=off
+          for _ in $(seq 1 240); do
+            if docker exec tdt-postgres pg_isready -h 127.0.0.1 -U dailytea -d dailytea >/dev/null 2>&1; then
               exit 0
             fi
-            sleep 2
+            sleep 0.25
           done
           docker logs tdt-postgres || true
           exit 1
@@ -923,13 +931,16 @@ jobs:
         run: |
           docker compose --profile migrate --profile app pull --ignore-buildable &
           pull_pid=$!
-          docker compose --profile migrate --profile app build migrate web
           wait "$pull_pid"
+          docker compose --profile migrate up -d --wait postgres &
+          pg_pid=$!
+          docker compose --profile migrate --profile app build migrate web api worker
+          wait "$pg_pid"
       - name: Apply migrations explicitly (one-shot migrate profile)
         run: docker compose --profile migrate run --rm migrate
-      - name: Boot the app profile (builds backend and web images)
+      - name: Boot the app profile (prebuilt images)
         run: |
-          docker compose --profile app up -d --build
+          docker compose --profile app up -d --no-build
           for i in $(seq 1 60); do
             if curl -sf http://localhost:8000/readyz >/dev/null; then
               echo "api /readyz is green"
