@@ -15,6 +15,7 @@
 #            instrument cannot hide.
 #   command  the exact command, as a person types it (`args` from the two inputs are appended)
 #   timeout  seconds one input may take. Over it is a finding, never a skip
+#   own_budget  true gives the row its own 90 s budget page, invoked separately
 #   invoker  who runs it, in words. `manual: <reason>` is allowed only with the reason, because
 #            "nobody calls this" printed as a reason is the bug this file reports. Anything else
 #            is a claim the run checks: the command's token is searched for in the `Makefile`,
@@ -225,7 +226,12 @@ entry = "scripts/life.py"
 command = "make life"
 timeout = 25
 invoker = "the owner's read of how long work takes: lead time and change-failure, derived from the lake"
-valid = { args = ["ARGS=--json"], expect = "text" }
+valid = { args = ["ARGS=--json"], setup = '''
+mkdir -p "$VISIBILITY_HOME"
+cat > "$VISIBILITY_HOME/events.jsonl" <<'JSON'
+{"schema": 1, "type": "lane.claimed", "ts": "2026-12-14T10:00:00Z", "lane": "selftest", "sha": "0000000", "paths": [], "evidence": "primary", "backfilled": false, "missing": []}
+JSON
+''', expect = "text" }
 invalid = { args = ["ARGS=--events=/nope/x.jsonl"], expect = "refuses" }
 
 [[instrument]]
@@ -234,6 +240,7 @@ entry = "scripts/parameter_proofs.py"
 command = "make parameter-proofs"
 timeout = 90
 invoker = "`make selftest` (the nightly instrument step) runs this row; a lane runs it before quoting one of its numbers, which is what its exit-2 refusal asks for"
+own_budget = true
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--only no-such-row"], expect = "refuses" }
 

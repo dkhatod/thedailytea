@@ -10,8 +10,8 @@ runs the smallest proving check, asserts the *stated fallback* (not merely
     D2  absent models   MATTE_MODEL_DIR=<empty dir>
                         -> matte states model_absent (not over_budget), exit 0
     D3  shrunk ceiling  EDITION_PAGES_MAX=2
-                        -> resolver probe live; in-pytest trio passes by fixture
-                           pin (FINDING: env parameter inert under conftest strip)
+                        -> resolver probe live; successor ceiling suite passes
+                           (FINDING: env parameter inert under conftest strip)
     D4  drifted DB      scratch DB stamped at head's parent, else base
                         -> TestDatabaseDriftError fast, remedy names upgrade head
     D5  hung check      deliberately spinning python child
@@ -131,10 +131,14 @@ def _dump_and_exit(signum, frame):
         _os._exit(124)
 
 
-try:
-    _sig.signal(_sig.SIGUSR1, _dump_and_exit)
-except Exception:
-    pass
+_GUARD = "--plan" in _sys.argv and "guard" in _sys.argv
+if _GUARD:
+    _sig.signal(_sig.SIGUSR1, _sig.SIG_IGN)
+else:
+    try:
+        _sig.signal(_sig.SIGUSR1, _dump_and_exit)
+    except Exception:
+        pass
 """
 
 
@@ -539,42 +543,21 @@ def d3(use_memguard: bool) -> None:
         use_memguard=use_memguard,
         log_name="D3-probe-stripped",
     )
-    trio = (
-        "test_page_ceiling_fails_instead_of_returning_a_partial_paper or "
-        "test_the_ceiling_cuts_instead_of_stacking_placements or "
-        "test_an_overflowing_item_is_cut_moved_for_space"
-    )
+    suite = "backend/tests/test_ceiling_env_parameter.py"
 
-    def trio_run(tag: str, pages: str) -> dict:
+    def suite_run(tag: str, pages: str) -> dict:
         return run_check(
             tag,
-            ["uv", "run", "pytest", "-q", "-rs", "backend/tests/test_layout_pages.py", "-k", trio],
+            ["uv", "run", "pytest", "-q", "-rs", suite],
             env_extra={"EDITION_PAGES_MAX": pages},
             timeout_s=120,
             use_memguard=use_memguard,
             log_name=tag,
         )
 
-    t2 = trio_run("D3-trio-env2", "2")
-    t999 = trio_run("D3-trio-env999", "999")
-    tail = run_check(
-        "D3-tail-env2",
-        [
-            "uv",
-            "run",
-            "pytest",
-            "-q",
-            "-rs",
-            "backend/tests/test_layout_pages.py",
-            "-k",
-            "test_a_tail_lost_at_the_ceiling_says_so",
-        ],
-        env_extra={"EDITION_PAGES_MAX": "2"},
-        timeout_s=120,
-        use_memguard=use_memguard,
-        log_name="D3-tail-env2",
-    )
-    checks = [live, stripped, t2, t999, tail]
+    t2 = suite_run("D3-env2", "2")
+    t999 = suite_run("D3-env999", "999")
+    checks = [live, stripped, t2, t999]
     asserts = {
         "resolver probe (dummy DATABASE_URL/SECRETS_KEY, cwd without .env): env=2 -> 2": (
             "DRILL_D3 edition_pages_max=2" in live["out"]
@@ -582,17 +565,11 @@ def d3(use_memguard: bool) -> None:
         "resolver under conftest-like strip: env=2 -> falls back to 100": (
             "DRILL_D3 edition_pages_max=100" in stripped["out"]
         ),
-        "ceiling trio passes at EDITION_PAGES_MAX=2": t2["rc"] == 0 and "3 passed" in t2["out"],
-        "ceiling trio also passes at EDITION_PAGES_MAX=999 (fixture masks env)": t999["rc"] == 0
-        and "3 passed" in t999["out"],
-        "non-fixture tail test passes at env=2 despite 99 fillers (env inert in pytest)": tail["rc"]
-        == 0
-        and "1 passed" in tail["out"],
+        "ceiling env probe suite passes at EDITION_PAGES_MAX=2": t2["rc"] == 0
+        and "6 passed" in t2["out"],
+        "ceiling env probe suite also passes at EDITION_PAGES_MAX=999": t999["rc"] == 0
+        and "6 passed" in t999["out"],
     }
-    # All assertions holding *proves the finding*: the env parameter is live in a real
-    # process but inert inside pytest (conftest strips DATABASE_*/SECRETS_KEY and
-    # chdirs off .env, so load_settings() raises and the resolver falls back to
-    # 100; the trio additionally pins the ceiling via the page_ceiling fixture).
     verdict = "PASS_WITH_FINDING" if all(asserts.values()) else "FAIL"
     record(
         "D3",
@@ -602,8 +579,8 @@ def d3(use_memguard: bool) -> None:
         checks,
         asserts,
         [
-            "FINDING: trio cannot detect a broken EDITION_PAGES_MAX env parameter; "
-            "only the fresh-process resolver probe can."
+            "FINDING: pytest conftest strips settings env; only the fresh-process resolver probe"
+            " can detect a broken EDITION_PAGES_MAX."
         ],
     )
 
@@ -785,6 +762,9 @@ def d5(use_memguard: bool) -> None:
             for ln in sample
         ),
         "stack sample names the spinning frame": any("spin_forever" in ln for ln in sample),
+        "stack sample excludes watchdog guard frames": not any(
+            "capacity_guard.py" in ln for ln in sample
+        ),
         "stack sample bounded (<=60 lines)": 0 < len(sample) <= STACK_SAMPLE_LIMIT,
         "watchdog fired near deadline and runner recovered (<20s)": 2.9 <= c["wall_s"] < 20,
         "spinning process group reliably dead (pid gone)": group_gone,
