@@ -106,7 +106,13 @@ def test_the_checks_floor_keeps_postgres_for_integration_mode_pins() -> None:
     assert "derive_gate.pull_request_source" in run
     assert "docker run -d --name tdt-postgres" in run
     assert "-p 5432:5432 postgres:17" in run
-    assert "pg_isready -U dailytea -d dailytea" in run
+    assert "--tmpfs /var/lib/postgresql/data:rw,size=512m" in run
+    assert "--no-sync" in run
+    assert "fsync=off" in run
+    assert "synchronous_commit=off" in run
+    assert "full_page_writes=off" in run
+    assert "pg_isready -h 127.0.0.1 -U dailytea -d dailytea" in run
+    assert "sleep 0.25" in run
     assert run.index("derive_gate.pull_request_source") < run.index("docker run")
     assert run.index("docker run") < run.index("docker logs tdt-postgres")
 
@@ -155,4 +161,9 @@ exit 0
     integration_calls = calls.read_text().splitlines()
     assert any("docker run -d --name tdt-postgres" in line for line in integration_calls)
     assert any("postgres:17" in line for line in integration_calls)
+    assert any(
+        "--tmpfs /var/lib/postgresql/data:rw,size=512m" in line for line in integration_calls
+    )
+    assert any("--no-sync" in line for line in integration_calls)
+    assert any("fsync=off" in line for line in integration_calls)
     assert any("docker exec tdt-postgres pg_isready" in line for line in integration_calls)

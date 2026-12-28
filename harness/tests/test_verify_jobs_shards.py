@@ -142,6 +142,16 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     ):
         assert _step("backend-test", name).get("if") == "matrix.shard.needs_db == true", name
     assert _step("backend-test", "Install ripgrep").get("if") == "matrix.shard.needs_rg == true"
+    shard_pg_run = str(_step("backend-test", "Start Postgres (DB shards)").get("run") or "")
+    for token in (
+        "--tmpfs /var/lib/postgresql/data:rw,size=512m",
+        "--no-sync",
+        "fsync=off",
+        "synchronous_commit=off",
+        "full_page_writes=off",
+        "sleep 0.25",
+    ):
+        assert token in shard_pg_run, token
     run = _step("backend-test", "Run shard (observed)")
     assert "--cap 140 --jobs 4" in str(run["run"])
     assert "Upload shard report" in _step_names("backend-test")
@@ -235,12 +245,21 @@ def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_fr
     )
     build_run = str(_step("docker-boot", build_name).get("run") or "")
     assert "docker compose --profile migrate --profile app pull --ignore-buildable &" in build_run
-    assert "docker compose --profile migrate --profile app build migrate web" in build_run
     assert 'wait "$pull_pid"' in build_run
+    assert "docker compose --profile migrate up -d --wait postgres &" in build_run
+    assert (
+        "docker compose --profile migrate --profile app build migrate web api worker" in build_run
+    )
+    assert 'wait "$pg_pid"' in build_run
+    assert build_run.index('wait "$pull_pid"') < build_run.index("build migrate web api worker")
+    assert build_run.index("up -d --wait postgres &") < build_run.index(
+        "build migrate web api worker"
+    )
     migrate = _step("docker-boot", "Apply migrations explicitly (one-shot migrate profile)")
     assert str(migrate.get("run")) == "docker compose --profile migrate run --rm migrate"
-    boot = _step("docker-boot", "Boot the app profile (builds backend and web images)")
-    assert "docker compose --profile app up -d --build" in str(boot.get("run"))
+    boot = _step("docker-boot", "Boot the app profile (prebuilt images)")
+    assert "docker compose --profile app up -d --no-build" in str(boot.get("run"))
+    assert "--build" not in str(boot.get("run"))
     floor = _job("backend-floor")
     assert "services" not in floor
     assert "Static stage (verify-changed)" not in _step_names("backend-floor")
@@ -258,7 +277,13 @@ def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_fr
         "POSTGRES_PASSWORD=dailytea",
         "POSTGRES_DB=dailytea",
         "POSTGRES_INITDB_ARGS",
-        "pg_isready -U dailytea -d dailytea",
+        "--no-sync",
+        "--tmpfs /var/lib/postgresql/data:rw,size=512m",
+        "fsync=off",
+        "synchronous_commit=off",
+        "full_page_writes=off",
+        "pg_isready -h 127.0.0.1 -U dailytea -d dailytea",
+        "sleep 0.25",
     ):
         assert token in pg_run, token
     frontend_check = _job("frontend-check")
