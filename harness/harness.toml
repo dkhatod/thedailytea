@@ -48,14 +48,20 @@ reserve_mb    = 2000   # never allocated: the owner's own work and the OS
 # keyboard: a rebooted machine or a relaunched lane must not widen the fleet by saying nothing.
 profile       = "laptop-shared"
 
+# `compose_workers` is the separate per-profile compose fan-out rung, not `max_njobs` (pytest CPU
+# admission). Forked compose children copy ~250-320 MB of the parent's Python heap each, so the
+# <=350 MB per-frame budget holds only serial; see `backend/app/curated/runtime/fanout.py`.
+
 [profile.laptop-shared]
 # A human is using this machine. One lane, three workers (raised 2 -> 3 on 23 Dec), and the clamp is the *source* rather than
 # `memguard.sh` alone: a lane that types `uv run pytest -n auto` gets 3, not one per core.
 max_njobs = 3
+compose_workers = 1
 
 [profile.laptop-solo]
 # The owner is away and the machine is a workshop. Reached by naming it (`TDTOBS_PROFILE=laptop-solo`).
 max_njobs = 4
+compose_workers = 1
 
 [profile.ci]
 # A runner with no owner to protect: this table names NO width, and that is how `ci` says "leave

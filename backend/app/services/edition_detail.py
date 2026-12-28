@@ -20,10 +20,10 @@ async def read_edition_detail(
     session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID
 ) -> EditionDetailResponse | None:
     repo = EditionDetailReadRepo(session)
-    edition = await repo.read_edition(user_id=user_id, edition_id=edition_id)
+    edition = await repo.read_openable_edition(user_id=user_id, edition_id=edition_id)
     if edition is None:
         return None
-    opened = await open_edition(session, user_id=user_id, edition_id=edition_id)
+    opened = await open_edition(session, user_id=user_id, edition_id=edition_id, row=edition)
     if opened is None:
         return None
     rows = await repo.read_items(user_id=user_id, edition_id=edition_id)

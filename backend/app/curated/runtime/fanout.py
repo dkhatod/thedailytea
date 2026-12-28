@@ -18,24 +18,21 @@ that exits without a result (EOF) is not re-run: that death is not deterministic
 raises `RuntimeError`; a child that does not answer within `RECV_TIMEOUT_S` raises
 `TimeoutError` and the `finally` cleanup still terminates and joins it.
 
-**The width is the machine's rung, not a constant here.** `harness/harness.toml` owns the
-capacity rungs (`[profile.<name>] max_njobs`); this module reads that same table under the
-same selection (`TDTOBS_PROFILE` > `CI` > the owner-hold file > the table default) so a
-shared laptop keeps its two workers and `ci` uses its cores (capped at `MAX_WORKERS`). A
-backend deployed without the harness table composes serially: one worker, the honest
-default. `TDT_COMPOSE_WORKERS` (declared in `Settings`) overrides the rung for one run; a
-value in `.env` or an injected `Settings` reaches the executor through
-`Settings.compose_workers` when the process environment is unset.
+**The width is the profile's compose rung, defaulting to serial.** `harness/harness.toml`
+owns `[profile.<name>] compose_workers` under the same selection (`TDTOBS_PROFILE` > `CI` >
+the owner-hold file > the table default); `max_njobs` is pytest CPU admission, not compose
+width. An absent table or row composes serially. `TDT_COMPOSE_WORKERS` (declared in
+`Settings`) overrides the rung for one run; `.env` or injected `Settings` reaches the
+executor through `Settings.compose_workers` when the process environment is unset.
 
-**Memory is accounted per worker.** Each child is a copy-on-write fork that only writes its
-own measure memo (bounded at `memo.MAX_MEASURED_BYTES`) and bounded composed papers; the parent
-pays one page-table copy per child. Peak RSS per worker was measured on the frozen bench pool
-(`pool_sha 3227f638`, 17 Dec 2026, `TDT_COMPOSE_WORKERS` 1/2/4/8, n=1 warm issue, 50 ms poll):
-the parent peaks at 428-469 MB, a fan-out child at 297-302 MB at widths 2/4/8 (the 8-worker
-worst case is therefore parent + 8 x ~300 MB if every child touches its whole memo); the width
-cap `MAX_WORKERS = 8` bounds that product. Measured data:
-`records/studies/data/compose-prefix-cache-1/c5_rss.json`; the shared study is
-`records/studies/compose-prefix-cache-1-2026-12-17.md`.
+**Memory is accounted across the whole process tree.** A forked child inherits the parent's
+Python heap copy-on-write, but walking objects and refcounts dirties it: each live child
+carries ~250-320 MB of private physical footprint, not shared pages. Measured day-2026-11-30
+fresh processes (macOS phys_footprint summed over parent and children / parent `ru_maxrss`):
+A4 width 1 = 278.7/315.6 MB; width 2 = 901.7/969.3 MB; width 3 = 1033.3/1173.7 MB (parent
+332.3/400.5, child 250.3/269.5); phone width 3 = 1259.7/1359.3 MB. The <=350 MB per-frame
+budget holds only serial, so profiles default `compose_workers = 1`; explicit fan-out pays
+that measured tree cost and stays bounded by `MAX_WORKERS = 8`.
 """
 
 from __future__ import annotations
@@ -53,6 +50,7 @@ T = TypeVar("T")
 #: The widest fan-out any rung may ask for: 8 children cover the largest scale ladder and
 #: bound the copy-on-write memory a single compose request can multiply.
 MAX_WORKERS = 8
+TABLE = Path(__file__).resolve().parents[4] / "harness" / "harness.toml"
 ENV = "TDT_COMPOSE_WORKERS"
 #: How long the parent waits for one child's result before raising `TimeoutError`.
 RECV_TIMEOUT_S = 300.0
@@ -183,14 +181,13 @@ def resolve_width(configured: int | None = None) -> int:
 
 
 def _capacity_width() -> int:
-    """Read the repo's capacity table for the rung this process is on (1 when absent)."""
-    table = Path(__file__).resolve().parents[4] / "harness" / "harness.toml"
-    if not table.is_file():
+    """Read the profile's `compose_workers` rung for this process (serial when absent)."""
+    if not TABLE.is_file():
         return 1
     import tomllib
 
     try:
-        data = tomllib.loads(table.read_text(encoding="utf-8"))
+        data = tomllib.loads(TABLE.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # pragma: no cover - unreadable table composes serially
         return 1
     profiles: dict[str, Any] = dict(data.get("profile", {}))
@@ -204,10 +201,9 @@ def _capacity_width() -> int:
     else:
         rung = str(data.get("capacity", {}).get("profile", "laptop-shared"))
     row = profiles.get(rung)
-    if isinstance(row, dict) and "max_njobs" in row:
-        return min(MAX_WORKERS, max(1, int(row["max_njobs"])))
-    cores = os.cpu_count() or 1
-    return min(MAX_WORKERS, max(1, cores))
+    if isinstance(row, dict) and "compose_workers" in row:
+        return min(MAX_WORKERS, max(1, int(row["compose_workers"])))
+    return 1
 
 
 def executor(width: int | None = None) -> Executor:
