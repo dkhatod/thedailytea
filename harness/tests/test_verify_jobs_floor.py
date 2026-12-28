@@ -40,7 +40,7 @@ def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
     raise AssertionError(f"job has no step named {name!r}")
 
 
-def test_the_plan_derives_the_base_and_the_checks_floor_consumes_it() -> None:
+def test_plan_and_floor_resolve_the_same_base_through_one_owner() -> None:
     plan = _job("plan")
     _plan_at, plan_step = _step_at(plan, "Plan base, gates and shards")
     assert (plan_step.get("env") or {}).get(
@@ -56,9 +56,27 @@ def test_the_plan_derives_the_base_and_the_checks_floor_consumes_it() -> None:
     assert "--ci-plan --plan-out .cache/tdt-ci/plan.json" in " ".join(body), body
     assert (ROOT / "scripts" / "land_floor.py").is_file()
     floor = _job("backend-floor")
+    assert "needs" not in floor, (
+        "backend-floor starts in parallel with plan: a serial plan wait put 24 s plan + 8 s queue "
+        "gap ahead of the 98 s floor in run 52303815519"
+    )
+    _pg_at, postgres = _step_at(floor, "Start Postgres (integration-mode pins)")
+    assert (postgres.get("env") or {}).get(
+        "PR_BASE"
+    ) == "${{ github.event.pull_request.base.sha }}", postgres
+    pg_body = [
+        line.strip()
+        for line in str(postgres.get("run") or "").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert pg_body[0] == (
+        'base="$(python3 scripts/land_floor.py '
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ), f"the floor resolves its base through the same owner script and inputs: {pg_body}"
+    assert pg_body[1] == 'echo "BASE_SHA=$base" >> "$GITHUB_ENV"', pg_body
     _floor_at, floor_step = _step_at(floor, FLOOR_STEP)
-    assert (floor_step.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}", (
-        f"the checks floor consumes the plan's base: {floor_step!r}"
+    assert "BASE_SHA" not in (floor_step.get("env") or {}), (
+        f"the floor step reads BASE_SHA from GITHUB_ENV, not the plan output: {floor_step!r}"
     )
     floor_body = [
         line.strip() for line in str(floor_step.get("run") or "").splitlines() if line.strip()
@@ -101,8 +119,10 @@ def test_the_checks_floor_keeps_postgres_for_integration_mode_pins() -> None:
     assert "services" not in floor
     _at, postgres = _step_at(floor, "Start Postgres (integration-mode pins)")
     assert postgres.get("timeout-minutes") == 3
-    assert (postgres.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
+    assert (postgres.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}"
     run = str(postgres.get("run") or "")
+    assert 'base="$(python3 scripts/land_floor.py ' in run
+    assert 'echo "BASE_SHA=$base" >> "$GITHUB_ENV"' in run
     assert "derive_gate.pull_request_source" in run
     assert "docker run -d --name tdt-postgres" in run
     assert "-p 5432:5432 postgres:17" in run
@@ -135,10 +155,13 @@ exit 0
         stub = tmp_path / name
         stub.write_text(body)
         stub.chmod(0o755)
+    github_env = tmp_path / "github_env"
     base_env = os.environ | {
         "PATH": f"{tmp_path}:{os.environ['PATH']}",
         "CALLS": str(calls),
-        "BASE_SHA": "e8bdd4f663c60689400bf4b803dcee23e00da0ca",
+        "COMPARE_BASE": "compare-base-sha",
+        "PR_BASE": "pr-base-sha",
+        "GITHUB_ENV": str(github_env),
     }
     source = proc.run(
         ["bash", "-euo", "pipefail", "-c", run],
@@ -147,10 +170,12 @@ exit 0
         timeout=30,
     )
     assert source.code == 0, source.stderr
+    assert github_env.read_text() == "BASE_SHA=pr-base-sha\n"
     source_calls = calls.read_text().splitlines()
-    assert any(line.startswith("uv ") for line in source_calls)
+    assert any(line.startswith("uv ") for line in source_calls), source_calls
     assert not any(line.startswith("docker ") for line in source_calls)
     calls.unlink()
+    github_env.write_text("")
     integration = proc.run(
         ["bash", "-euo", "pipefail", "-c", run],
         cwd=ROOT,

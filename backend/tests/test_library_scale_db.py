@@ -90,9 +90,11 @@ async def test_5001_source_library_walk_stays_index_bounded_without_stats(
             finally:
                 event.remove(engine, "before_cursor_execute", capture)
             assert len(first.page.items) == LIMIT
+            assert first.page.total == COUNT
             page_statement, page_parameters = next(
-                (sql, params) for sql, params in captured if "count(*) OVER ()" in sql
+                (sql, params) for sql, params in captured if "AS quiet" in sql
             )
+            assert "count(*) OVER ()" not in page_statement
             connection = await session.connection()
             explained = await connection.exec_driver_sql(
                 "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + page_statement,
@@ -104,9 +106,13 @@ async def test_5001_source_library_walk_stays_index_bounded_without_stats(
             ]
             scanned = sum(node["Actual Rows"] * node["Actual Loops"] for node in link_nodes)
             assert link_nodes
-            assert scanned <= COUNT * 2, link_nodes
+            assert scanned <= LIMIT * 2, link_nodes
+            assert not any(node.get("Node Type") == "WindowAgg" for node in _walk(plan))
+            assert any(node.get("Index Name") == "sources_user_name_idx" for node in _walk(plan))
 
             statements: list[str] = []
+            per_page_sql: list[int] = []
+            totals: list[int] = []
 
             def count(
                 _conn: Any,
@@ -127,6 +133,7 @@ async def test_5001_source_library_walk_stays_index_bounded_without_stats(
             next_id: uuid.UUID | None = None
             try:
                 while True:
+                    before = len(statements)
                     result = await list_library(
                         session,
                         user_id=user_id,
@@ -136,6 +143,8 @@ async def test_5001_source_library_walk_stays_index_bounded_without_stats(
                         after_id=next_id,
                         limit=LIMIT,
                     )
+                    per_page_sql.append(len(statements) - before)
+                    totals.append(result.page.total)
                     pages += 1
                     items += len(result.page.items)
                     if result.summary is not None:
@@ -151,7 +160,14 @@ async def test_5001_source_library_walk_stays_index_bounded_without_stats(
             assert pages == PAGES
             assert items == COUNT
             assert summary_pages == 1
-            assert len(statements) == 105
+            assert per_page_sql == [4] + [1] * (PAGES - 1)
+            assert totals == [COUNT - index * LIMIT for index in range(PAGES)]
+            assert len(statements) == 54
+            assert not any("count(*) OVER ()" in sql for sql in statements)
+            assert not any(
+                "SELECT id, name, schedule, next_compose_at FROM papers" in sql
+                for sql in statements
+            )
             assert elapsed_ms < WALK_BUDGET_MS, elapsed_ms
     finally:
         await database.dispose()
