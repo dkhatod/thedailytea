@@ -234,7 +234,7 @@
   "scripts/explain_gates.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/explain_non_gates.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/explain_setup_prerequisites.py": "app-perf integration base sync 0a68e1ffb: merged base derived size rows with recorded reasons within ceilings",
-  "scripts/explain_shape_ci.py": "Shard workflow wiring final: ruff-format growth in merge_shards and shard_support within the 700-line ceiling; no ceiling raised",
+  "scripts/explain_shape_ci.py": "CI critical path 4 integration: classify the in-job docker-boot path-gate step as ci-docker-boot; within the 700-line ceiling",
   "scripts/explain_shape_setup.py": "optimize-shard-floor-1: classify DB-shard Postgres container startup as setup within the 700-line ceiling",
   "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling",
   "scripts/ext.py": "generic source credit seam: add manifest_bad_credit finding code/fix and document allowed credit field within existing 700 ceiling",
