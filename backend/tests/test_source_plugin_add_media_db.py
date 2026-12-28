@@ -48,7 +48,7 @@ def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 def fake_render() -> Any:
     """A stand-in RenderService: these plugins never render a page."""
 
-    async def render(url: str) -> RenderedPage:
+    async def render(url: str, **_: object) -> RenderedPage:
         return RenderedPage(html="<html><body></body></html>", final_url=url, status=200)
 
     return SimpleNamespace(render=render)

@@ -52,7 +52,7 @@ def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _no_render() -> Any:
-    async def render(url: str) -> Any:
+    async def render(url: str, **_: object) -> Any:
         raise AssertionError(f"unexpected render: {url}")
 
     return SimpleNamespace(render=render)
