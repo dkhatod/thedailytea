@@ -139,8 +139,10 @@ def test_cuts_for_matches_the_committed_tables_and_load_cut_stays_isolated() -> 
     }
     cut_id = next(iter(style.fonts.values())).metrics_id
     first = load_cut(cut_id)
-    stated = first.advances.get(ord("a"))
-    first.advances[ord("a")] = 1 if stated != 1 else 2  # type: ignore[unsupported-operation]
+    advances = first.advances
+    assert isinstance(advances, dict)
+    stated = advances.get(ord("a"))
+    advances[ord("a")] = 1 if stated != 1 else 2
     assert load_cut(cut_id).advances.get(ord("a")) == stated
 
 
