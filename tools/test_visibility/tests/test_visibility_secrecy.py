@@ -411,7 +411,12 @@ def test_normalize_idempotent_through_sample_scrub() -> None:
 
 def _upload_globs() -> list[str]:
     workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
-    step = workflow.split("- name: Upload visibility evidence", 1)[1]
+    blocks = workflow.split("- name: Upload visibility evidence")[1:]
+    step = next(
+        block
+        for block in blocks
+        if "name: test-visibility-" in block and "test-visibility-fe-" not in block
+    )
     block = step.split("path: |", 1)[1].split("if-no-files-found", 1)[0]
     return [line.strip() for line in block.splitlines() if line.strip()]
 

@@ -192,7 +192,7 @@ GATES: tuple[Gate, ...] = (
         decision="merge a docs or seam change, or let the next split break a citation",
         proves="seams pass, the tree is scrubbed, citations resolve and harness tests are green",
         cost="tens of seconds",
-        when="any change to docs or to a seam; CI's backend job",
+        when="any change to docs or to a seam; CI's static job",
         sha="e9984114",
         prevents=(
             "31 doc citations were provably wrong after one night of splits: moved "
@@ -357,7 +357,7 @@ GATES: tuple[Gate, ...] = (
         decision="trust the stated fallback, or find out it errors where it promised to skip",
         proves="each stated fallback holds under an injected fault: corpus, models, parameter, DB",
         cost="about 14 s; D4 needs a reachable Postgres",
-        when="by hand, nightly, and CI's backend job with D1,D2,D4",
+        when="by hand, nightly, and CI's drills job with D1,D2,D4",
         sha="2a736e08",
         prevents=(
             "a fallback that was only prose: absent corpus must skip cleanly with "
@@ -397,7 +397,7 @@ GATES: tuple[Gate, ...] = (
         decision="commit the route change with its client, or break every consumer's types",
         proves="the committed openapi.json and generated TS client are what regeneration produces",
         cost="regeneration plus a pinned npx fetch; CI bounds it at 240 s",
-        when="CI's backend job, and the `verify` workflow",
+        when="CI's static job, and the `verify` workflow",
         sha="64e2e517",
         prevents=(
             "a schema change without its client: the drift check exists because the "
@@ -457,7 +457,7 @@ GATES: tuple[Gate, ...] = (
         decision="bump the python pin, or record the dated exception naming the CVE",
         proves="no known CVE in the locked, hashed python export",
         cost="seconds after the export",
-        when="CI's backend job, every push; and the nightly `deps` job, against tonight's lock",
+        when="CI's security job, every push; and the nightly `deps` job, against tonight's lock",
         sha="6fe6323a",
         prevents=(
             "a vulnerable locked dependency shipped because nothing audited the "

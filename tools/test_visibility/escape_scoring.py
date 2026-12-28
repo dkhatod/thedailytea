@@ -5,8 +5,9 @@ selection algorithm and this scorer are different responsibilities. Every rule
 here is about attribution: a failure only counts against a selection when the
 run that produced it measured the *same clean tree* (``git_snapshots.sha ==
 selection_runs.head_sha`` and ``dirty = false``), and a not-selected failure is
-excused (flaky / signature seen before the selection) or pre-existing (the
-nodeid already failed at the selection's ``base_sha``) before it is an escape.
+excused (flaky / signature seen before the selection) or pre-existing only when a
+clean base run is observed at a ``base_sha != head_sha``; a refused or unknown base
+cannot excuse failures, and ``base_excusal`` records which case applied.
 The over-selection counts (``selected_in_run`` / ``selected_passed``) are the
 cost half read from the same truth run. Only the landing's full truth run is the
 universe: a partial fast run at the same sha is not a truth run, because tests it
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .escape_runs import clean_runs_at
 from .selector_common import (
     _FAIL_OUTCOMES,
     _PASS_OUTCOMES,
@@ -29,33 +31,6 @@ from .selector_common import (
 TRUTH_STAGE = "land-suite"
 
 
-def _clean_runs_at(
-    conn: Any, sha: str | None, *, with_tests: bool, stage: str | None = None
-) -> list[str]:
-    """Trusted observed runs whose clean git snapshot measured exactly ``sha``.
-
-    A run at another sha, or on a dirty tree, is not a truth run for a
-    selection recorded at ``sha``: its failures are not attributable to that
-    tree. ``with_tests`` excludes receipt/crashed runs that measured no tests;
-    ``stage`` names one stage (the landing's full `land-suite` truth run) and
-    leaves the base-failure question open when ``None``.
-    """
-    if not sha:
-        return []
-    sql = (
-        "SELECT r.run_id FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
-        " WHERE g.sha = ? AND g.dirty = false AND r.verdict IN ('green', 'red')"
-    )
-    params: list[Any] = [sha]
-    if stage is not None:
-        sql += " AND r.stage = ?"
-        params.append(stage)
-    if with_tests:
-        sql += " AND EXISTS (SELECT 1 FROM test_results t WHERE t.run_id = r.run_id)"
-    sql += " ORDER BY r.started_at DESC, r.run_id DESC"
-    return [str(row[0]) for row in _rows(conn, sql, params)]
-
-
 def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -> dict[str, Any]:
     """Score a recorded selection against the truth run at its sha.
 
@@ -63,10 +38,14 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     is the selection's ``head_sha`` -- another sha's run, a dirty tree or another stage (a
     partial run at the same sha) never counts. A failure pair
     (nodeid, signature) in the truth run escapes unless its nodeid was selected,
-    the nodeid was already failing at the ``base_sha`` (pre-existing), the nodeid
-    is flaky on prior history, or the signature was seen before the selection.
-    ``judged`` is False when no truth run exists at the selection's sha: zero
-    not-selected pairs then mean "not measured", never "zero escapes".
+    the nodeid was already failing at the ``base_sha`` (pre-existing, only when a
+    clean base run is observed at a ``base_sha != head_sha``; the truth run is never
+    its own base), the nodeid is flaky on prior history, or the signature was seen
+    before the selection. ``base_excusal`` records ``applied``,
+    ``refused_base_equals_head``, ``unknown_missing_base_sha`` or
+    ``unknown_no_base_run``; ``base_sha``, ``mode`` and ``selected`` identify the
+    selection scored. ``judged`` is False when no truth run exists at the selection's
+    sha: zero not-selected pairs then mean "not measured", never "zero escapes".
     ``selected_in_run`` / ``selected_passed`` are the over-selection: selected
     nodeids the truth run contained, and how many of those passed. ``rate`` is
     escaped pairs over all not-selected failure pairs (the denominator includes
@@ -75,17 +54,17 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     """
     rows = _rows(
         conn,
-        "SELECT pr, selected_nodeids, created_at, base_sha, head_sha FROM selection_runs"
-        " WHERE run_id = ? ORDER BY created_at DESC",
+        "SELECT pr, selected_nodeids, created_at, base_sha, head_sha, mode"
+        " FROM selection_runs WHERE run_id = ? ORDER BY created_at DESC",
         [selection_run_id],
     )
     if not rows:
         raise ValueError(f"unknown selection run: {selection_run_id}")
-    pr, selected_raw, created_raw, base_sha, head_sha = rows[0]
+    pr, selected_raw, created_raw, base_sha, head_sha, mode = rows[0]
     selected = {str(n) for n in (selected_raw or [])}
     created = _as_naive(created_raw)
 
-    truth_ids = _clean_runs_at(conn, head_sha, with_tests=True, stage=TRUTH_STAGE)
+    truth_ids = clean_runs_at(conn, head_sha, with_tests=True, stage=TRUTH_STAGE)
     outcomes: dict[str, set[str]] = {}
     pairs: set[tuple[str, str]] = set()
     if truth_ids:
@@ -127,17 +106,31 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
                 hist["passes"] += 1
 
     base_failures: set[str] = set()
-    base_ids = _clean_runs_at(conn, base_sha, with_tests=False)
-    if base_ids:
-        marks = ", ".join("?" for _ in base_ids)
-        for (nodeid,) in _rows(
-            conn,
-            "SELECT DISTINCT t.nodeid FROM test_results t JOIN runs r ON r.run_id = t.run_id"  # noqa: S608 - marks='?, ?'
-            f" WHERE r.run_id IN ({marks})"
-            " AND lower(coalesce(t.outcome, '')) IN ('failed', 'fail', 'error')",
-            base_ids,
-        ):
-            base_failures.add(str(nodeid))
+    if not base_sha:
+        base_excusal, base_runs = "unknown_missing_base_sha", 0
+    elif base_sha == head_sha:
+        base_excusal, base_runs = "refused_base_equals_head", 0
+    else:
+        truth_skip = set(truth_ids)
+        base_ids = [
+            run_id
+            for run_id in clean_runs_at(conn, base_sha, with_tests=False)
+            if run_id not in truth_skip
+        ]
+        base_runs = len(base_ids)
+        if not base_ids:
+            base_excusal = "unknown_no_base_run"
+        else:
+            base_excusal = "applied"
+            marks = ", ".join("?" for _ in base_ids)
+            for (nodeid,) in _rows(
+                conn,
+                "SELECT DISTINCT t.nodeid FROM test_results t JOIN runs r ON r.run_id = t.run_id"  # noqa: S608 - marks='?, ?'
+                f" WHERE r.run_id IN ({marks})"
+                " AND lower(coalesce(t.outcome, '')) IN ('failed', 'fail', 'error')",
+                base_ids,
+            ):
+                base_failures.add(str(nodeid))
 
     passed_outcomes = set(_PASS_OUTCOMES)
     selected_in_run = sum(1 for n in selected if n in outcomes)
@@ -166,7 +159,12 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     result: dict[str, Any] = {
         "run_id": selection_run_id,
         "pr": str(pr),
+        "base_sha": base_sha,
         "head_sha": head_sha,
+        "mode": str(mode or ""),
+        "selected": len(selected),
+        "base_excusal": base_excusal,
+        "base_runs": base_runs,
         "judged": judged,
         "truth_runs": len(truth_ids),
         "escaped": len(escaped_pairs),

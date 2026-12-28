@@ -1,0 +1,229 @@
+"""Slice 1 CI critical path: parallel gates behind one fail-closed backend aggregate.
+
+The required check name stays backend, now an aggregate job with needs: every blocking job and
+if: always() that rejects missing, failed, cancelled and skipped needs. Non-floor work moves to
+static (docs-drift, import-linter, seam gate), security (pip-audit), drills (D1/D2/D4 with
+Postgres) and telemetry (if: always() ingest, one shadow record, error budget, PR comment,
+upload); the floor installs a pinned checksummed ripgrep binary instead of an apt tail.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from harness.core import proc
+
+ROOT = Path(__file__).resolve().parents[2]
+VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
+BLOCKING = (
+    "backend-floor",
+    "static",
+    "frontend",
+    "e2e",
+    "security",
+    "docker-boot",
+    "env-matrix",
+    "drills",
+)
+
+
+def _workflow() -> dict[str, Any]:
+    loaded = yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
+    assert isinstance(loaded, dict), "verify.yml is not a mapping"
+    return loaded
+
+
+def _job(name: str) -> dict[str, Any]:
+    job = (_workflow().get("jobs") or {}).get(name)
+    assert job, f"verify.yml has no {name} job"
+    return job
+
+
+def _step(job: str, name: str) -> dict[str, Any]:
+    for step in _job(job).get("steps") or []:
+        if step.get("name") == name:
+            return step
+    raise AssertionError(f"{job} has no step named {name!r}")
+
+
+def _step_names(job: str) -> list[str]:
+    return [str(step.get("name") or "") for step in _job(job).get("steps") or []]
+
+
+def _aggregate_script() -> str:
+    body = str(_step("backend", "Aggregate blocking job results").get("run") or "")
+    lines = body.splitlines()
+    start = next(i for i, line in enumerate(lines) if "<<'AGG'" in line) + 1
+    end = next(i for i in range(start, len(lines)) if lines[i].strip() == "AGG")
+    return chr(10).join(lines[start:end])
+
+
+def test_backend_is_the_required_fail_closed_aggregate_job() -> None:
+    aggregate = _job("backend")
+    assert aggregate.get("if") == "always()", aggregate.get("if")
+    assert tuple(aggregate.get("needs") or ()) == BLOCKING, aggregate.get("needs")
+    assert "telemetry" not in (aggregate.get("needs") or [])
+    assert "land-suite" not in (aggregate.get("needs") or [])
+    assert 0 < aggregate.get("timeout-minutes", 0) <= 5
+    assert "pull-requests: write" not in json.dumps(aggregate.get("permissions") or {})
+
+
+def test_aggregate_step_accepts_only_every_success_and_names_any_bad_job() -> None:
+    script = _aggregate_script()
+    good = {name: {"result": "success"} for name in BLOCKING}
+
+    def run(needs: dict[str, Any]) -> Any:
+        env = {**os.environ, "NEEDS_JSON": json.dumps(needs)}
+        return proc.run([sys.executable, "-c", script], env=env, timeout=30)
+
+    ok = run(good)
+    assert ok.code == 0, (ok.stdout, ok.stderr)
+    for name in BLOCKING:
+        assert name in ok.stdout
+    for bad in ("failure", "cancelled", "skipped"):
+        broken = {**good, "static": {"result": bad}}
+        result = run(broken)
+        assert result.code == 1, (bad, result.stdout)
+        assert f"static={bad}" in result.stdout
+    missing = {name: value for name, value in good.items() if name != "drills"}
+    result = run(missing)
+    assert result.code == 1, result.stdout
+    assert "drills=missing" in result.stdout
+
+
+def test_moved_checks_live_in_parallel_blocking_jobs_not_the_floor() -> None:
+    floor = _step_names("backend-floor")
+    for present in (
+        "Landing floor (make land-check BASE=…)",
+        "Compute verify-changed selection plan",
+        "Verify verify-changed selection install witness",
+        "Upload floor visibility run",
+    ):
+        assert present in floor, present
+    for moved in (
+        "OpenAPI/client drift (regenerate, fail on diff; §10)",
+        "Audit Python dependencies (pip-audit, PyPI CVEs)",
+        "Import-linter (backend/app layering; CI-only, not a floor stage)",
+        "Fault drills (absent corpus/models, drifted DB)",
+        "Seam gate (executable check per touched seam, explicit base)",
+        "Ingest visibility lake",
+        "Record selector shadow selection",
+        "Error budget (warn-only)",
+        "Post visibility PR comment",
+        "Upload visibility evidence",
+    ):
+        assert moved not in floor, moved
+    static = _step_names("static")
+    for present in (
+        "OpenAPI/client drift (regenerate, fail on diff; §10)",
+        "Import-linter (backend/app layering; CI-only, not a floor stage)",
+        "Seam gate (executable check per touched seam, explicit base)",
+    ):
+        assert present in static, present
+    assert "Audit Python dependencies (pip-audit, PyPI CVEs)" in _step_names("security")
+    assert "Fault drills (absent corpus/models, drifted DB)" in _step_names("drills")
+    telemetry = _step_names("telemetry")
+    for present in (
+        "Ingest visibility lake",
+        "Record selector shadow selection",
+        "Error budget (warn-only)",
+        "Post visibility PR comment",
+        "Upload visibility evidence",
+    ):
+        assert present in telemetry, present
+    owners = {
+        "OpenAPI/client drift": "static",
+        "Import-linter": "static",
+        "Fault drills": "drills",
+    }
+    for target, owner in owners.items():
+        found = [
+            name
+            for name in _workflow()["jobs"]
+            if any(target in step for step in _step_names(name))
+        ]
+        assert found == [owner], (target, found)
+
+
+def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
+    drills = _job("drills")
+    assert "postgres" in (drills.get("services") or {})
+    assert drills["services"]["postgres"]["image"] == "postgres:17"
+    assert drills.get("timeout-minutes") == 15
+    step = _step("drills", "Fault drills (absent corpus/models, drifted DB)")
+    assert step.get("timeout-minutes") == 10
+    assert step.get("run") == "uv run python scripts/run_drills.py --only D1,D2,D4"
+    assert "continue-on-error" not in step
+    assert "if" not in step
+
+
+def test_telemetry_is_non_blocking_always_runs_and_owns_the_single_shadow_record() -> None:
+    telemetry = _job("telemetry")
+    assert telemetry.get("if") == "always()"
+    assert telemetry.get("needs") == ["backend-floor"]
+    assert (telemetry.get("permissions") or {}).get("pull-requests") == "write"
+    workflow_text = VERIFY.read_text(encoding="utf-8")
+    assert workflow_text.count("observe affected") == 1
+    assert "observe affected" in str(_step("telemetry", "Record selector shadow selection")["run"])
+    floor_runs = [str(s.get("run") or "") for s in _job("backend-floor")["steps"]]
+    assert not any("observe affected" in run for run in floor_runs)
+    handoff = _step("backend-floor", "Upload floor visibility run")
+    assert handoff.get("if") == "always()"
+    assert (
+        handoff.get("with", {}).get("name")
+        == "floor-visibility-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    download = _step("telemetry", "Download floor visibility run")
+    assert download.get("uses", "").startswith("actions/download-artifact@")
+    assert (
+        download.get("with", {}).get("name")
+        == "floor-visibility-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+
+
+def test_backend_floor_installs_pinned_ripgrep_and_conditional_node_only() -> None:
+    steps = _job("backend-floor")["steps"]
+    node = [s for s in steps if str(s.get("uses", "")).startswith("actions/setup-node@")]
+    assert len(node) == 1, node
+    assert node[0].get("if") == "steps.verify_selection.outputs.needs_frontend == 'true'"
+    for job_name in ("backend-floor", "land-suite"):
+        step = _step(job_name, "Install ripgrep")
+        run = str(step.get("run") or "")
+        assert "apt-get" not in run, run
+        assert "ripgrep-14.1.1-x86_64-unknown-linux-musl.tar.gz" in run
+        assert "4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e" in run
+        assert "sha256sum -c -" in run
+        assert 0 < step.get("timeout-minutes", 0) <= 3
+    static_steps = _job("static")["steps"]
+    assert any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in static_steps)
+
+
+def test_full_history_checkouts_stay_on_seam_shadow_and_floor_jobs() -> None:
+    for job_name in ("backend-floor", "static", "drills", "telemetry"):
+        checkout = _job(job_name)["steps"][0]
+        assert str(checkout.get("uses", "")).startswith("actions/checkout@"), job_name
+        with_ = checkout.get("with") or {}
+        assert with_.get("fetch-depth") == 0, (job_name, with_)
+        assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", (
+            job_name
+        )
+
+
+def test_static_timeout_and_docs_drift_failure_message_are_preserved() -> None:
+    static = _job("static")
+    assert static.get("timeout-minutes") == 5
+    assert "services" not in static
+    step = _step("static", "OpenAPI/client drift (regenerate, fail on diff; §10)")
+    run = str(step.get("run") or "")
+    assert "timeout 240 make docs-drift" in run
+    assert "docs-drift timed out" in run
+    assert "The drift check did not run." in run
+    seam = _step("static", "Seam gate (executable check per touched seam, explicit base)")
+    assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}"
+    assert "check --fail-on-seam --base" in str(seam.get("run") or "")
