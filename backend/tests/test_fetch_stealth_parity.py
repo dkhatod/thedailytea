@@ -120,13 +120,23 @@ def test_import_failure_with_module_present_is_unavailable(
     )
     (pkg / "fetchers" / "stealth_chrome.py").write_text("class StealthyFetcher: pass\n")
     (tmp_path / "playwright_blocker.py").write_text("raise ImportError('blocked')\n")
-    for name in list(sys.modules):
-        if name == "scrapling" or name.startswith("scrapling.") or name == "playwright_blocker":
-            monkeypatch.delitem(sys.modules, name, raising=False)
-    monkeypatch.syspath_prepend(str(tmp_path))
-    importlib.invalidate_caches()
-    assert importlib.util.find_spec("playwright_blocker") is not None
-    assert ScraplingBackend().available is False
+    saved = {
+        name: mod
+        for name, mod in sys.modules.items()
+        if name == "scrapling" or name.startswith("scrapling.") or name == "playwright_blocker"
+    }
+    for name in saved:
+        del sys.modules[name]
+    try:
+        monkeypatch.syspath_prepend(str(tmp_path))
+        importlib.invalidate_caches()
+        assert importlib.util.find_spec("playwright_blocker") is not None
+        assert ScraplingBackend().available is False
+    finally:
+        for name in list(sys.modules):
+            if name == "scrapling" or name.startswith("scrapling.") or name == "playwright_blocker":
+                del sys.modules[name]
+        sys.modules.update(saved)
 
 
 async def test_unavailable_render_names_missing_module_and_fix(
