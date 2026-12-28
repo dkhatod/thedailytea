@@ -1581,7 +1581,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 100,
+      "lines": 79,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1601,7 +1601,7 @@
     "explain_shape_ci": {
       "role": "library",
       "owner": "harness",
-      "lines": 69,
+      "lines": 54,
       "callers": {
         "make": [],
         "scripts": [
@@ -1621,7 +1621,7 @@
     "explain_shape_setup": {
       "role": "library",
       "owner": "harness",
-      "lines": 81,
+      "lines": 76,
       "callers": {
         "make": [],
         "scripts": [
@@ -2208,7 +2208,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 659,
+      "lines": 699,
       "callers": {
         "make": [
           "land-check",
@@ -2233,7 +2233,6 @@
           "scripts/tests/test_land_check_review.py",
           "scripts/tests/test_land_check_sizes.py",
           "scripts/tests/test_land_check_static_red.py",
-          "scripts/tests/test_land_check_without_owner_tests.py",
           "scripts/tests/test_land_check_workers.py",
           "scripts/tests/test_land_corpus.py",
           "scripts/tests/test_land_precheck.py",
@@ -2292,9 +2291,7 @@
         "tests": [
           "scripts/tests/test_land_floor.py"
         ],
-        "docs": [
-          "docs/tooling.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -2333,7 +2330,7 @@
     "land_obligations": {
       "role": "library",
       "owner": "landing",
-      "lines": 673,
+      "lines": 668,
       "callers": {
         "make": [],
         "scripts": [
@@ -2391,7 +2388,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 673,
+      "lines": 667,
       "callers": {
         "make": [],
         "scripts": [
@@ -3853,8 +3850,8 @@
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_train.py",
-          "scripts/landing/review_gate.py"
+          "scripts/land_check.py",
+          "scripts/land_train.py"
         ],
         "tests": [
           "scripts/tests/test_review_brief.py",
@@ -3867,7 +3864,7 @@
       "test": "scripts/tests/test_review_verdict.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/landing/review_gate.py"
+        "via": "import from scripts/land_check.py"
       }
     },
     "run_drills": {
@@ -4195,15 +4192,14 @@
     "shard_plan": {
       "role": "library",
       "owner": "landing",
-      "lines": 424,
+      "lines": 414,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/verify_changed.py"
         ],
         "tests": [
-          "scripts/tests/test_shard_plan.py",
-          "scripts/tests/test_shard_plan_plateau.py"
+          "scripts/tests/test_shard_plan.py"
         ],
         "docs": [],
         "ci": []
@@ -4212,7 +4208,7 @@
       "test": "scripts/tests/test_shard_plan.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_shard_plan_plateau.py"
+        "via": "import from scripts/tests/test_shard_plan.py"
       }
     },
     "showcase_png": {
@@ -5144,7 +5140,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 682,
+      "lines": 688,
       "callers": {
         "make": [
           "verify-changed"
@@ -5167,7 +5163,6 @@
           "scripts/tests/test_verify_changed_parity_dedupe.py",
           "scripts/tests/test_verify_changed_reconcile.py",
           "scripts/tests/test_verify_changed_selection.py",
-          "scripts/tests/test_verify_changed_static_only.py",
           "scripts/tests/test_wall_certificate_truth.py"
         ],
         "docs": [
@@ -5240,21 +5235,17 @@
     "verify_shard": {
       "role": "probe",
       "owner": "lake",
-      "lines": 259,
+      "lines": 256,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_verify_shard.py",
-          "scripts/tests/test_verify_shard_contract.py"
+          "scripts/tests/test_verify_shard.py"
         ],
         "docs": [
-          "docs/testing-visibility.md",
-          "docs/tooling.md"
+          "docs/testing-visibility.md"
         ],
-        "ci": [
-          ".github/workflows/verify.yml"
-        ]
+        "ci": []
       },
       "selftest": [
         "excluded:scripts/verify_*.py"
@@ -5262,7 +5253,7 @@
       "test": "scripts/tests/test_verify_shard.py",
       "reached": {
         "state": "live",
-        "via": ".github/workflows/verify.yml"
+        "via": "import from scripts/tests/test_verify_shard.py"
       }
     },
     "verify_stages": {

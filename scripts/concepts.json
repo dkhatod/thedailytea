@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1490,
-  "inline": 1925,
-  "total": 3415
+  "shared": 1488,
+  "inline": 1921,
+  "total": 3409
  },
  "concepts": [
   {
@@ -11014,7 +11014,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 82
   },
   {
@@ -14258,16 +14258,6 @@
    "lines": 6
   },
   {
-   "name": "_module_of",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_imports.py",
-   "symbol": "_module_of",
-   "area": "tools/test_visibility",
-   "purpose": "Dotted import name for a python file, sys.path roots stripped.",
-   "consumers": 3,
-   "lines": 23
-  },
-  {
    "name": "_parse_ts",
    "kind": "function",
    "path": "tools/test_visibility/lake_ingest.py",
@@ -14488,14 +14478,14 @@
    "lines": 7
   },
   {
-   "name": "_is_test_file",
+   "name": "_module_of",
    "kind": "function",
-   "path": "tools/test_visibility/selector_common.py",
-   "symbol": "_is_test_file",
+   "path": "tools/test_visibility/selector_imports.py",
+   "symbol": "_module_of",
    "area": "tools/test_visibility",
-   "purpose": "Whether a path is a test file, not a tool module named `test_*.py`.",
+   "purpose": "Dotted import name for a python file, sys.path roots stripped.",
    "consumers": 2,
-   "lines": 11
+   "lines": 23
   },
   {
    "name": "command_signature",
@@ -14656,16 +14646,6 @@
    "purpose": "Data rows a rendered page actually shows (0 = nothing matched).",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "module_file_candidates",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_closure.py",
-   "symbol": "module_file_candidates",
-   "area": "tools/test_visibility",
-   "purpose": "Repo paths a dotted import name can live at, every sys.path root tried.",
-   "consumers": 2,
-   "lines": 9
   },
   {
    "name": "mttr",
