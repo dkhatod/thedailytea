@@ -38,7 +38,7 @@ export interface LibraryPage {
 	total: number;
 	next_name: string | null;
 	next_id: string | null;
-	summary: LibrarySummary;
+	summary: LibrarySummary | null;
 }
 
 export interface PaperSource {

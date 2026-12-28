@@ -16,7 +16,8 @@ $$;
 CREATE FUNCTION guard_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_TABLE_NAME = 'item_versions' THEN
-        IF (to_jsonb(OLD) - 'source_run_id') IS NOT DISTINCT FROM (to_jsonb(NEW) - 'source_run_id')
+        IF (to_jsonb(OLD) - 'source_run_id' - 'search_text')
+             IS NOT DISTINCT FROM (to_jsonb(NEW) - 'source_run_id' - 'search_text')
            AND OLD.source_run_id IS NOT NULL AND NEW.source_run_id IS NULL THEN
             RETURN NEW;
         END IF;
@@ -42,6 +43,47 @@ BEGIN
 END;
 $$;
 """
+    )
+
+    op.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+    op.execute(
+        """
+CREATE FUNCTION item_version_search_text(title text, payload jsonb) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  SELECT concat_ws(chr(10),
+    title,
+    CASE WHEN jsonb_typeof(payload->'summary') = 'string'
+         THEN payload->>'summary' END,
+    (
+      SELECT string_agg(part, chr(10))
+      FROM (
+        SELECT CASE
+          WHEN b.value->>'kind' = 'list' THEN (
+            SELECT string_agg(entry.value #>> '{}', chr(10))
+            FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(b.value->'items') = 'array'
+                   THEN b.value->'items' ELSE '[]'::jsonb END
+            ) AS entry(value)
+            WHERE jsonb_typeof(entry.value) = 'string'
+          )
+          WHEN b.value->>'kind' IN ('paragraph', 'heading', 'quote', 'code')
+               AND jsonb_typeof(b.value->'text') = 'string'
+          THEN b.value->>'text'
+        END AS part
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(payload->'body') = 'array'
+               THEN payload->'body' ELSE '[]'::jsonb END
+        ) AS b(value)
+      ) parts
+      WHERE part IS NOT NULL
+    )
+  );
+$$;
+"""
+    )
+    op.execute(
+        "ALTER TABLE item_versions ADD COLUMN search_text text GENERATED ALWAYS AS"
+        " (item_version_search_text(title, payload)) STORED NOT NULL"
     )
 
     op.create_index("sessions_expires_at_idx", "sessions", ["expires_at"])
@@ -74,6 +116,18 @@ $$;
     op.create_index("recipes_user_id_created_idx", "recipes", ["user_id", "created_at"])
     op.create_index("items_source_created_idx", "items", ["source_id", sa.text("created_at DESC")])
     op.create_index("items_user_id_idx", "items", ["user_id"])
+    op.create_index(
+        "items_user_created_idx",
+        "items",
+        ["user_id", sa.text("created_at DESC"), sa.text("id DESC")],
+    )
+    op.create_index(
+        "item_versions_search_text_trgm_idx",
+        "item_versions",
+        ["search_text"],
+        postgresql_using="gin",
+        postgresql_ops={"search_text": "gin_trgm_ops"},
+    )
     op.create_index(
         "item_versions_source_run_idx",
         "item_versions",

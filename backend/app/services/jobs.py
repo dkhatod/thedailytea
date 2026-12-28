@@ -29,8 +29,10 @@ from app.services.job_completion import finish_job as finish_job
 from app.services.job_completion import reap_stale_running as reap_stale_running
 from app.services.job_enqueue import COMPOSE as COMPOSE
 from app.services.job_enqueue import INGEST as INGEST
+from app.services.job_enqueue import JobEnqueue as JobEnqueue
 from app.services.job_enqueue import enqueue as enqueue
 from app.services.job_enqueue import enqueue_compose as enqueue_compose
+from app.services.job_enqueue import enqueue_many as enqueue_many
 from app.services.job_failures import error_json as error_json
 
 
