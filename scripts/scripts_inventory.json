@@ -2208,7 +2208,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 646,
+      "lines": 659,
       "callers": {
         "make": [
           "land-check",
@@ -2333,7 +2333,7 @@
     "land_obligations": {
       "role": "library",
       "owner": "landing",
-      "lines": 668,
+      "lines": 673,
       "callers": {
         "make": [],
         "scripts": [
@@ -2391,7 +2391,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 667,
+      "lines": 673,
       "callers": {
         "make": [],
         "scripts": [
