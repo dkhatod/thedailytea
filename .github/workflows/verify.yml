@@ -69,6 +69,13 @@ on:
           and the floor and seam gates refuse it)
         required: false
         default: ""
+      selection:
+        description: >-
+          Optional dispatch-only measurement selection: "profile" replaces diff selection
+          with the tracked 142-file full-suite profile in selected/K12 mode; empty keeps
+          the diff-based selection; any other value fails the plan closed
+        required: false
+        default: ""
   pull_request:
   push:
     # A lane's PR is its one full verify run: pull_request above is unfiltered, so every
@@ -333,6 +340,7 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           EVENT_NAME: ${{ github.event_name }}
+          VERIFY_SELECTION: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.selection || '' }}
           CI_SHARDS: ${{ vars.CI_SHARDS }}
         run: |
           base="$(uv run python scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"
