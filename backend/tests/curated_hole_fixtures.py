@@ -1,10 +1,7 @@
 """A measured terminal-page hole: real frames, real typesetting, a stated free share.
 
-The band tests used to read whichever hole a fixture happened to leave. This builder asks for a
-free share of the page end, varies the last printed paragraph's word count within a bounded
-search, and measures the free area from the composed page itself. Supply is controlled separately
-through `left_in_more`, so a test can prove both a printed band and a stated-air ending on the
-same page geometry.
+The builder searches a final paragraph's word count for a measured free share; `left_in_more`
+controls supply separately.
 """
 
 from __future__ import annotations
@@ -18,6 +15,7 @@ from app.curated.flow.book import compose
 from tests.curated_band_fixtures import band_spares, left_in_more
 from tests.curated_editor_fixtures import edit, edition, facts, with_a_stated_break
 
+_MEASURED: dict[tuple[Any, ...], Any] = {}
 BAND_GROUPS = ("preview:band:", "band:", "preview:band-rows:")
 STORY = "a2"
 PROSE = (
@@ -211,12 +209,12 @@ def measured_hole(
     spares: int = 3,
     max_attempts: int = 10,
 ) -> MeasuredHole:
-    """Compose a fixture whose terminal page has `free_share` of the foot as free area.
-
-    The search is bounded by `max_attempts` and measures every trial from the emitted page; an
-    unreachable request raises `HoleInfeasible` with the closest measured share. It never edits
-    the style or fabricates a band.
+    """Compose a fixture whose terminal page has `free_share` of the foot as free area;
+    the search is bounded by `max_attempts`, and an unreachable request raises `HoleInfeasible`.
     """
+    key = (style.model_dump_json(), frame_id, free_share, tolerance, spares, max_attempts)
+    if (cached := _MEASURED.get(key)) is not None:
+        return cached
     template = TEMPLATES.get(frame_id)
     if template is None:
         raise ValueError(f"no measured-hole template for frame {frame_id!r}")
@@ -248,7 +246,7 @@ def measured_hole(
             frame_id=frame_id,
             attempts=attempts,
         )
-    return MeasuredHole(
+    hole = MeasuredHole(
         style=best.style,
         plan=best.plan,
         facts=best.facts,
@@ -262,3 +260,5 @@ def measured_hole(
         final_words=best.final_words,
         attempts=tuple(attempts),
     )
+    _MEASURED[key] = hole
+    return hole
