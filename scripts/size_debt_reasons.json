@@ -294,7 +294,7 @@
   "scripts/tests/test_trial_report.py": "base sync 3c866920b: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
   "scripts/tests/test_verify_changed.py": "E2 selection depth 3: measured narrowing, bounded drop list in receipt, depth-3 bound",
   "scripts/tests/test_verify_changed_corpus_bounds.py": "tests for absent-corpus worker bound and honest receipt",
-  "scripts/tests/test_verify_shard.py": "CI shard wiring: red-first witness that verify_shard passes source gate mode to its pytest child within the 700-line ceiling",
+  "scripts/tests/test_verify_shard.py": "app-perf integration CI fix witness: isolate source-mode shard child env test from CI event/base env within the 700-line ceiling (192 lines)",
   "scripts/tests/test_wall_signal.py": "merged-tip refresh after #281: record new derived-only gate test and derive_gate growth within existing 700/1900 ceilings",
   "scripts/tests/test_wave_materialize.py": "post-#301 integration refresh: record wave materializer command and step expectations at 686 lines within the 700 ceiling",
   "scripts/tests/test_wave_source_equivalence.py": "wave-tip derived commit date provenance: cover wave materialize plus rederive --commit freshness within the existing 700-line ceiling",
