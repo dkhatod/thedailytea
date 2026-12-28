@@ -15,6 +15,7 @@ import json
 import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from functools import partial
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -367,7 +368,7 @@ async def discover_feeds_for_user(
     if policy.mode == STEALTH:
         service = RenderService(timeout_ms=30_000)
         if service.available:
-            renderer = service.render
+            renderer = partial(service.render, solve_cloudflare=True)
     async with build_client(mode=policy.mode) as http:
         result = await discover_feeds(http, url=url, mode=policy.mode, render=renderer)
     result["policy"] = {"mode": policy.mode, "reason": policy.reason}

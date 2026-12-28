@@ -70,7 +70,7 @@ LISTING = """
 def fake_render(html: str | None = None, error: RenderError | None = None) -> Any:
     """A stand-in for the worker's RenderService: `work_tick` reads `.render`."""
 
-    async def render(url: str) -> RenderedPage:
+    async def render(url: str, **_: object) -> RenderedPage:
         if error is not None:
             raise error
         return RenderedPage(html=html or LISTING, final_url=url, status=200)

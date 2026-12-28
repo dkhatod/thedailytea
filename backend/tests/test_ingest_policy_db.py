@@ -60,7 +60,7 @@ def _plugin(
 
 
 def _render():
-    async def render(url: str) -> RenderedPage:
+    async def render(url: str, **_: object) -> RenderedPage:
         return RenderedPage(html="<html>ok</html>", final_url=url, status=200)
 
     return render

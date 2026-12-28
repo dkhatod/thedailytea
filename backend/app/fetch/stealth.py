@@ -1,9 +1,11 @@
 """Optional stealth backend: Scrapling behind the host capability seam.
 
-Safe mode never imports this stack. Stealth mode is only selected after the
-account records an explicit opt-out acknowledgement, and a missing optional
-dependency is a typed refusal rather than an import-time failure or a fake
-result. No secrets are passed to the backend or logged.
+Imports stay lazy: the module never loads Scrapling at import time; availability
+checks and opted-in renders import the fetcher on demand. Stealth mode is only
+selected after the account records an explicit opt-out acknowledgement, and a
+missing or unimportable optional dependency is a typed refusal rather than an
+import-time failure or fake result. No secrets are passed to the backend or
+logged.
 """
 
 from __future__ import annotations
@@ -12,6 +14,11 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 Check = Callable[[str], Awaitable[None]]
+
+INSTALL_HINT = (
+    "fix: `uv sync --extra stealth` + `python -m playwright install chromium` "
+    "(Docker: `INSTALL_STEALTH=1`)"
+)
 
 
 class StealthUnavailable(Exception):
@@ -22,7 +29,28 @@ class StealthBackend(Protocol):
     name: str
     available: bool
 
-    async def render(self, url: str, timeout_ms: int, check: Check) -> tuple[str, str, int]: ...
+    async def render(
+        self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = False
+    ) -> tuple[str, str, int]: ...
+
+
+def _fetcher() -> Any:
+    from scrapling.fetchers import StealthyFetcher
+
+    return StealthyFetcher
+
+
+def _unavailable(missing: str | None = None) -> str:
+    if missing:
+        return f"stealth engine unavailable: missing {missing}; {INSTALL_HINT}"
+    return f"stealth engine unavailable: scrapling[fetchers]; {INSTALL_HINT}"
+
+
+def _browser_unavailable() -> str:
+    return (
+        "stealth browser unavailable: run `python -m playwright install chromium` "
+        "(Docker: rebuild with `INSTALL_STEALTH=1`)"
+    )
 
 
 def _page_setup(check: Check) -> Callable[[object], Awaitable[None]]:
@@ -51,33 +79,37 @@ class ScraplingBackend:
 
     @property
     def available(self) -> bool:
-        from importlib.util import find_spec
-
         try:
-            return find_spec("scrapling") is not None and find_spec("patchright") is not None
-        except (ImportError, ValueError):
+            return _fetcher() is not None
+        except ImportError:
             return False
 
-    async def render(self, url: str, timeout_ms: int, check: Check) -> tuple[str, str, int]:
+    async def render(
+        self, url: str, timeout_ms: int, check: Check, solve_cloudflare: bool = False
+    ) -> tuple[str, str, int]:
         try:
-            from scrapling.fetchers import StealthyFetcher
+            fetcher = _fetcher()
         except ImportError as exc:
-            raise StealthUnavailable("stealth engine unavailable: scrapling[fetchers]") from exc
+            raise StealthUnavailable(_unavailable(exc.name)) from exc
         try:
-            page = await StealthyFetcher.async_fetch(
+            page = await fetcher.async_fetch(
                 url,
                 headless=True,
                 disable_resources=True,
                 block_ads=True,
                 hide_canvas=True,
                 block_webrtc=True,
-                solve_cloudflare=False,
+                solve_cloudflare=solve_cloudflare,
                 retries=1,
                 timeout=timeout_ms,
                 page_setup=_page_setup(check),
             )
         except ImportError as exc:
-            raise StealthUnavailable("stealth engine unavailable: scrapling[fetchers]") from exc
+            raise StealthUnavailable(_unavailable(exc.name)) from exc
+        except Exception as exc:
+            if "Executable doesn't exist" in str(exc) or "playwright install" in str(exc):
+                raise StealthUnavailable(_browser_unavailable()) from exc
+            raise
         return page.html_content or "", str(page.url), int(page.status)
 
 

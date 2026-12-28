@@ -19,7 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -117,7 +117,14 @@ def _render_for_policy(
             raise RenderError("unreachable", "plugin did not declare the render capability")
 
         return undeclared
-    return render or _no_render
+    if render is None:
+        return _no_render
+    opted_in = cast(Callable[..., Awaitable[RenderedPage]], render)
+
+    async def stealth_render(url: str) -> RenderedPage:
+        return await opted_in(url, solve_cloudflare=True)
+
+    return stealth_render
 
 
 def _client_for_policy(

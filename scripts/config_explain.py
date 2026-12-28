@@ -45,6 +45,7 @@ EXTERNAL_ENV_KEYS = frozenset(
         "RUN_WORKER",
         "TDT_VAULT_PATH",
         "TDT_VAULT_HOST_PATH",
+        "INSTALL_STEALTH",
     }
 )
 
