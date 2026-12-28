@@ -33,13 +33,12 @@ WORKFLOWS = sorted(path for path in WORKFLOW_DIR.iterdir() if path.is_file())
 #: free on a valid file.
 STEP_SCOPED = frozenset({"runner", "steps"})
 
-#: Job keys whose values run before any step exists.
+#: Job keys whose values run before any step exists (job outputs may read steps context).
 JOB_BLOCKS = (
     "env",
     "if",
     "concurrency",
     "strategy",
-    "outputs",
     "continue-on-error",
     "timeout-minutes",
     "permissions",
