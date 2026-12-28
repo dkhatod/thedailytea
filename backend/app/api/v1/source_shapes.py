@@ -224,7 +224,7 @@ class LibraryPageOut(BaseModel):
     total: int
     next_name: str | None
     next_id: uuid.UUID | None
-    summary: LibrarySummaryOut
+    summary: LibrarySummaryOut | None = None
 
 
 class PaperSourceChange(BaseModel):

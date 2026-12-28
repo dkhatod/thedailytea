@@ -17,13 +17,14 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import SchedulerPolicy
 from app.db import Database
 from app.plugins.host import LoadedPlugin
+from app.services.jobs import INGEST, enqueue
 from app.services.scheduler import schedule_due
 from app.worker import work_tick
 from tests.compose_fixtures import seed_profile
@@ -172,17 +173,68 @@ async def test_archived_papers_and_disabled_users_are_skipped(
     assert await _jobs(session, disabled) == []
 
 
-async def test_a_paper_with_no_next_slot_is_seeded_without_a_catchup(
+async def test_a_paper_with_no_next_slot_is_left_unscheduled(
     park: None,
     session: AsyncSession,
 ) -> None:
-    # Papers created before the scheduler existed have NULL. They start at
-    # their next future slot; there is nothing to catch up on.
     paper = await _paper(session, None)
     await schedule_due(session, now=NOW - timedelta(hours=1), policy=POLICY)
 
-    assert await _next(session, paper) == SLOT
+    assert await _next(session, paper) is None
     assert await _jobs(session, paper) == []
+
+
+async def test_a_batch_of_due_papers_is_scheduled_in_bounded_statements(
+    session: AsyncSession,
+    database: Database,
+) -> None:
+    user = await make_user(session)
+    papers = [
+        await seed_profile(session, user_id=user, schedule=WEEKDAYS_7AM, next_compose_at=SLOT)
+        for _ in range(25)
+    ]
+    await session.flush()
+    statements: list[str] = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany) -> None:
+        statements.append(statement)
+
+    event.listen(database.engine.sync_engine, "before_cursor_execute", capture)
+    try:
+        scheduled = await schedule_due(session, now=NOW, policy=POLICY)
+    finally:
+        event.remove(database.engine.sync_engine, "before_cursor_execute", capture)
+    assert scheduled == len(papers)
+    assert len(statements) <= 4
+    assert not any("next_compose_at IS NULL" in statement for statement in statements)
+    for paper in papers:
+        jobs = await _jobs(session, paper)
+        assert [job["kind"] for job in jobs] == ["compose", "ingest"]
+        assert await _next(session, paper) == NEXT
+
+
+async def test_a_batch_keeps_an_existing_active_job_for_the_same_slot(
+    session: AsyncSession,
+) -> None:
+    user = await make_user(session)
+    paper = await seed_profile(session, user_id=user, schedule=WEEKDAYS_7AM, next_compose_at=SLOT)
+    existing = await enqueue(
+        session,
+        kind=INGEST,
+        user_id=user,
+        profile_id=paper,
+        slot=SLOT.isoformat(),
+        run_at=NOW,
+    )
+    assert await schedule_due(session, now=NOW, policy=POLICY) == 1
+    rows = (
+        await session.execute(
+            text("SELECT id, kind FROM jobs WHERE payload->>'profile_id' = :p ORDER BY kind"),
+            {"p": str(paper)},
+        )
+    ).all()
+    assert sorted(row[1] for row in rows) == ["compose", "ingest"]
+    assert [int(row[0]) for row in rows if row[1] == "ingest"] == [existing]
 
 
 @pytest.mark.parametrize(
