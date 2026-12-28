@@ -28,9 +28,10 @@
 #                push is never blocked on land-suite. Needs Postgres + a migrated disposable
 #                test database (backend DB tests), frontend node_modules (harness vitest tests
 #                and the edition_reel page shots), Chromium (scripts/edition_reel/tests
-#                launch Playwright) and ripgrep (test_check_search_truth). A dispatch
-#                base input forwards BASE so the shadow selection is recorded at the clean
-#                head sha beside the truth run, then scripts/escape_rate.py judges the join.
+#                launch Playwright) and ripgrep (test_check_search_truth). The dispatch
+#                base input is the shared compare base for the floor, seam gate and selection:
+#                it forwards BASE so the shadow selection is recorded at the clean head sha
+#                beside the truth run, then scripts/escape_rate.py judges the join.
 #   static       the whole-tree checks the landing floor does not own: vulture at 100%
 #                confidence, the PII scrub, OpenAPI/client drift, import-linter and the seam gate
 #                (no services, 5-minute ceiling).
@@ -57,8 +58,9 @@ on:
     inputs:
       base:
         description: >-
-          Merge base commit sha for the landing shadow selection (records selection;
-          empty runs the truth suite without selection)
+          Merge base commit sha for the landing floor, seam gate and shadow selection
+          (required for floor/seam to measure; empty runs land-suite without selection
+          and the floor and seam gates refuse it)
         required: false
         default: ""
   pull_request:
@@ -105,13 +107,15 @@ env:
   # libpq URL for the psql client step: psql does not parse SQLAlchemy-style
   # `+psycopg` driver specs (it silently fell back to the local socket).
   PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
-  # The compare base for the seam gate: the PR base sha for pull requests, the push's `before` sha
-  # for pushes. The seam gate reads this expression directly (and skips only a zero-before
+  # The compare base for the floor, selection plan and seam gate: the PR base sha for pull
+  # requests, the explicit `base` input for workflow_dispatch truth runs, and the push's `before`
+  # sha for pushes. The seam gate reads this expression directly (and skips only a zero-before
   # new-branch push, where there is no parent commit to diff). The landing floor passes it to
   # `scripts/land_floor.py` as `--compare-base`; a PR's floor compares with PR_BASE (its own base),
+  # a dispatch run with the explicit base input (a missing or non-ancestor base refuses exit 2),
   # a push's with this before sha (a landed land-suite receipt at or after it replaces it; a stale
   # receipt behind it is ignored) and an unknown before sha refuses exit 2.
-  COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+  COMPARE_BASE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.sha) || (github.event_name == 'workflow_dispatch' && github.event.inputs.base) || github.event.before }}
   # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
   # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every
   # sub-make a test spawns (test_first_minute's 18-line cap and test_ops_verdicts' empty-output
@@ -321,7 +325,8 @@ jobs:
       # BASE is `scripts/land_floor.py`'s one answer, printed as `land-check base: <sha> (why)`:
       # on a pull request it is PR_BASE (the PR's own base commit, so a stacked PR diffs its own
       # work -- PR #142 was based on 856180c, not the older 8d4259bc receipt CI picked); on a
-      # push it is its `before` sha as the same bounded base; a landed land-suite receipt at or
+      # workflow_dispatch it is the explicit `base` input (refused when missing or not ancestor);
+      # on a push it is its `before` sha as the same bounded base; a landed land-suite receipt at or
       # after that before sha replaces it and a stale receipt behind it is ignored. The seam
       # gate below and the selector shadow row keep the PR base: they ask what *this* diff
       # changed. A base not in this checkout is refused exit 2 NOT MEASURED, never guessed; a
@@ -401,9 +406,10 @@ jobs:
         run: uv run lint-imports
       # The seam gate: a diff that touches a reserved seam must pass that seam's configured
       # executable check ([seam_checks] in harness.toml). Explicit base: PR base SHA for pull
-      # requests, push before SHA for pushes; a missing or unresolvable base fails closed (exit
-      # 2), never guessed. A new-branch push has before = 0000... and skips with a message; the
-      # pull_request run gates that diff against its PR base.
+      # requests, workflow_dispatch `base` input for truth runs, push before SHA for pushes; a
+      # missing or unresolvable base fails closed (exit 2), never guessed. A new-branch push has
+      # before = 0000... and skips with a message; the pull_request run gates that diff against
+      # its PR base.
       - name: Seam gate (executable check per touched seam, explicit base)
         env:
           SEAM_BASE: ${{ env.COMPARE_BASE }}
