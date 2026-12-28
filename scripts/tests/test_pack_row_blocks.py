@@ -29,7 +29,7 @@ from app.curated.flow.section_types import Built  # noqa: E402
 from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
 from app.curated.style_packs import pack_style  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
-from app.services.curated_compose import compose_plans, stored_plans  # noqa: E402
+from tests.compose_pack_cache import compose_plans, stored_plans  # noqa: E402
 
 INDEX_PACK = REPO / "backend" / "tests" / "fixtures" / "compose_packs" / "index_desk"
 
@@ -55,10 +55,10 @@ def _rewrite(path: Path, mutate) -> None:
 def _composed(style):
     facts = fixture_facts()
     edition = Edition(
-        edition_id="index-row-block",
+        edition_id="curated-fixture",
         date=date(2026, 12, 1),
         pool=list(facts.values()),
-        reader_name="Probe",
+        reader_name="Preview",
         facts_version="fixture-1",
         preset=PRESETS["Weekend"],
         source_desks={},
