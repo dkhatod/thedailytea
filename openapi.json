@@ -14004,18 +14004,6 @@
             "type": "string",
             "title": "Warning"
           },
-          "acknowledged_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acknowledged At"
-          },
           "reason": {
             "additionalProperties": true,
             "type": "object",
@@ -14042,7 +14030,6 @@
           "mode",
           "warning_version",
           "warning",
-          "acknowledged_at",
           "reason",
           "stealth_available",
           "stealth_engine"
@@ -14058,23 +14045,6 @@
               "stealth"
             ],
             "title": "Mode"
-          },
-          "acknowledge_warning": {
-            "type": "boolean",
-            "title": "Acknowledge Warning",
-            "default": false
-          },
-          "warning_version": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warning Version"
           }
         },
         "additionalProperties": false,

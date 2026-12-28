@@ -2493,8 +2493,6 @@ export interface components {
             warning_version: string;
             /** Warning */
             warning: string;
-            /** Acknowledged At */
-            acknowledged_at: string | null;
             /** Reason */
             reason: {
                 [key: string]: unknown;
@@ -2511,13 +2509,6 @@ export interface components {
              * @enum {string}
              */
             mode: "safe" | "stealth";
-            /**
-             * Acknowledge Warning
-             * @default false
-             */
-            acknowledge_warning: boolean;
-            /** Warning Version */
-            warning_version?: string | null;
         };
         /**
          * FieldPickOut

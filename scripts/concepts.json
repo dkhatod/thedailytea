@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1504,
+  "shared": 1505,
   "inline": 1935,
-  "total": 3439
+  "total": 3440
  },
  "concepts": [
   {
@@ -9774,7 +9774,7 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 44
   },
   {
@@ -9784,7 +9784,7 @@
    "symbol": "RenderError",
    "area": "backend/fetch",
    "purpose": "A render that produced no page.",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 7
   },
   {
@@ -9803,9 +9803,9 @@
    "path": "backend/app/fetch/policy.py",
    "symbol": "effective_policy",
    "area": "backend/fetch",
-   "purpose": "Resolve a stored account policy defensively: no acknowledgement means safe.",
-   "consumers": 5,
-   "lines": 21
+   "purpose": "Resolve a stored account policy defensively: unknown means stealth default.",
+   "consumers": 6,
+   "lines": 5
   },
   {
    "name": "ScraplingBackend",
@@ -9814,7 +9814,7 @@
    "symbol": "ScraplingBackend",
    "area": "backend/fetch",
    "purpose": "Scrapling's browser renderer, imported only when a render runs.",
-   "consumers": 4,
+   "consumers": 5,
    "lines": 39
   },
   {
@@ -10154,7 +10154,7 @@
    "symbol": "RenderedPage",
    "area": "backend/plugins",
    "purpose": "The result of a stealth render (ADR-0036).",
-   "consumers": 17,
+   "consumers": 18,
    "lines": 10
   },
   {
@@ -10174,7 +10174,7 @@
    "symbol": "PluginManifest",
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 21
   },
   {
@@ -10198,6 +10198,16 @@
    "lines": 74
   },
   {
+   "name": "ScrapeRecipe",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "ScrapeRecipe",
+   "area": "backend/plugins",
+   "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
+   "consumers": 10,
+   "lines": 12
+  },
+  {
    "name": "html_to_blocks",
    "kind": "function",
    "path": "backend/app/plugins/blocks.py",
@@ -10216,16 +10226,6 @@
    "purpose": "",
    "consumers": 9,
    "lines": 4
-  },
-  {
-   "name": "ScrapeRecipe",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ScrapeRecipe",
-   "area": "backend/plugins",
-   "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
-   "consumers": 9,
-   "lines": 12
   },
   {
    "name": "SearchQuery",
@@ -10248,6 +10248,16 @@
    "lines": 8
   },
   {
+   "name": "ProviderCapabilities",
+   "kind": "class",
+   "path": "backend/app/plugins/sdk.py",
+   "symbol": "ProviderCapabilities",
+   "area": "backend/plugins",
+   "purpose": "Manifest-declared source-provider capabilities (docs/plugins.md §4).",
+   "consumers": 7,
+   "lines": 8
+  },
+  {
    "name": "ScrapedPage",
    "kind": "class",
    "path": "backend/app/plugins/sdk.py",
@@ -10256,16 +10266,6 @@
    "purpose": "A resolved recipe, before the plugin turns it into item envelopes.",
    "consumers": 7,
    "lines": 6
-  },
-  {
-   "name": "ProviderCapabilities",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ProviderCapabilities",
-   "area": "backend/plugins",
-   "purpose": "Manifest-declared source-provider capabilities (docs/plugins.md §4).",
-   "consumers": 6,
-   "lines": 8
   },
   {
    "name": "recipe_from_config",
@@ -10395,7 +10395,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 15,
-   "lines": 455
+   "lines": 452
   },
   {
    "name": "rowcount",
@@ -10545,7 +10545,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 3,
-   "lines": 60
+   "lines": 44
   },
   {
    "name": "DeskChoice",
@@ -11118,16 +11118,6 @@
    "lines": 9
   },
   {
-   "name": "resolve_now",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "resolve_now",
-   "area": "backend/services",
-   "purpose": "The caller's captured instant, or the system clock when none was passed.",
-   "consumers": 10,
-   "lines": 3
-  },
-  {
    "name": "CutoutStore",
    "kind": "class",
    "path": "backend/app/services/cutout_store.py",
@@ -11146,6 +11136,16 @@
    "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
    "consumers": 9,
    "lines": 93
+  },
+  {
+   "name": "resolve_now",
+   "kind": "function",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
+   "area": "backend/services",
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
+   "consumers": 9,
+   "lines": 3
   },
   {
    "name": "Composed",
@@ -11288,6 +11288,16 @@
    "lines": 28
   },
   {
+   "name": "HostContext",
+   "kind": "class",
+   "path": "backend/app/services/ingest_context.py",
+   "symbol": "HostContext",
+   "area": "backend/services",
+   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
+   "consumers": 5,
+   "lines": 10
+  },
+  {
    "name": "OwedStateStore",
    "kind": "class",
    "path": "backend/app/services/picture_owed_state.py",
@@ -11426,16 +11436,6 @@
    "purpose": "An injectable source of the current UTC instant.",
    "consumers": 4,
    "lines": 4
-  },
-  {
-   "name": "HostContext",
-   "kind": "class",
-   "path": "backend/app/services/ingest_context.py",
-   "symbol": "HostContext",
-   "area": "backend/services",
-   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
-   "consumers": 4,
-   "lines": 10
   },
   {
    "name": "IngestResult",
@@ -11728,6 +11728,16 @@
    "lines": 2
   },
   {
+   "name": "_render_for_policy",
+   "kind": "function",
+   "path": "backend/app/services/ingest.py",
+   "symbol": "_render_for_policy",
+   "area": "backend/services",
+   "purpose": "Gate the browser capability by account policy and manifest declaration.",
+   "consumers": 3,
+   "lines": 27
+  },
+  {
    "name": "_response",
    "kind": "function",
    "path": "backend/app/services/source_preview_support.py",
@@ -11786,6 +11796,16 @@
    "purpose": "Count one attempt for `subject` in `scope`.",
    "consumers": 3,
    "lines": 21
+  },
+  {
+   "name": "decision_for_source",
+   "kind": "function",
+   "path": "backend/app/services/fetch_policy.py",
+   "symbol": "decision_for_source",
+   "area": "backend/services",
+   "purpose": "Effective fetch policy for a source row, using its owner's account choice.",
+   "consumers": 3,
+   "lines": 3
   },
   {
    "name": "ensure_renderer_supported",
@@ -11906,6 +11926,16 @@
    "purpose": "One line of text, with every run of whitespace collapsed to one space.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "state_from_row",
+   "kind": "function",
+   "path": "backend/app/services/fetch_policy.py",
+   "symbol": "state_from_row",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 13
   },
   {
    "name": "store_batch",
@@ -12188,14 +12218,14 @@
    "lines": 13
   },
   {
-   "name": "_render_for_policy",
+   "name": "_renderer",
    "kind": "function",
-   "path": "backend/app/services/ingest.py",
-   "symbol": "_render_for_policy",
+   "path": "backend/app/services/recipe_preview.py",
+   "symbol": "_renderer",
    "area": "backend/services",
-   "purpose": "Gate the browser capability by account policy and manifest declaration.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 27
+   "lines": 15
   },
   {
    "name": "_setup_params",
@@ -12396,16 +12426,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 10
-  },
-  {
-   "name": "decision_for_source",
-   "kind": "function",
-   "path": "backend/app/services/fetch_policy.py",
-   "symbol": "decision_for_source",
-   "area": "backend/services",
-   "purpose": "Effective fetch policy for a source row, using its owner's account choice.",
-   "consumers": 2,
-   "lines": 7
   },
   {
    "name": "discover_feeds",
@@ -12865,7 +12885,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 12
+   "lines": 6
   },
   {
    "name": "set_fetch_policy",
@@ -12875,7 +12895,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 32
+   "lines": 11
   },
   {
    "name": "slice_plan",
@@ -12916,16 +12936,6 @@
    "purpose": "The source's display name via the matched_feed reason (ADR-0010).",
    "consumers": 2,
    "lines": 9
-  },
-  {
-   "name": "state_from_row",
-   "kind": "function",
-   "path": "backend/app/services/fetch_policy.py",
-   "symbol": "state_from_row",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 20
   },
   {
    "name": "style_for_frozen",
