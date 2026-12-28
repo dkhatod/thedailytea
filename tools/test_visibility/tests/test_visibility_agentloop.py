@@ -273,13 +273,16 @@ def test_verify_workflow_wiring():
     assert "observe pr-comment --post" in text
     assert "github.event_name == 'pull_request'" in text
     assert "continue-on-error: true" in text
-    # write permission scoped to backend job only (top level stays read-only).
+    # why: only telemetry holds the scoped write token, so the PR comment can post · ci-slice1
     head, _, tail = text.partition("\njobs:")
     top_permissions = head.split("\npermissions:", 1)[1].split("\nenv:", 1)[0]
     assert "pull-requests:" not in top_permissions  # top level stays read-only
     backend = tail.split("\n  frontend:", 1)[0]
     assert "Test gate verdict (observed rc)" not in backend
-    assert "pull-requests: write" in backend
+    assert "pull-requests:" not in backend
+    telemetry = tail.split("\n  telemetry:", 1)[1].split("\n  land-suite:", 1)[0]
+    assert "pull-requests: write" in telemetry
+    assert tail.count("pull-requests: write") == 1
     assert "pull-requests:" not in tail.split("\n  frontend:", 1)[1].split("pull-requests: read")[0]
     # why: other jobs' gate commands untouched; no slow-suite command remains · r12-ci-time
     assert "npm run test:e2e:smoke" in text
@@ -289,12 +292,12 @@ def test_verify_workflow_wiring():
 def test_verify_workflow_error_budget_warn_only_step():
     text = (ROOT / ".github/workflows/verify.yml").read_text()
     _, _, tail = text.partition("\njobs:")
-    backend = tail.split("\n  frontend:", 1)[0]
-    # Exactly one warn-only error-budget strict step, inside the backend job.
-    assert backend.count("- name: Error budget (warn-only)") == 1
+    telemetry = tail.split("\n  telemetry:", 1)[1].split("\n  land-suite:", 1)[0]
+    # why: exactly one warn-only error-budget step, owned by the telemetry job · ci-slice1
+    assert telemetry.count("- name: Error budget (warn-only)") == 1
     assert text.count("- name: Error budget (warn-only)") == 1
-    eb_start = backend.index("- name: Error budget (warn-only)")
-    eb_block = backend[eb_start:].split("\n      - ", 1)[0]
+    eb_start = telemetry.index("- name: Error budget (warn-only)")
+    eb_block = telemetry[eb_start:].split("\n      - ", 1)[0]
     assert "if: always()" in eb_block
     assert "continue-on-error: true" in eb_block
     assert (
@@ -306,9 +309,9 @@ def test_verify_workflow_error_budget_warn_only_step():
     assert "CI_BACKEND_SLOW_RC" not in eb_block
     # Placement: after the explicit ingest (fresh lake), before the
     # why: no deferred backend-suite gate remains to leak into · r12-ci-time
-    assert backend.index("observe ingest") < eb_start
-    assert eb_start < backend.index("observe pr-comment --post")
-    assert "Test gate verdict (observed rc)" not in backend
+    assert telemetry.index("observe ingest") < eb_start
+    assert eb_start < telemetry.index("observe pr-comment --post")
+    assert "Test gate verdict (observed rc)" not in telemetry
 
 
 def test_digest_route_clusters_failures_by_signature(conn):

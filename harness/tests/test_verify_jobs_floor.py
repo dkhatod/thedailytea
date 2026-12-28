@@ -38,7 +38,7 @@ def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
 
 
 def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -> None:
-    backend = _job("backend")
+    backend = _job("backend-floor")
     _floor_at, floor = _step_at(backend, FLOOR_STEP)
     assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (
         "the floor step hands the PR base to its one derivation owner as PR_BASE (empty on a push "
@@ -54,12 +54,12 @@ def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -
     assert (ROOT / "scripts" / "land_floor.py").is_file(), (
         "the floor step names scripts/land_floor.py, the one owner of the derivation"
     )
-    _seam_at, seam = _step_at(backend, SEAM_STEP)
+    _seam_at, seam = _step_at(_job("static"), SEAM_STEP)
     assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}", (
         "the seam gate keeps the workflow's COMPARE_BASE (the PR base): it asks what this diff "
         f"touched, not what landed since the last floor: {seam.get('env')!r}"
     )
-    _shadow_at, shadow = _step_at(backend, SHADOW_STEP)
+    _shadow_at, shadow = _step_at(_job("telemetry"), SHADOW_STEP)
     assert "${{ github.event.pull_request.base.sha }}" in str(shadow.get("run") or ""), (
         "the selector shadow row keeps diffing against the PR base: its denominator is every "
         f"PR's diff, not the floor's delta: {shadow.get('run')!r}"
@@ -68,7 +68,7 @@ def test_the_floor_step_derives_the_pr_base_and_push_floor_through_one_owner() -
 
 def test_the_seam_gate_skips_only_the_zero_before_new_branch_push() -> None:
     """A zero `before` is GitHub's new-branch push; every other base still reaches the gate."""
-    _seam_at, seam = _step_at(_job("backend"), SEAM_STEP)
+    _seam_at, seam = _step_at(_job("static"), SEAM_STEP)
     assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}"
     body = [line.strip() for line in str(seam.get("run") or "").splitlines() if line.strip()]
     zero = "0" * 40

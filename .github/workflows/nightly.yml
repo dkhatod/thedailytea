@@ -883,7 +883,9 @@ jobs:
       # target the audit had already DEMOTEd) and `harness/bin/claims.py` with no row at all - three
       # reds in a gate nothing ran. A manifest no job executes is a list, not a gate.
       - name: Instrument registry (make selftest)
-        run: make selftest
+        run: make selftest ARGS="--skip-own-budget"
+      - name: Parameter proofs (own 90 s budget)
+        run: make selftest ARGS="--only parameter-proofs"
       # A worktree of the same revision, so the mutation lands somewhere
       # disposable: `--detach` means no branch is ever left pointing at a
       # mutated tree. The sync is explicit so a lock drift fails on its own line
@@ -983,6 +985,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.inputs.ref || github.sha }}
+          fetch-depth: 0
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -991,6 +994,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Install ripgrep
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
       # The report is written where the artifact can reach it, and the console log
       # is the same bytes: GitHub's default bash shell is `bash -e` without
       # pipefail, so the pipe would otherwise report `tee`'s exit code and hand a

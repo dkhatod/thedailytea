@@ -14,6 +14,11 @@ from explain_shape_setup import SETUP, StepRule  # pyrefly: ignore[missing-impor
 
 # The CI-only families, in their original order after `make land-suite`/`make land-check`.
 CI_STEP_RULES: tuple[StepRule, ...] = (
+    StepRule(
+        r"backend aggregate gate",
+        "ci-aggregate",
+        "the required aggregate check: all blocking jobs must be present and success",
+    ),
     StepRule(r"\blint-imports\b", "ci-import-linter", "the layering contract, CI-only"),
     StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
     StepRule(r"scripts/known_reds\.py", "ci-scripts-tests", "the frozen-red suite, run from CI"),
