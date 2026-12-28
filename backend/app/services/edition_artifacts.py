@@ -7,6 +7,7 @@ files; owned failures are typed 503, never a silent recompose or a 404.
 
 from __future__ import annotations
 
+import json
 import uuid
 import zlib
 from collections.abc import Callable, Mapping, Sequence
@@ -45,6 +46,12 @@ from app.services.reader_plan import (
     plan_envelope_bytes,
     reader_plan,
     slice_plan,
+)
+from app.services.receipt_fingerprint import (
+    content_digest_of,
+    inclusions_content_digest,
+    plans_content_digest,
+    wires_content_digest,
 )
 
 _ROW_QUERY = text(
@@ -275,10 +282,14 @@ async def verify_edition_artifacts(
     edition_id: uuid.UUID,
     assets_root: ShippedAssets | None = None,
     pinned_resolver: Callable[[str], bytes | None] | None = None,
+    row: Mapping[str, object] | None = None,
+    fingerprint_sink: dict[str, str] | None = None,
 ) -> dict[str, object] | None:
-    row = await _read_row(session, user_id=user_id, edition_id=edition_id)
     if row is None:
-        return None
+        loaded = await _read_row(session, user_id=user_id, edition_id=edition_id)
+        if loaded is None:
+            return None
+        row = loaded
     renderer = str(row["renderer_version"])
     schema = _row_int(row["plan_schema_version"])
     report: dict[str, object] = {
@@ -310,18 +321,36 @@ async def verify_edition_artifacts(
         [part for part in parts if isinstance(part, Mapping)] if isinstance(parts, list) else []
     )
     lookup = part_lookup(validated)
-    plans_rows = await session.execute(
-        text(
-            "SELECT frame_id, page_plan FROM edition_page_plans"
-            " WHERE edition_id = :e AND user_id = :u"
-        ),
-        {"e": edition_id, "u": user_id},
-    )
-    plans = {
-        str(r["frame_id"]): r["page_plan"]
-        for r in plans_rows.mappings()
-        if isinstance(r["page_plan"], Mapping)
-    }
+    plan_fingerprint_rows: list[tuple[str, str]] = []
+    if fingerprint_sink is None:
+        plans_rows = await session.execute(
+            text(
+                "SELECT frame_id, page_plan FROM edition_page_plans"
+                " WHERE edition_id = :e AND user_id = :u"
+            ),
+            {"e": edition_id, "u": user_id},
+        )
+        plans = {
+            str(r["frame_id"]): r["page_plan"]
+            for r in plans_rows.mappings()
+            if isinstance(r["page_plan"], Mapping)
+        }
+    else:
+        plans_rows = await session.execute(
+            text(
+                "SELECT frame_id, page_plan::text AS page_plan_text FROM edition_page_plans"
+                " WHERE edition_id = :e AND user_id = :u"
+            ),
+            {"e": edition_id, "u": user_id},
+        )
+        plans = {}
+        for plan_row in plans_rows.mappings():
+            frame = str(plan_row["frame_id"])
+            raw_plan = str(plan_row["page_plan_text"])
+            plan_fingerprint_rows.append((frame, raw_plan))
+            parsed = json.loads(raw_plan)
+            if isinstance(parsed, Mapping):
+                plans[frame] = parsed
     wire_rows = await session.execute(
         text(
             "SELECT frame_id, page_n, gzip, etag FROM edition_plan_wire"
@@ -334,6 +363,12 @@ async def verify_edition_artifacts(
         (str(r["frame_id"]), int(r["page_n"])): (bytes(r["gzip"]), str(r["etag"]))
         for r in stored_wires
     }
+    wire_fingerprint_rows: list[tuple[str, int, bytes, str]] = []
+    if fingerprint_sink is not None:
+        wire_fingerprint_rows = [
+            (str(r["frame_id"]), int(r["page_n"]), bytes(r["gzip"]), str(r["etag"]))
+            for r in stored_wires
+        ]
     for part in part_list:
         role = part.get("role")
         frame = str(part.get("frame"))
@@ -366,18 +401,60 @@ async def verify_edition_artifacts(
     all_failures.extend(verify_shipped_assets(validated, assets.root))
     all_failures.extend(verify_native_fonts(validated, plans))
     all_failures.extend(verify_pinned_assets(validated, pinned_resolver))
-    inclusion_rows = await session.execute(
-        text(
-            "SELECT ei.item_version_id, v.item_id, i.source_id, ei.rundown_group,"
-            " ei.position, ei.reasons FROM edition_items ei"
-            " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = ei.user_id"
-            " JOIN items i ON i.id = v.item_id AND i.user_id = v.user_id"
-            " WHERE ei.edition_id = :e AND ei.user_id = :u"
-        ),
-        {"e": edition_id, "u": user_id},
-    )
-    stored_inclusions: list[Mapping[str, object]] = [dict(r) for r in inclusion_rows.mappings()]
+    inclusion_fingerprint_rows: list[tuple[str, str, str, str, int, str]] = []
+    if fingerprint_sink is None:
+        inclusion_rows = await session.execute(
+            text(
+                "SELECT ei.item_version_id, v.item_id, i.source_id, ei.rundown_group,"
+                " ei.position, ei.reasons FROM edition_items ei"
+                " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = ei.user_id"
+                " JOIN items i ON i.id = v.item_id AND i.user_id = v.user_id"
+                " WHERE ei.edition_id = :e AND ei.user_id = :u"
+            ),
+            {"e": edition_id, "u": user_id},
+        )
+        stored_inclusions: list[Mapping[str, object]] = [dict(r) for r in inclusion_rows.mappings()]
+    else:
+        inclusion_rows = await session.execute(
+            text(
+                "SELECT ei.item_version_id, v.item_id, i.source_id, ei.rundown_group,"
+                " ei.position, ei.reasons::text AS reasons_text FROM edition_items ei"
+                " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = ei.user_id"
+                " JOIN items i ON i.id = v.item_id AND i.user_id = v.user_id"
+                " WHERE ei.edition_id = :e AND ei.user_id = :u"
+            ),
+            {"e": edition_id, "u": user_id},
+        )
+        stored_inclusions = []
+        for inclusion_row in inclusion_rows.mappings():
+            reasons_text = str(inclusion_row["reasons_text"])
+            stored_inclusions.append(
+                {
+                    "item_version_id": str(inclusion_row["item_version_id"]),
+                    "item_id": str(inclusion_row["item_id"]),
+                    "source_id": str(inclusion_row["source_id"]),
+                    "rundown_group": str(inclusion_row["rundown_group"]),
+                    "position": int(inclusion_row["position"]),
+                    "reasons": json.loads(reasons_text),
+                }
+            )
+            inclusion_fingerprint_rows.append(
+                (
+                    str(inclusion_row["item_version_id"]),
+                    str(inclusion_row["item_id"]),
+                    str(inclusion_row["source_id"]),
+                    str(inclusion_row["rundown_group"]),
+                    int(inclusion_row["position"]),
+                    reasons_text,
+                )
+            )
     all_failures.extend(verify_inclusions(validated, stored_inclusions))
+    if fingerprint_sink is not None:
+        fingerprint_sink["content_digest"] = content_digest_of(
+            plans_content_digest(plan_fingerprint_rows),
+            wires_content_digest(wire_fingerprint_rows),
+            inclusions_content_digest(inclusion_fingerprint_rows),
+        )
     fonts = validated.get("fonts")
     style_assets = validated.get("style_assets")
     asset_rows = validated.get("assets")
