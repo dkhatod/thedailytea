@@ -9,7 +9,7 @@ python3 scripts/fetch_core_models.py
 make setup
 ```
 
-`make setup` installs missing tooling, asks where the app and test suite connect, writes `.env` and verifies the install. It is safe to re-run; `make setup-check` reports missing Python/frontend dependencies and `.env` with the exact fix command, exits 1 when anything is missing, and changes nothing.
+`make setup` installs missing tooling, asks where the app and test suite connect, writes `.env` and verifies the install. It is safe to re-run; `make setup-check` reports missing Python/frontend dependencies and `.env` with the exact fix command, exits 1 when anything is missing, and changes nothing. For the default native stealth capability add `uv sync --all-groups --extra stealth` and `uv run python -m playwright install chromium`; the default Docker image already installs both (`INSTALL_STEALTH=1`), and `INSTALL_STEALTH=0` builds the lean opt-out.
 
 For a non-interactive run, pass the answers as flags:
 
@@ -32,11 +32,14 @@ See [database choices](development-databases.md) for flags and caveats, or skip 
 ```bash
 python3 scripts/fetch_core_models.py
 uv python install
-uv sync --all-groups
+uv sync --all-groups --extra stealth
+uv run python -m playwright install chromium
 cd frontend && npm ci && cd ..
 cp .env.example .env
 docker compose up -d postgres
 ```
+
+Stealth browser rendering is installed by default in the Docker image (`INSTALL_STEALTH=1`) and natively with the `--extra stealth` dependency extra plus Chromium above. For a lean native environment without stealth fetchers, omit `--extra stealth` and the Playwright install; for a lean image use `INSTALL_STEALTH=0 docker compose --profile app up -d --build`. Every account still defaults to stealth and can opt out through `PUT /v1/me/fetch-policy {"mode":"safe"}`.
 
 Set `SECRETS_KEY` in `.env` to a generated secret:
 

@@ -89,14 +89,6 @@ SPECS = (
         "fetch policy is not valid",
     ),
     ErrorSpec(
-        "stealth_acknowledgement_required",
-        _C.VALIDATION,
-        422,
-        False,
-        "sources",
-        "stealth fetch needs the warning acknowledgement",
-    ),
-    ErrorSpec(
         "invalid_discovery_url",
         _C.VALIDATION,
         422,

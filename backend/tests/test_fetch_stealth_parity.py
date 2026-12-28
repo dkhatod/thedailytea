@@ -1,4 +1,4 @@
-"""Stealth opt-in parity: honest availability, Cloudflare opt-in, install docs."""
+"""Stealth default parity: honest availability, Cloudflare on stealth, install docs."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import builtins
 import importlib.util
 import sys
 import types
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -157,7 +156,7 @@ async def test_unavailable_render_names_missing_module_and_fix(
     assert "INSTALL_STEALTH=1" in detail
 
 
-async def test_backend_solve_cloudflare_is_opt_in_and_preserves_options(
+async def test_backend_solve_cloudflare_is_parameterized_and_preserves_options(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[tuple[str, dict[str, Any]]] = []
@@ -243,7 +242,7 @@ async def test_missing_browser_error_carries_fix_hint(
     assert "INSTALL_STEALTH=1" in str(exc.value)
 
 
-async def test_render_service_defaults_cloudflare_off_and_forwards_opt_in() -> None:
+async def test_render_service_defaults_cloudflare_off_and_forwards_flag() -> None:
     seen: list[bool] = []
 
     async def solver(
@@ -262,7 +261,7 @@ async def test_render_service_defaults_cloudflare_off_and_forwards_opt_in() -> N
     assert seen == [False, True]
 
 
-async def test_render_gate_solves_cloudflare_only_for_acknowledged_stealth() -> None:
+async def test_render_gate_solves_cloudflare_by_default_and_refuses_safe_opt_out() -> None:
     seen: list[tuple[str, bool]] = []
 
     async def render(url: str, *, solve_cloudflare: bool = False) -> RenderedPage:
@@ -270,25 +269,19 @@ async def test_render_gate_solves_cloudflare_only_for_acknowledged_stealth() -> 
         return RenderedPage(html="<html>ok</html>", final_url=url, status=200)
 
     plugin = _declared_plugin()
-    safe = _render_for_policy(render, policy=effective_policy(None), plugin=plugin)
-    with pytest.raises(RenderError):
-        await safe("https://site.test/")
-    unacknowledged = _render_for_policy(
-        render,
-        policy=effective_policy(STEALTH, WARNING_VERSION, None),
-        plugin=plugin,
-    )
-    with pytest.raises(RenderError):
-        await unacknowledged("https://site.test/")
-    assert seen == []
-
-    stealth = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
-    gated = _render_for_policy(render, policy=stealth, plugin=plugin)
+    gated = _render_for_policy(render, policy=effective_policy(None), plugin=plugin)
     await gated("https://site.test/")
     assert seen == [("https://site.test/", True)]
 
+    safe = _render_for_policy(render, policy=effective_policy(SAFE), plugin=plugin)
+    with pytest.raises(RenderError):
+        await safe("https://site.test/")
+    assert seen == [("https://site.test/", True)]
 
-async def test_plugin_context_render_solves_cloudflare_only_after_acknowledgement() -> None:
+
+async def test_plugin_context_render_solves_cloudflare_by_default_and_refuses_safe_opt_out() -> (
+    None
+):
     seen: list[tuple[str, bool]] = []
 
     async def render(url: str, *, solve_cloudflare: bool = False) -> RenderedPage:
@@ -300,22 +293,21 @@ async def test_plugin_context_render_solves_cloudflare_only_after_acknowledgemen
 
     plugin = _declared_plugin()
     async with httpx.AsyncClient() as http:
-        safe = HostContext(
+        ctx = HostContext(
             http=http,
             render=_render_for_policy(render, policy=effective_policy(None), plugin=plugin),
         )
+        await fetch(ctx, {})
+        safe = HostContext(
+            http=http,
+            render=_render_for_policy(render, policy=effective_policy(SAFE), plugin=plugin),
+        )
         with pytest.raises(RenderError):
             await fetch(safe, {})
-        stealth = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
-        ctx = HostContext(
-            http=http,
-            render=_render_for_policy(render, policy=stealth, plugin=plugin),
-        )
-        await fetch(ctx, {})
     assert seen == [("https://site.test/", True)]
 
 
-async def test_recipe_render_path_solves_cloudflare_when_opted_in(
+async def test_recipe_render_path_solves_cloudflare_when_stealth_allowed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[tuple[str, bool]] = []
@@ -339,13 +331,13 @@ async def test_recipe_render_path_solves_cloudflare_when_opted_in(
     assert seen == [("https://site.test/", True)]
 
 
-async def test_discovery_opt_in_render_solves_cloudflare(
+async def test_discovery_default_stealth_render_solves_cloudflare(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.services import feed_discovery as fd
 
     seen: list[tuple[str, bool]] = []
-    policy = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
+    policy = effective_policy(None)
 
     async def fake_policy(*args: Any, **kwargs: Any) -> Any:
         return policy
@@ -379,28 +371,31 @@ def test_warning_text_discloses_cloudflare_challenge_solving() -> None:
     text = WARNING_TEXT.lower()
     assert "cloudflare" in text
     assert "challenge" in text
-    assert WARNING_VERSION == "stealth-fetch-v1"
+    assert "opt out" in text
+    assert WARNING_VERSION == "stealth-opt-out-v1"
 
 
-def test_dockerfile_defaults_stealth_off_and_has_opt_in_recipe() -> None:
+def test_dockerfile_defaults_stealth_on_and_has_lean_opt_out_recipe() -> None:
     text = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
-    assert "ARG INSTALL_STEALTH=0" in text
+    assert text.count("ARG INSTALL_STEALTH=1") == 2
+    assert "INSTALL_STEALTH=0" in text
     assert "--extra stealth" in text
     assert "playwright install chromium" in text
     assert 'if [ "$INSTALL_STEALTH" = "1" ]' in text
 
 
-def test_compose_and_env_examples_expose_opt_in_build_arg() -> None:
+def test_compose_and_env_examples_default_stealth_install_with_opt_out() -> None:
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    assert compose.count("INSTALL_STEALTH: ${INSTALL_STEALTH:-0}") == 3
+    assert compose.count("INSTALL_STEALTH: ${INSTALL_STEALTH:-1}") == 3
     for name in (".env.example", ".env.docker.example"):
         env = (ROOT / name).read_text(encoding="utf-8")
         assert "INSTALL_STEALTH=1" in env
+        assert "INSTALL_STEALTH=0" in env
         assert "uv sync --extra stealth" in env
         assert "playwright install chromium" in env
 
 
-def test_safe_default_policy_is_unchanged() -> None:
+def test_default_policy_is_stealth() -> None:
     decision = effective_policy(None)
-    assert decision.mode == SAFE
-    assert decision.reason["code"] == "safe_default"
+    assert decision.mode == STEALTH
+    assert decision.reason["code"] == "stealth_default"

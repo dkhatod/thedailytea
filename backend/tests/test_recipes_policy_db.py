@@ -41,16 +41,9 @@ PREVIEW = {
 }
 
 
-async def _enable_stealth(api: httpx.AsyncClient) -> None:
-    enabled = await api.put(
-        "/v1/me/fetch-policy",
-        json={
-            "mode": "stealth",
-            "acknowledge_warning": True,
-            "warning_version": "stealth-fetch-v1",
-        },
-    )
-    assert enabled.status_code == 200, enabled.text
+async def _opt_out_safe(api: httpx.AsyncClient) -> None:
+    opted = await api.put("/v1/me/fetch-policy", json={"mode": "safe"})
+    assert opted.status_code == 200, opted.text
 
 
 async def test_recipe_preview_follows_the_account_fetch_policy(
@@ -65,12 +58,12 @@ async def test_recipe_preview_follows_the_account_fetch_policy(
         return PREVIEW
 
     monkeypatch.setattr("app.api.v1.recipes.preview_recipe", fake_preview)
-    safe = await api.post("/v1/recipes/preview", json={"recipe": RECIPE})
-    assert safe.status_code == 200, safe.text
-    await _enable_stealth(api)
     stealth = await api.post("/v1/recipes/preview", json={"recipe": RECIPE})
     assert stealth.status_code == 200, stealth.text
-    assert seen == [False, True]
+    await _opt_out_safe(api)
+    safe = await api.post("/v1/recipes/preview", json={"recipe": RECIPE})
+    assert safe.status_code == 200, safe.text
+    assert seen == [True, False]
 
 
 async def test_recipe_inspect_follows_the_account_fetch_policy(
@@ -96,13 +89,13 @@ async def test_recipe_inspect_follows_the_account_fetch_policy(
         }
 
     monkeypatch.setattr("app.api.v1.recipes.inspect_page", fake_inspect)
-    safe = await api.post(
-        "/v1/recipes/inspect", json={"url": "https://example.com/list", "mode": "render"}
-    )
-    assert safe.status_code == 200, safe.text
-    await _enable_stealth(api)
     stealth = await api.post(
         "/v1/recipes/inspect", json={"url": "https://example.com/list", "mode": "render"}
     )
     assert stealth.status_code == 200, stealth.text
-    assert seen == [False, True]
+    await _opt_out_safe(api)
+    safe = await api.post(
+        "/v1/recipes/inspect", json={"url": "https://example.com/list", "mode": "render"}
+    )
+    assert safe.status_code == 200, safe.text
+    assert seen == [True, False]

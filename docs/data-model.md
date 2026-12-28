@@ -58,8 +58,8 @@ no network.
 
 - `users`: username (unique, lowercase pattern, `admin` reserved), password
   hash, timezone, role (`user` | `admin`), onboarded/disabled instants, and the
-  account's `fetch_policy` (default `safe`) with the stealth acknowledgement
-  version and timestamp. There is no email column and no email feature.
+  account's `fetch_policy` (default `stealth`; `safe` is the explicit opt-out).
+  There is no email column and no email feature.
 - `sessions`: hashed token, user, expiry, last seen. Logout deletes rows; there
   is no `revoked_at`.
 - `auth_throttle`: fixed-window counters keyed by hashed client/user keys; an
@@ -133,7 +133,7 @@ no network.
   opaque `state` live on the narrow row and never rewrite the config row.
 - `source_runs`: one ingest attempt per row; `finished_at` is NULL exactly when
   `status = 'running'` and non-NULL otherwise. Each run records the effective
-  `fetch_policy` (`safe` | `stealth`) and structured `policy_reason`.
+  `fetch_policy` (`safe` | `stealth`, default `stealth`) and structured `policy_reason`.
 - `recipes`: per-user saved extraction recipes, unique on `(user_id, name)`.
 - `items`: stable identity, unique on `(source_id, external_id)`, owned
   through `(source_id, user_id)` with `RESTRICT` on source deletion.

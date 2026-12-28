@@ -117,7 +117,7 @@
   "backend/app/services/plugins.py": "fix PR #255 blockers: truthful API on-demand plugin loading docstrings (B2)",
   "backend/app/services/reader_plan.py": "bounded render-receipt side reads: one pre-indexed PlanSlicer builds page slices without rescanning pages or reading-order refs within the 700-line ceiling (391 lines)",
   "backend/app/services/recipe_desk.py": "PR #265 fetch-policy propagation in recipe desk probes within the 700-line ceiling (152 lines)",
-  "backend/app/services/recipe_preview.py": "stealth opt-in parity: honest dependency availability, acknowledged Cloudflare solve plumbing and install disclosure",
+  "backend/app/services/recipe_preview.py": "stealth opt-out default: recipe preview selects safe/stealth guarded client from the account policy within the 700-line ceiling (167 lines)",
   "backend/app/services/refresh.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",
   "backend/app/services/refresh_batch.py": "app-perf integration merged-tree raise: bound refresh source concurrency within the 700-line ceiling (158 lines)",
   "backend/app/services/refresh_wait.py": "post-#260 merged-tip refresh: record Paper Settings source growth within existing 700/1900 ceilings",

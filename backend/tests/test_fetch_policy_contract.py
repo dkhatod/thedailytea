@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import types
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -35,50 +34,25 @@ def _resolver(table: dict[str, list[str]]):
     return resolve
 
 
-def test_state_from_row_defaults_to_safe() -> None:
+def test_state_from_row_defaults_to_stealth() -> None:
     state = state_from_row({})
-    assert state.mode == SAFE
-    assert state.reason["kind"] == "fetch_policy"
-    assert state.reason["code"] == "safe_default"
-    assert state.warning_version == WARNING_VERSION
-    assert state.acknowledged_at is None
-
-
-def test_state_from_row_hides_unacknowledged_stealth() -> None:
-    state = state_from_row(
-        {
-            "fetch_policy": "stealth",
-            "fetch_policy_warning_version": WARNING_VERSION,
-            "fetch_policy_acknowledged_at": None,
-        }
-    )
-    assert state.mode == SAFE
-    assert state.reason["code"] == "safe_fallback_unacknowledged"
-
-
-def test_state_from_row_shows_acknowledged_stealth() -> None:
-    when = datetime(2026, 12, 25, tzinfo=UTC)
-    state = state_from_row(
-        {
-            "fetch_policy": "stealth",
-            "fetch_policy_warning_version": WARNING_VERSION,
-            "fetch_policy_acknowledged_at": when,
-        }
-    )
     assert state.mode == STEALTH
-    assert state.acknowledged_at == when
-    assert state.reason["code"] == "stealth_opt_out_acknowledged"
+    assert state.reason["kind"] == "fetch_policy"
+    assert state.reason["code"] == "stealth_default"
+    assert state.warning_version == WARNING_VERSION
+
+
+def test_state_from_row_marks_safe_opt_out() -> None:
+    state = state_from_row({"fetch_policy": "safe"})
+    assert state.mode == SAFE
+    assert state.reason["code"] == "safe_opt_out"
 
 
 def test_decision_for_source_reads_owner_policy_only() -> None:
     source = types.SimpleNamespace()
-    assert decision_for_source(source).mode == SAFE
-    source_stealth = types.SimpleNamespace(
-        fetch_policy="stealth",
-        fetch_policy_warning_version=WARNING_VERSION,
-        fetch_policy_acknowledged_at=datetime.now(UTC),
-    )
-    assert decision_for_source(source_stealth).mode == STEALTH
+    assert decision_for_source(source).mode == STEALTH
+    source_safe = types.SimpleNamespace(fetch_policy="safe")
+    assert decision_for_source(source_safe).mode == SAFE
 
 
 def test_manifest_capabilities_are_closed_and_optional() -> None:
@@ -115,11 +89,11 @@ async def test_render_capability_requires_policy_and_declaration() -> None:
     )
     plugin = types.SimpleNamespace(manifest=manifest)
     safe_render = _render_for_policy(
-        render, policy=effective_policy(None), plugin=cast(Any, plugin)
+        render, policy=effective_policy(SAFE), plugin=cast(Any, plugin)
     )
     with pytest.raises(RenderError) as safe_error:
         await safe_render("https://site.test/")
-    assert safe_error.value.detail == "stealth render requires explicit opt-out"
+    assert safe_error.value.detail == "stealth render is disabled in safe fetch policy"
 
     undeclared = types.SimpleNamespace(
         manifest=PluginManifest(
@@ -130,14 +104,14 @@ async def test_render_capability_requires_policy_and_declaration() -> None:
             produces=("article@1",),
         )
     )
-    stealth = effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
+    stealth = effective_policy(None)
     undeclared_render = _render_for_policy(render, policy=stealth, plugin=cast(Any, undeclared))
     with pytest.raises(RenderError) as cap_error:
         await undeclared_render("https://site.test/")
     assert "did not declare" in cap_error.value.detail
 
 
-async def test_stealth_policy_client_rebuild_bypasses_robots() -> None:
+async def test_default_stealth_policy_client_rebuild_bypasses_robots() -> None:
     paths: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -148,9 +122,7 @@ async def test_stealth_policy_client_rebuild_bypasses_robots() -> None:
     async with build_client(
         inner=httpx.MockTransport(handler), resolver=resolver, mode=SAFE
     ) as safe:
-        stealth, owns = _client_for_policy(
-            safe, effective_policy(STEALTH, WARNING_VERSION, datetime.now(UTC))
-        )
+        stealth, owns = _client_for_policy(safe, effective_policy(None))
         try:
             assert owns is True
             response = await stealth.get("https://site.test/private")
