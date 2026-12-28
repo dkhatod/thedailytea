@@ -406,9 +406,11 @@ export interface paths {
         };
         /**
          * Get Library Sources
-         * @description One keyset page of this paper's Library; the first page carries the summary.
+         * @description One keyset page of this paper's Library, with counts for the scope.
          *
-         *     Sorted on `lower(name), id`; `all_sources` covers the account; link fields stay this paper's.
+         *     The page is sorted on `lower(name), id`, so the cursor is the lowercased
+         *     name of the last row. `all_sources` reaches the whole account; the link
+         *     fields still describe this paper.
          */
         get: operations["get_library_sources_v1_papers__paper_id__library_sources_get"];
         put?: never;
@@ -2842,7 +2844,7 @@ export interface components {
             next_name: string | null;
             /** Next Id */
             next_id: string | null;
-            summary?: components["schemas"]["LibrarySummaryOut"] | null;
+            summary: components["schemas"]["LibrarySummaryOut"];
         };
         /**
          * LibrarySourceOut
