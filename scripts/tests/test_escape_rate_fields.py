@@ -20,15 +20,27 @@ def test_json_landing_carries_base_mode_selected_and_excusal(
     path = _lake_path(tmp_path, monkeypatch)
     seeded = _Seeded(path)
     try:
-        seeded.selection(run_id="sel-fields", pr="91")
+        seeded.selection(
+            run_id="sel-fields",
+            pr="91",
+            nodeids=[
+                "scripts/tests/test_selected.py::test_selected",
+                "scripts/tests/test_selected.py::test_fail",
+            ],
+        )
         seeded.truth(
             run_id="landing-fields",
-            results=[("scripts/tests/test_selected.py::test_selected", "passed", None)],
+            verdict="red",
+            results=[
+                ("scripts/tests/test_selected.py::test_selected", "passed", None),
+                ("scripts/tests/test_selected.py::test_fail", "failed", "sig-f"),
+            ],
         )
     finally:
         seeded.close()
     assert escape_rate.main(["--json"]) == 0
     landing = json.loads(capsys.readouterr().out)["landings"][0]
     assert landing["base_sha"] == "b" * 40 and landing["head_sha"] == "a" * 40
-    assert landing["mode"] == "coverage" and landing["selected"] == 1
+    assert landing["mode"] == "coverage" and landing["selected"] == 2
+    assert landing["policy"] == "nodeid" and landing["failures_total"] == 1
     assert landing["base_excusal"] == "unknown_no_base_run" and landing["judged"] is True

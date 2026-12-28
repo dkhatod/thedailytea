@@ -433,15 +433,11 @@ def test_typing_only_import_is_disclosed_not_reported_as_a_runtime_consumer(
     assert "no runtime consumer" in printed
 
 
-def test_the_safety_valve_does_not_judge_a_universe_the_closure_inflated(tmp_path: Path) -> None:
-    """The valve asks "is this selection most of what we know?".
-
-    A cold lake knows 4 nodeids; the closure discovers 4 more on disk and adds
-    them to ``universe`` before the check, so the same 4 tests got counted on
-    both sides of the fraction. 4 of 4 known tests is a refusal to say
-    anything; 4 of 8 where the extra 4 are the closure's own answer is not a
-    smaller fraction.
-    """
+def test_the_safety_valve_counts_closure_discovered_tests_in_its_universe(
+    tmp_path: Path,
+) -> None:
+    """Subtracting discovered tests made a 5-of-9 selection look like 5-of-4 and
+    falsely relabel it all. The valve denominator includes discovered tests."""
     root, _base = _repo(tmp_path)
 
     def add_four(r: Path) -> None:
@@ -465,9 +461,11 @@ def test_the_safety_valve_does_not_judge_a_universe_the_closure_inflated(tmp_pat
     # 4 extras + the deep chain, none of them ever run by this lake.
     assert sel.stats["import_closure_discovered"] == 5, sel.stats
     assert sel.stats["import_closure_nodeids"] == 0, sel.stats  # none were known
-    assert sel.stats["universe"] == len(FILLERS)  # the lake's own tests, not 4 + 5
-    assert sel.stats["safety_valve"] is True, sel.stats
-    assert sel.mode == "all"
+    assert sel.stats["universe"] == len(FILLERS) + 5
+    assert sel.stats["universe_source"] == "lake"
+    assert sel.stats["valve_judged"] is True
+    assert sel.stats["safety_valve"] is False, sel.stats
+    assert sel.mode != "all"
 
 
 def test_cli_plain_mode_prints_graph_escape_and_cap(tmp_path, monkeypatch, capsys) -> None:

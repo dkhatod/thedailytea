@@ -150,9 +150,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="escape-rate",
         does=(
-            "prints the landing's escape rate over the last recorded shadow selections: "
-            "`NOT MEASURED` / `judged — 0 not-selected failure pairs` / `K of N not-selected "
-            "failure pairs`, with the excused / pre-existing split and the over-selection "
+            "prints the landing's escape rate over the last recorded shadow and gate selections: "
+            "`NOT MEASURED` / `NOT PROVEN` (zero-failure truth run) / `judged` K of N with "
+            "failures_total, the excused / pre-existing split and the over-selection "
             "(selected nodeids that passed over selected nodeids the truth run contained) — one "
             "line per landing from `impact_numbers.escape_report` over `compute_escapes`"
         ),

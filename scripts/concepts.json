@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1494,
-  "inline": 1926,
-  "total": 3420
+  "shared": 1496,
+  "inline": 1932,
+  "total": 3428
  },
  "concepts": [
   {
@@ -14024,7 +14024,7 @@
    "symbol": "REPORTS",
    "area": "tools/test_visibility",
    "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 16
   },
   {
@@ -14118,6 +14118,16 @@
    "lines": 2
   },
   {
+   "name": "_rows",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_common.py",
+   "symbol": "_rows",
+   "area": "tools/test_visibility",
+   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
+   "consumers": 5,
+   "lines": 7
+  },
+  {
    "name": "build_summary",
    "kind": "function",
    "path": "tools/test_visibility/summary.py",
@@ -14184,16 +14194,6 @@
    "symbol": "_redact_secrets",
    "area": "tools/test_visibility",
    "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
-   "consumers": 4,
-   "lines": 7
-  },
-  {
-   "name": "_rows",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_common.py",
-   "symbol": "_rows",
-   "area": "tools/test_visibility",
-   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
    "consumers": 4,
    "lines": 7
   },
@@ -14528,6 +14528,16 @@
    "lines": 7
   },
   {
+   "name": "_discover_test_nodeids",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_data.py",
+   "symbol": "_discover_test_nodeids",
+   "area": "tools/test_visibility",
+   "purpose": "AST-discover test nodeids in a python test file (no pytest run).",
+   "consumers": 2,
+   "lines": 21
+  },
+  {
    "name": "_is_test_file",
    "kind": "function",
    "path": "tools/test_visibility/selector_common.py",
@@ -14536,6 +14546,16 @@
    "purpose": "Whether a path is a test file, not a tool module named `test_*.py`.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "clean_runs_at",
+   "kind": "function",
+   "path": "tools/test_visibility/escape_runs.py",
+   "symbol": "clean_runs_at",
+   "area": "tools/test_visibility",
+   "purpose": "Trusted observed runs whose clean git snapshot measured exactly ``sha``.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "command_signature",
@@ -14555,7 +14575,7 @@
    "area": "tools/test_visibility",
    "purpose": "Score a recorded selection against the truth run at its sha.",
    "consumers": 2,
-   "lines": 155
+   "lines": 133
   },
   {
    "name": "data_edges",
@@ -14603,9 +14623,9 @@
    "path": "tools/test_visibility/impact_numbers.py",
    "symbol": "escape_line",
    "area": "tools/test_visibility",
-   "purpose": "One printed line with three distinct states, never a bare ``0 %``.",
+   "purpose": "One printed line with honest states, never a bare ``0 %`` or a vacuous pass.",
    "consumers": 2,
-   "lines": 34
+   "lines": 42
   },
   {
    "name": "expand_lines",

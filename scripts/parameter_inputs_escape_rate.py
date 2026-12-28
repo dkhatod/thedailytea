@@ -99,9 +99,9 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
                 )
         finally:
             conn.close()
-        judged = _escape_rate_numbers(path)
-        if judged != (1, 1, 0):
-            raise ProofFailed(f"one judged selection read {judged}, not (1, 1, 0)")
+        unproven = _escape_rate_numbers(path)
+        if unproven != (1, 0, 0):
+            raise ProofFailed(f"a green truth run read {unproven}, not UNPROVEN (1, 0, 0)")
 
         def flip(outcome: str, verdict: str, exit_code: int) -> tuple[int, int, int]:
             conn = duckdb.connect(str(path))
@@ -123,10 +123,10 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
         if escaped != (1, 1, 1):
             raise ProofFailed(f"a blind failure read {escaped}, not 1 escaped of 1 pair")
         back = flip("passed", "green", 0)
-        if back != judged:
-            raise ProofFailed(f"reverting the failure read {back}, not {judged}")
+        if back != unproven:
+            raise ProofFailed(f"reverting the failure read {back}, not {unproven}")
     return (
-        f"selections/judged/escaped 0/0/0 → {judged[0]}/{judged[1]}/{judged[2]} → "
+        f"selections/judged/escaped 0/0/0 → {unproven[0]}/{unproven[1]}/{unproven[2]} → "
         f"{escaped[0]}/{escaped[1]}/{escaped[2]} → {back[0]}/{back[1]}/{back[2]} restored"
     )
 
