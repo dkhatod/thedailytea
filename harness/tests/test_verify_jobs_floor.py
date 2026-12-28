@@ -50,14 +50,32 @@ def test_plan_and_floor_resolve_the_same_base_through_one_owner() -> None:
     )
     body = [line.strip() for line in str(plan_step.get("run") or "").splitlines() if line.strip()]
     assert body[0] == (
+        'if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$VERIFY_SELECTION" = "profile" ]; then'
+    ), f"the plan step must derive its base through scripts/land_floor.py: {body}"
+    assert (
+        'base="$(python3 scripts/land_floor.py --compare-base "$COMPARE_BASE" '
+        '--pr-base "$PR_BASE")"'
+    ) in body, body
+    assert (
+        'python3 scripts/verify_changed.py --base "$base" --ci-plan '
+        '--plan-out .cache/tdt-ci/plan.json >> "$GITHUB_OUTPUT"'
+    ) in body, body
+    assert (
         'base="$(uv run --no-project --python 3.13 python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
-    ), f"the plan step must derive its base through scripts/land_floor.py: {body}"
+    ) in body, body
+    assert (
+        'uv run --no-project --python 3.13 python scripts/verify_changed.py --base "$base" '
+        '--ci-plan --plan-out .cache/tdt-ci/plan.json >> "$GITHUB_OUTPUT"'
+    ) in body, body
     setup = next(
         step
         for step in plan["steps"]
         if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
     )
+    assert setup.get("if") == (
+        "github.event_name != 'workflow_dispatch' || github.event.inputs.selection != 'profile'"
+    ), setup
     assert (setup.get("with") or {}).get("enable-cache") is False
     assert not any(str(step.get("name") or "") == "Install" for step in plan["steps"]), (
         "plan uses stdlib scripts only and must not pay uv sync"

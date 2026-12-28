@@ -281,6 +281,7 @@ def pins(
     pins_only: bool = False,
     source: bool = False,
     base: str = "",
+    delegate_static: bool = False,
 ) -> tuple[int, str]:
     """Re-derive the pins and prove the tree did not move: a stale pin is rewritten and red.
 
@@ -306,7 +307,10 @@ def pins(
 
         code, said = land_precheck.tree_pins(root)
     else:
-        ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
+        argv = (sys.executable, "scripts/rederive.py")
+        if delegate_static:
+            argv = (*argv, "--skip-static-owned")
+        ran = run(argv, cwd=root, timeout=600)
         code = ran.code
         if code != 0:
             tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
@@ -353,6 +357,8 @@ def run_checks(
             return code
     python = sys.executable
     source = source and derive_gate.source_only()
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    delegate_static = not include_owner_tests and event not in ("", "pull_request")
     env = derive_gate.stage_env(source, base)
     wall_step = derive_gate.wall_step(python, source)
     steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
@@ -398,7 +404,10 @@ def run_checks(
                 _step("comments", (python, "scripts/check_comments.py"), root, run, env=env)
             ),
         ),
-        ("pins", lambda: pins(root, run, source=source, base=base)),
+        (
+            "pins",
+            lambda: pins(root, run, source=source, base=base, delegate_static=delegate_static),
+        ),
         (
             "tip-audit",
             lambda: (
