@@ -23,7 +23,7 @@ from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from . import koma
-from .block_parts import BlockContext, Part, leaf
+from .block_parts import BlockContext, Part, copy_part, leaf
 from .column_widths import natural_part, widths_of
 
 
@@ -152,7 +152,7 @@ def _place(
                     advance += glue
                 continue
             parts = [
-                replace(
+                copy_part(
                     part,
                     x_px=x_of(part, x_px, w_px),
                     y_px=top,
@@ -469,7 +469,7 @@ def _stack(
     offset = spare // 2 if primitive.align_items == "center" else spare
     if not offset:
         return parts, height
-    return [replace(part, y_px=part.y_px + offset) for part in parts], height
+    return [copy_part(part, y_px=part.y_px + offset) for part in parts], height
 
 
 def _padded(
@@ -529,7 +529,7 @@ def _layer(
         part = leaf(style, picture, ctx, w_px, cuts, 0, findings)
         if part is None:
             continue
-        out.append(replace(part, x_px=x_px, y_px=y_px, source=picture, entry=ctx.entry_index))
+        out.append(copy_part(part, x_px=x_px, y_px=y_px, source=picture, entry=ctx.entry_index))
     top, right, bottom, _left = pad
     if pictures and ctx.box_h_px:
         # A ground covers its row: the art is cropped to the box, never drawn at its own
@@ -553,7 +553,7 @@ def _layer(
             # its own pixels measured, which is the art-led fallback and not a stretch.
             if part.source is not None and part.source.fill:
                 covered.append(
-                    replace(
+                    copy_part(
                         part,
                         x_px=x_px,
                         y_px=y_px,
@@ -562,7 +562,7 @@ def _layer(
                     )
                 )
                 continue
-            covered.append(replace(part, w_px=part.w_px, height_px=height))
+            covered.append(copy_part(part, w_px=part.w_px, height_px=height))
         out = covered
     if rest:
         top, right, bottom, _left = pad
@@ -641,7 +641,7 @@ def _row(
         baseline = ctx.box_h_px or tallest
         divisor = 2 if primitive.align_items == "center" else 1
         out = [
-            replace(part, y_px=part.y_px + max(0, baseline - height) // divisor)
+            copy_part(part, y_px=part.y_px + max(0, baseline - height) // divisor)
             for parts, height in placed
             for part in parts
         ]
@@ -676,7 +676,7 @@ def _flow(
                 continue
             if lines[-1]:
                 lines.append([])
-            lines[-1].append(replace(wrapped, w_px=w_px))
+            lines[-1].append(copy_part(wrapped, w_px=w_px))
             lines.append([])
             continue
         filled = sum(one.w_px for one in lines[-1]) + gap * len(lines[-1])
@@ -694,7 +694,7 @@ def _flow(
             # A flow child's box is the measure it stands in, not the natural width of its
             # words: a long span (a pairing's title) is 349 px of text in a 306 px column, and
             # the plan's box must not leave the paper (lane C's 275 px out).
-            out.append(replace(part, x_px=cursor, y_px=y, w_px=min(part.w_px, w_px)))
+            out.append(copy_part(part, x_px=cursor, y_px=y, w_px=min(part.w_px, w_px)))
             cursor += part.w_px + gap
         y += max((part.height_px for part in line), default=0)
     return out, y - y_px
