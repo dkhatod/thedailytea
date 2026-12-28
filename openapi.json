@@ -2669,7 +2669,7 @@
           "paper settings"
         ],
         "summary": "Get Library Sources",
-        "description": "One keyset page of this paper's Library, with counts for the scope.\n\nThe page is sorted on `lower(name), id`, so the cursor is the lowercased\nname of the last row. `all_sources` reaches the whole account; the link\nfields still describe this paper.",
+        "description": "One keyset page of this paper's Library; the first page carries the summary.\n\nSorted on `lower(name), id`; `all_sources` covers the account; link fields stay this paper's.",
         "operationId": "get_library_sources_v1_papers__paper_id__library_sources_get",
         "parameters": [
           {
@@ -14946,7 +14946,14 @@
             "title": "Next Id"
           },
           "summary": {
-            "$ref": "#/components/schemas/LibrarySummaryOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibrarySummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -14954,8 +14961,7 @@
           "items",
           "total",
           "next_name",
-          "next_id",
-          "summary"
+          "next_id"
         ],
         "title": "LibraryPageOut"
       },
