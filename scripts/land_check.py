@@ -67,7 +67,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import tempfile
 import time
@@ -83,7 +82,6 @@ for _path in (str(ROOT),):
 import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
-import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -128,6 +126,16 @@ from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore
 )
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
+from scripts.landing.review_gate import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CODE_NAMES,  # noqa: F401 - re-exported for callers and tests
+    CODE_PATTERNS,  # noqa: F401 - re-exported for callers and tests
+    CODE_SUFFIXES,  # noqa: F401 - re-exported for callers and tests
+    REVIEWS,  # noqa: F401 - re-exported for callers and tests
+    is_code,  # noqa: F401 - re-exported for callers and tests
+    lane_stem,  # noqa: F401 - re-exported for callers and tests
+    review_gate,
+)
+
 JUNIT = ".cache/land_suite_junit.xml"
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
@@ -149,32 +157,6 @@ OBSERVE = ROOT / "tools" / "observe"
 SHA = land_rows.SHA
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
-
-#: Where the blind review's verdict file lives (scripts/review_verdict.py): untracked and local, one
-#: JSON per lane, named by the lane's branch without its `lane/` prefix.
-REVIEWS = Path("harness-local/review/verdicts")
-#: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
-#: evidence owes no verdict; anything a reader runs does. A GitHub Actions workflow is the gate
-#: itself, so `.github/workflows/*.yml` is code even though it is YAML; the linter and harness
-#: configs and the API schema stay config (a contract change, not a gate change).
-CODE_SUFFIXES = (
-    ".py",
-    ".pyi",
-    ".ts",
-    ".tsx",
-    ".js",
-    ".mjs",
-    ".cjs",
-    ".svelte",
-    ".css",
-    ".html",
-    ".sh",
-    ".sql",
-    ".j2",
-    ".jinja",
-)
-CODE_NAMES = ("Makefile", "Dockerfile")
-CODE_PATTERNS = (re.compile(r"^\.github/workflows/[^/]+\.ya?ml$"),)
 
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
@@ -341,52 +323,6 @@ def pins(
     return 0, f"pins match this tree (rederive{mode} byte-identical)"
 
 
-def is_code(path: str) -> bool:
-    """Whether a changed path owes a review verdict: code, not docs/config/evidence."""
-    return (
-        path.endswith(CODE_SUFFIXES)
-        or Path(path).name in CODE_NAMES
-        or any(pattern.match(path) for pattern in CODE_PATTERNS)
-    )
-
-
-def lane_stem(lane: str) -> str:
-    """`lane/x` or `x` -> `x`: the verdict file's stem, or empty for a name that escapes the dir."""
-    stem = lane.removeprefix("lane/")
-    if not stem or "/" in stem or "\\" in stem or ".." in stem:
-        return ""
-    return stem
-
-
-def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """A code diff needs a landable blind-review verdict; docs/config only owes none.
-
-    The verdict file is `harness-local/review/verdicts/<lane>.json` -- untracked and local,
-    so a missing one is exit 2 NOT MEASURED (the same convention `review_verdict.py` uses), a
-    refusal from the validator is exit 1, and a diff with no code path passes without asking.
-    """
-    stem = lane_stem(lane)
-    if not stem:
-        return NOT_MEASURED, f"NOT MEASURED: {lane!r} is not a lane name (one path segment)"
-    ran = git(root, "diff", "--name-only", f"{base}..HEAD", run=run)
-    if ran.code != 0:
-        return NOT_MEASURED, f"NOT MEASURED: git diff against {base} failed (exit {ran.code})"
-    code = [one for one in ran.stdout.splitlines() if one.strip() and is_code(one)]
-    if not code:
-        return 0, "no code path in the diff — no verdict owed"
-    rel = REVIEWS / f"{stem}.json"
-    try:
-        data = review_verdict.load(root / rel)
-        return 0, review_verdict.check(data)
-    except FileNotFoundError:
-        return NOT_MEASURED, (
-            f"NOT MEASURED: {len(code)} code path(s) in the diff and no {rel}: the reviewer "
-            "writes it (scripts/review_verdict.py)"
-        )
-    except review_verdict.Refused as refused:
-        return 1, f"{rel}: {refused.reason}"
-
-
 def _sizes_stage(python: str, base: str, source: bool) -> tuple[str, ...]:
     if source:
         return (python, "scripts/derive_gate.py", "sizes", "--base", base)
@@ -400,6 +336,7 @@ def run_checks(
     lane: str | None = None,
     include_corpus: bool = True,
     source: bool = False,
+    include_owner_tests: bool = True,
 ) -> int:
     """Sequence the existing verbs, print one line per step, and return the verdict."""
     if not base:
@@ -479,26 +416,42 @@ def run_checks(
                 )
             ),
         ),
-        (
-            "owner-tests",
-            lambda: code_summary(
-                _step(
+        *(
+            [
+                (
                     "owner-tests",
-                    (python, "scripts/verify_changed.py", "--base", base),
-                    root,
-                    run,
-                    timeout=OWNER_TESTS_CAP,
-                    env={
-                        **env,
-                        OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP),
-                        PARITY_TRIO_OWNED_ENV: "1",
-                    },
+                    lambda: code_summary(
+                        _step(
+                            "owner-tests",
+                            (python, "scripts/verify_changed.py", "--base", base),
+                            root,
+                            run,
+                            timeout=OWNER_TESTS_CAP,
+                            env={
+                                **env,
+                                OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP),
+                                PARITY_TRIO_OWNED_ENV: "1",
+                            },
+                        )
+                    ),
                 )
-            ),
+            ]
+            if include_owner_tests
+            else []
         ),
         *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
-    return land_rows.run_steps(steps, base, root)
+    deferred = (
+        {}
+        if include_owner_tests
+        else {
+            "land-check:owner-tests": (
+                "owner tests run by CI backend-test/backend-fallback; aggregate backend"
+                " requires them"
+            )
+        }
+    )
+    return land_rows.run_steps(steps, base, root, deferred=deferred)
 
 
 def run_suite(
@@ -670,6 +623,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--corpus", action="store_true", help="run the corpus-quality stage")
     parser.add_argument(
+        "--without-owner-tests",
+        action="store_true",
+        help="run the floor checks without the owner-tests stage (CI checks job)",
+    )
+    parser.add_argument(
         "--source",
         action="store_true",
         help="source gate: validate source truth without committed integration-derived files",
@@ -692,7 +650,12 @@ def main(argv: list[str] | None = None) -> int:
         or os.environ.get(derive_gate.MODE_ENV) == "source"
         or derive_gate.pull_request_source(args.base)
     )
-    return run_checks(args.base, lane=args.lane, source=source)
+    return run_checks(
+        args.base,
+        lane=args.lane,
+        source=source,
+        include_owner_tests=not args.without_owner_tests,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point

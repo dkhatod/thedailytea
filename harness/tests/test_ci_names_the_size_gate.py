@@ -71,19 +71,28 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
     hits = _steps_running(FLOOR_VERB)
     assert len(hits) == 1, f"verify.yml calls {FLOOR_VERB!r} on {len(hits)} steps, not one: {hits}"
     job, step = hits[0]
-    assert job == "backend-floor", f"floor job is backend-floor (Postgres), not {job}"
+    assert job == "backend-floor", f"floor job is backend-floor (checks-only), not {job}"
     lines = [line for line in _executed(step) if FLOOR_VERB in line]
-    assert lines == [f'{FLOOR_VERB} BASE="$base"'], (
-        "the floor runs through the bare verb on one base variable — scripts/land_floor.py's "
-        f"answer, not a re-spelled check list: {lines}"
+    assert lines == [f'{FLOOR_VERB} BASE="$BASE_SHA" ARGS=--without-owner-tests'], (
+        "the checks floor runs through the bare verb on the plan base variable, without owner "
+        f"tests (they moved to the shard matrix), not a re-spelled check list: {lines}"
     )
-    assert _executed(step)[0] == (
+    assert (step.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}", step
+    plan_step = next(
+        s
+        for s in _workflow()["jobs"]["plan"]["steps"]
+        if s.get("name") == "Plan base, gates and shards"
+    )
+    assert _executed(plan_step)[0] == (
         'base="$(uv run python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
     ), (
-        "the floor's base is derived by its one owner, scripts/land_floor.py (the PR base on "
-        f"pull requests, the bounded push before sha on pushes): {_executed(step)}"
+        "the plan's base is derived by its one owner, scripts/land_floor.py (the PR base on "
+        f"pull requests, the bounded push before sha on pushes): {_executed(plan_step)}"
     )
+    assert (plan_step.get("env") or {}).get(
+        "PR_BASE"
+    ) == "${{ github.event.pull_request.base.sha }}"
     assert not step.get("continue-on-error"), "a red floor must fail the job"
     compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
     assert "github.event.pull_request.base.sha" in compare and "github.event.before" in compare, (

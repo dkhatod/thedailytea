@@ -1,10 +1,4 @@
-"""Backend CI computes verify-changed's selection plan before conditional frontend/browser installs.
-
-A fresh PR spent 1,054 s installing an unused frontend tree and Chromium/WebKit before a 54 s
-red floor; 0/38 verify runs used the tests-fe fallback. The plan is computed first and gates
-both installs, with bounded deadlines and a fail-closed install witness when selected. When the
-plan selects frontend/fallback, the same floor still runs verify-changed's make tests-fe path.
-"""
+"""The plan job computes gates and shard matrix; installs stay conditional on the selected shard."""
 
 from __future__ import annotations
 
@@ -15,67 +9,99 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
-PLAN_STEP = "Compute verify-changed selection plan"
+PLAN_STEP = "Plan base, gates and shards"
 FRONTEND_STEP = "Install frontend tree (verify-changed frontend/fallback selection)"
 BROWSER_STEP = "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)"
 WITNESS_STEP = "Verify verify-changed selection install witness"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
 
 
-def _job() -> dict[str, Any]:
+def _jobs() -> dict[str, Any]:
     loaded = yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
-    return loaded["jobs"]["backend-floor"]
+    return loaded["jobs"]
 
 
 def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
     for index, step in enumerate(job.get("steps") or []):
         if step.get("name") == name:
             return index, step
-    raise AssertionError(f"backend-floor has no step named {name!r}")
+    raise AssertionError(f"job has no step named {name!r}")
 
 
 def _flat(step: dict[str, Any]) -> str:
     return " ".join(str(step.get("run") or "").split())
 
 
-def test_backend_computes_the_selection_plan_first_and_gates_both_installs_on_it() -> None:
-    backend = _job()
-    plan_at, plan = _step_at(backend, PLAN_STEP)
-    npm_at, npm = _step_at(backend, FRONTEND_STEP)
-    browser_at, browser = _step_at(backend, BROWSER_STEP)
-    witness_at, witness = _step_at(backend, WITNESS_STEP)
-    floor_at, floor = _step_at(backend, FLOOR_STEP)
-    assert plan.get("id") == "verify_selection", plan
-    plan_body = _flat(plan)
-    assert 'scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE"' in plan_body
-    assert 'scripts/verify_changed.py --base "$base" --ci-plan' in plan_body
-    assert '>> "$GITHUB_OUTPUT"' in plan_body
-    condition = "steps.verify_selection.outputs.needs_frontend == 'true'"
-    assert npm.get("if") == condition, npm
-    assert browser.get("if") == condition, browser
-    assert npm.get("working-directory") == "frontend", npm
-    assert browser.get("working-directory") == "frontend", browser
-    assert plan_at < npm_at < browser_at < witness_at < floor_at, (
-        plan_at,
-        npm_at,
-        browser_at,
-        witness_at,
-        floor_at,
+def test_plan_job_owns_the_base_gates_and_shard_manifest() -> None:
+    plan = _jobs()["plan"]
+    _at, step = _step_at(plan, PLAN_STEP)
+    body = _flat(step)
+    assert 'scripts/land_floor.py --compare-base "$COMPARE_BASE" --pr-base "$PR_BASE"' in body
+    assert (
+        'scripts/verify_changed.py --base "$base" --ci-plan --plan-out .cache/tdt-ci/plan.json'
+        in body
     )
-    assert "timeout 240 npm ci --no-audit --no-fund" in _flat(npm), npm
-    assert "timeout 420 npx playwright install --with-deps chromium webkit" in _flat(browser), (
-        browser
+    assert env_value(step, "EVENT_NAME") == "${{ github.event_name }}"
+    assert env_value(step, "CI_SHARDS") == "${{ vars.CI_SHARDS }}"
+    upload = next(s for s in plan["steps"] if s.get("name") == "Upload plan manifest")
+    assert upload.get("if") == "always()" and upload["with"]["retention-days"] == 14
+    assert ".cache/tdt-ci/plan.json" in str(upload["with"]["path"])
+
+
+def env_value(step: dict[str, Any], key: str) -> Any:
+    return (step.get("env") or {}).get(key)
+
+
+def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
+    job = _jobs()["backend-test"]
+    assert job["needs"] == "plan"
+    assert job["if"] == (
+        "needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'"
+        " && needs.plan.outputs.mode == 'selected'"
     )
+    assert job["strategy"]["matrix"]["shard"] == "${{ fromJSON(needs.plan.outputs.shards) }}"
+    _, npm = _step_at(job, FRONTEND_STEP)
+    _, browser = _step_at(job, BROWSER_STEP)
+    _, witness = _step_at(job, WITNESS_STEP)
+    assert (
+        npm.get("if")
+        == browser.get("if")
+        == witness.get("if")
+        == "matrix.shard.needs_frontend == true"
+    )
+    assert env_value(witness, "NEEDS_FRONTEND") == "${{ matrix.shard.needs_frontend }}"
+    assert "timeout 240 npm ci --no-audit --no-fund" in _flat(npm)
+    assert "timeout 420 npx playwright install --with-deps chromium webkit" in _flat(browser)
     for step in (npm, browser):
-        assert 'if [ "$status" -eq 124 ]' in _flat(step), step
-        assert "timeout-minutes" in step and 0 < step["timeout-minutes"] <= 10, step
-        assert "continue-on-error" not in step
-        assert "|| true" not in _flat(step)
+        assert 'if [ "$status" -eq 124 ]' in _flat(step)
+        assert 0 < step["timeout-minutes"] <= 10
+        assert "continue-on-error" not in step and "|| true" not in _flat(step)
     assert "continue-on-error" not in witness
-    env = witness.get("env") or {}
-    assert env.get("NEEDS_FRONTEND") == "${{ steps.verify_selection.outputs.needs_frontend }}", env
-    assert '-m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"' in _flat(
-        witness
-    )
-    assert floor.get("continue-on-error") is None, floor
-    assert "make land-check BASE=" in _flat(floor)
+    _, run = _step_at(job, "Run shard (observed)")
+    body = _flat(run)
+    assert "scripts/verify_shard.py --cap 140 --jobs 4" in body
+    assert ".cache/tdt-shards/shard-$SHARD_INDEX.json" in body
+    assert env_value(run, "BASE") == "${{ needs.plan.outputs.base }}"
+    assert env_value(run, "SHARD_FILES") == "${{ join(matrix.shard.files, ' ') }}"
+
+
+def test_fallback_and_checks_floor_keep_no_suite_in_the_checks_job() -> None:
+    fallback = _jobs()["backend-fallback"]
+    assert "mode == 'fallback'" in fallback["if"]
+    _, witness = _step_at(fallback, WITNESS_STEP)
+    assert witness.get("if") == "needs.plan.outputs.needs_frontend == 'true'"
+    assert env_value(witness, "NEEDS_FRONTEND") == "${{ needs.plan.outputs.needs_frontend }}"
+    _, run = _step_at(fallback, "Run whole-suite fallback (observed)")
+    assert 'scripts/verify_changed.py --base "$BASE" --pr' in _flat(run)
+    floor = _jobs()["backend-floor"]
+    assert set(floor.get("services") or {}) == {"postgres"}
+    steps = floor["steps"]
+    assert not any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in steps)
+    _, floor_step = _step_at(floor, FLOOR_STEP)
+    assert _flat(floor_step) == 'make land-check BASE="$BASE_SHA" ARGS=--without-owner-tests'
+    assert not floor_step.get("continue-on-error")
+    _, static = _step_at(floor, "Static stage (verify-changed)")
+    assert "--static-only" in _flat(static)
+    floor_text = VERIFY.read_text().split("  backend-floor:", 1)[1].split("  static:", 1)[0]
+    assert "postgres:17" in floor_text
+    assert "--static-only" in floor_text

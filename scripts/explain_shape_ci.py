@@ -23,6 +23,21 @@ CI_STEP_RULES: tuple[StepRule, ...] = (
     StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
     StepRule(r"scripts/known_reds\.py", "ci-scripts-tests", "the frozen-red suite, run from CI"),
     StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
+    StepRule(
+        r"scripts/verify_shard\.py",
+        "verify-changed",
+        "one shard of the selected backend tests under the observer, run from CI",
+    ),
+    StepRule(
+        r"scripts/verify_changed\.py.*--static-only",
+        "verify-static",
+        "the scoped static stage of verify-changed's checks job, run from CI",
+    ),
+    StepRule(
+        r"scripts/verify_changed\.py(?!.*--ci-plan)",
+        "verify-changed",
+        "the changed-path gate's whole-suite fallback, run from CI",
+    ),
     StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
     StepRule(
         r"\bschemathesis_app\b",

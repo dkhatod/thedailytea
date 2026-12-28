@@ -348,3 +348,106 @@ def test_cli_empty_selection_is_safe(
     assert code == 0
     assert data["selection_count"] == 0
     assert data["shards"] == []
+
+
+def test_checked_in_profile_has_provenance_schema_and_deterministic_rounding() -> None:
+    profile_path = ROOT / shard_plan.DEFAULT_DURATIONS_PATH
+    assert profile_path.is_file()
+    raw = json.loads(profile_path.read_text(encoding="utf-8"))
+    assert raw["schema"] == 1
+    provenance = raw["provenance"]
+    assert provenance["aggregation"] == "per-file maximum across both same-selection runs"
+    assert {run["run_id"] for run in provenance["runs"]} == {"52195962502", "52199211419"}
+    assert len({run["git_sha"] for run in provenance["runs"]}) == 2
+    selection = provenance["selection"]
+    assert selection["files"] == 127
+    assert selection["nodeids"] == 1457
+    assert selection["digest"] == "aea0b6c44010d2e1cdc8ae3591c987f98ee2f639fe9c40b784e7b95647cf9cc8"
+    assert selection["universe_files"] == 1140
+    assert selection["counts"]["passed"] == 1457
+    assert "generated_at" not in raw and "generated_at" not in provenance
+    files = raw["files"]
+    assert len(files) == 127
+    for path, entry in files.items():
+        assert path.endswith(".py")
+        assert set(entry) == {"work_s", "max_case_s", "needs_db", "needs_rg"}
+        for key in ("work_s", "max_case_s"):
+            value = entry[key]
+            assert isinstance(value, (int, float)) and not isinstance(value, bool)
+            assert value > 0
+            assert value == round(value, 3)
+        assert entry["work_s"] >= entry["max_case_s"]
+        assert isinstance(entry["needs_db"], bool)
+        assert isinstance(entry["needs_rg"], bool)
+
+
+def test_default_durations_is_cwd_independent_and_deterministic(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded = shard_plan.load_durations()
+    assert len(loaded) == 127
+    monkeypatch.chdir(tmp_path)
+    again = shard_plan.load_durations()
+    assert again == loaded
+    files = sorted(loaded)
+    explicit = shard_plan.plan_from_file(files, durations_path=shard_plan.DEFAULT_DURATIONS_PATH)
+    default = shard_plan.plan_from_file(files)
+    assert default == explicit
+    assert shard_plan.plan_json(default) == shard_plan.plan_json(explicit)
+
+
+def test_checked_in_profile_splits_post357_selection_and_isolates_heavy_max_case() -> None:
+    loaded = shard_plan.load_durations()
+    files = sorted(loaded)
+    plan = shard_plan.plan_from_file(files)
+    shard_plan.validate_plan(plan, files)
+    uniform = shard_plan.plan_shards(files)
+    assert uniform["shard_count"] == 1
+    assert plan["shard_count"] > 1
+    assert plan["predicted_work_s"] == pytest.approx(
+        sum(entry["work_s"] for entry in loaded.values())
+    )
+    assert plan["predicted_work_s"] > uniform["predicted_work_s"]
+    assert plan["predicted_wall_s"] > uniform["predicted_wall_s"]
+    assert plan["max_case_s"] == pytest.approx(59.169, abs=0.001)
+    assert plan["max_case_s"] > shard_plan.MAX_CASE_CAP_S
+    assert plan["within_max_case_cap"] is False
+    assert plan["within_budget"] is False
+    heavy = "scripts/tests/test_land_precheck_clean.py"
+    heavy_shards = [shard for shard in plan["shards"] if heavy in shard["files"]]
+    assert len(heavy_shards) == 1
+    assert heavy_shards[0]["files"] == [heavy]
+    requested = shard_plan.plan_from_file(files, requested_shards=7)
+    assert requested["shard_count"] == 7
+    assert requested["predicted_wall_s"] > shard_plan.TARGET_WALL_S
+    assert [shard["files"] for shard in requested["shards"] if heavy in shard["files"]] == [[heavy]]
+    assert shard_plan.plan_json(requested) == shard_plan.plan_json(
+        shard_plan.plan_from_file(files, requested_shards=7)
+    )
+
+
+def test_cli_default_durations_uses_checked_in_profile(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    loaded = shard_plan.load_durations()
+    chosen = sorted(loaded, key=lambda path: (-float(loaded[path]["work_s"]), path))[:5]
+    selection = _selection(tuple(chosen))
+
+    def fail_run(*_args: object, **_kwargs: object) -> Any:
+        raise AssertionError("--shard-plan must not spend a child")
+
+    code = verify_changed.main(
+        ["--shard-plan", "--base", "HEAD"],
+        run=fail_run,
+        select_fe=_no_fe,
+        select=lambda _root, _base: selection,
+    )
+    data = json.loads(capsys.readouterr().out)
+    expected = shard_plan.plan_from_file(chosen)
+    assert code == 0
+    assert data == expected
+    assert data["predicted_work_s"] == pytest.approx(
+        sum(float(loaded[path]["work_s"]) for path in chosen)
+    )
+    assert data["predicted_work_s"] > len(chosen)
