@@ -484,6 +484,22 @@ PROVENANCE: tuple[Provenance, ...] = (
         "deleting it leaves `certs()` pointing at a four-step recipe no lane retypes under "
         "pressure, and `--record` alone certifies walls nobody read",
     ),
+    Provenance(
+        "cache-prune",
+        "the compose cache directory `harness-local/cache/compose`",
+        3,
+        "manual",
+        declared="real_cache.py, compose_days.py and night_compose_shared.py read the cache "
+        "this maintains, while docs/tooling.md owns the command and no gate invokes it",
+    ),
+    Provenance(
+        "cache-clear",
+        "the compose cache directory `harness-local/cache/compose`",
+        3,
+        "manual",
+        declared="the same three cache readers consume what it frees; it is an explicit local "
+        "disk operation and no gate or workflow runs it",
+    ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
     Provenance("worktrees", "none", 0, "manual"),
     Provenance(
