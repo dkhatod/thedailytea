@@ -125,3 +125,17 @@ def test_main_runs_the_writers_in_the_documented_order(
 def test_main_refuses_an_unknown_argument(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rederive, "_stamps", _boom)
     assert rederive.main(["--bogus"]) == rederive.REFUSED
+
+
+def test_skip_static_owned_keeps_tree_writers_and_delegates_openapi_and_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+    for name in ("_docs", "_script_count", "_reachable", "_schema_doc", "_stamps"):
+        monkeypatch.setattr(rederive, name, lambda *args, step=name: order.append(step) or 0)
+    monkeypatch.setattr(rederive, "_openapi_codegen", _boom)
+    monkeypatch.setattr(rederive, "_report", _boom)
+
+    assert rederive.main(["--skip-static-owned"], root=tmp_path) == 0
+    assert order == ["_docs", "_script_count", "_reachable", "_schema_doc", "_stamps"]

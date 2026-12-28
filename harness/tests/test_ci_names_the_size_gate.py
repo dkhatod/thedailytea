@@ -95,12 +95,20 @@ def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> N
         for s in _workflow()["jobs"]["plan"]["steps"]
         if s.get("name") == "Plan base, gates and shards"
     )
-    assert _executed(plan_step)[0] == (
+    plan_lines = _executed(plan_step)
+    assert plan_lines[0] == (
+        'if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$VERIFY_SELECTION" = "profile" ]; then'
+    ), plan_lines
+    assert plan_lines[1] == (
+        'base="$(python3 scripts/land_floor.py '
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ), plan_lines
+    assert (
         'base="$(uv run --no-project --python 3.13 python scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
-    ), (
+    ) in plan_lines, (
         "the plan's base is derived by its one owner, scripts/land_floor.py (the PR base on "
-        f"pull requests, the bounded push before sha on pushes): {_executed(plan_step)}"
+        f"pull requests, the bounded push before sha on pushes): {plan_lines}"
     )
     assert (plan_step.get("env") or {}).get(
         "PR_BASE"

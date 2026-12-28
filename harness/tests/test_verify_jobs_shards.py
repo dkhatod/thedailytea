@@ -252,6 +252,16 @@ def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None
             assert "if" not in step
     static_steps = _job("static")["steps"]
     assert any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in static_steps)
+    for job_name in ("backend-test", "backend-floor", "static"):
+        setup = next(
+            step
+            for step in _job(job_name)["steps"]
+            if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+        )
+        assert (setup.get("with") or {}).get("enable-cache") is False, job_name
+    report = _step("static", "Report page drift (report.py --check)")
+    assert report.get("if") == "github.event_name != 'pull_request'", report
+    assert "uv run python scripts/report.py --check" in str(report.get("run") or "")
 
 
 def test_docker_boot_starts_in_parallel_and_skips_its_own_path_gate() -> None:
