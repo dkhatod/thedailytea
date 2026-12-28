@@ -21,7 +21,6 @@ BLOCKING = (
     "plan",
     "backend-test",
     "backend-fallback",
-    "merge-reports",
     "backend-floor",
     "static",
     "frontend",
@@ -129,8 +128,15 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     assert test["needs"] == "plan"
     assert "fromJSON(needs.plan.outputs.shards)" in str(test["strategy"]["matrix"]["shard"])
     assert test["strategy"]["fail-fast"] is False
-    assert "postgres" in test["services"]
+    assert "services" not in test
     assert test["timeout-minutes"] <= 10
+    for name in (
+        "Start Postgres (DB shards)",
+        "Create disposable test database",
+        "Apply migrations to the disposable test database",
+    ):
+        assert _step("backend-test", name).get("if") == "matrix.shard.needs_db == true", name
+    assert _step("backend-test", "Install ripgrep").get("if") == "matrix.shard.needs_rg == true"
     run = _step("backend-test", "Run shard (observed)")
     assert "--cap 140 --jobs 4" in str(run["run"])
     assert "Upload shard report" in _step_names("backend-test")
@@ -140,13 +146,27 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     assert "postgres" in fallback["services"]
     assert "Run whole-suite fallback (observed)" in _step_names("backend-fallback")
     assert "Upload fallback report" in _step_names("backend-fallback")
-    merge = _job("merge-reports")
-    assert merge["needs"] == ["plan", "backend-test", "backend-fallback"]
-    merge_step = _step("merge-reports", "Merge shard reports")
+    assert "merge-reports" not in _workflow()["jobs"]
+    backend = _job("backend")
+    assert "Merge shard reports" in _step_names("backend")
+    merge_step = _step("backend", "Merge shard reports")
     body = str(merge_step["run"])
-    assert "tools/observe ingest" in body and "tools.test_visibility.merge_shards" in body
+    assert "python3 -m tools.test_visibility.merge_shards" in body
     assert "--plan .cache/tdt-ci/plan.json" in body
-    assert "Upload merged visibility" in _step_names("merge-reports")
+    assert "tools/observe ingest" not in body
+    assert "uv run" not in body
+    assert "Upload merged visibility" in _step_names("backend")
+    steps = _step_names("backend")
+    assert steps.index("Merge shard reports") < steps.index("Aggregate blocking job results")
+    checkout = next(
+        s for s in backend["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")
+    )
+    assert checkout.get("if") == (
+        "needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'"
+    )
+    assert not any(
+        str(s.get("uses", "")).startswith("astral-sh/setup-uv@") for s in backend["steps"]
+    )
 
 
 def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
@@ -164,7 +184,7 @@ def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
 def test_telemetry_is_non_blocking_always_runs_and_owns_the_single_shadow_record() -> None:
     telemetry = _job("telemetry")
     assert telemetry.get("if") == "always()"
-    assert telemetry.get("needs") == ["backend-floor", "merge-reports"]
+    assert telemetry.get("needs") == ["backend-floor", "backend"]
     assert (telemetry.get("permissions") or {}).get("pull-requests") == "write"
     workflow_text = VERIFY.read_text(encoding="utf-8")
     assert workflow_text.count("observe affected") == 1
@@ -194,6 +214,10 @@ def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None
         assert "4cf9f2741e6c465ffdb7c26f38056a59e2a2544b51f7cc128ef28337eeae4d8e" in run
         assert "sha256sum -c -" in run
         assert 0 < step.get("timeout-minutes", 0) <= 3
+        if job_name == "backend-test":
+            assert step.get("if") == "matrix.shard.needs_rg == true"
+        else:
+            assert "if" not in step
     static_steps = _job("static")["steps"]
     assert any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in static_steps)
 

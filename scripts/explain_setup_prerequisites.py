@@ -45,6 +45,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "plan", "Install"),
         ("verify", "plan", "Plan base, gates and shards"),
         ("verify", "backend-test", "Install"),
+        ("verify", "backend-test", "Start Postgres (DB shards)"),
         ("verify", "backend-test", "Create disposable test database"),
         ("verify", "backend-test", "Apply migrations to the disposable test database"),
         (
@@ -75,8 +76,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "backend-fallback", "Verify verify-changed selection install witness"),
         ("verify", "backend-fallback", "Install ripgrep"),
         ("verify", "backend-fallback", "Record fallback shard manifest"),
-        ("verify", "merge-reports", "Install"),
-        ("verify", "merge-reports", "Merge shard reports"),
+        ("verify", "backend", "Merge shard reports"),
         ("verify", "backend-floor", "Install"),
         ("verify", "drills", "Install"),
         ("verify", "drills", "Create disposable test database"),

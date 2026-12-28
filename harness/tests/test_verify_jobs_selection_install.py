@@ -77,6 +77,16 @@ def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
         assert 0 < step["timeout-minutes"] <= 10
         assert "continue-on-error" not in step and "|| true" not in _flat(step)
     assert "continue-on-error" not in witness
+    assert "services" not in job
+    for name in (
+        "Start Postgres (DB shards)",
+        "Create disposable test database",
+        "Apply migrations to the disposable test database",
+    ):
+        _, db_step = _step_at(job, name)
+        assert db_step.get("if") == "matrix.shard.needs_db == true", name
+    _, rg_step = _step_at(job, "Install ripgrep")
+    assert rg_step.get("if") == "matrix.shard.needs_rg == true"
     _, run = _step_at(job, "Run shard (observed)")
     body = _flat(run)
     assert "scripts/verify_shard.py --cap 140 --jobs 4" in body
