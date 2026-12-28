@@ -1,27 +1,27 @@
-"""Slice 1 CI critical path: parallel gates behind one fail-closed backend aggregate.
+"""CI critical path: plan -> shard matrix/fallback -> merge -> fail-closed aggregate.
 
 The required check name stays backend, now an aggregate job with needs: every blocking job and
-if: always() that rejects missing, failed, cancelled and skipped needs. Non-floor work moves to
-static (docs-drift, import-linter, seam gate), security (pip-audit), drills (D1/D2/D4 with
-Postgres) and telemetry (if: always() ingest, one shadow record, error budget, PR comment,
-upload); the floor installs a pinned checksummed ripgrep binary instead of an apt tail.
+if: always() that rejects missing, failed, cancelled and skipped scheduled jobs, validates the
+plan booleans and names any bad job. Non-floor checks move to static/security/drills/telemetry;
+the plan job owns the base, path gates and shard manifest; backend-test runs verify_shard.py per
+matrix shard and backend-fallback preserves the whole-suite route.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from harness.core import proc
-
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 BLOCKING = (
+    "plan",
+    "backend-test",
+    "backend-fallback",
+    "merge-reports",
     "backend-floor",
     "static",
     "frontend",
@@ -72,39 +72,13 @@ def test_backend_is_the_required_fail_closed_aggregate_job() -> None:
     assert "land-suite" not in (aggregate.get("needs") or [])
     assert 0 < aggregate.get("timeout-minutes", 0) <= 5
     assert "pull-requests: write" not in json.dumps(aggregate.get("permissions") or {})
-
-
-def test_aggregate_step_accepts_only_every_success_and_names_any_bad_job() -> None:
     script = _aggregate_script()
-    good = {name: {"result": "success"} for name in BLOCKING}
-
-    def run(needs: dict[str, Any]) -> Any:
-        env = {**os.environ, "NEEDS_JSON": json.dumps(needs)}
-        return proc.run([sys.executable, "-c", script], env=env, timeout=30)
-
-    ok = run(good)
-    assert ok.code == 0, (ok.stdout, ok.stderr)
-    for name in BLOCKING:
-        assert name in ok.stdout
-    for bad in ("failure", "cancelled", "skipped"):
-        broken = {**good, "static": {"result": bad}}
-        result = run(broken)
-        assert result.code == 1, (bad, result.stdout)
-        assert f"static={bad}" in result.stdout
-    missing = {name: value for name, value in good.items() if name != "drills"}
-    result = run(missing)
-    assert result.code == 1, result.stdout
-    assert "drills=missing" in result.stdout
+    assert "invalid plan outputs" in script and "expected" in script
 
 
 def test_moved_checks_live_in_parallel_blocking_jobs_not_the_floor() -> None:
     floor = _step_names("backend-floor")
-    for present in (
-        "Landing floor (make land-check BASE=…)",
-        "Compute verify-changed selection plan",
-        "Verify verify-changed selection install witness",
-        "Upload floor visibility run",
-    ):
+    for present in ("Landing floor (make land-check BASE=…)", "Static stage (verify-changed)"):
         assert present in floor, present
     for moved in (
         "OpenAPI/client drift (regenerate, fail on diff; §10)",
@@ -137,11 +111,7 @@ def test_moved_checks_live_in_parallel_blocking_jobs_not_the_floor() -> None:
         "Upload visibility evidence",
     ):
         assert present in telemetry, present
-    owners = {
-        "OpenAPI/client drift": "static",
-        "Import-linter": "static",
-        "Fault drills": "drills",
-    }
+    owners = {"OpenAPI/client drift": "static", "Import-linter": "static", "Fault drills": "drills"}
     for target, owner in owners.items():
         found = [
             name
@@ -149,6 +119,34 @@ def test_moved_checks_live_in_parallel_blocking_jobs_not_the_floor() -> None:
             if any(target in step for step in _step_names(name))
         ]
         assert found == [owner], (target, found)
+
+
+def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
+    plan = _job("plan")
+    assert any(step.get("id") == "ci_plan" for step in plan["steps"])
+    assert "Upload plan manifest" in _step_names("plan")
+    test = _job("backend-test")
+    assert test["needs"] == "plan"
+    assert "fromJSON(needs.plan.outputs.shards)" in str(test["strategy"]["matrix"]["shard"])
+    assert test["strategy"]["fail-fast"] is False
+    assert "postgres" in test["services"]
+    assert test["timeout-minutes"] <= 10
+    run = _step("backend-test", "Run shard (observed)")
+    assert "--cap 140 --jobs 4" in str(run["run"])
+    assert "Upload shard report" in _step_names("backend-test")
+    fallback = _job("backend-fallback")
+    assert fallback["needs"] == "plan"
+    assert "mode == 'fallback'" in fallback["if"]
+    assert "postgres" in fallback["services"]
+    assert "Run whole-suite fallback (observed)" in _step_names("backend-fallback")
+    assert "Upload fallback report" in _step_names("backend-fallback")
+    merge = _job("merge-reports")
+    assert merge["needs"] == ["plan", "backend-test", "backend-fallback"]
+    merge_step = _step("merge-reports", "Merge shard reports")
+    body = str(merge_step["run"])
+    assert "tools/observe ingest" in body and "tools.test_visibility.merge_shards" in body
+    assert "--plan .cache/tdt-ci/plan.json" in body
+    assert "Upload merged visibility" in _step_names("merge-reports")
 
 
 def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
@@ -166,33 +164,29 @@ def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
 def test_telemetry_is_non_blocking_always_runs_and_owns_the_single_shadow_record() -> None:
     telemetry = _job("telemetry")
     assert telemetry.get("if") == "always()"
-    assert telemetry.get("needs") == ["backend-floor"]
+    assert telemetry.get("needs") == ["backend-floor", "merge-reports"]
     assert (telemetry.get("permissions") or {}).get("pull-requests") == "write"
     workflow_text = VERIFY.read_text(encoding="utf-8")
     assert workflow_text.count("observe affected") == 1
     assert "observe affected" in str(_step("telemetry", "Record selector shadow selection")["run"])
     floor_runs = [str(s.get("run") or "") for s in _job("backend-floor")["steps"]]
     assert not any("observe affected" in run for run in floor_runs)
-    handoff = _step("backend-floor", "Upload floor visibility run")
-    assert handoff.get("if") == "always()"
-    assert (
-        handoff.get("with", {}).get("name")
-        == "floor-visibility-${{ github.run_id }}-${{ github.run_attempt }}"
-    )
-    download = _step("telemetry", "Download floor visibility run")
+    download = _step("telemetry", "Download merged visibility run")
     assert download.get("uses", "").startswith("actions/download-artifact@")
     assert (
         download.get("with", {}).get("name")
-        == "floor-visibility-${{ github.run_id }}-${{ github.run_attempt }}"
+        == "merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}"
     )
 
 
-def test_backend_floor_installs_pinned_ripgrep_and_conditional_node_only() -> None:
-    steps = _job("backend-floor")["steps"]
-    node = [s for s in steps if str(s.get("uses", "")).startswith("actions/setup-node@")]
-    assert len(node) == 1, node
-    assert node[0].get("if") == "steps.verify_selection.outputs.needs_frontend == 'true'"
-    for job_name in ("backend-floor", "land-suite"):
+def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None:
+    test_steps = _job("backend-test")["steps"]
+    node = [s for s in test_steps if str(s.get("uses", "")).startswith("actions/setup-node@")]
+    assert len(node) == 1 and node[0].get("if") == "matrix.shard.needs_frontend == 'true'"
+    fallback_steps = _job("backend-fallback")["steps"]
+    node = [s for s in fallback_steps if str(s.get("uses", "")).startswith("actions/setup-node@")]
+    assert len(node) == 1 and node[0].get("if") == "needs.plan.outputs.needs_frontend == 'true'"
+    for job_name in ("backend-test", "backend-fallback", "land-suite"):
         step = _step(job_name, "Install ripgrep")
         run = str(step.get("run") or "")
         assert "apt-get" not in run, run
@@ -205,13 +199,22 @@ def test_backend_floor_installs_pinned_ripgrep_and_conditional_node_only() -> No
 
 
 def test_full_history_checkouts_stay_on_seam_shadow_and_floor_jobs() -> None:
-    for job_name in ("backend-floor", "static", "drills", "telemetry"):
+    for job_name in (
+        "plan",
+        "backend-test",
+        "backend-fallback",
+        "backend-floor",
+        "static",
+        "drills",
+        "telemetry",
+    ):
         checkout = _job(job_name)["steps"][0]
         assert str(checkout.get("uses", "")).startswith("actions/checkout@"), job_name
         with_ = checkout.get("with") or {}
         assert with_.get("fetch-depth") == 0, (job_name, with_)
         assert with_.get("ref") == "${{ github.event.pull_request.head.sha || github.sha }}", (
-            job_name
+            job_name,
+            with_,
         )
 
 

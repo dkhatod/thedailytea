@@ -24,8 +24,12 @@ def test_dispatch_base_input_populates_compare_base_for_floor_and_seam() -> None
     assert "github.event.inputs.base" in compare, compare
     assert "github.event_name == 'workflow_dispatch'" in compare, compare
     assert "github.event.pull_request.base.sha" in compare and "github.event.before" in compare
+    plan = workflow["jobs"]["plan"]["steps"]
+    assert sum('--compare-base "$COMPARE_BASE"' in str(s.get("run") or "") for s in plan) == 1
     floor = workflow["jobs"]["backend-floor"]["steps"]
-    assert sum('--compare-base "$COMPARE_BASE"' in str(s.get("run") or "") for s in floor) == 2
+    assert not any('--compare-base "$COMPARE_BASE"' in str(s.get("run") or "") for s in floor)
+    floor_step = next(s for s in floor if s.get("name") == "Landing floor (make land-check BASE=…)")
+    assert (floor_step.get("env") or {}).get("BASE_SHA") == "${{ needs.plan.outputs.base }}"
     seam = next(s for s in workflow["jobs"]["static"]["steps"] if s.get("name") == SEAM)
     assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}"
     suite = next(

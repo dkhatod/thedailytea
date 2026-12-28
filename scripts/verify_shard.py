@@ -38,14 +38,14 @@ ROOT = SCRIPTS.parent
 TOOL = ROOT / "tools"
 sys.path.insert(0, str(ROOT))
 
-from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.shard_support import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    resume_block,
+    write_manifest,
+)
 
 #: The verify-fast pytest flags, minus `-x`: the point of a shard is to keep going.
-#: The Makefile's `verify-fast` line owns them; `verify_tally.PYTEST_FLAGS` is the sibling
-#: copy. Not imported from there: that module imports `harness.core` through the repo
-#: root, which a combined pytest run (harness/bin first on sys.path) resolves to
-#: `harness/bin/harness.py`, so the import is order-dependent. Measured 14 Dec 2026.
-PYTEST_FLAGS = ("-q", "-m", "not slow", "-p", "no:randomly")
+# why: no marker filter keeps selected slow tests · ci-shard-wiring
+PYTEST_FLAGS = ("-q", "-p", "no:randomly")
 
 GREEN, RED, UNMEASURED, KILLED = 0, 1, 2, 3
 OBSERVE = TOOL / "observe"
@@ -192,15 +192,6 @@ def _verdict(code: int | None) -> int:
     return UNMEASURED
 
 
-def resume_block(home: Path, run: str | None, *, cwd: Path) -> str:
-    """`observe resume` for this shard, or the reason it cannot be measured."""
-    argv = [sys.executable, str(OBSERVE), "resume", *([run] if run else [])]
-    done = proc_run(argv, cwd=cwd, env=dict(os.environ, VISIBILITY_HOME=str(home)), timeout=120)
-    if done.code == 2:
-        return f"no resume possible: {done.stderr.strip() or 'the run could not be measured'}\n"
-    return done.stdout
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run one shard through `observe run` under a cap, then print its resume."
@@ -209,6 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--cap", type=float, default=900.0, help="seconds the whole shard may run (default 900)"
     )
     parser.add_argument("--jobs", type=int, default=1, help="pytest -n workers inside the shard")
+    parser.add_argument("--manifest", default=None, help="write this shard's manifest JSON")
     parser.add_argument("files", nargs="*", help="the test files of this shard")
     args = parser.parse_args(argv)
     if not args.files:
@@ -241,6 +233,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         home=run_home(),
         cwd=cwd,
     )
+    if args.manifest:
+        write_manifest(
+            Path(args.manifest),
+            files=args.files,
+            index=os.environ.get("SHARD_INDEX"),
+            run=outcome.run,
+            wall_s=outcome.wall_s,
+            rc=outcome.rc,
+            killed=outcome.killed,
+            home=run_home(),
+        )
     label = (
         "KILLED" if outcome.killed else {GREEN: "green", RED: "red"}.get(outcome.rc, "unmeasured")
     )

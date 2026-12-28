@@ -712,11 +712,15 @@ tests = [
   "harness/tests/test_nightly_lake.py",
   "harness/tests/test_verify_gate_trim.py",
   "harness/tests/test_verify_jobs.py",
+  "harness/tests/test_verify_jobs_shards.py",
+  "harness/tests/test_verify_jobs_selection_install.py",
+  "harness/tests/test_verify_plan_gate.py",
   "harness/tests/test_verify_jobs_floor.py",
   "harness/tests/test_verify_dispatch_base.py",
   "harness/tests/test_verify_jobs_browser.py",
   "harness/tests/test_workflow_contexts_are_valid.py",
   "harness/tests/test_ci_names_the_size_gate.py",
+  "scripts/tests/test_revamp_ci_audit.py",
   "harness/tests/test_gate.py",
   "harness/tests/test_land_suite_timeout.py",
   "scripts/tests/test_explain.py",
@@ -760,6 +764,8 @@ why = "test_the_docs_place_the_full_verification_in_nightly reads this page's pr
 glob = "backend/tests/test-durations.json"
 tests = [
   "scripts/tests/test_shard_plan.py",
+  "scripts/tests/test_shard_plan_plateau.py",
+  "tools/test_visibility/tests/test_ci_plan.py",
 ]
 why = "the checked-in duration profile is read by path through shard_plan.load_durations and pinned by its schema/split tests; no import statement names JSON"
 [[tool.tdt.visibility.data_edges]]
@@ -811,7 +817,13 @@ applies_to = [
   "scripts/impact.py",
   "scripts/impact_frontend.py",
   "scripts/verify_changed.py",
+  "scripts/shard_plan.py",
+  "scripts/verify_shard.py",
   "tools/test_visibility/obligations.py",
+  "tools/test_visibility/install_plan.py",
+  "tools/test_visibility/ci_plan.py",
+  "tools/test_visibility/merge_shards.py",
+  "tools/test_visibility/shard_support.py",
   "tools/test_visibility/reconcile.py",
   "tools/test_visibility/reconcile_evidence.py",
   "tools/test_visibility/reconcile_reduce.py",
@@ -824,6 +836,13 @@ applies_to = [
 tests = [
   "scripts/tests/test_impact_base.py",
   "scripts/tests/test_verify_changed.py",
+  "scripts/tests/test_shard_plan.py",
+  "scripts/tests/test_shard_plan_plateau.py",
+  "scripts/tests/test_verify_shard.py",
+  "scripts/tests/test_verify_shard_contract.py",
+  "tools/test_visibility/tests/test_install_plan.py",
+  "tools/test_visibility/tests/test_ci_plan.py",
+  "tools/test_visibility/tests/test_merge_shards.py",
   "scripts/tests/test_verify_changed_selection.py",
   "scripts/tests/test_verify_changed_selection_env_skips.py",
   "scripts/tests/test_verify_changed_selection_allowed_skips.py",
