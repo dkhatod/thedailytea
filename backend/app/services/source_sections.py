@@ -75,15 +75,7 @@ SECTION_RULES: tuple[SectionRule, ...] = (
     ),
     SectionRule(
         section="long_reads",
-        terms=(
-            "longform",
-            "long-form",
-            "books",
-            "book",
-            "essays",
-            "essay",
-            "literature",
-        ),
+        terms=("long-form", "books", "book", "essay", "literature"),
     ),
     SectionRule(
         news_topic="technology",
@@ -173,6 +165,9 @@ def _features(*values: object) -> set[str]:
             tokens = re.findall(r"[a-z0-9]+", text.casefold())
             if not tokens:
                 continue
+            for token in tokens:
+                if len(token) > 3 and token.endswith("s"):
+                    found.add(token[:-1])
             found.update(tokens)
             found.add("-".join(tokens))
             found.add(" ".join(tokens))
