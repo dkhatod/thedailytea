@@ -40,10 +40,16 @@ from app.curated.contracts.facts import (
     When,
 )
 from app.curated.contracts.picture_facts import with_refusal
+from app.curated.contracts.plugin_facts import (
+    FACTS_CONTRACT_VERSION,
+    DeclaredFacts,
+    DeclaredFactsError,
+    validate_payload_facts,
+)
 from app.curated.contracts.shapes import Coverage
 
 from .adapter_types import Draft, FactsError, StoredVersion
-from .adapters import ADAPTERS, capabilities, generic
+from .adapters import ADAPTERS, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
 from .body_positions import stored_body_positions, with_stored_indices
@@ -83,8 +89,27 @@ def build_facts(
     positions = stored_body_positions(version.payload.get("body"), payload.get("body"))
     version = replace(version, payload=payload)
     adapter = ADAPTERS.get(version.plugin_id)
-    draft = generic.draft(version) if adapter is None else adapter(version)
-    title = text(version.title) or text(version.payload.get("title"))
+    declared_facts: DeclaredFacts | None = None
+    if version.facts_capabilities:
+        try:
+            declared_facts = validate_payload_facts(
+                version.payload,
+                declared_capabilities=version.facts_capabilities,
+                declared_contract=version.facts_contract or FACTS_CONTRACT_VERSION,
+            )
+        except DeclaredFactsError as error:
+            raise FactsError(
+                f"item {version.item_id} states invalid payload.facts: {error.code}"
+            ) from error
+        draft = generic.declared_draft(version, declared_facts)
+    else:
+        draft = generic.draft(version) if adapter is None else adapter(version)
+    declared_title = (
+        declared_facts.prose.title
+        if declared_facts is not None and declared_facts.prose is not None
+        else None
+    )
+    title = text(version.title) or text(version.payload.get("title")) or text(declared_title)
     if title is None:
         raise FactsError(f"item {version.item_id} states no title")
     title = prose(title)
@@ -107,12 +132,11 @@ def build_facts(
     source_name, source_name_kind = _source_name(
         version, address, label=draft.source_label, named=named_hosts
     )
-    # A channel is the maker, not the publication: a title that repeats its name is
-    # trimmed as a creator edit, never as an outlet edit.
-    declared = capabilities(version.plugin_id)
-    # A channel is the maker, not the publication (`capabilities.own_channel`): a title that
-    # repeats its own channel is trimmed as a creator edit, never as an outlet edit.
-    trim_source = source_name if source_name_kind == "stated" and not declared.own_channel else None
+    trim_source = (
+        source_name
+        if source_name_kind == "stated" and "own_channel" not in version.behaviours
+        else None
+    )
     trimmed, edits = trim_title(
         title,
         outlet=version.outlet,
@@ -197,7 +221,7 @@ def build_facts(
         source_id=version.source_id,
         source_plugin=version.plugin_id or None,
         kind=draft.kind,
-        group_rows=capabilities(version.plugin_id).group_rows,
+        group_rows="group_rows" in version.behaviours,
         topics=draft.topics or _topics(version.payload),
         coverage=draft.coverage or _coverage(version.payload),
         title=trimmed,
@@ -235,10 +259,14 @@ def build_facts(
         makes=draft.makes,
         duration_s=draft.duration_s,
         metrics=draft.metrics,
-        generic=adapter is None,
+        generic=declared_facts is None and adapter is None,
         body=body,
         entries=draft.entries,
-        rows=stated_rows(version.payload),
+        rows=(
+            declared_facts.ordered_rows
+            if declared_facts is not None and declared_facts.ordered_rows is not None
+            else stated_rows(version.payload)
+        ),
         relations=draft.relations,
         breaks=list(breaks),
         story=story_of(version.payload),
@@ -368,8 +396,8 @@ def _prose_name(stated: object) -> str | None:
 
 
 def _stated_channel(version: StoredVersion) -> str | None:
-    """The channel a video plugin states for its own maker, when it declares one (`own_channel`)."""
-    if not capabilities(version.plugin_id).own_channel:
+    """The channel a video plugin states for its own maker, when it declares one (own_channel)."""
+    if "own_channel" not in version.behaviours:
         return None
     video = version.payload.get("video")
     channel = video.get("channel_title") if isinstance(video, dict) else None

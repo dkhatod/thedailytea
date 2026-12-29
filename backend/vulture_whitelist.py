@@ -652,3 +652,5 @@ _offers_are_distinct = None
 _ = _offers_are_distinct  # why: pydantic model validator callback · vulture
 _section_matches_identity = None
 _ = _section_matches_identity  # why: pydantic model validator callback · vulture
+group_rows = None
+_ = group_rows  # why: pydantic ItemFacts contract field written from manifest behaviours · vulture
