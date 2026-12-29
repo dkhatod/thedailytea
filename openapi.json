@@ -12414,7 +12414,9 @@
           "job_id"
         ],
         "title": "ComposeJobResponse",
-        "description": "The compose job accepted or already active for this paper: its id."
+        "description": "The compose job accepted or already active for this paper: its id.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ConnectedAppIn": {
         "properties": {
@@ -12923,7 +12925,9 @@
           "section_key",
           "reasons"
         ],
-        "title": "EditionCutEntry"
+        "title": "EditionCutEntry",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionCutsResponse": {
         "properties": {
@@ -12939,7 +12943,9 @@
         "required": [
           "items"
         ],
-        "title": "EditionCutsResponse"
+        "title": "EditionCutsResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionDetailResponse": {
         "properties": {
@@ -13090,7 +13096,9 @@
           "cut_seen_count",
           "items"
         ],
-        "title": "EditionDetailResponse"
+        "title": "EditionDetailResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionItemEntry": {
         "properties": {
@@ -13264,7 +13272,9 @@
           "position",
           "reasons"
         ],
-        "title": "EditionItemEntry"
+        "title": "EditionItemEntry",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionListResponse": {
         "properties": {
@@ -13291,7 +13301,9 @@
         "required": [
           "items"
         ],
-        "title": "EditionListResponse"
+        "title": "EditionListResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionLookupResponse": {
         "properties": {
@@ -13339,7 +13351,9 @@
           "has_more"
         ],
         "title": "EditionLookupResponse",
-        "description": "One edition by its paper number, its neighbours, and the reader sidebar page."
+        "description": "One edition by its paper number, its neighbours, and the reader sidebar page.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionNote": {
         "properties": {
@@ -13373,7 +13387,9 @@
           "row"
         ],
         "title": "EditionNote",
-        "description": "A quiet section's line, where the composer charged it (docs/composition-engine.md).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
+        "description": "A quiet section's line, where the composer charged it (docs/composition-engine.md).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionPreviewResponse": {
         "properties": {
@@ -13568,7 +13584,9 @@
           "why"
         ],
         "title": "EditionPreviewResponse",
-        "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
+        "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionProvenanceResponse": {
         "properties": {
@@ -13601,7 +13619,9 @@
           "manifest_digest",
           "items"
         ],
-        "title": "EditionProvenanceResponse"
+        "title": "EditionProvenanceResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionReplayResponse": {
         "properties": {
@@ -13740,7 +13760,9 @@
           "cut_seen_count",
           "cut_count"
         ],
-        "title": "EditionSummary"
+        "title": "EditionSummary",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionVerifyResponse": {
         "properties": {
@@ -13807,7 +13829,9 @@
           "counts",
           "failures"
         ],
-        "title": "EditionVerifyResponse"
+        "title": "EditionVerifyResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionWhyResponse": {
         "properties": {
@@ -13870,7 +13894,9 @@
           "status"
         ],
         "title": "EditionWhyResponse",
-        "description": "One frozen edition's read-only decision ledger."
+        "description": "One frozen edition's read-only decision ledger.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ExtensionCapability": {
         "properties": {
@@ -16879,7 +16905,9 @@
           "wasGeneratedBy",
           "unknown"
         ],
-        "title": "ProvenanceItemOut"
+        "title": "ProvenanceItemOut",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ProvenanceLinksOut": {
         "properties": {
@@ -16907,7 +16935,9 @@
           "source",
           "source_run"
         ],
-        "title": "ProvenanceLinksOut"
+        "title": "ProvenanceLinksOut",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ProviderOut": {
         "properties": {
@@ -16998,7 +17028,9 @@
           "empty"
         ],
         "title": "QuietSection",
-        "description": "A section that printed nothing, and the sentence that says so."
+        "description": "A section that printed nothing, and the sentence that says so.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ReadActPayload": {
         "properties": {
@@ -18522,7 +18554,9 @@
           "quiet"
         ],
         "title": "SectionFill",
-        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/composition-engine.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
+        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/composition-engine.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "SectionForecast": {
         "properties": {
@@ -18681,7 +18715,9 @@
           "unverified"
         ],
         "title": "SectionHeldBack",
-        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/composition-engine-decisions.md),\nso it answers the question the fill line asks beside it."
+        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/composition-engine-decisions.md),\nso it answers the question the fill line asks beside it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "SectionIntent": {
         "properties": {
@@ -19936,7 +19972,9 @@
           "kind",
           "code"
         ],
-        "title": "VerifyFailureOut"
+        "title": "VerifyFailureOut",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WeatherLocationPayload": {
         "properties": {
@@ -20069,7 +20107,9 @@
           "owner"
         ],
         "title": "WhyControl",
-        "description": "One control the stored reasons name, and whether a reader or a style author owns it."
+        "description": "One control the stored reasons name, and whether a reader or a style author owns it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyFact": {
         "properties": {
@@ -20102,7 +20142,9 @@
           "verified"
         ],
         "title": "WhyFact",
-        "description": "One named fact about a source, with the party that stated it and whether Tea verified it."
+        "description": "One named fact about a source, with the party that stated it and whether Tea verified it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyGap": {
         "properties": {
@@ -20133,7 +20175,9 @@
           "code"
         ],
         "title": "WhyGap",
-        "description": "One stated limit of the ledger entry, as a closed code and its params."
+        "description": "One stated limit of the ledger entry, as a closed code and its params.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyItem": {
         "properties": {
@@ -20224,7 +20268,9 @@
           "url"
         ],
         "title": "WhyItem",
-        "description": "One printed story's stored reasons, source facts and gaps."
+        "description": "One printed story's stored reasons, source facts and gaps.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyLedger": {
         "properties": {
@@ -20255,7 +20301,9 @@
           "rules"
         ],
         "title": "WhyLedger",
-        "description": "The decision ledger built from stored reasons and frozen metadata."
+        "description": "The decision ledger built from stored reasons and frozen metadata.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyOption": {
         "properties": {
@@ -20283,7 +20331,9 @@
           "sentence"
         ],
         "title": "WhyOption",
-        "description": "One choice the installed style offers the reader."
+        "description": "One choice the installed style offers the reader.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyReason": {
         "properties": {
@@ -20356,7 +20406,9 @@
         },
         "type": "object",
         "title": "WhyReason",
-        "description": "One stored `{kind, code, params}` reason in the paper's words, or its typed gap."
+        "description": "One stored `{kind, code, params}` reason in the paper's words, or its typed gap.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyRules": {
         "properties": {
@@ -20377,7 +20429,9 @@
         },
         "type": "object",
         "title": "WhyRules",
-        "description": "The concise read-only rules explanation: controls that fired and options on offer."
+        "description": "The concise read-only rules explanation: controls that fired and options on offer.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhySource": {
         "properties": {
@@ -20424,7 +20478,9 @@
         },
         "type": "object",
         "title": "WhySource",
-        "description": "The source a story printed from, as the frozen snapshot recorded it."
+        "description": "The source a story printed from, as the frozen snapshot recorded it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyStyle": {
         "properties": {
@@ -20486,7 +20542,9 @@
         },
         "type": "object",
         "title": "WhyStyle",
-        "description": "Which style words resolved, and what the frozen metadata says about that match."
+        "description": "Which style words resolved, and what the frozen metadata says about that match.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ProblemFieldError": {
         "properties": {

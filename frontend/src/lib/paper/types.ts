@@ -22,15 +22,6 @@ export type ProviderStatus = Schemas["ProviderOut"];
 /** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
 export type JobStatus = Schemas["JobStatusResponse"];
 
-/** `POST /v1/papers/{id}/editions` → 202 (or 200 when one is already queued). */
-export type ComposeJobResponse = Schemas["ComposeJobResponse"];
-
-/** One row of `GET /v1/papers/{id}/editions`, newest first. */
-export type EditionSummary = Schemas["EditionSummary"];
-
-// why: generated alias for GET /v1/papers/{id}/editions (newest first, cursor-paginated) · docs/auth-and-api.md
-export type EditionListResponse = Schemas["EditionListResponse"];
-
 /** What the home page renders: the paper, its sources, the compose job and the
  * newest edition. The route `load` composes it; the view reads it. */
 export interface PaperOverview {
@@ -53,19 +44,19 @@ export interface PaperOverview {
   job: JobStatus | null;
   /** A page-limit failure not followed by a successful compose. */
   pageLimitFailure?: boolean;
-  latest: EditionSummary | null;
+  latest: Schemas["EditionSummary"] | null;
   error: string | null;
 }
 
 /** The list endpoint may return a bare array or a cursor page `{items}`. */
-export function editionRows(body: unknown): EditionSummary[] {
-  if (Array.isArray(body)) return body as EditionSummary[];
+export function editionRows(body: unknown): Schemas["EditionSummary"][] {
+  if (Array.isArray(body)) return body as Schemas["EditionSummary"][];
   if (
     body &&
     typeof body === "object" &&
     Array.isArray((body as { items?: unknown }).items)
   ) {
-    return (body as { items: EditionSummary[] }).items;
+    return (body as { items: Schemas["EditionSummary"][] }).items;
   }
   return [];
 }
