@@ -119,7 +119,7 @@ def _provenance(
 def _stored_version(
     row: Mapping[str, object],
     frozen_sources: Mapping[str, Mapping[str, object]],
-    declarations: Mapping[str, PluginDeclarations],
+    declarations: Mapping[str, PluginDeclarations] | None = None,
 ) -> StoredVersion:
     source_id = str(row["source_id"])
     source = frozen_sources.get(source_id, {})
@@ -134,7 +134,7 @@ def _stored_version(
     title = row.get("title")
     url = row.get("url")
     plugin_id = str(plugin or "")
-    declared = declarations.get(plugin_id, PluginDeclarations())
+    declared = (declarations or {}).get(plugin_id, PluginDeclarations())
     return StoredVersion(
         item_id=str(row["item_id"]),
         version_id=str(row["item_version_id"]),

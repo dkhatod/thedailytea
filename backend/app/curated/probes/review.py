@@ -68,8 +68,7 @@ from app.curated.probes.fixture_inputs import fixture_editions as _fixture_editi
 from app.curated.probes.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.probes.real_cache import build_real_bundles, cached_plans, style_hash
 from app.curated.styles import load_style
-from app.plugins.errors import ManifestError
-from app.plugins.manifest import PluginDeclarations, declarations_from_manifest, load_manifest
+from app.plugins.materials import manifest_declarations_for
 
 SCHEMA_VERSION = "review/1"
 
@@ -667,15 +666,8 @@ def _real_pool(items: Sequence[Mapping[str, Any]]) -> list[ItemFacts]:
     ]
 
 
-@cache
-def _plugin_declarations(plugin: str) -> PluginDeclarations:
-    path = Path(__file__).resolve().parents[4] / "plugins" / plugin / "plugin.toml"
-    if not path.is_file():
-        return PluginDeclarations()
-    try:
-        return declarations_from_manifest(load_manifest(path))
-    except ManifestError:
-        return PluginDeclarations()
+_PLUGINS = Path(__file__).resolve().parents[4] / "plugins"
+_plugin_declarations = cache(lambda plugin: manifest_declarations_for(plugin, [_PLUGINS]))
 
 
 def _version(item: Mapping[str, Any]) -> StoredVersion:

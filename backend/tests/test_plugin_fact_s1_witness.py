@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import shutil
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,8 +49,14 @@ def test_fixture_folder_passes_the_offline_plugin_check() -> None:
     assert findings == [], [f"{one.code}: {one.message}" for one in findings]
 
 
-def test_host_loads_the_dropped_in_plugin_with_closed_declarations() -> None:
-    host = PluginHost(BUILTIN_PLUGINS_DIR, FIXTURES)
+def _host(tmp_path: Path) -> PluginHost:
+    target = tmp_path / "plugins" / "festival_schedule_demo"
+    shutil.copytree(PLUGIN_DIR, target, ignore=shutil.ignore_patterns("__pycache__"))
+    return PluginHost(BUILTIN_PLUGINS_DIR, target.parent)
+
+
+def test_host_loads_the_dropped_in_plugin_with_closed_declarations(tmp_path: Path) -> None:
+    host = _host(tmp_path)
     loaded, skipped = host.discover()
     found = next((one for one in loaded if one.manifest.id == "festival_schedule_demo"), None)
     assert found is not None, skipped
@@ -72,8 +79,8 @@ def _ctx() -> SimpleNamespace:
     )
 
 
-def _loaded():
-    host = PluginHost(BUILTIN_PLUGINS_DIR, FIXTURES)
+def _loaded(tmp_path: Path):
+    host = _host(tmp_path)
     loaded, _ = host.discover()
     plugin = next(one for one in loaded if one.manifest.id == "festival_schedule_demo")
     return plugin, asyncio.run(plugin.module.fetch(_ctx(), {"festival": "harbour"}))
@@ -108,8 +115,8 @@ def _measured():
     )
 
 
-def test_fetch_emits_payload_facts_and_valid_offers() -> None:
-    plugin, items = _loaded()
+def test_fetch_emits_payload_facts_and_valid_offers(tmp_path: Path) -> None:
+    plugin, items = _loaded(tmp_path)
     assert len(items) == 2
     offers = []
     for item in items:
@@ -168,8 +175,10 @@ def _texts(result) -> str:
     )
 
 
-def test_plugin_offer_composes_ordered_rows_and_events_through_installed_pack() -> None:
-    plugin, items = _loaded()
+def test_plugin_offer_composes_ordered_rows_and_events_through_installed_pack(
+    tmp_path: Path,
+) -> None:
+    plugin, items = _loaded(tmp_path)
     offers = {
         item["external_id"]: offer_from_declared(
             _version(plugin, item),
@@ -199,8 +208,10 @@ def test_plugin_offer_composes_ordered_rows_and_events_through_installed_pack() 
     assert "The Quay Stage" in events_text
 
 
-def test_data_only_pack_change_moves_the_plan_and_no_engine_names_the_plugin() -> None:
-    plugin, items = _loaded()
+def test_data_only_pack_change_moves_the_plan_and_no_engine_names_the_plugin(
+    tmp_path: Path,
+) -> None:
+    plugin, items = _loaded(tmp_path)
     offer = offer_from_declared(
         _version(plugin, items[0]),
         source_key="harbour",
@@ -234,3 +245,89 @@ def test_data_only_pack_change_moves_the_plan_and_no_engine_names_the_plugin() -
     for path in engine.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "festival_schedule_demo" not in text, path
+
+
+def test_manifest_declarations_resolve_from_the_dropped_in_folder() -> None:
+    from app.plugins.materials import manifest_declarations_for
+
+    declared = manifest_declarations_for("festival_schedule_demo", [FIXTURES])
+    assert declared.facts_contract == "facts@1"
+    assert set(declared.facts_capabilities) == {
+        "ordered_rows",
+        "start_times",
+        "picture",
+        "prose",
+    }
+    assert declared.behaviours == frozenset()
+
+
+def test_section_material_capture_uses_declared_facts_without_materials_json(
+    tmp_path: Path,
+) -> None:
+    import uuid
+    from typing import Any, cast
+
+    from app.core.item_ref import ItemRef
+    from app.curated.contracts.paper_sections import PaperSectionConfig, PaperSectionSpec
+    from app.curated.contracts.procedural_section import SectionConstraints
+    from app.repositories.edition_pool import PoolCandidate, PoolRead
+    from app.repositories.paper_sections import PaperSourceLink
+    from app.services.section_material_capture import capture_section_materials
+
+    plugin, items = _loaded(tmp_path)
+    item = next(one for one in items if one["external_id"] == "sessions")
+    source_id = uuid.uuid4()
+    now = datetime(2027, 6, 1, 9, 0, tzinfo=UTC)
+    ref = ItemRef(uuid.uuid4(), uuid.uuid4(), None, now, now, "harbour", "festival")
+    candidate = PoolCandidate(
+        ref=ref,
+        source_id=source_id,
+        title=item["title"],
+        url=item["url"],
+        payload=dict(item["payload"]),
+        content_hash=b"\x01" * 32,
+        item_type="festival@1",
+    )
+    loaded = PoolRead(candidates=[candidate], refused=[], refused_counts={})
+    link = PaperSourceLink(
+        source_id=source_id,
+        alias="harbour",
+        home=None,
+        priority=1,
+        muted=False,
+        plugin_id=plugin.manifest.id,
+        name="Harbour Festival",
+        stated_name=None,
+        removed=False,
+    )
+    config = PaperSectionConfig(
+        sections=(
+            PaperSectionSpec(
+                id="sessions",
+                name="Sessions",
+                position=100,
+                constraints=SectionConstraints(allowed_capabilities=("ordered_rows",)),
+            ),
+        ),
+        routes=(),
+    )
+    captured = asyncio.run(
+        capture_section_materials(
+            cast(Any, None),
+            user_id=uuid.uuid4(),
+            paper_id=uuid.uuid4(),
+            style=pack_style(PACKS / "festival_programme"),
+            links=(link,),
+            config=config,
+            now=now,
+            plugins_dir=tmp_path / "plugins",
+            loaded=loaded,
+        )
+    )
+    assert len(captured.offers) == 1
+    offer = captured.offers[0]
+    assert offer.capabilities == ("ordered_rows", "prose", "picture")
+    assert [row.title for row in offer.facts.rows] == ["Opening Recital", "Late Set"]
+    assert offer.item_version_id == str(ref.item_version_id)
+    assert captured.facts[offer.id].group_rows is False
+    assert all(reason.code != "routing.material_undeclared" for reason in captured.forecast.reasons)
