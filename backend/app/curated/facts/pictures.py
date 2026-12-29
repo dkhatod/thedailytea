@@ -32,7 +32,6 @@ import re
 from collections.abc import Callable
 from fractions import Fraction
 from typing import Any, cast, get_args
-from urllib.parse import unquote, urlsplit
 
 from pydantic import ValidationError
 
@@ -64,6 +63,7 @@ from app.curated.contracts.picture_facts import (
 )
 from app.curated.contracts.picture_shape import PictureBand as PictureBand
 from app.curated.contracts.picture_shape import PictureShape
+from app.curated.contracts.plates import src_key
 from app.curated.contracts.renditions import forms_for
 
 from .band_shape import is_band_shape
@@ -95,9 +95,6 @@ from .picture_sizes import stated_renditions
 
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
 _SIZE_IN_URL = re.compile(r"[_/](\d{2,4})x(\d{2,4})[._/]")
-
-#: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
-_SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
 
 #: The form every video carries, on the host the API states; its size and the ladder above it are
 #: the rendition table's (`contracts/rendition_rules.json`, row `youtube-still`).
@@ -276,12 +273,7 @@ def is_divider_band(picture: Picture | None) -> bool:
 def _photograph_key(address: str | None) -> str:
     if not isinstance(address, str) or not address.strip():
         return ""
-    parts = urlsplit(address.strip())
-    path = unquote(parts.path)
-    stem, dot, suffix = path.rpartition(".")
-    if dot:
-        path = f"{_SIZE_TOKEN.sub('', stem)}.{suffix}"
-    return f"{parts.netloc.casefold()}/{path.strip('/')}"
+    return src_key(address.strip())
 
 
 def aspect_of(width: int, height: int) -> str:
