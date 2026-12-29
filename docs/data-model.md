@@ -204,7 +204,12 @@ no network.
   `recipe_unrecorded`); recipe recomposes the editorial composition from the
   frozen recipe plus only the stored item versions it names and compares
   plan/wire/manifest bytes, never writing, reading live sources or fetching the
-  network. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
+  network. A picture-bearing recipe carries an optional sorted
+  `rendition_bindings` map from each printed locator's `address_sha256` to a
+  digest-only stored or missing outcome; replay rebuilds the plan attachments
+  through the shared `attach_rendition` helper and verifies stored rows against
+  the bindings, while a recipe without bindings fails closed
+  (`rendition_missing`) on a plan that already carries bound pictures. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
   foreign or unknown editions 404; invalid levels 422. The column is part of
   account export and erase.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final

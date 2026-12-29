@@ -30,6 +30,7 @@ from app.curated.contracts.edition_replay import (
     RecipeHistory,
     RecipeMaterial,
     RecipeProfile,
+    RecipeRenditionBinding,
     RecipeSource,
     ReplayRecipe,
     recipe_digest,
@@ -343,6 +344,7 @@ def build_editorial_recipe(
     frozen_layout: Mapping[str, object],
     frozen_sources: Mapping[str, object],
     renditions: Sequence[Mapping[str, object]],
+    rendition_bindings: Sequence[RecipeRenditionBinding] | None = None,
     engine_revision: str | None,
 ) -> ReplayRecipe:
     """Build one frozen ReplayRecipe v1 around the shared CompositionIdentity digest."""
@@ -368,7 +370,7 @@ def build_editorial_recipe(
         base_style=basis.style.name,
         engine_revision=engine_revision,
     )
-    body = {
+    body: dict[str, Any] = {
         "recipe_version": 1,
         "identity": identity.model_dump(mode="json"),
         "lineage": {"kind": "original"},
@@ -389,6 +391,8 @@ def build_editorial_recipe(
         "strategy_input_digest": None,
         "proposal": None,
     }
+    if rendition_bindings is not None:
+        body["rendition_bindings"] = [one.model_dump(mode="json") for one in rendition_bindings]
     return ReplayRecipe.model_validate({**body, "recipe_digest": recipe_digest(body)})
 
 

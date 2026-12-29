@@ -50,7 +50,11 @@ from app.services.curated_recipe import (
     edition_trigger,
     engine_revision_for_publish,
 )
-from app.services.edition_pictures import bind_edition_pictures, manifest_assets
+from app.services.edition_pictures import (
+    bind_edition_pictures,
+    manifest_assets,
+    rendition_bindings,
+)
 from app.services.edition_publish import write_edition
 from app.services.manifest_inclusions import inclusion_rows
 from app.services.reader_plan import wire_artifacts
@@ -365,6 +369,7 @@ async def compose_once(
         composed = await bind_edition_pictures(composed)
         composed = with_artifacts(composed)
         if run.replay_basis is not None:
+            bindings = rendition_bindings(composed.page_plans or {}, composed.picture_rows)
             recipe = build_editorial_recipe(
                 run.replay_basis,
                 edition_id=composed.edition_id,
@@ -378,6 +383,7 @@ async def compose_once(
                 frozen_layout=composed.frozen_layout,
                 frozen_sources=composed.frozen_sources,
                 renditions=composed.picture_rows,
+                rendition_bindings=bindings,
                 engine_revision=engine_revision_for_publish(),
             )
             composed = replace(composed, replay_recipe=recipe.model_dump(mode="json"))
