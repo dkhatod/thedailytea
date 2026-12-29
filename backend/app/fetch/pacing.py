@@ -1,4 +1,4 @@
-"""Per-origin crawl pacing shared by concurrent requests."""
+"""Per-origin crawl pacing shared by concurrent requests in one fetch runtime."""
 
 from __future__ import annotations
 

@@ -1,7 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import { apiFetch, messageFor } from '../../lib/server/api';
-import type { EditionListResponse, EditionSummary, Paper } from '../../lib/paper/types';
+import type { components } from '../../lib/api/generated/client';
+import type { Paper } from '../../lib/paper/types';
 import type { PageServerLoad } from './$types';
+
+type EditionListResponse = components['schemas']['EditionListResponse'];
+type EditionSummary = components['schemas']['EditionSummary'];
 
 export interface ArchivePageData {
 	paper: Paper | null;
