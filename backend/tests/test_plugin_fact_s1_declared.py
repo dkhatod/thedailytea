@@ -205,3 +205,73 @@ def test_offer_projection_is_deterministic_and_refuses_bad_facts() -> None:
     with pytest.raises(Exception) as error:
         offer_from_declared(stored(payload=bad), source_key="harbour")
     assert getattr(error.value, "code", "") == "facts_invalid"
+
+
+def test_section_recipe_rebuild_carries_manifest_declarations(monkeypatch) -> None:
+    from app.curated.contracts.edition_replay import (
+        RecipeSection,
+        RecipeSectionInput,
+        RecipeSectionOffer,
+        RecipeSource,
+    )
+    from app.plugins.manifest import PluginDeclarations
+    from app.services import section_recipe
+
+    offer = RecipeSectionOffer(
+        id="offer-1",
+        kind="video",
+        capabilities=("prose",),
+        item_id="item-1",
+        item_version_id="version-1",
+        source_id="source-1",
+        content_hash="a" * 64,
+        content_hash_version=1,
+        version_digest="sha256:" + "b" * 64,
+        material_kind="video@1",
+    )
+    source = RecipeSource(
+        source_id="source-1",
+        name="Harbour News",
+        alias="harbour",
+        priority=1,
+        plugin_id="youtube",
+    )
+    section = RecipeSection(
+        input=RecipeSectionInput(id="sessions", name="Sessions"),
+        sources=(source,),
+        offers=(offer,),
+    )
+    row = {
+        "item_id": "item-1",
+        "item_version_id": "version-1",
+        "source_id": "source-1",
+        "type": "video@1",
+        "title": "T",
+        "url": None,
+        "canonical_url": None,
+        "published_at": None,
+        "first_seen_at": None,
+        "payload": {},
+        "content_hash": b"\x00" * 32,
+        "content_hash_version": 1,
+    }
+    seen = []
+
+    def capture(version, **_kwargs):
+        seen.append(version)
+        raise FactsError("stop")
+
+    monkeypatch.setattr(section_recipe, "facts_with_memo", capture)
+    declared = PluginDeclarations(
+        behaviours=frozenset({"own_channel"}),
+        facts_contract="facts@1",
+        facts_capabilities=("prose",),
+    )
+    section_recipe.build_section_input(
+        section, {"version-1": row}, declarations={"youtube": declared}
+    )
+    assert seen
+    assert seen[0].plugin_id == "youtube"
+    assert seen[0].behaviours == frozenset({"own_channel"})
+    assert seen[0].facts_contract == "facts@1"
+    assert seen[0].facts_capabilities == ("prose",)

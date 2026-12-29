@@ -380,5 +380,8 @@
   "backend/tests/test_curated_clean_names.py": "S1a declared facts: youtube channel-name witness declares own_channel on StoredVersion within the 700-line ceiling",
   "backend/tests/test_facts_capabilities_10.py": "S1a manifest behaviours: behaviour tests read closed manifest declarations and assert the boolean table is removed within the 700-line ceiling",
   "backend/tests/test_credit_attribution.py": "S1a declared facts: read_raw credit witness stubs captured plugin declarations beside its plugin-session double within the 700-line ceiling",
-  "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling"
+  "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling",
+  "backend/app/services/section_publication.py": "S1a declared facts: section publish passes loaded plugin declarations into stored material rebuild within the 700-line ceiling",
+  "backend/app/services/section_recipe.py": "S1a declared facts: recipe material rebuild carries stored plugin behaviours and fact declarations on StoredVersion within the 700-line ceiling",
+  "backend/app/services/section_replay_recipe.py": "S1a declared facts: section recipe replay passes loaded plugin declarations into stored material rebuild within the 700-line ceiling"
 }

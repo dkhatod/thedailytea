@@ -23,6 +23,7 @@ from app.repositories.edition_pictures import EditionPictureRepo
 from app.services.artifact_contract import sha256_digest, shipped_assets
 from app.services.artifact_manifest import build_artifact_manifest, font_records
 from app.services.artifact_verify import verify_shipped_assets
+from app.services.curated_facts import load_plugin_declarations
 from app.services.curated_recipe import renditions_from_rows
 from app.services.edition_pictures import manifest_assets
 from app.services.replay_finish import recipe_finish, stages_for, wire_rows_for_plans
@@ -151,7 +152,8 @@ async def section_recipe_receipt(
     stored_rows = await load_materials(
         session, user_id=user_id, materials=[offer.material() for offer in section.offers]
     )
-    input_, issues = build_section_input(section, stored_rows)
+    declarations = await load_plugin_declarations(session)
+    input_, issues = build_section_input(section, stored_rows, declarations=declarations)
     blocking = [issue for issue in issues if issue.blocking]
     if input_ is None or blocking:
         states["materials"] = "fail"
