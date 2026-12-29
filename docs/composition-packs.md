@@ -1,6 +1,6 @@
 ---
 governs: scripts/compose_ext.py scripts/compose_ext_core.py scripts/compose_ext_preview.py scripts/compose_ext_section.py scripts/compose_ext_scaffold.py scripts/compose_ext_names.py backend/app/curated/contracts/pack.py backend/app/curated/contracts/procedural_section.py backend/app/curated/contracts/tokens.py backend/app/curated/contracts/token_overrides.py backend/app/curated/contracts/tokens_error.py backend/app/curated/style_packs.py backend/app/curated/packs/ backend/app/curated/styles/__init__.py
-verified: 2026-12-27
+verified: 2026-12-29
 ---
 
 # Composition packs
@@ -35,7 +35,7 @@ pack, `--bundle` and `--render` derive both the station bundle and the preview r
 measured composition, preserving `--frames` selection in the bundle and all fixture frames in
 the preview.
 
-There is no section recipe or generator. `make compose-ext ARGS="new section <id>"` is refused
+There is no section scaffold generator. `make compose-ext ARGS="new section <id>"` is refused
 with `bad_kind` and guides a cold author to copy an installed section pack
 (`backend/app/curated/packs/record_room` is release-led `plate_hero`;
 `backend/app/curated/packs/night_out` is essay-led `essay_lead`) into

@@ -90,6 +90,7 @@ def offer_from_facts(
     capabilities: Sequence[str],
     priority: int = 3,
     published_at: datetime | None = None,
+    item_version_id: str | None = None,
 ) -> SectionOffer:
     """One stored item as a shared material offer with its declared capabilities."""
     kind = item_type.split("@", 1)[0]
@@ -105,6 +106,7 @@ def offer_from_facts(
         published_at=published_at.isoformat() if published_at is not None else None,
         source_key=source_key,
         item_id=str(facts.item_id),
+        item_version_id=item_version_id,
     )
 
 

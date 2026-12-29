@@ -313,6 +313,10 @@ def build_section_identity(
             )
         )
     facts.sort(key=lambda one: one.address_sha256)
+    offers_document = input_.model_dump(mode="json")
+    for offer in offers_document.get("sources", []):
+        if offer.get("item_version_id") is None:
+            offer.pop("item_version_id", None)
     section = CompositionSection(
         section_id=input_.id,
         contract_digest=_json_digest(contract.model_dump(mode="json")),
@@ -320,7 +324,7 @@ def build_section_identity(
         seed=input_.seed,
         mode=input_.mode,
         emphasis=input_.intent.emphasis,
-        offers_digest=_json_digest(input_.model_dump(mode="json")),
+        offers_digest=_json_digest(offers_document),
     )
     body = {
         "identity_version": 1,
