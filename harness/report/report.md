@@ -7,13 +7,13 @@ One row per fact. Every value below was read from a file a tool owns, or from th
 | defect replay | 14 caught of 19 replayable (74 %) · 5 missed · 5 could not replay, of 24 attempts · 78 defects mined from 172 commits | `scripts/defect_corpus.json (taken 2026-12-13)` | `scripts/defect_replay.py` |
 | mutation floor | backend/app/services/picture_scope.py — 8 of 10 judged mutants killed (80 %) · 2 survived · taken 2026-12-16T04:04:28+00:00 | `harness/report/sources/kill-map/backend/app/services/picture_scope.json (`--keep-kills`)` | `scripts/README-mutation-check.md` |
 | mutation floor | backend/app/core/matte.py — 14 of 15 judged mutants killed (93 %) · 1 survived · taken 2026-12-27T13:41:29+00:00 | `harness/report/sources/kill-map/matte.json (`--keep-kills`)` | `scripts/README-mutation-check.md` |
-| static delta | 0 introduced (ruff 0 · format 0 · pyrefly 0 · sizes 0) · 0 fixed by this tree (measured at 873244a00 on a clean tree) | `uv run python scripts/static_delta.py --base origin/main` | `make explain ARGS=verify-static-delta` |
-| sizes | 0 over budget · 23 over the hard ceiling (named debt, not growth) (measured at 873244a00 on a clean tree) | `uv run python scripts/check_sizes.py --quiet` | `make explain ARGS=check-sizes` |
-| sizes | 2903 files · 2571 with a recorded budget (measured at 873244a00 on a clean tree) | `uv run python scripts/check_sizes.py --quiet` | `make explain ARGS=check-sizes` |
+| static delta | 0 introduced (ruff 0 · format 0 · pyrefly 0 · sizes 0) · 0 fixed by this tree (measured at 8fa970e66 on a clean tree) | `uv run python scripts/static_delta.py --base origin/main` | `make explain ARGS=verify-static-delta` |
+| sizes | 0 over budget · 22 over the hard ceiling (named debt, not growth) (measured at 8fa970e66 on a clean tree) | `uv run python scripts/check_sizes.py --quiet` | `make explain ARGS=check-sizes` |
+| sizes | 2935 files · 2600 with a recorded budget (measured at 8fa970e66 on a clean tree) | `uv run python scripts/check_sizes.py --quiet` | `make explain ARGS=check-sizes` |
 | examples | 178 examples · 52 ran · 126 skipped · 3 disagreed (2 make-masked) · 59.7 s | `harness/report/sources/examples.json — `uv run python scripts/check_examples.py --json` at 0023fa76e (2026-12-14)` | `scripts/check_examples.py` |
-| gates with a decision | 48 of 50 gates name the decision they change (measured at 873244a00 on a clean tree) | `uv run python scripts/explain.py --map` | `make explain ARGS=<gate>` |
-| gates with a decision | 106 make targets, 0 unclassified (measured at 873244a00 on a clean tree) | `uv run python scripts/explain.py --map` | `make explain ARGS=<gate>` |
-| unscored channels | # Time to cause (MTTC): a test file's first red, and the run that attributed it (measured at 873244a00 on a clean tree) | `uv run python tools/observe mttc` | `docs/harness/STUDIES.md` |
+| gates with a decision | 48 of 50 gates name the decision they change (measured at 8fa970e66 on a clean tree) | `uv run python scripts/explain.py --map` | `make explain ARGS=<gate>` |
+| gates with a decision | 108 make targets, 0 unclassified (measured at 8fa970e66 on a clean tree) | `uv run python scripts/explain.py --map` | `make explain ARGS=<gate>` |
+| unscored channels | # Time to cause (MTTC): a test file's first red, and the run that attributed it (measured at 8fa970e66 on a clean tree) | `uv run python tools/observe mttc` | `docs/harness/STUDIES.md` |
 | unscored channels | Following the protocol exactly therefore produced 20 identical `UNKNOWN`s for one structural reason, and the study is UNSCORABLE, not safe. | `harness/report/sources/s2-specificity.txt — `harness-local/evidence/studies/s2-specificity/RESULT.md` at 0023fa76e (2026-12-14)` | `docs/harness/STUDIES.md` |
 | unscored channels | 4 rows known, 1 reproducible, 2 UNSCORABLE Partial | `harness/report/sources/s4-discovery.txt — `docs/harness/STUDIES.md` at 0023fa76e (2026-12-14)` | `docs/harness/STUDIES.md` |
 
