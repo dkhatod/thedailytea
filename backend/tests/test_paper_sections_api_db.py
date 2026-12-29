@@ -479,7 +479,7 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
     client: httpx.AsyncClient, session: AsyncSession, tmp_path: Any, monkeypatch: Any
 ) -> None:
     from app.curated.facts import FactsError
-    from app.services import paper_sections as paper_sections_service
+    from app.services import section_material_capture as capture_service
     from app.services.paper_sections import preview_routing
 
     user_id = await reader(client, session)
@@ -564,7 +564,7 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
     def unreadable(*_args: Any, **_kwargs: Any) -> Any:
         raise FactsError("unreadable")
 
-    monkeypatch.setattr(paper_sections_service, "facts_with_memo", unreadable)
+    monkeypatch.setattr(capture_service, "facts_with_memo", unreadable)
     unreadable_preview = await preview_routing(
         session,
         user_id=user_id,

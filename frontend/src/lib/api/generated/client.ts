@@ -1607,6 +1607,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/papers/{paper_id}/sections/{section_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Section Publish */
+        post: operations["post_section_publish_v1_papers__paper_id__sections__section_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/papers/{paper_id}/routing/preview": {
         parameters: {
             query?: never;
@@ -4393,6 +4410,29 @@ export interface components {
             cap: number | null;
             /** Fallback */
             fallback: boolean;
+        };
+        /** SectionPublishOut */
+        SectionPublishOut: {
+            /** Edition Id */
+            edition_id: string;
+            /** Paper Id */
+            paper_id: string;
+            /** Section Id */
+            section_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Trigger */
+            trigger: string;
         };
         /**
          * SectionRelation
@@ -10917,6 +10957,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaveSectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_section_publish_v1_papers__paper_id__sections__section_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                section_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionPublishOut"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionPublishOut"];
                 };
             };
             /** @description Validation Error */
