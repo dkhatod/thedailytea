@@ -1,10 +1,11 @@
-"""Docker-boot's default stealth image must stay cacheable without weakening its smoke.
+"""Docker-boot's default stealth image keeps shared layers, lean opt-out and no cache tax.
 
 The post-opt-out K13 receipt 52409920371 at 319f278d6 built the default stealth backend
 image three times (migrate/api/worker), installed the extra after the source copy, and
 started the apt/browser layers behind a source-dependent COPY, so a fresh runner repeated
 the full 146 s build and exported ~2 GB three times. These tests pin the smallest CI
-delivery shape that keeps stealth on by default and the opt-out lean.
+delivery shape that keeps stealth on by default, the opt-out lean and docker-boot cache-free
+after the exact-head mode=max GHA cache export cost 138 s cold in run 52444539220.
 """
 
 from __future__ import annotations
@@ -106,52 +107,28 @@ def test_dockerfile_build_stage_reinstalls_project_with_the_same_extra_guard() -
     assert 'if [ "$INSTALL_STEALTH" = "1" ]' in build
 
 
-def test_cache_env_action_re_exports_only_the_runtime_cache_variables() -> None:
-    action = _yaml(CACHE_ACTION / "action.yml")
-    assert action["runs"]["using"] == "node20"
-    assert action["runs"]["main"] == "index.js"
-    script = (CACHE_ACTION / "index.js").read_text(encoding="utf-8")
-    for name in (
-        "ACTIONS_RUNTIME_TOKEN",
-        "ACTIONS_CACHE_URL",
-        "ACTIONS_RESULTS_URL",
-        "ACTIONS_CACHE_SERVICE_V2",
-        "ACTIONS_CACHE_MODE",
-    ):
-        assert name in script, name
-    assert "GITHUB_ENV" in script
-    assert "console.log(names.join" in script
-    assert "process.env[name]" in script
-
-
-def test_docker_boot_enables_buildkit_gha_cache_through_the_local_action() -> None:
+def test_docker_boot_stays_cache_free_after_the_measured_cold_cache_export_penalty() -> None:
     workflow = _yaml(VERIFY)
     docker = workflow["jobs"]["docker-boot"]
     env = docker.get("env") or {}
-    assert env.get("COMPOSE_FILE") == "compose.yaml:.github/compose-ci-cache.yaml"
+    assert "COMPOSE_FILE" not in env
     assert "INSTALL_STEALTH" not in env
     steps = docker["steps"]
     names = [str(step.get("name") or "") for step in steps]
     uses = [str(step.get("uses") or "") for step in steps]
-    assert uses.count("./.github/actions/export-cache-env") == 1
-    export_at = uses.index("./.github/actions/export-cache-env")
-    assert steps[export_at].get("if") == "steps.gate.outputs.skip != 'true'"
-    assert export_at < names.index("Build images (migrate and app profiles)")
-    overlay = _yaml(CACHE_OVERLAY)
-    services = overlay["services"]
-    for service in ("migrate", "api", "worker", "web"):
-        scope = "tdt-web-boot" if service == "web" else "tdt-backend-boot"
-        build = services[service]["build"]
-        assert build["cache_from"] == [f"type=gha,scope={scope},ignore-error=true"], service
-        assert build["cache_to"] == [f"type=gha,mode=max,scope={scope},ignore-error=true"], service
+    assert "Export cache runtime env" not in names
+    assert not any("export-cache-env" in use for use in uses)
+    assert not CACHE_OVERLAY.exists(), CACHE_OVERLAY
+    assert not CACHE_ACTION.exists(), CACHE_ACTION
     raw = VERIFY.read_text(encoding="utf-8")
     docker_section = raw[raw.index("  docker-boot:") : raw.index("  env-matrix:")]
-    assert "INSTALL_STEALTH" not in docker_section
+    assert "COMPOSE_FILE" not in docker_section
     assert "type=gha" not in raw
     assert "cache_from" not in COMPOSE.read_text(encoding="utf-8")
     assert workflow.get("permissions") == {"contents": "read"}
     assert "docker login" not in raw and "registry" not in docker_section
     tooling = (ROOT / "docs" / "tooling.md").read_text(encoding="utf-8")
-    assert "COMPOSE_FILE=compose.yaml:.github/compose-ci-cache.yaml" in tooling
-    assert "node actions receive" in tooling
-    assert "warm-cache markers are not yet observed" in tooling
+    assert "COMPOSE_FILE=compose.yaml:.github/compose-ci-cache.yaml" not in tooling
+    assert "`mode=max` cold export cost 138.0 s" in tooling
+    assert "docker-boot 237 s wall" in tooling
+    assert "measured 138" in tooling

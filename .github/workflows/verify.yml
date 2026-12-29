@@ -925,7 +925,6 @@ jobs:
     # Compose's migrate, api and worker run inside Docker and reach postgres by
     # service name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
-      COMPOSE_FILE: compose.yaml:.github/compose-ci-cache.yaml
       DATABASE_URL: >-
         postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
       DATABASE_DIRECT_URL: >-
@@ -948,9 +947,6 @@ jobs:
           echo "needs_docker_boot=$gate"
           if [ "$gate" = "true" ]; then skip=false; else skip=true; fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
-      - name: Export cache runtime env
-        if: steps.gate.outputs.skip != 'true'
-        uses: ./.github/actions/export-cache-env  # zizmor: ignore[self-repository]
       - name: Build images (migrate and app profiles)
         if: steps.gate.outputs.skip != 'true'
         run: |
