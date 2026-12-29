@@ -68,7 +68,7 @@
 			</li>
 			<li>Recipe recomposition is editorial-only; a section recipe answers unavailable.</li>
 			<li>
-				A picture-bearing recomposition that matches still reuses stored rendition attachments; this lab does not recompose picture renditions.
+				Picture bindings are reconstructed from the frozen recipe and verified against the edition's stored picture rows; the lab never refetches sources.
 			</li>
 			<li>No receipt is cached or stored in the page; each load checks again.</li>
 		</ul>

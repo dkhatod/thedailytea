@@ -95,7 +95,7 @@
   "backend/app/services/account_export.py": "R1 replay shell: include editions.replay_recipe in the explicit export SELECT within the 700-line ceiling",
   "backend/app/services/artifact_contract.py": "app-perf integration merged-tree raise: bounded per-process manifest validation cache with type-strict content guard within the 700-line ceiling (620 lines)",
   "backend/app/services/artifact_verify.py": "bounded render-receipt cache and fast wire correspondence: raw wire bytes compare before canonical decode within the 700-line ceiling (382 lines)",
-  "backend/app/services/compose_publication.py": "R1 replay shell: freeze ReplayRecipe v1 once at publication through existing identity owners within the 700-line ceiling",
+  "backend/app/services/compose_publication.py": "Option A replay rendition bindings: freeze sorted digest-only rendition bindings beside the recipe at publication within the 700-line ceiling",
   "backend/app/services/composed.py": "R1 replay shell: carry replay_recipe on Composed to the publication insert within the 700-line ceiling",
   "backend/app/services/curated_compose.py": "R1 replay shell: carry in-memory EditorialRecipeBasis on CuratedRun for publication freeze within the 700-line ceiling",
   "backend/app/services/curated_inputs.py": "R1 replay shell: capture editorial recipe basis and topic words with compose inputs within the 700-line ceiling",
@@ -358,5 +358,12 @@
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
+  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
+  "backend/app/curated/contracts/edition_replay.py": "Option A replay rendition bindings: additive optional ReplayRecipe v1 binding map and consistency validator within the 700-line ceiling",
+  "backend/app/services/curated_recipe.py": "Option A replay rendition bindings: carry optional bindings into the frozen ReplayRecipe body within the 700-line ceiling",
+  "backend/app/services/edition_pictures.py": "Option A replay rendition bindings: shared attach_rendition helper and publication binding builder beside edition picture custody within the 700-line ceiling",
+  "backend/app/services/edition_replay_recipe.py": "Option A replay rendition bindings: verify stored picture rows against recipe bindings and rebuild plan pictures from the recipe within the 700-line ceiling",
+  "backend/app/services/replay_materials.py": "Option A replay rendition bindings: shared recipe-binding attachment and row verification replace stored-plan copying within the 700-line ceiling",
+  "backend/tests/test_edition_rendition_identity.py": "Option A replay rendition bindings: stored/missing binding and shared attach helper parity tests within the 700-line ceiling",
+  "backend/tests/test_edition_replay_contract.py": "Option A replay rendition bindings: optional binding contract, canonical ordering and identity consistency tests within the 700-line ceiling"
 }

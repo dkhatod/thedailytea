@@ -102,7 +102,7 @@ async def write_edition(
         recipe = ReplayRecipe.model_validate(composed.replay_recipe)
         if recipe.recipe_digest != recipe_digest_of(recipe) or not recipe.identity_digest_ok():
             raise ValueError("replay recipe digest mismatch")
-        recipe_payload = recipe.model_dump(mode="json")
+        recipe_payload = {**recipe.body(), "recipe_digest": recipe.recipe_digest}
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,

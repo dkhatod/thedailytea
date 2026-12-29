@@ -9,7 +9,8 @@ receipt vocabulary exported from `composition_identity`.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Literal
+from itertools import pairwise
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -30,6 +31,7 @@ from .composition_identity import (
 
 SHA256 = r"^sha256:[0-9a-f]{64}$"
 HEX64 = r"^[0-9a-f]{64}$"
+PositivePx = Annotated[int, Field(strict=True, gt=0)]
 EditionTrigger = Literal["schedule", "manual", "catchup"]
 
 
@@ -112,6 +114,37 @@ class RecipeEditorial(CuratedModel):
     config_digest: str = Field(pattern=SHA256)
 
 
+class RecipeStoredRenditionBinding(CuratedModel):
+    address_sha256: str = Field(pattern=HEX64)
+    state: Literal["stored"] = "stored"
+    digest: str = Field(pattern=HEX64)
+    source_digest: str = Field(pattern=HEX64)
+    input_digest: str = Field(pattern=HEX64)
+    transform: Literal["rendition-v1"] = "rendition-v1"
+    media_type: Literal["image/webp"] = "image/webp"
+    stored_px: tuple[PositivePx, PositivePx]
+    bytes: int = Field(strict=True, ge=1)
+
+
+class RecipeMissingRenditionBinding(CuratedModel):
+    address_sha256: str = Field(pattern=HEX64)
+    state: Literal["missing"] = "missing"
+    cause: Literal[
+        "source_unavailable",
+        "source_changed",
+        "derived_unavailable",
+        "not_decodable",
+        "too_large",
+    ]
+    source_digest: str | None = Field(default=None, pattern=HEX64)
+
+
+RecipeRenditionBinding = Annotated[
+    RecipeStoredRenditionBinding | RecipeMissingRenditionBinding,
+    Field(discriminator="state"),
+]
+
+
 class ReplayRecipe(CuratedModel):
     recipe_version: Literal[1] = 1
     recipe_digest: str = Field(pattern=SHA256)
@@ -124,6 +157,32 @@ class ReplayRecipe(CuratedModel):
     strategy: None = None
     strategy_input_digest: None = None
     proposal: None = None
+    rendition_bindings: tuple[RecipeRenditionBinding, ...] | None = None
+
+    @model_validator(mode="after")
+    def _rendition_bindings_match_identity(self) -> ReplayRecipe:
+        bindings = self.rendition_bindings
+        if bindings is None:
+            return self
+        if not bindings:
+            raise ValueError("a recipe states rendition bindings only when non-empty")
+        addresses = [one.address_sha256 for one in bindings]
+        if any(left >= right for left, right in pairwise(addresses)):
+            raise ValueError("rendition bindings are strictly sorted by address_sha256")
+        identity_rows = self.identity.materials.renditions or ()
+        identity_tuples = {
+            (one.digest, one.source_digest, one.input_digest, one.transform)
+            for one in identity_rows
+        }
+        stored = [one for one in bindings if isinstance(one, RecipeStoredRenditionBinding)]
+        stored_tuples = {
+            (one.digest, one.source_digest, one.input_digest, one.transform) for one in stored
+        }
+        if not stored_tuples <= identity_tuples:
+            raise ValueError("a stored rendition binding matches the identity renditions")
+        if {one.digest for one in stored} != {one.digest for one in identity_rows}:
+            raise ValueError("rendition bindings name every stored identity rendition")
+        return self
 
     @model_validator(mode="after")
     def _editorial_fields_are_whole(self) -> ReplayRecipe:
@@ -148,7 +207,10 @@ class ReplayRecipe(CuratedModel):
 
     def body(self) -> dict[str, Any]:
         """The recipe body without its own digest, for one independent recomputation."""
-        return self.model_dump(mode="json", exclude={"recipe_digest"})
+        document = self.model_dump(mode="json", exclude={"recipe_digest"})
+        if self.rendition_bindings is None:
+            document.pop("rendition_bindings", None)
+        return document
 
     def identity_digest_ok(self) -> bool:
         return self.identity.identity_digest == identity_body_digest(self.identity)
@@ -170,8 +232,11 @@ __all__ = [
     "RecipeHistory",
     "RecipeLineage",
     "RecipeMaterial",
+    "RecipeMissingRenditionBinding",
     "RecipeProfile",
+    "RecipeRenditionBinding",
     "RecipeSource",
+    "RecipeStoredRenditionBinding",
     "ReplayCheck",
     "ReplayReason",
     "ReplayReceipt",
