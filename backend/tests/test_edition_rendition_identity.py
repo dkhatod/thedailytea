@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import io
 import uuid
@@ -12,7 +13,8 @@ from PIL import Image
 from pydantic import ValidationError
 
 from app.curated.contracts.page_plan_parts import PictureRendition
-from app.services import edition_pictures, picture_sources, pictures
+from app.services import edition_pictures, picture_sources, pictures, replay_materials
+from app.services.artifact_contract import ManifestInvalid
 from app.services.derived_pictures import Store
 from app.services.picture_bytes_store import PictureBytesStore, remember_facts
 
@@ -271,6 +273,71 @@ async def test_a_missing_enlarged_plate_is_not_replaced_by_the_original() -> Non
         if one["code"] == "art.rendition.missing"
     ]
     assert reason[0]["params"]["cause"] == "derived_unavailable"
+
+
+async def test_rendition_bindings_and_shared_attach_reproduce_stored_and_missing_plans() -> None:
+    original = _plan(_primitive())
+    source = _png()
+    remember_facts({"capacity": {"px_w": 1200, "px_h": 750}}, URL, source)
+    stored_plans, stored_rows = await edition_pictures.bind_plans(
+        edition_id=EDITION, page_plans={"a4": original}
+    )
+    bindings = edition_pictures.rendition_bindings(stored_plans, stored_rows)
+    assert bindings is not None and len(bindings) == 1
+    binding = bindings[0]
+    row = stored_rows[0]
+    assert binding.address_sha256 == hashlib.sha256(URL.encode("utf-8")).hexdigest()
+    assert binding.state == "stored"
+    assert binding.digest == row["digest"]
+    assert binding.source_digest == row["source_digest"]
+    assert binding.input_digest == row["input_digest"]
+    assert binding.transform == row["transform"] == "rendition-v1"
+    assert binding.media_type == row["media_type"] == "image/webp"
+    assert binding.stored_px == (row["width_px"], row["height_px"])
+    assert binding.bytes == len(cast("bytes", row["bytes"]))
+    replay_plans = copy.deepcopy({"a4": original})
+    replay_materials.attach_recipe_renditions(replay_plans, bindings)
+    assert replay_plans == stored_plans
+    assert edition_pictures.rendition_bindings({"a4": original}, ()) is None
+    assert not hasattr(replay_materials, "attach_renditions")
+
+    PictureBytesStore.at().path(URL).unlink()
+    missing_plans, missing_rows = await edition_pictures.bind_plans(
+        edition_id=EDITION, page_plans={"a4": original}
+    )
+    assert missing_rows == ()
+    missing_bindings = edition_pictures.rendition_bindings(missing_plans, missing_rows)
+    assert missing_bindings is not None and len(missing_bindings) == 1
+    missing_binding = missing_bindings[0]
+    assert missing_binding.state == "missing"
+    assert missing_binding.cause == "source_unavailable"
+    assert missing_binding.source_digest == _digest(source)
+    missing_replay = copy.deepcopy({"a4": original})
+    replay_materials.attach_recipe_renditions(missing_replay, missing_bindings)
+    assert missing_replay == missing_plans
+
+
+async def test_rendition_bindings_reject_a_conflicting_locator_and_skip_unbound_plans() -> None:
+    original = _plan(_primitive())
+    remember_facts({"capacity": {"px_w": 1200, "px_h": 750}}, URL, _png())
+    plans, rows = await edition_pictures.bind_plans(edition_id=EDITION, page_plans={"a4": original})
+    conflict = copy.deepcopy(plans)
+    primitive = _bound_primitive(conflict)
+    duplicate = copy.deepcopy(primitive)
+    duplicate["picture_rendition"] = {
+        **cast("dict[str, Any]", primitive["picture_rendition"]),
+        "state": "missing",
+        "digest": None,
+        "transform": None,
+        "media_type": None,
+        "stored_px": None,
+    }
+    pages = cast("list[Any]", conflict["a4"]["pages"])
+    cast("list[Any]", pages[0]["primitives"]).append(duplicate)
+    with pytest.raises(ManifestInvalid) as raised:
+        edition_pictures.rendition_bindings(conflict, rows)
+    assert raised.value.failure == "pictures_mismatch"
+    assert edition_pictures.rendition_bindings({"a4": original}, ()) is None
 
 
 def test_stored_rendition_contract_requires_its_identity_and_src() -> None:

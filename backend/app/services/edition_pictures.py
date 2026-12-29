@@ -21,6 +21,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, cast
 
+from app.curated.contracts.edition_replay import (
+    RecipeMissingRenditionBinding,
+    RecipeRenditionBinding,
+    RecipeStoredRenditionBinding,
+)
 from app.services import pictures
 from app.services.artifact_contract import ManifestInvalid, sha256_digest
 from app.services.picture_bytes_store import stored_origin
@@ -113,7 +118,7 @@ def _append_reason(primitive: dict[str, Any], reason: dict[str, object]) -> None
     scale["reasons"] = reasons
 
 
-def _attach(
+def attach_rendition(
     primitive: dict[str, Any],
     *,
     state: str,
@@ -231,7 +236,7 @@ async def bind_plans(
         known = source_digest if source_digest and _DIGEST.match(source_digest) else None
         if body is None or input_digest is None or source_digest is None:
             for primitive, _width in members:
-                _attach(
+                attach_rendition(
                     primitive,
                     state="missing",
                     cause=cause or "source_unavailable",
@@ -257,7 +262,7 @@ async def bind_plans(
             rendered, dims = None, None
         if rendered is None or dims is None:
             for primitive, _width in members:
-                _attach(
+                attach_rendition(
                     primitive,
                     state="missing",
                     cause="not_decodable",
@@ -266,7 +271,7 @@ async def bind_plans(
             continue
         if not rendered or len(rendered) > MAX_RENDITION_BYTES:
             for primitive, _width in members:
-                _attach(
+                attach_rendition(
                     primitive,
                     state="missing",
                     cause="too_large",
@@ -292,7 +297,7 @@ async def bind_plans(
             },
         )
         for primitive, _width in members:
-            _attach(
+            attach_rendition(
                 primitive,
                 state="stored",
                 source_digest=source_digest,
@@ -301,6 +306,81 @@ async def bind_plans(
                 rendered_bytes=len(rendered),
             )
     return enriched, tuple(rows[key] for key in sorted(rows))
+
+
+def _missing_cause(primitive: Mapping[str, Any]) -> str:
+    scale = primitive.get("picture_scale")
+    reasons = scale.get("reasons") if isinstance(scale, Mapping) else None
+    for one in reasons if isinstance(reasons, list) else []:
+        if isinstance(one, Mapping) and one.get("code") == "art.rendition.missing":
+            params = one.get("params")
+            cause = params.get("cause") if isinstance(params, Mapping) else None
+            if isinstance(cause, str):
+                return cause
+    return "source_unavailable"
+
+
+def rendition_bindings(
+    page_plans: Mapping[str, Mapping[str, object]],
+    rows: Sequence[Mapping[str, object]],
+) -> tuple[RecipeRenditionBinding, ...] | None:
+    """Freeze one sorted digest-only binding for every printed bound picture locator."""
+    by_digest = {str(row["digest"]): row for row in rows}
+    found: dict[str, RecipeRenditionBinding] = {}
+    for document in page_plans.values():
+        pages = document.get("pages")
+        for page in pages if isinstance(pages, list) else []:
+            if not isinstance(page, dict):
+                continue
+            primitives = page.get("primitives")
+            for primitive in primitives if isinstance(primitives, list) else []:
+                if not isinstance(primitive, dict) or primitive.get("type") != "picture":
+                    continue
+                locator = _locator_of(primitive)
+                if locator is None:
+                    continue
+                rendition = primitive.get("picture_rendition")
+                if not isinstance(rendition, Mapping):
+                    continue
+                state = rendition.get("state")
+                address = sha256_digest(locator.encode("utf-8")).removeprefix("sha256:")
+                if state == "stored":
+                    digest = str(rendition.get("digest") or "")
+                    row = by_digest.get(digest)
+                    if row is None:
+                        raise ManifestInvalid("pictures_mismatch", {"failure": "missing_row"})
+                    candidate: RecipeRenditionBinding = RecipeStoredRenditionBinding.model_validate(
+                        {
+                            "address_sha256": address,
+                            "digest": digest,
+                            "source_digest": row["source_digest"],
+                            "input_digest": row["input_digest"],
+                            "transform": row["transform"],
+                            "media_type": row["media_type"],
+                            "stored_px": [row["width_px"], row["height_px"]],
+                            "bytes": len(cast("bytes", row["bytes"])),
+                        }
+                    )
+                elif state == "missing":
+                    source_digest = rendition.get("source_digest")
+                    candidate = RecipeMissingRenditionBinding.model_validate(
+                        {
+                            "address_sha256": address,
+                            "cause": _missing_cause(primitive),
+                            "source_digest": source_digest
+                            if isinstance(source_digest, str)
+                            else None,
+                        }
+                    )
+                else:
+                    continue
+                existing = found.get(address)
+                if existing is not None and existing != candidate:
+                    raise ManifestInvalid("pictures_mismatch", {"failure": "conflicting_locator"})
+                found[address] = candidate
+    if not found:
+        return None
+    return tuple(found[key] for key in sorted(found))
 
 
 def _safe_annotations(
@@ -486,10 +566,12 @@ __all__ = [
     "RENDITION_CACHE_CONTROL",
     "TRANSFORM",
     "EditionPictureUnavailable",
+    "attach_rendition",
     "bind_edition_pictures",
     "bind_plans",
     "check_picture_rows",
     "digest_of",
     "manifest_assets",
+    "rendition_bindings",
     "served_for",
 ]

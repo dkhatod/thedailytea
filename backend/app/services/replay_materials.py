@@ -2,30 +2,32 @@
 
 from __future__ import annotations
 
-import copy
+import hashlib
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.item_ref import ItemRef
 from app.core.itemtime import parse_event_time
-from app.curated.contracts.composition_identity import (
-    CompositionIdentity,
-    RenditionMaterial,
-    ReplayReason,
+from app.curated.contracts.composition_identity import CompositionIdentity, ReplayReason
+from app.curated.contracts.edition_replay import (
+    RecipeEditorial,
+    RecipeMaterial,
+    RecipeRenditionBinding,
+    RecipeStoredRenditionBinding,
+    ReplayRecipe,
 )
-from app.curated.contracts.edition_replay import RecipeEditorial, RecipeMaterial, ReplayRecipe
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.edition_pool import PoolCandidate
 from app.repositories.edition_sources import Source
 from app.repositories.editions import Profile
 from app.repositories.paper_section_choices import DeskChoice
-from app.services.artifact_contract import sha256_digest
 from app.services.curated_recipe import hex_digest, material_version_digest
+from app.services.edition_pictures import attach_rendition
 from app.services.replay_receipt import CheckState
 
 
@@ -220,60 +222,58 @@ def compare_identity(
         reasons.append(ReplayReason(code="identity_digest_differs"))
 
 
-def attach_renditions(
+def verify_recipe_renditions(
+    bindings: Sequence[RecipeRenditionBinding],
+    rows: Sequence[Mapping[str, object]],
+) -> tuple[dict[str, Mapping[str, Any]], list[ReplayReason], bool]:
+    """Verify every stored binding against its edition_pictures row and bytes."""
+    by_digest = {str(row["digest"]): row for row in rows}
+    reasons: list[ReplayReason] = []
+    unavailable = False
+    for binding in bindings:
+        if not isinstance(binding, RecipeStoredRenditionBinding):
+            continue
+        row = by_digest.get(binding.digest)
+        if row is None:
+            unavailable = True
+            reasons.append(
+                ReplayReason(
+                    code="rendition_missing",
+                    params={"address_sha256": binding.address_sha256},
+                )
+            )
+            continue
+        body = cast("bytes", row["bytes"])
+        fields = (
+            ("source_digest", row.get("source_digest"), binding.source_digest),
+            ("input_digest", row.get("input_digest"), binding.input_digest),
+            ("transform", row.get("transform"), binding.transform),
+            ("media_type", row.get("media_type"), binding.media_type),
+            (
+                "stored_px",
+                (int(str(row.get("width_px"))), int(str(row.get("height_px")))),
+                binding.stored_px,
+            ),
+            ("bytes", len(body), binding.bytes),
+            ("digest", hashlib.sha256(body).hexdigest(), binding.digest),
+        )
+        for field, actual, expected in fields:
+            if actual != expected:
+                reasons.append(
+                    ReplayReason(
+                        code="rendition_digest_differs",
+                        params={"address_sha256": binding.address_sha256, "field": field},
+                    )
+                )
+    return by_digest, reasons, unavailable
+
+
+def attach_recipe_renditions(
     recomputed: Mapping[str, Mapping[str, object]],
-    stored: Mapping[str, Mapping[str, object]],
-    allowed: Sequence[RenditionMaterial] | None,
+    bindings: Sequence[RecipeRenditionBinding],
 ) -> None:
-    """Copy only recipe-verified edition-bound rendition attachments onto a recomposition."""
-    allowed_rows = set()
-    allowed_sources = set()
-    if allowed is not None:
-        for one in allowed:
-            allowed_rows.add((one.digest, one.source_digest, one.transform))
-            allowed_sources.add(one.source_digest)
-    by_locator: dict[str, tuple[dict[str, object], tuple[object, ...]]] = {}
-    for document in stored.values():
-        pages = document.get("pages")
-        for page in pages if isinstance(pages, list) else []:
-            if not isinstance(page, dict):
-                continue
-            primitives = page.get("primitives")
-            for primitive in primitives if isinstance(primitives, list) else []:
-                if not isinstance(primitive, dict) or primitive.get("type") != "picture":
-                    continue
-                locator = primitive.get("src")
-                rendition = primitive.get("picture_rendition")
-                if not isinstance(locator, str) or not isinstance(rendition, dict):
-                    continue
-                state = rendition.get("state")
-                if state == "stored":
-                    if (
-                        str(rendition.get("digest")),
-                        str(rendition.get("source_digest")),
-                        str(rendition.get("transform")),
-                    ) not in allowed_rows:
-                        continue
-                elif state == "missing":
-                    if (
-                        str(rendition.get("source_digest")) not in allowed_sources
-                        or rendition.get("transform") is not None
-                    ):
-                        continue
-                else:
-                    continue
-                scale = primitive.get("picture_scale")
-                values = scale.get("reasons") if isinstance(scale, Mapping) else None
-                rendition_reasons = tuple(
-                    one
-                    for one in (values if isinstance(values, list) else [])
-                    if isinstance(one, Mapping)
-                    and str(one.get("code", "")).startswith("art.rendition")
-                )
-                by_locator[sha256_digest(locator.encode("utf-8"))] = (
-                    copy.deepcopy(rendition),
-                    rendition_reasons,
-                )
+    """Attach recomposed pictures from the recipe bindings alone, never a stored plan."""
+    by_address = {one.address_sha256: one for one in bindings}
     for document in recomputed.values():
         pages = document.get("pages")
         for page in pages if isinstance(pages, list) else []:
@@ -286,38 +286,56 @@ def attach_renditions(
                 locator = primitive.get("src")
                 if not isinstance(locator, str):
                     continue
-                found = by_locator.get(sha256_digest(locator.encode("utf-8")))
-                if found is None:
+                address = hashlib.sha256(locator.encode("utf-8")).hexdigest()
+                binding = by_address.get(address)
+                if binding is None:
                     continue
-                rendition, rendition_reasons = found
-                primitive["picture_rendition"] = copy.deepcopy(rendition)
-                if rendition_reasons:
-                    scale = primitive.get("picture_scale")
-                    if isinstance(scale, dict):
-                        existing = list(scale.get("reasons") or [])
-                        codes = {
-                            (one.get("code"), str(one.get("params")))
-                            for one in existing
-                            if isinstance(one, Mapping)
-                        }
-                        for one in rendition_reasons:
-                            if (
-                                isinstance(one, Mapping)
-                                and (
-                                    one.get("code"),
-                                    str(one.get("params")),
-                                )
-                                not in codes
-                            ):
-                                existing.append(copy.deepcopy(one))
-                        scale["reasons"] = existing
+                if isinstance(binding, RecipeStoredRenditionBinding):
+                    attach_rendition(
+                        primitive,
+                        state="stored",
+                        source_digest=binding.source_digest,
+                        digest=binding.digest,
+                        stored_px=binding.stored_px,
+                        rendered_bytes=binding.bytes,
+                    )
+                else:
+                    attach_rendition(
+                        primitive,
+                        state="missing",
+                        cause=binding.cause,
+                        source_digest=binding.source_digest,
+                    )
+
+
+def bound_rendition_address(stored_plans: Mapping[str, Mapping[str, object]]) -> str | None:
+    """The first locator address that carries a bound attachment in a stored plan."""
+    addresses: set[str] = set()
+    for document in stored_plans.values():
+        pages = document.get("pages")
+        for page in pages if isinstance(pages, list) else []:
+            if not isinstance(page, dict):
+                continue
+            primitives = page.get("primitives")
+            for primitive in primitives if isinstance(primitives, list) else []:
+                if not isinstance(primitive, dict) or primitive.get("type") != "picture":
+                    continue
+                locator = primitive.get("src")
+                rendition = primitive.get("picture_rendition")
+                if not isinstance(locator, str) or not isinstance(rendition, Mapping):
+                    continue
+                if rendition.get("state") in ("stored", "missing"):
+                    addresses.add(hashlib.sha256(locator.encode("utf-8")).hexdigest())
+    return min(addresses) if addresses else None
 
 
 __all__ = [
-    "attach_renditions",
+    "attach_recipe_renditions",
+    "bound_rendition_address",
     "candidate",
     "compare_identity",
     "inputs_from_recipe",
     "load_materials",
     "material_error",
+    "verify_recipe_renditions",
 ]

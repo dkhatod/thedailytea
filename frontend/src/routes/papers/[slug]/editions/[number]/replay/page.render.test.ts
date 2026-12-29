@@ -114,8 +114,9 @@ describe('the static replay lab page', () => {
 	it('states the honest limits in the lab copy', () => {
 		const page = html();
 		expect(page).toContain('editorial');
-		expect(page).toContain('picture renditions');
-		expect(page).toContain('does not recompose');
+		expect(page).toContain('frozen recipe');
+		expect(page).toContain('stored picture rows');
+		expect(page).not.toContain('reuses stored rendition attachments');
 	});
 });
 

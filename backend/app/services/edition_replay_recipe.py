@@ -46,12 +46,14 @@ from app.services.edition_pictures import manifest_assets
 from app.services.manifest_inclusions import inclusion_rows
 from app.services.reader_plan import wire_artifacts
 from app.services.replay_materials import (
-    attach_renditions,
+    attach_recipe_renditions,
+    bound_rendition_address,
     candidate,
     compare_identity,
     inputs_from_recipe,
     load_materials,
     material_error,
+    verify_recipe_renditions,
 )
 from app.services.replay_receipt import (
     CheckState,
@@ -274,21 +276,81 @@ async def recipe_receipt(
             pool_candidates.append(material_candidate)
 
     picture_rows = await EditionPictureRepo(session, user_id=user_id).list(edition_id=edition_id)
-    stored_renditions = renditions_from_rows(picture_rows)
+    stored_plan_rows = await session.execute(
+        text(
+            "SELECT frame_id, page_plan FROM edition_page_plans"
+            " WHERE edition_id = :e AND user_id = :u"
+        ),
+        {"e": edition_id, "u": user_id},
+    )
+    stored_plans_map: dict[str, dict[str, object]] = {
+        str(one["frame_id"]): dict(one["page_plan"]) for one in stored_plan_rows.mappings()
+    }
+    bindings = recipe.rendition_bindings
     recipe_renditions = recipe.identity.materials.renditions
-    now_renditions = (
-        [one.model_dump(mode="json") for one in stored_renditions]
-        if stored_renditions is not None
-        else None
-    )
-    then_renditions = (
-        [one.model_dump(mode="json") for one in recipe_renditions]
-        if recipe_renditions is not None
-        else None
-    )
-    if now_renditions != then_renditions:
-        states["materials"] = "fail"
-        reasons.append(ReplayReason(code="rendition_digest_differs"))
+    if bindings is None:
+        stored_renditions = renditions_from_rows(picture_rows)
+        now_renditions = (
+            [one.model_dump(mode="json") for one in stored_renditions]
+            if stored_renditions is not None
+            else None
+        )
+        then_renditions = (
+            [one.model_dump(mode="json") for one in recipe_renditions]
+            if recipe_renditions is not None
+            else None
+        )
+        if now_renditions != then_renditions:
+            states["materials"] = "fail"
+            reasons.append(ReplayReason(code="rendition_digest_differs"))
+        bound_address = bound_rendition_address(stored_plans_map)
+        if bound_address is not None:
+            states["materials"] = "fail"
+            reasons.append(
+                ReplayReason(
+                    code="rendition_missing",
+                    params={"address_sha256": bound_address, "scope": "recipe_bindings"},
+                )
+            )
+            return unavailable_receipt(
+                level="recipe",
+                recipe_recorded=True,
+                identity_digest=identity_digest,
+                reasons=reasons,
+                states=states,
+            )
+    else:
+        _stored_rows_by_digest, rendition_reasons, unavailable = verify_recipe_renditions(
+            bindings, picture_rows
+        )
+        if unavailable:
+            states["materials"] = "fail"
+            reasons.extend(rendition_reasons)
+            return unavailable_receipt(
+                level="recipe",
+                recipe_recorded=True,
+                identity_digest=identity_digest,
+                reasons=reasons,
+                states=states,
+            )
+        if rendition_reasons:
+            states["materials"] = "fail"
+            reasons.extend(rendition_reasons)
+        stored_renditions = renditions_from_rows(picture_rows)
+        if not rendition_reasons:
+            now_renditions = (
+                [one.model_dump(mode="json") for one in stored_renditions]
+                if stored_renditions is not None
+                else None
+            )
+            then_renditions = (
+                [one.model_dump(mode="json") for one in recipe_renditions]
+                if recipe_renditions is not None
+                else None
+            )
+            if now_renditions != then_renditions:
+                states["materials"] = "fail"
+                reasons.append(ReplayReason(code="rendition_digest_differs"))
 
     style_name = recipe.identity.style.name
     try:
@@ -370,18 +432,8 @@ async def recipe_receipt(
             stages=_stages_for(states),
         )
     plan_docs: dict[str, dict[str, object]] = stored_plans(plans)
-    stored_plan_rows = await session.execute(
-        text(
-            "SELECT frame_id, page_plan FROM edition_page_plans"
-            " WHERE edition_id = :e AND user_id = :u"
-        ),
-        {"e": edition_id, "u": user_id},
-    )
-    stored_plans_map: dict[str, dict[str, object]] = {
-        str(one["frame_id"]): dict(one["page_plan"]) for one in stored_plan_rows.mappings()
-    }
-    if recipe_renditions is not None:
-        attach_renditions(plan_docs, stored_plans_map, recipe_renditions)
+    if bindings is not None:
+        attach_recipe_renditions(plan_docs, bindings)
     for frame in sorted(set(plan_docs) | set(stored_plans_map)):
         if _digest(plan_docs.get(frame)) != _digest(stored_plans_map.get(frame)):
             states["plan"] = "fail"
