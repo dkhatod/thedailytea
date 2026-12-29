@@ -31,15 +31,15 @@ from app.api.v1.pictures import router as pictures_router
 from app.api.v1.preview_request import PREVIEW_MODES, PreviewModeError, PreviewSectionError
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
-from app.http_caching import etag_body
-from app.schemas.edition_summary import EditionListResponse, EditionSummary
-from app.schemas.editions import (
+from app.curated.contracts.edition_response import (
     ComposeJobResponse,
     EditionCutEntry,
     EditionCutsResponse,
     EditionDetailResponse,
     EditionPreviewResponse,
 )
+from app.http_caching import etag_body
+from app.schemas.edition_summary import EditionListResponse, EditionSummary
 from app.services import curated_preview, job_replay
 from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
