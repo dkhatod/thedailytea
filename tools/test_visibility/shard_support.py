@@ -1,8 +1,8 @@
-"""Shard report helpers shared by verify_shard and the backend aggregate merge step.
+"""Shard report helpers shared by verify_shard and the telemetry merge step.
 
 Split out of verify_shard.py for its recorded budget: the resume block stays the one resume
 answer, and the shard manifest joins a shard's run dir, wall time and observed counts for the
-backend aggregate merge step.
+telemetry merge step.
 """
 
 from __future__ import annotations

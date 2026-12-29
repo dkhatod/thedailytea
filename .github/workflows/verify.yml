@@ -2,10 +2,9 @@
 #
 # Fifteen jobs; the one required check name is backend, a fail-closed aggregate over every
 # blocking job. Independent gates run in parallel instead of serially inside the backend floor.
-#   backend      aggregate required check (if: always(), needs: every blocking job): downloads
-#                the plan and shard reports, merges merged-pytest.xml + merge-manifest.json
-#                (NOT RUN rows for missing shards), then validates the plan booleans/mode and
-#                rejects missing, failure, cancelled and skipped scheduled jobs; prints one line
+#   backend      aggregate required check (if: always(), needs: every blocking job): validates
+#                the plan booleans/mode and rejects missing, failure, cancelled and skipped
+#                scheduled jobs from job results alone (no checkout or artifacts); prints one line
 #                per blocking job.
 #   plan         resolves the compare base (scripts/land_floor.py), runs verify_changed --ci-plan
 #                and uploads the plan manifest: fail-open path-gate booleans, mode selected/
@@ -22,8 +21,11 @@
 #                after it; Postgres starts only for the integration-mode disposable schema-doc
 #                check; no Node and no test suite.
 #   drills       the fault drills D1/D2/D4 in their own Postgres job, parallel to the floor.
-#   telemetry    if: always() observer ingest, the single selector shadow record, error budget,
-#                PR visibility comment and canonical evidence upload; never gates merge.
+#   telemetry    if: always(), non-blocking observer: downloads the plan and shard reports,
+#                merges merged-pytest.xml + merge-manifest.json (NOT RUN rows for missing shards),
+#                uploads merged visibility, ingests the lake, records the single selector shadow
+#                row, warns on error budget, posts the PR comment and uploads canonical evidence;
+#                never gates merge.
 #   land-suite   optional/manual whole Python truth run (workflow_dispatch only, never
 #                pull_request or push): make land-suite BASE=<sha> runs every pytest root
 #                (land_suite_config.SUITE_PATHS) on a clean tree and writes the
@@ -163,48 +165,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        with:
-          persist-credentials: false
-          sparse-checkout: tools/test_visibility
-      - name: Download plan manifest
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache/tdt-ci
-      - name: Download shard reports
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache
-          merge-multiple: true
-      - name: Merge shard reports
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        run: |
-          python3 -m tools.test_visibility.merge_shards \
-            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
-            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
-      - name: Upload merged visibility
-        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            .cache/tdt-visibility/runs/*/manifest.json
-            .cache/tdt-visibility/runs/*/events.jsonl
-            .cache/tdt-visibility/runs/*/snapshot.json
-            .cache/tdt-visibility/runs/*/summary.json
-            .cache/tdt-visibility/runs/*/summary.md
-            .cache/tdt-visibility/runs/*/native/pytest.xml
-            .cache/tdt-visibility/runs/*/logs/*.log
-            .cache/tdt-visibility/merged-pytest.xml
-            .cache/tdt-visibility/merge-manifest.json
-            .cache/tdt-visibility/visibility.duckdb
-          if-no-files-found: warn
-          retention-days: 14
       - name: Aggregate blocking job results
         if: always()
         env:
@@ -990,9 +950,6 @@ jobs:
       - name: Build images (migrate and app profiles)
         if: steps.gate.outputs.skip != 'true'
         run: |
-          docker compose --profile migrate --profile app pull --ignore-buildable &
-          pull_pid=$!
-          wait "$pull_pid"
           docker compose --profile migrate up -d --wait postgres &
           pg_pid=$!
           docker compose --profile migrate --profile app build migrate web
@@ -1108,6 +1065,7 @@ jobs:
   telemetry:
     if: always()
     needs:
+      - plan
       - backend-floor
       - backend
     runs-on: ubuntu-latest
@@ -1127,13 +1085,43 @@ jobs:
         run: bash scripts/install_uv_ci.sh
       - name: Install
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
-      - name: Download merged visibility run
-        if: always()
-        continue-on-error: true
+      - name: Download plan manifest
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache/tdt-ci
+      - name: Download shard reports
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache
+          merge-multiple: true
+      - name: Merge shard reports
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        run: |
+          python3 -m tools.test_visibility.merge_shards \
+            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
+            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
+      - name: Upload merged visibility
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
           name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache/tdt-visibility
+          path: |
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-visibility/merged-pytest.xml
+            .cache/tdt-visibility/merge-manifest.json
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
       # Ingest and comment must never mask the test verdict, hence continue-on-error; they run
       # even when tests failed. The floor's owner-tests selection runs through observe run
       # verify-changed, so the lake already received the observed diff-scoped truth run; this
