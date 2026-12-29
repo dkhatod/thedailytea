@@ -41,10 +41,14 @@ function isStep(value: unknown, states: Set<string>): boolean {
 	);
 }
 
-export function parseRenderReceipt(payload: unknown, editionId: string): Receipt | null {
+export function parseReplayReceipt(
+	payload: unknown,
+	editionId: string,
+	level: Receipt['level']
+): Receipt | null {
 	if (!isRecord(payload)) return null;
 	if ('edition_id' in payload && payload.edition_id !== editionId) return null;
-	if (payload.receipt_version !== 1 || payload.level !== 'render') return null;
+	if (payload.receipt_version !== 1 || payload.level !== level) return null;
 	if (typeof payload.status !== 'string' || !RECEIPT_STATUSES.has(payload.status)) return null;
 	if (typeof payload.complete !== 'boolean' || typeof payload.recipe_recorded !== 'boolean') return null;
 	if (payload.identity_digest !== undefined && payload.identity_digest !== null && typeof payload.identity_digest !== 'string') {
@@ -55,6 +59,10 @@ export function parseRenderReceipt(payload: unknown, editionId: string): Receipt
 	if (!Array.isArray(payload.stages) || !payload.stages.every((stage) => isStep(stage, STAGE_STATES))) return null;
 	if (!Array.isArray(payload.reasons) || !payload.reasons.every(isReason)) return null;
 	return payload as unknown as Receipt;
+}
+
+export function parseRenderReceipt(payload: unknown, editionId: string): Receipt | null {
+	return parseReplayReceipt(payload, editionId, 'render');
 }
 
 function baseUrl(): string {

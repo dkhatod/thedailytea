@@ -3,6 +3,7 @@
 	import Colophon from './Colophon.svelte';
 	import EditionStamp from './EditionStamp.svelte';
 	import { stampHeaderOf } from './editionStamp';
+	import { labHref } from './replayLab';
 	import { orderClass } from './columns';
 	import QuietNotice from './QuietNotice.svelte';
 	import EndOfEdition from './EndOfEdition.svelte';
@@ -117,6 +118,12 @@
 					settingsHref={settingsPath(slug)}
 				/>
 				<EditionStamp stamp={editionStamp} header={stampHeader} />
+				<p class="mt-2 text-[12px] print:hidden">
+					<a
+						class="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
+						href={labHref(slug, edition.number)}>Replay lab</a
+					>
+				</p>
 				<Colophon
 					items={edition.items}
 					cuts={edition.cuts}

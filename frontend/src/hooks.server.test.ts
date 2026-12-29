@@ -130,6 +130,30 @@ describe('the read path hook: compression, ETag and cache policy (read-path-1)',
 		expect(response.headers.get('cache-control')).toBe(EDITION_HTML_CACHE_CONTROL);
 	});
 
+	it('gives a no-store page no ETag and never answers a conditional 304', async () => {
+		const request = new Request('https://paper.test/papers/demo/editions/42/replay', {
+			headers: { 'accept-encoding': 'gzip', 'if-none-match': '*' }
+		});
+		const response = await handle({
+			event: {
+				request,
+				route: { id: '/papers/[slug]/editions/[number]/replay' },
+				url: new URL(request.url)
+			} as unknown as Parameters<typeof handle>[0]['event'],
+			resolve: async () =>
+				new Response(HTML, {
+					status: 200,
+					headers: {
+						'content-type': 'text/html; charset=utf-8',
+						'cache-control': 'private, no-store'
+					}
+				})
+		});
+		expect(response.status).toBe(200);
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		expect(response.headers.get('etag')).toBeNull();
+	});
+
 	it('does not touch JSON responses', async () => {
 		const response = await call({
 			routeId: '/api/editions/[id]/plan/[frame]',
