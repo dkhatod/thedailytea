@@ -371,5 +371,7 @@
   "backend/app/schemas/paper_sections.py": "Stored section publication (S1a): SectionPublishOut wire shape beside paper section schemas within the 700-line ceiling",
   "backend/app/services/composer_record.py": "Stored section publication (S1a): accept closed section composer record and refuse mixed/fake records beside editorial binding within the 700-line ceiling",
   "backend/app/services/paper_errors.py": "Stored section publication (S1a): typed section publish unavailable errors within the 700-line ceiling",
-  "frontend/src/routes/papers/[slug]/editions/[number]/replay/+page.svelte": "Stored section publication (S1a): Replay Lab limits copy now names stored section recipe replay within the 1900 Svelte ceiling"
+  "frontend/src/routes/papers/[slug]/editions/[number]/replay/+page.svelte": "Stored section publication (S1a): Replay Lab limits copy now names stored section recipe replay within the 1900 Svelte ceiling",
+  "backend/app/core/supplied_alpha.py": "supplied-alpha followups: decode indexed grayscale P masks and record measured ramp_px with a 1 px hold edge minimum within the 700-line ceiling",
+  "backend/app/services/supplied_cutout.py": "supplied-alpha followups: refuse conflicting duplicate asset claims by deterministic arbitration within the 700-line ceiling"
 }

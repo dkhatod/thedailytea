@@ -74,7 +74,20 @@ def apply_supplied_cutout(
             matches.append((binding, claim))
     if not matches:
         return None
-    if len({(one.asset.path, one.asset.sha256) for one, _claim in matches}) > 1:
+    claims = {
+        (
+            one.pack_dir,
+            one.asset.path,
+            one.asset.sha256,
+            one.asset.licence,
+            claim.source_digest,
+            claim.frame_px,
+            claim.kind,
+            claim.alignment,
+        )
+        for one, claim in matches
+    }
+    if len(claims) != 1:
         return SuppliedOutcome(absent="provenance_inconsistent")
     binding, claim = matches[0]
     url = picture.get("url")
