@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +26,7 @@ from app.schemas.paper_sections import (
     RoutingPreviewIn,
     SaveSectionsOut,
     SectionOut,
+    SectionPublishOut,
     SectionsOut,
 )
 from app.services.paper_errors import InvalidSectionConfigError
@@ -34,6 +36,7 @@ from app.services.paper_sections import (
     preview_routing,
     save_sections,
 )
+from app.services.section_publication import publish_section
 
 router = APIRouter(
     prefix="/v1", tags=["paper sections"], dependencies=[Depends(require_same_origin)]
@@ -100,6 +103,36 @@ async def put_paper_sections(
         raise InvalidSectionConfigError() from error
     await session.commit()
     return SaveSectionsOut(sections=_out(view), receipt=receipt)
+
+
+@router.post(
+    "/papers/{paper_id}/sections/{section_id}/publish",
+    response_model=SectionPublishOut,
+    responses={201: {"model": SectionPublishOut}},
+)
+async def post_section_publish(
+    paper_id: uuid.UUID,
+    section_id: str,
+    request: Request,
+    now: NowDep,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> JSONResponse:
+    outcome = await publish_section(
+        session,
+        user_id=user.id,
+        paper_id=paper_id,
+        section_id=section_id,
+        now=now,
+        idempotency_key=request.headers.get("Idempotency-Key"),
+        plugins_dir=settings.plugins_dir,
+    )
+    await session.commit()
+    body = SectionPublishOut.model_validate(outcome.body).model_dump(mode="json")
+    return JSONResponse(
+        body, status_code=outcome.status_code, headers={"Cache-Control": "private, no-store"}
+    )
 
 
 @router.post("/papers/{paper_id}/routing/preview", response_model=RoutingPreview)

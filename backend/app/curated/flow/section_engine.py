@@ -210,6 +210,7 @@ def _plan_from_attempt(
     attempt: Attempt,
     *,
     page_id: str,
+    edition_id: str,
     resolution: Resolution,
 ) -> SectionResult:
     reasons = list(attempt.reasons)
@@ -273,7 +274,7 @@ def _plan_from_attempt(
     )
     plan = PagePlan(
         schema_version=SCHEMA_VERSION,
-        edition_id=f"section-{input_.id}",
+        edition_id=edition_id,
         frame_id=frame.frame_id,
         provenance=Provenance(
             engine="curated",
@@ -347,6 +348,7 @@ def compose_section(
     frame_id: str = "a4",
     *,
     page_id: str | None = None,
+    edition_id: str | None = None,
 ) -> SectionResult:
     """Resolve the request, audition coverage across forms, and emit a PagePlan."""
     frame = next((one for one in style.frames if one.frame_id == frame_id), None)
@@ -384,6 +386,7 @@ def compose_section(
             palette_result,
             frame,
             page_id=page_id,
+            edition_id=edition_id,
         )
     base_reasons = [*resolution.reasons, *palette_result.reasons]
     form_list = tuple(
@@ -482,6 +485,7 @@ def compose_section(
             palette_result,
             final_attempt,
             page_id=page_id or style.name,
+            edition_id=edition_id or page_id or style.name,
             resolution=resolution,
         )
     reasons = [
@@ -511,11 +515,14 @@ def compose_sections(
     frames: Sequence[str] = (),
     *,
     page_id: str | None = None,
+    edition_id: str | None = None,
 ) -> dict[str, SectionResult]:
     """Compose the same section in every requested frame (or every style frame)."""
     chosen = tuple(frames) or tuple(frame.frame_id for frame in style.frames)
     return {
-        frame_id: compose_section(style, contract, input_, frame_id, page_id=page_id)
+        frame_id: compose_section(
+            style, contract, input_, frame_id, page_id=page_id, edition_id=edition_id
+        )
         for frame_id in chosen
     }
 
