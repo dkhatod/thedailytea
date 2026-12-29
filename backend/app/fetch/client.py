@@ -38,13 +38,13 @@ def build_client(
     """The guarded client for one fetch policy and transport scope.
 
     By default the client uses the host fetch runtime shared by every host-owned
-    client in the process: per-origin robots cache, host budget and
-    pacing/deferral. A caller may pass its own `runtime`, or a `budget` for an
-    isolated runtime. `inner` and `resolver` exist for tests: pass an
-    `httpx.MockTransport` and a fake resolver to exercise the guard without the
-    network. The returned client remembers how to rebuild itself for another
-    policy (a per-source stealth switch shares the same runtime and mock
-    transport).
+    client on the running event loop (one loop per API or worker process):
+    per-origin robots cache, host budget and pacing/deferral. A caller may pass
+    its own `runtime`, or a `budget` for an isolated runtime. `inner` and
+    `resolver` exist for tests: pass an `httpx.MockTransport` and a fake
+    resolver to exercise the guard without the network. The returned client
+    remembers how to rebuild itself for another policy (a per-source stealth
+    switch shares the same runtime and mock transport).
     """
     if runtime is None:
         runtime = FetchRuntime(budget=budget) if budget is not None else host_runtime()

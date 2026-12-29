@@ -10,7 +10,7 @@ import httpx
 
 from app.fetch import build_client
 from app.fetch.policy import SAFE, effective_policy
-from app.services.feed_discovery import discover_feeds_for_user
+from app.services.feed_discovery import discover_feeds, discover_feeds_for_user
 from app.services.recipe_desk import inspect_page
 from app.services.recipe_preview import preview_recipe
 
@@ -320,7 +320,139 @@ async def test_cached_robots_refusal_precedes_host_deferral() -> None:
     assert calls == ["/robots.txt", "/public"]
 
 
+async def test_deferral_during_safe_discovery_does_not_poison_robots_cache() -> None:
+    from app.fetch.budget import HostBudget
+    from app.fetch.client import FetchRuntime
+    from app.fetch.robots import robots_rules
+
+    clock = [datetime(2026, 12, 17, 12, 0, tzinfo=UTC)]
+    runtime = FetchRuntime(budget=HostBudget(now=lambda: clock[0]))
+    origin = "https://defer-discovery.test"
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(
+                200,
+                text=f"User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml\n",
+                request=request,
+            )
+        if request.url.path == "/page":
+            return httpx.Response(200, text="ok", headers={"Retry-After": "30"}, request=request)
+        if request.url.path == "/":
+            return httpx.Response(
+                200,
+                text="<html><head><title>Home</title></head><body>No feeds</body></html>",
+                headers={"content-type": "text/html"},
+                request=request,
+            )
+        if request.url.path == "/sitemap.xml":
+            return httpx.Response(
+                200,
+                content=b"<urlset><url><loc>https://defer-discovery.test/a</loc></url></urlset>",
+                headers={"content-type": "application/xml"},
+                request=request,
+            )
+        if request.url.path == "/other":
+            return httpx.Response(200, text="ok", request=request)
+        return httpx.Response(404, request=request)
+
+    async with build_client(
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver(),
+        runtime=runtime,
+        mode="stealth",
+    ) as stealth:
+        assert (await stealth.get(f"{origin}/page")).status_code == 200
+    async with build_client(
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver(),
+        runtime=runtime,
+        mode=SAFE,
+    ) as safe:
+        result = await discover_feeds(safe, url=f"{origin}/", mode=SAFE)
+        assert result["candidates"] == []
+        assert runtime.robots.peek(origin) is None
+        rules = await robots_rules(safe, origin)
+        assert not rules.deny_all and rules.sitemaps == ()
+        assert runtime.robots.peek(origin) is None
+        assert calls == ["/page"]
+        clock[0] += timedelta(seconds=31)
+        ok = await safe.get(f"{origin}/other")
+    assert ok.status_code == 200
+    assert calls == ["/page", "/robots.txt", "/other"]
+
+
+async def test_warm_crawl_delay_does_not_sleep_before_returning_deferral() -> None:
+    from app.fetch.budget import HostBudget
+    from app.fetch.client import FetchRuntime
+    from app.fetch.pacing import OriginPacer
+    from app.fetch.robots import RobotsCache
+
+    clock = [datetime(2026, 12, 17, 12, 0, tzinfo=UTC)]
+    monotonic = [0.0]
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        monotonic[0] += seconds
+
+    runtime = FetchRuntime(
+        budget=HostBudget(now=lambda: clock[0]),
+        robots=RobotsCache(monotonic=lambda: monotonic[0]),
+        pacer=OriginPacer(sleep=fake_sleep, monotonic=lambda: monotonic[0]),
+    )
+    origin = "https://crawl-defer.test"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(
+                200,
+                text="User-agent: *\nAllow: /\nCrawl-delay: 10\n",
+                request=request,
+            )
+        if request.url.path == "/first":
+            return httpx.Response(200, text="ok", headers={"Retry-After": "30"}, request=request)
+        raise AssertionError("a deferred target was reached")
+
+    async with build_client(
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver(),
+        runtime=runtime,
+        mode=SAFE,
+    ) as first:
+        assert (await first.get(f"{origin}/first")).status_code == 200
+    async with build_client(
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver(),
+        runtime=runtime,
+        mode=SAFE,
+    ) as second:
+        deferred = await second.get(f"{origin}/second")
+    assert deferred.status_code == 429
+    assert deferred.headers["X-Tea-Host-Budget"] == "deferred"
+    assert sleeps == []
+
+
+async def test_deferred_robots_response_is_not_cached_in_a_race() -> None:
+    from app.fetch.robots import RobotsCache
+
+    cache = RobotsCache()
+
+    async def fetch() -> httpx.Response:
+        return httpx.Response(429, headers={"X-Tea-Host-Budget": "deferred"})
+
+    rules = await cache.rules("https://race.test", fetch=fetch)
+    assert not rules.deny_all
+    assert cache.peek("https://race.test") is None
+
+
 async def test_safe_client_refuses_when_robots_is_rate_limited() -> None:
+    from app.fetch.budget import HostBudget
+    from app.fetch.client import FetchRuntime
+
+    runtime = FetchRuntime(budget=HostBudget(now=lambda: datetime(2026, 12, 17, 12, 0, tzinfo=UTC)))
     calls: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -330,13 +462,30 @@ async def test_safe_client_refuses_when_robots_is_rate_limited() -> None:
         raise AssertionError("a refused target was reached")
 
     async with build_client(
-        inner=httpx.MockTransport(handler), resolver=_resolver({"site.test": [PUBLIC]})
+        inner=httpx.MockTransport(handler),
+        resolver=_resolver({"site.test": [PUBLIC]}),
+        runtime=runtime,
     ) as client:
         response = await client.get("https://site.test/page")
 
     assert response.status_code == 403
     assert response.headers["X-Tea-Fetch-Policy"] == "robots-disallowed"
     assert calls == ["/robots.txt"]
+    cached = runtime.robots.peek("https://site.test")
+    assert cached is not None and cached.deny_all is True
+
+
+def test_sitemap_between_user_agent_groups_does_not_merge_them() -> None:
+    from app.fetch.robots import _parse
+
+    rules = _parse(
+        "User-agent: thedailytea\n"
+        "Sitemap: https://site.test/sitemap.xml\n"
+        "User-agent: other\n"
+        "Disallow: /private\n"
+    )
+    assert rules.sitemaps == ("https://site.test/sitemap.xml",)
+    assert rules.allows("/private")
 
 
 async def test_host_runtime_is_one_per_process_loop() -> None:

@@ -27,7 +27,7 @@ _FALLBACK_RUNTIME: FetchRuntime | None = None
 
 
 def host_runtime() -> FetchRuntime:
-    """The host fetch runtime for this event loop (one per process in production)."""
+    """The host fetch runtime for the running event loop (one loop per production process)."""
     global _FALLBACK_RUNTIME
     try:
         loop = asyncio.get_running_loop()

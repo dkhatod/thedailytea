@@ -195,6 +195,9 @@ class BudgetTransport(httpx.AsyncBaseTransport):
         self._inner = inner
         self._budget = budget
 
+    def is_deferred(self, url: str) -> bool:
+        return self._budget.deferred_for(url) is not None
+
     def deferred_response(self, request: httpx.Request) -> httpx.Response | None:
         deferred = self._budget.deferred_for(str(request.url))
         if deferred is None:

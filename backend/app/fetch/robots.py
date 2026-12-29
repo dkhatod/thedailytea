@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from app.fetch.budget import DEFERRED_HEADER, DEFERRED_STATUS, DEFERRED_VALUE
 from app.fetch.pacing import OriginPacer
 from app.fetch.scope import is_provider_api
 
@@ -25,6 +26,10 @@ ROBOTS_TTL_S = 3600.0
 ROBOTS_TIMEOUT_S = 5.0
 ROBOTS_HEADER = "X-Tea-Fetch-Policy"
 ROBOTS_DISALLOWED = "robots-disallowed"
+
+
+class _DeferredRobots(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -91,6 +96,7 @@ def _parse(text: str) -> RobotsRules:
         if field == "sitemap":
             if value:
                 sitemaps.append(value)
+            last_was_agent = False
             continue
         if field not in ("allow", "disallow", "crawl-delay", "request-rate"):
             continue
@@ -124,6 +130,8 @@ def _parse(text: str) -> RobotsRules:
 
 def _rules_from_response(response: httpx.Response) -> RobotsRules:
     status = response.status_code
+    if status == DEFERRED_STATUS and response.headers.get(DEFERRED_HEADER) == DEFERRED_VALUE:
+        raise _DeferredRobots
     if status == 200:
         if response.headers.get("content-type", "").startswith("text/html"):
             return RobotsRules(deny_all=True)
@@ -169,7 +177,10 @@ class RobotsCache:
             entry = self._entries.get(origin)
             if entry is not None and entry[0] > now:
                 return entry[1]
-            rules = await self._load(origin, fetch)
+            try:
+                rules = await self._load(origin, fetch)
+            except _DeferredRobots:
+                return RobotsRules()
             self._entries[origin] = (now + self._ttl_s, rules)
             return rules
 
@@ -207,8 +218,17 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
         self._pacer = pacer or OriginPacer(sleep=sleep, monotonic=monotonic)
 
     async def rules(self, origin: str) -> RobotsRules:
+        check_deferred = getattr(self._inner, "is_deferred", None)
+        if callable(check_deferred) and check_deferred(f"{origin}/robots.txt"):
+            return RobotsRules()
         request = httpx.Request("GET", f"{origin}/robots.txt")
         return await self._cache.rules(origin, fetch=lambda: self._fetch_robots(origin, request))
+
+    def _deferred(self, request: httpx.Request) -> httpx.Response | None:
+        check_deferred = getattr(self._inner, "deferred_response", None)
+        if callable(check_deferred):
+            return check_deferred(request)
+        return None
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -220,11 +240,9 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
             return await self._inner.handle_async_request(request)
         rules = self._cache.peek(origin)
         if rules is None:
-            check_deferred = getattr(self._inner, "deferred_response", None)
-            if callable(check_deferred):
-                deferred = check_deferred(request)
-                if deferred is not None:
-                    return deferred
+            deferred = self._deferred(request)
+            if deferred is not None:
+                return deferred
             rules = await self._cache.rules(
                 origin, fetch=lambda: self._fetch_robots(origin, request)
             )
@@ -238,6 +256,9 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
                 content=b"",
                 request=request,
             )
+        deferred = self._deferred(request)
+        if deferred is not None:
+            return deferred
         delay = rules.crawl_delay_s or 0.0
         if delay > 0:
             await self._pacer.wait(origin, delay)
@@ -273,6 +294,9 @@ async def robots_rules(http: httpx.AsyncClient, origin: str) -> RobotsRules:
         return await guard.rules(origin)
     response = await http.get(f"{origin}/robots.txt", follow_redirects=True)
     try:
-        return _rules_from_response(response)
+        try:
+            return _rules_from_response(response)
+        except _DeferredRobots:
+            return RobotsRules()
     finally:
         await response.aclose()
