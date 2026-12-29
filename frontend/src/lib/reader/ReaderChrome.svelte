@@ -21,6 +21,7 @@
 		credits?: readonly Credit[];
 		stamp?: EditionStampView | null;
 		header?: EditionStampHeader | null;
+		replayHref?: string | null;
 	}
 
 	let {
@@ -30,7 +31,8 @@
 		help,
 		credits = [],
 		stamp = null,
-		header = null
+		header = null,
+		replayHref = null
 	}: Props = $props();
 </script>
 
@@ -53,6 +55,9 @@
 		<summary>Edition check</summary>
 		<div class="stamp-panel">
 			<EditionStamp {stamp} {header} compact />
+			{#if replayHref}
+				<p class="replay-lab-link"><a href={replayHref}>Replay lab</a></p>
+			{/if}
 		</div>
 	</details>
 {/if}
@@ -167,6 +172,18 @@
 		background: rgb(24 21 17 / 0.94);
 		color: #f2e8d4;
 		backdrop-filter: blur(14px);
+	}
+	.replay-lab-link {
+		margin: 6px 0 0;
+		font-size: 11px;
+	}
+	.replay-lab-link a {
+		color: #e9e2d2;
+		text-decoration: underline;
+	}
+	.replay-lab-link a:focus-visible {
+		outline: 2px solid #cfc5ac;
+		outline-offset: 2px;
 	}
 	.stamp-panel :global(.edition-stamp) {
 		--ink: #f2e8d4;

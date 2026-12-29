@@ -50,7 +50,7 @@ async function getJson<T>(reader: Reader, token: string, path: string): Promise<
  * The edition by number, its nearest older/newer neighbours, and the reader
  * sidebar page — one API call, no list scan (read-path-1).
  */
-async function lookupEdition(
+export async function lookupEdition(
 	reader: Reader,
 	token: string,
 	profileId: string,

@@ -90,7 +90,7 @@ function reasonParams(params: Record<string, unknown> | undefined): string | nul
 	return entries.map(([key, value]) => `${key} ${String(value)}`).join(' · ');
 }
 
-function reasonFor(kind: StampReason['kind'], code: string, params?: Record<string, unknown>): StampReason {
+export function reasonFor(kind: StampReason['kind'], code: string, params?: Record<string, unknown>): StampReason {
 	const known = Object.prototype.hasOwnProperty.call(STAMP_REASON_WORDS, code);
 	return {
 		kind,
@@ -101,7 +101,7 @@ function reasonFor(kind: StampReason['kind'], code: string, params?: Record<stri
 	};
 }
 
-function digestPrefix(digest: string | null | undefined): string | null {
+export function digestPrefix(digest: string | null | undefined): string | null {
 	if (!digest) return null;
 	return digest.slice(0, 19);
 }

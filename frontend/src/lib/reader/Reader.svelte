@@ -16,6 +16,7 @@
 	import { warmRoute } from '../nav/preload';
 	import type { EditionPageData } from '../layout/types';
 	import { stampHeaderOf } from '../layout/editionStamp';
+	import { labHref } from '../layout/replayLab';
 	import EditionPage from '../layout/EditionPage.svelte';
 	import ReaderModalArticle from './ReaderModalArticle.svelte';
 	import FrameNotice from './FrameNotice.svelte';
@@ -365,6 +366,7 @@
 		credits={reader.edition.credits ?? []}
 		stamp={data.editionStamp ?? null}
 		header={stampHeaderOf(data.edition)}
+		replayHref={labHref(data.slug, data.edition.number)}
 	/>
 {/if}
 <ReaderPrint data={reader.source} printPlan={reader.printPlan} />

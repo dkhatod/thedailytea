@@ -22,9 +22,9 @@ const HEADER: EditionStampHeader = {
 	timezone: 'America/New_York'
 };
 
-function html(stamp: EditionStampView | null = STAMP): string {
+function html(stamp: EditionStampView | null = STAMP, replayHref: string | null = null): string {
 	return render(ReaderChrome, {
-		props: { edgeHint: null, edgeSide: 'right', flash: null, help: '', stamp, header: HEADER }
+		props: { edgeHint: null, edgeSide: 'right', flash: null, help: '', stamp, header: HEADER, replayHref }
 	}).body;
 }
 
@@ -44,6 +44,17 @@ describe('the reader chrome stamp disclosure', () => {
 		const page = html(null);
 		expect(page).not.toContain('stamp-disclosure');
 		expect(page).not.toContain('Edition check');
+	});
+
+	it('offers the render-only replay lab link inside the stamp disclosure', () => {
+		const page = html(STAMP, '/papers/paper/editions/42/replay');
+		const disclosure = page.indexOf('stamp-disclosure');
+		const link = page.indexOf('href="/papers/paper/editions/42/replay"');
+		expect(disclosure).toBeGreaterThan(-1);
+		expect(link).toBeGreaterThan(disclosure);
+		expect(page).toContain('Replay lab');
+		expect(page).not.toMatch(/href="[^"]*check=recipe/);
+		expect(html(STAMP)).not.toContain('Replay lab');
 	});
 
 	it('hides the disclosure in print and uses no storage or browser fetch', () => {

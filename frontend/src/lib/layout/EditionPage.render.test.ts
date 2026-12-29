@@ -440,4 +440,16 @@ describe('the back-page render receipt stamp', () => {
 	it('omits the stamp when the caller has no stamp payload', () => {
 		expect(withStamp(null)).not.toContain('data-stamp-status');
 	});
+
+	it('links quietly from the back page to the render-only replay lab and hides the link in print', () => {
+		const page = withStamp();
+		const back = page.indexOf('id="page-Back-page"');
+		const stamp = page.indexOf('data-stamp-status="match"');
+		const link = page.indexOf('href="/papers/paper/editions/42/replay"');
+		expect(link).toBeGreaterThan(stamp);
+		expect(link).toBeGreaterThan(back);
+		expect(page).toContain('Replay lab');
+		expect(page).not.toMatch(/href="[^"]*check=recipe/);
+		expect(page).toMatch(/<a[^>]*href="\/papers\/paper\/editions\/42\/replay"[^>]*>/);
+	});
 });
