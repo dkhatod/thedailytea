@@ -27,6 +27,7 @@ from typing import Literal
 from pydantic import Field
 
 from .common import CuratedModel, Px
+from .picture_address import WIDTH_DIRECTIVE, identity
 from .picture_facts import Box, PictureRendition
 
 #: The table this module reads; the parameter test points the loader at another file.
@@ -131,28 +132,12 @@ def exact_for(
     return sized[0] if sized is not None else None
 
 
-#: A host's width directive, in the shapes our sources publish: `w_728`, `w=728`, `/w_728,`.
-WIDTH_DIRECTIVE = re.compile(r"(?<![0-9])[?&,/](?:w|width)[_=](?P<width>\d{1,5})(?![0-9])")
-
-
 def width_in(url: str | None) -> int | None:
     """The width this address asks its host for, or `None` when it names none."""
     if not url:
         return None
     found = list(WIDTH_DIRECTIVE.finditer(url))
     return int(found[-1].group("width")) if found else None
-
-
-def identity(url: str | None) -> str:
-    """One photograph across its widths: the address with every width directive blanked.
-
-    A page prints the width its box needs (`exact_for`), and a run that cannot serve a file knows
-    it by the address the source stated. The two are the same photograph, so the width a host was
-    asked for is not part of what identifies it: `…$s_!SIEz!,w_431,…` and `…$s_!SIEz!,w_1456,…`
-    are one identity. One rule, in the module that owns the width table, so a page and a run cannot
-    disagree about whether they mean the same picture.
-    """
-    return WIDTH_DIRECTIVE.sub("w_", url or "")
 
 
 def provable(
