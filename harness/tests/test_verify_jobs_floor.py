@@ -71,12 +71,12 @@ def test_plan_and_floor_resolve_the_same_base_through_one_owner() -> None:
     setup = next(
         step
         for step in plan["steps"]
-        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+        if str(step.get("run") or "").strip() == "bash scripts/install_uv_ci.sh"
     )
     assert setup.get("if") == (
         "github.event_name != 'workflow_dispatch' || github.event.inputs.selection != 'profile'"
     ), setup
-    assert (setup.get("with") or {}).get("enable-cache") is False
+    assert "uses" not in setup and "with" not in setup
     assert not any(str(step.get("name") or "") == "Install" for step in plan["steps"]), (
         "plan uses stdlib scripts only and must not pay uv sync"
     )

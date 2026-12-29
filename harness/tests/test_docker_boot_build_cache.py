@@ -47,6 +47,15 @@ def test_compose_runs_one_shared_backend_image_for_migrate_api_and_worker() -> N
     assert tags[0] != services["web"].get("image")
 
 
+APT_CHROMIUM_DEPS = (
+    "xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable "
+    "fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf "
+    "fonts-freefont-ttf libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcairo2 "
+    "libcups2 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 "
+    "libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2"
+)
+
+
 def test_dockerfile_puts_shared_stealth_layers_before_source_and_keeps_opt_out_lean() -> None:
     text = _dockerfile()
     deps = _stage(text, "deps")
@@ -58,13 +67,20 @@ def test_dockerfile_puts_shared_stealth_layers_before_source_and_keeps_opt_out_l
     assert "COPY backend/" not in deps
     assert "COPY --from=deps /opt/venv /opt/venv" in runtime
     assert "/app/.venv" not in text
-    apt = runtime.index("playwright install-deps chromium")
+    apt = runtime.index("apt-get update")
+    apt_install = runtime.index("apt-get install -y --no-install-recommends")
+    assert apt_install - apt < 200, "apt-get update and install are one guarded command"
+    copy_venv = runtime.index("COPY --from=deps /opt/venv /opt/venv")
+    apt_block = runtime[apt:copy_venv]
+    assert all(pkg in apt_block.split() for pkg in APT_CHROMIUM_DEPS.split())
+    assert "playwright install-deps chromium" not in runtime
     browser = runtime.index("playwright install chromium --no-shell")
     fetch_script = runtime.index("COPY scripts/fetch_core_models.py ./scripts/")
     fetch_run = runtime.index("python scripts/fetch_core_models.py")
     source = runtime.index("COPY backend/ ./backend/")
-    assert apt < browser < fetch_script < fetch_run < source, (
+    assert apt < copy_venv < browser < fetch_script < fetch_run < source, (
         apt,
+        copy_venv,
         browser,
         fetch_script,
         fetch_run,
@@ -72,8 +88,6 @@ def test_dockerfile_puts_shared_stealth_layers_before_source_and_keeps_opt_out_l
     )
     assert runtime.index("COPY --from=build") > source
     assert 'if [ "$INSTALL_STEALTH" = "1" ]' in runtime
-    assert "playwright install chromium --no-shell" in runtime
-    assert "install-deps chromium" in runtime
     assert text.count("ARG INSTALL_STEALTH=1") == 2
     assert "--no-shell" in text
 
@@ -88,41 +102,21 @@ def test_dockerfile_build_stage_reinstalls_project_with_the_same_extra_guard() -
     assert 'if [ "$INSTALL_STEALTH" = "1" ]' in build
 
 
-def test_docker_boot_uses_ci_only_gha_build_cache_overlay_without_credentials() -> None:
+def test_docker_boot_removes_the_inert_gha_cache_overlay_and_warm_claim() -> None:
     workflow = _yaml(VERIFY)
     docker = workflow["jobs"]["docker-boot"]
     env = docker.get("env") or {}
-    compose_file = env.get("COMPOSE_FILE")
-    assert compose_file == "compose.yaml:.github/compose-ci-cache.yaml", compose_file
+    assert "COMPOSE_FILE" not in env
     assert "INSTALL_STEALTH" not in env
-    assert CACHE_OVERLAY.is_file(), CACHE_OVERLAY
-    overlay = _yaml(CACHE_OVERLAY)
-    assert set(overlay.get("services") or {}) == {"migrate", "api", "worker", "web"}
-    backend_scopes = set()
-    for name in ("migrate", "api", "worker", "web"):
-        build = (overlay["services"][name] or {}).get("build") or {}
-        assert set(build) == {"cache_from", "cache_to"}, (name, build)
-        assert build["cache_from"] == [
-            "type=gha,scope=tdt-backend-boot" if name != "web" else "type=gha,scope=tdt-web-boot"
-        ]
-        assert build["cache_to"] == [
-            (
-                "type=gha,mode=min,scope=tdt-backend-boot,ignore-error=true"
-                if name != "web"
-                else "type=gha,mode=min,scope=tdt-web-boot,ignore-error=true"
-            )
-        ]
-        if name != "web":
-            backend_scopes.add(str(build["cache_from"]))
-    assert len(backend_scopes) == 1
-    serialized = str(overlay)
-    for forbidden in ("registry", "username", "password", "token", "secret"):
-        assert forbidden not in serialized.lower(), forbidden
-    assert workflow.get("permissions") == {"contents": "read"}
-    jobs = workflow["jobs"]
+    assert not CACHE_OVERLAY.exists(), CACHE_OVERLAY
     raw = VERIFY.read_text(encoding="utf-8")
     docker_section = raw[raw.index("  docker-boot:") : raw.index("  env-matrix:")]
     assert "INSTALL_STEALTH" not in docker_section
-    assert "compose-ci-cache.yaml" not in str(
-        {name: spec for name, spec in jobs.items() if name != "docker-boot"}
-    )
+    assert "compose-ci-cache" not in raw
+    assert "type=gha" not in raw
+    assert "cache_from" not in COMPOSE.read_text(encoding="utf-8")
+    assert workflow.get("permissions") == {"contents": "read"}
+    tooling = (ROOT / "docs" / "tooling.md").read_text(encoding="utf-8")
+    assert "COMPOSE_FILE=compose.yaml:.github" not in tooling
+    assert "type=gha,mode=min" not in tooling
+    assert "warm cache run projects" not in tooling

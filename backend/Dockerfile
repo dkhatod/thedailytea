@@ -81,18 +81,26 @@ RUN useradd --create-home --uid 10001 dailytea \
     && install -d -m 0700 -o dailytea -g dailytea /var/lib/dailytea/telemetry
 WORKDIR /app
 
-COPY --from=deps /opt/venv /opt/venv
-
 # The browser's shared libraries. These are apt packages, so they must be
 # installed in THIS stage: a fresh FROM does not inherit the build stage's
-# apt state. Run as root (before USER below); the list is whatever Playwright
-# reports for this Chromium, so it tracks the pinned Playwright version.
+# apt state. Run as root (before USER below) and before the venv copy so
+# BuildKit can install them while the deps stage syncs. The package list is
+# Playwright 1.64.1 nativeDeps debian12-x64 tools + chromium (bookworm);
+# keep it in step with the Playwright version pinned in uv.lock.
 RUN if [ "$INSTALL_STEALTH" = "1" ]; then \
         apt-get update \
-        && /opt/venv/bin/python -m playwright install-deps chromium \
+        && apt-get install -y --no-install-recommends \
+            xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 \
+            xfonts-scalable fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei \
+            fonts-tlwg-loma-otf fonts-freefont-ttf libasound2 libatk-bridge2.0-0 \
+            libatk1.0-0 libatspi2.0-0 libcairo2 libcups2 libdbus-1-3 libdrm2 \
+            libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 \
+            libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
         && apt-get clean \
         && rm -rf /var/lib/apt/lists/*; \
     fi
+
+COPY --from=deps /opt/venv /opt/venv
 
 # Download the browser into a fixed path (not the build user's home) so the
 # non-root runtime user can read it. The API process ships it but never
