@@ -168,8 +168,9 @@ async def test_an_unrelated_sources_context_change_rebuilds_no_unchanged_item(
     from unittest.mock import AsyncMock
 
     from app.repositories.editions import Source
-    from app.services import curated_compose
+    from app.services import curated_compose, curated_inputs
 
+    monkeypatch.setattr(curated_inputs, "declarations_for_plugins", AsyncMock(return_value={}))
     curated_facts._FACTS.clear()
     calls: list[str] = []
     real = curated_facts.build_facts

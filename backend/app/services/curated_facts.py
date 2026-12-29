@@ -18,6 +18,7 @@ from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import SourcePictures
 from app.curated.facts.source_names import host_of
 from app.curated.facts.values import text
+from app.plugins.manifest import PluginDeclarations
 from app.repositories.editions import PoolCandidate
 
 #: How many built item facts one worker keeps: one issue's capped pool (`SOURCE_POOL_CAP`
@@ -96,6 +97,9 @@ def facts_key(stored: StoredVersion, *, siblings: tuple[str, ...], context_key: 
             stored.published_at.isoformat() if stored.published_at is not None else "",
             stored.outlet or "",
             stored.stated_name or "",
+            sorted(stored.behaviours),
+            stored.facts_contract or "",
+            list(stored.facts_capabilities),
             digest,
             list(siblings),
             context_key,
@@ -163,8 +167,10 @@ def _stored(
     outlet: str | None,
     plugin_id: str,
     stated_name: str | None = None,
+    declarations: PluginDeclarations | None = None,
 ) -> StoredVersion:
     """One pool candidate as the facts builder reads it: one immutable version."""
+    declared = declarations or PluginDeclarations()
     return StoredVersion(
         item_id=str(candidate.ref.item_id),
         version_id=str(candidate.ref.item_version_id),
@@ -177,4 +183,7 @@ def _stored(
         published_at=candidate.ref.published_at,
         outlet=outlet,
         stated_name=stated_name,
+        behaviours=declared.behaviours,
+        facts_contract=declared.facts_contract,
+        facts_capabilities=declared.facts_capabilities,
     )

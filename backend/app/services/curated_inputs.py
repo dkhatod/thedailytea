@@ -26,10 +26,11 @@ from app.curated.flow.furniture.end import goodbye_words
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
+from app.plugins.manifest import PluginDeclarations, declarations_from_stored
 from app.repositories.compose_scope import source_configs
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
-from app.repositories.plugins import credits_for_sources
+from app.repositories.plugins import credits_for_sources, declarations_for_plugins
 from app.repositories.profile_desks import DeskChoice
 from app.services.artifact_manifest import font_records
 from app.services.curated_facts import _left_out, _stored, facts_with_memo
@@ -303,6 +304,10 @@ async def build_facts(
         if plugin_ids is not None
         else await service._plugins.plugins([source.source_id for source in sources])
     )
+    stored_declarations = await declarations_for_plugins(service._session, plugin_ids=plugins)
+    declarations = {
+        plugin_id: declarations_from_stored(raw) for plugin_id, raw in stored_declarations.items()
+    }
     built: dict[str, ItemFacts] = {}
     left_out: list[dict[str, object]] = []
     versions = [
@@ -311,6 +316,7 @@ async def build_facts(
             outlet=outlets.get(candidate.source_id),
             plugin_id=plugins[candidate.source_id],
             stated_name=stated_names.get(candidate.source_id),
+            declarations=declarations.get(plugins[candidate.source_id], PluginDeclarations()),
         )
         for candidate in candidates
     ]

@@ -5,7 +5,7 @@ verified: 2026-12-28
 
 # Plugins and ingestion
 
-A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.7.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
+A plugin is a folder with `plugin.toml` and a Python module; first-party and third-party plugins share one structure. The SDK is `app.plugins.sdk` (version 1.8.0) plus the shared plugin helpers `app.plugins.feedparse`, `app.plugins.feedpages`, `app.plugins.fullstory` and `app.plugins.recipe`. Plugins stay behind the SDK boundary, never import each other or app internals.
 
 `make ext` is the front door for source plugins: `ARGS="list"` lists every plugin, `ARGS="new source <id> --dir plugins"` scaffolds a first-party plugin from the checked recipe (`--dir <plugins-dir>` for an operator folder), and `ARGS="check [<folder>]"` checks one folder or the whole repo offline. The full contract and finding codes live in [extension seams](extension-seams.md).
 
@@ -76,6 +76,18 @@ A `secret: true` field is write-only and stored encrypted (key from `SECRETS_KEY
 `[auth]` sources carry `connection_id`; the host loads the connection through the source's owner, refreshes tokens and passes `access_token` per call only. A connection needing sign-in fails as `auth_required`; the provider being down is `unreachable`.
 
 `consume_follows = true` opts a source into read-only host injection of the owner's canonical `music_follows` rows as `ctx.follows` (a frozen `tuple[FollowedArtist, ...]`; SDK 1.7.0). A plugin without the flag receives `()`. The injected list is user-scoped and carries MBID, name and disambiguation only; it is not part of source identity or `config_hash`. Host storage, import and the two consumers are in [music follows](music-follows.md).
+
+## Declared facts and behaviours
+
+SDK 1.8.0 adds two optional closed manifest tables. A plugin without them loads unchanged and declares no facts or behaviours.
+
+`[facts]` carries `contract = "facts@1"` (the exact `FACTS_CONTRACT_VERSION`) and a non-empty unique `capabilities` list inside the closed set `ordered_rows, start_times, picture, prose`. `[behaviours]` carries a unique `capabilities` list inside `own_channel, group_rows`; it replaces the boolean `Capabilities`/`CAPABILITIES` adapter table, and first-party `youtube`/`anilist` declare theirs in `plugin.toml` while services carry the declaration on `StoredVersion`. Unknown or malformed tables are refused at manifest load with fix-bearing kinds `manifest_facts_contract_incompatible`, `manifest_unknown_fact_capability`, `manifest_bad_facts`, `manifest_unknown_behaviour` and `manifest_bad_behaviours` ([extension seams](extension-seams.md)).
+
+A facts-declaring plugin emits typed blocks under `payload.facts`, validated by the canonical owner `backend/app/curated/contracts/plugin_facts.py`: `zone` (IANA, required when `start_times` is present), `prose`, `ordered_rows` (reusing `OrderedRow`), `start_times` (reusing `SectionEvent` with `end`, `venue`, `body` and `credits`) and `picture` (an http(s) URL plus stated words only, never measurements or layout keys). A block undeclared by the manifest is refused (`facts_undeclared`); a present declared block must be complete and valid while an omitted declared block is legal; a declared item without `payload.facts` is `facts_invalid`. Refusals are scalar `{kind, code, params}` reasons and carry no item content. There is no schema bump: `SCHEMA_VERSION` stays 16 and no new table, column or migration is added.
+
+The stdlib-only SDK projection `backend/app/plugins/sdk_facts.py` is generated from the canonical contract and re-exported by `app.plugins.sdk`; regenerate it with `uv run python -m app.curated.contracts.plugin_facts_projection --write`. `backend/tests/test_plugin_fact_s1_sdk_drift.py` fails when the committed projection is stale or imports beyond `typing`.
+
+For a declared-facts item, `build_facts` uses the generic declared draft instead of the `ADAPTERS` table, and `offer_from_declared` in `backend/app/curated/facts/material_offers.py` projects the blocks into the shared `SectionOffer`/`SectionFacts` shape: canonical offer capability order `ordered_rows, start_times, prose, picture`, `rows_complete` true when ordered rows are stated, events retaining venue/end/credits, and stated picture words plus optional host picture facts. Installed section packs map the canonical capability names as data in `capability_blocks`; `festival_programme` and `release_room` declare both alias and canonical keys. The dropped-in witness fixture `backend/tests/fixtures/plugins/festival_schedule_demo/` loads through `PluginHost`, emits ordered rows and start-time events with venue/end, and composes through the existing `festival_programme` section procedure with no plugin-specific engine branch and no `materials.json` requirement.
 
 First-party plugins live in `plugins/`; `make ext ARGS="list"` prints the current ids, docs, identity and settings (the declarative recipe is data; no code install). They produce `article@1`, `video@1`, `event@1` and `album@1` items; `music_releases` reads injected follows keylessly and declares `materials.json` deck, while `concerts` reads the same follows through `watch = "follows:artists"`.
 
