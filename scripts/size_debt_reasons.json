@@ -162,6 +162,7 @@
   "backend/tests/test_item_search.py": "item-search perf slice merged into app-perf integration: source-name, mixed-term order and field-boundary correctness witnesses within 700-line ceiling (298 lines)",
   "backend/tests/test_library_cursor_parity_db.py": "Library cursor parity witness: exact rows, remaining totals, filters, empty/foreign/archived 404 contract and one-statement cursor SQL shape (357 lines within the 700-line ceiling)",
   "backend/tests/test_library_scale_db.py": "Library scale witness: pin cursor-page SQL shape (4 first / 1 per cursor page), exact remaining totals, index-ordered plan without a window node and limit-bounded paper link probes (173 lines within the 700-line ceiling)",
+  "backend/tests/test_load_pool_baseline_db.py": "truth load-pool baseline: client-CPU budget helper plus deterministic runner-wait witness (127 lines within the 700-line ceiling)",
   "backend/tests/test_main.py": "portable follows and Taizen add the music_releases and taizen builtin plugin ids to the worker plugin-host list within the 700-line ceiling (210 lines)",
   "backend/tests/test_manifest_publish_db.py": "PR #264 edition picture renditions synced onto base ad07d4263: publish stored rendition DB witnesses beside landed publish tests within the 700-line ceiling (657 lines)",
   "backend/tests/test_manifest_reopen_db.py": "app-perf integration merged-tree raise: canonical proof cache consumer witness for warm reader requests within the 700-line ceiling (632 lines)",

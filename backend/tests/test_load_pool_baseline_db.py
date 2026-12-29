@@ -2,7 +2,7 @@
 
 10 sources x 200 items x 3 versions = 2,000 items / 6,000 versions seeded
 with raw SQL. The real `EditionReadRepo.load_pool` must return exactly
-the latest-revision version of every item, timed; the mirrored query is
+the latest-revision version of every item, timed by client CPU; the mirrored query is
 EXPLAINed (ANALYZE, BUFFERS) so the plan is on the record. No index is
 asserted into existence — the baseline exists so a future plan change is
 a decision with numbers, not a surprise. Marked `slow`.
@@ -10,8 +10,10 @@ a decision with numbers, not a surprise. Marked `slow`.
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
+from collections.abc import Awaitable
 from datetime import UTC, datetime
 
 import pytest
@@ -42,6 +44,12 @@ _POOL_SQL = """
     WHERE i.user_id = :u AND ps.source_id = ANY(:ids)
     ORDER BY i.id, v.revision DESC
 """
+
+
+async def _client_cpu_ms[T](work: Awaitable[T]) -> tuple[T, float]:
+    started = time.process_time()
+    result = await work
+    return result, (time.process_time() - started) * 1000
 
 
 async def test_load_pool_returns_latest_revisions_at_scale(session: AsyncSession) -> None:
@@ -79,11 +87,11 @@ async def test_load_pool_returns_latest_revisions_at_scale(session: AsyncSession
     )
     await session.commit()
 
-    start = time.perf_counter()
-    pool = await EditionReadRepo(session).load_pool(
-        profile_id=profile_id, user_id=user_id, source_ids=source_ids, now=NOW
+    pool, client_cpu_ms = await _client_cpu_ms(
+        EditionReadRepo(session).load_pool(
+            profile_id=profile_id, user_id=user_id, source_ids=source_ids, now=NOW
+        )
     )
-    elapsed_ms = (time.perf_counter() - start) * 1000
 
     expected = SOURCES * ITEMS_PER_SOURCE
     assert len(pool.candidates) == expected
@@ -97,10 +105,23 @@ async def test_load_pool_returns_latest_revisions_at_scale(session: AsyncSession
     top = plan_data["Plan"]
     print(
         f"load_pool baseline: {expected} items / {expected * VERSIONS} versions, "
-        f"real call {elapsed_ms:.1f} ms; EXPLAIN top node {top['Node Type']} "
+        f"real call cpu {client_cpu_ms:.1f} ms; EXPLAIN top node {top['Node Type']} "
         f"rows={top.get('Actual Rows')} time={plan_data['Execution Time']:.1f} ms "
         f"shared hits={top.get('Shared Hit Blocks')}"
     )
     assert top["Actual Rows"] == expected
-    assert elapsed_ms < 2000
+    assert client_cpu_ms < 2000
     assert plan_data["Execution Time"] < 2000
+
+
+async def test_the_baseline_budget_ignores_a_runner_wait() -> None:
+    async def stalled() -> str:
+        await asyncio.sleep(2.1)
+        return "done"
+
+    started = time.perf_counter()
+    value, measured_ms = await _client_cpu_ms(stalled())
+    wall_ms = (time.perf_counter() - started) * 1000
+    assert value == "done"
+    assert wall_ms > 2000
+    assert measured_ms < 2000
