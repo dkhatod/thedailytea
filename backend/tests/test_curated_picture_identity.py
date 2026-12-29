@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.curated.contracts.common import Box
 from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.picture_facts import src_key
 from app.curated.contracts.plates import printed_picture
@@ -10,7 +11,7 @@ from app.curated.facts.pictures import same_photograph, sized
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.exhibit import Exhibit, plate
 from app.curated.flow.picture_frame import MAT_PAD_PX
-from app.curated.flow.picture_width import aspect_of
+from app.curated.flow.picture_width import aspect_of, negotiated
 from app.curated.styles import load_style
 
 STYLE = load_style("magazine")
@@ -78,6 +79,19 @@ def test_printed_picture_resolves_a_width_rewritten_body_picture() -> None:
     assert detail is not None
     assert printed_picture(cdn("TOK2", 297, "photo-two_1815x2219"), lead, (detail,)) is detail
     assert printed_picture(cdn("TOK9", 297, "other_1815x2219"), lead, (detail,)) is None
+
+
+def test_printed_picture_resolves_a_forms_ladder_rendition_to_its_record() -> None:
+    lead = sized(url="https://i.ytimg.com/vi/abc/maxresdefault.jpg", width=1280, height=720)
+    assert lead is not None
+    chosen = negotiated(lead, Box(0, 0, 300, 169), density=2)
+    assert chosen.url != lead.url
+    assert printed_picture(chosen.url, lead, ()) is lead
+    detail = sized(url="https://assets.anilist.co/cover/large/bx1.png", width=460, height=650)
+    assert detail is not None
+    assert (
+        printed_picture("https://assets.anilist.co/cover/medium/bx1.png", None, (detail,)) is detail
+    )
 
 
 def test_aspect_of_uses_the_measured_content_box_not_the_file_edges() -> None:
