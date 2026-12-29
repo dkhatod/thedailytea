@@ -87,10 +87,11 @@ WORKDIR /app
 # BuildKit can install them while the deps stage syncs. The package list is
 # Playwright 1.64.1 nativeDeps debian12-x64 tools + chromium (bookworm);
 # keep it in step with the Playwright version pinned in uv.lock.
+# why: xvfb is a headed-only display server and the product renders headless=True · fix-ci-docker-stealth-build-2
 RUN if [ "$INSTALL_STEALTH" = "1" ]; then \
         apt-get update \
         && apt-get install -y --no-install-recommends \
-            xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 \
+            fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 \
             xfonts-scalable fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei \
             fonts-tlwg-loma-otf fonts-freefont-ttf libasound2 libatk-bridge2.0-0 \
             libatk1.0-0 libatspi2.0-0 libcairo2 libcups2 libdbus-1-3 libdrm2 \

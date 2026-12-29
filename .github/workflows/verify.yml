@@ -163,48 +163,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        with:
-          persist-credentials: false
-          sparse-checkout: tools/test_visibility
-      - name: Download plan manifest
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache/tdt-ci
-      - name: Download shard reports
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache
-          merge-multiple: true
-      - name: Merge shard reports
-        if: needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        run: |
-          python3 -m tools.test_visibility.merge_shards \
-            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
-            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
-      - name: Upload merged visibility
-        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            .cache/tdt-visibility/runs/*/manifest.json
-            .cache/tdt-visibility/runs/*/events.jsonl
-            .cache/tdt-visibility/runs/*/snapshot.json
-            .cache/tdt-visibility/runs/*/summary.json
-            .cache/tdt-visibility/runs/*/summary.md
-            .cache/tdt-visibility/runs/*/native/pytest.xml
-            .cache/tdt-visibility/runs/*/logs/*.log
-            .cache/tdt-visibility/merged-pytest.xml
-            .cache/tdt-visibility/merge-manifest.json
-            .cache/tdt-visibility/visibility.duckdb
-          if-no-files-found: warn
-          retention-days: 14
       - name: Aggregate blocking job results
         if: always()
         env:
@@ -965,6 +923,7 @@ jobs:
     # Compose's migrate, api and worker run inside Docker and reach postgres by
     # service name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
+      COMPOSE_FILE: compose.yaml:.github/compose-ci-cache.yaml
       DATABASE_URL: >-
         postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
       DATABASE_DIRECT_URL: >-
@@ -987,12 +946,12 @@ jobs:
           echo "needs_docker_boot=$gate"
           if [ "$gate" = "true" ]; then skip=false; else skip=true; fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - name: Export cache runtime env
+        if: steps.gate.outputs.skip != 'true'
+        uses: ./.github/actions/export-cache-env  # zizmor: ignore[self-repository]
       - name: Build images (migrate and app profiles)
         if: steps.gate.outputs.skip != 'true'
         run: |
-          docker compose --profile migrate --profile app pull --ignore-buildable &
-          pull_pid=$!
-          wait "$pull_pid"
           docker compose --profile migrate up -d --wait postgres &
           pg_pid=$!
           docker compose --profile migrate --profile app build migrate web
@@ -1108,6 +1067,7 @@ jobs:
   telemetry:
     if: always()
     needs:
+      - plan
       - backend-floor
       - backend
     runs-on: ubuntu-latest
@@ -1127,13 +1087,43 @@ jobs:
         run: bash scripts/install_uv_ci.sh
       - name: Install
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
-      - name: Download merged visibility run
-        if: always()
-        continue-on-error: true
+      - name: Download plan manifest
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: ci-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache/tdt-ci
+      - name: Download shard reports
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .cache
+          merge-multiple: true
+      - name: Merge shard reports
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        run: |
+          python3 -m tools.test_visibility.merge_shards \
+            --plan .cache/tdt-ci/plan.json --visibility .cache/tdt-visibility \
+            --shards .cache/tdt-shards --out .cache/tdt-visibility/merged-pytest.xml
+      - name: Upload merged visibility
+        if: always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
           name: merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .cache/tdt-visibility
+          path: |
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/runs/*/native/pytest.xml
+            .cache/tdt-visibility/runs/*/logs/*.log
+            .cache/tdt-visibility/merged-pytest.xml
+            .cache/tdt-visibility/merge-manifest.json
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
       # Ingest and comment must never mask the test verdict, hence continue-on-error; they run
       # even when tests failed. The floor's owner-tests selection runs through observe run
       # verify-changed, so the lake already received the observed diff-scoped truth run; this

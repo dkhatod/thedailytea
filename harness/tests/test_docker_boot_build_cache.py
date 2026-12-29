@@ -19,6 +19,7 @@ DOCKERFILE = ROOT / "backend" / "Dockerfile"
 COMPOSE = ROOT / "compose.yaml"
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 CACHE_OVERLAY = ROOT / ".github" / "compose-ci-cache.yaml"
+CACHE_ACTION = ROOT / ".github" / "actions" / "export-cache-env"
 
 
 def _yaml(path: Path) -> dict[str, Any]:
@@ -48,7 +49,7 @@ def test_compose_runs_one_shared_backend_image_for_migrate_api_and_worker() -> N
 
 
 APT_CHROMIUM_DEPS = (
-    "xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable "
+    "fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable "
     "fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf "
     "fonts-freefont-ttf libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcairo2 "
     "libcups2 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 "
@@ -73,6 +74,9 @@ def test_dockerfile_puts_shared_stealth_layers_before_source_and_keeps_opt_out_l
     copy_venv = runtime.index("COPY --from=deps /opt/venv /opt/venv")
     apt_block = runtime[apt:copy_venv]
     assert all(pkg in apt_block.split() for pkg in APT_CHROMIUM_DEPS.split())
+    assert "xvfb" not in apt_block.split(), (
+        "headed-only display server and its libgl/libllvm chain stay out"
+    )
     assert "playwright install-deps chromium" not in runtime
     browser = runtime.index("playwright install chromium --no-shell")
     fetch_script = runtime.index("COPY scripts/fetch_core_models.py ./scripts/")
@@ -102,21 +106,52 @@ def test_dockerfile_build_stage_reinstalls_project_with_the_same_extra_guard() -
     assert 'if [ "$INSTALL_STEALTH" = "1" ]' in build
 
 
-def test_docker_boot_removes_the_inert_gha_cache_overlay_and_warm_claim() -> None:
+def test_cache_env_action_re_exports_only_the_runtime_cache_variables() -> None:
+    action = _yaml(CACHE_ACTION / "action.yml")
+    assert action["runs"]["using"] == "node20"
+    assert action["runs"]["main"] == "index.js"
+    script = (CACHE_ACTION / "index.js").read_text(encoding="utf-8")
+    for name in (
+        "ACTIONS_RUNTIME_TOKEN",
+        "ACTIONS_CACHE_URL",
+        "ACTIONS_RESULTS_URL",
+        "ACTIONS_CACHE_SERVICE_V2",
+        "ACTIONS_CACHE_MODE",
+    ):
+        assert name in script, name
+    assert "GITHUB_ENV" in script
+    assert "console.log(names.join" in script
+    assert "process.env[name]" in script
+
+
+def test_docker_boot_enables_buildkit_gha_cache_through_the_local_action() -> None:
     workflow = _yaml(VERIFY)
     docker = workflow["jobs"]["docker-boot"]
     env = docker.get("env") or {}
-    assert "COMPOSE_FILE" not in env
+    assert env.get("COMPOSE_FILE") == "compose.yaml:.github/compose-ci-cache.yaml"
     assert "INSTALL_STEALTH" not in env
-    assert not CACHE_OVERLAY.exists(), CACHE_OVERLAY
+    steps = docker["steps"]
+    names = [str(step.get("name") or "") for step in steps]
+    uses = [str(step.get("uses") or "") for step in steps]
+    assert uses.count("./.github/actions/export-cache-env") == 1
+    export_at = uses.index("./.github/actions/export-cache-env")
+    assert steps[export_at].get("if") == "steps.gate.outputs.skip != 'true'"
+    assert export_at < names.index("Build images (migrate and app profiles)")
+    overlay = _yaml(CACHE_OVERLAY)
+    services = overlay["services"]
+    for service in ("migrate", "api", "worker", "web"):
+        scope = "tdt-web-boot" if service == "web" else "tdt-backend-boot"
+        build = services[service]["build"]
+        assert build["cache_from"] == [f"type=gha,scope={scope},ignore-error=true"], service
+        assert build["cache_to"] == [f"type=gha,mode=max,scope={scope},ignore-error=true"], service
     raw = VERIFY.read_text(encoding="utf-8")
     docker_section = raw[raw.index("  docker-boot:") : raw.index("  env-matrix:")]
     assert "INSTALL_STEALTH" not in docker_section
-    assert "compose-ci-cache" not in raw
     assert "type=gha" not in raw
     assert "cache_from" not in COMPOSE.read_text(encoding="utf-8")
     assert workflow.get("permissions") == {"contents": "read"}
+    assert "docker login" not in raw and "registry" not in docker_section
     tooling = (ROOT / "docs" / "tooling.md").read_text(encoding="utf-8")
-    assert "COMPOSE_FILE=compose.yaml:.github" not in tooling
-    assert "type=gha,mode=min" not in tooling
-    assert "warm cache run projects" not in tooling
+    assert "COMPOSE_FILE=compose.yaml:.github/compose-ci-cache.yaml" in tooling
+    assert "node actions receive" in tooling
+    assert "warm-cache markers are not yet observed" in tooling

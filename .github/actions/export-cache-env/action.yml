@@ -1,0 +1,5 @@
+name: Export cache runtime env
+description: Expose the runner's GitHub cache endpoint and token to later shell steps.
+runs:
+  using: node20
+  main: index.js
