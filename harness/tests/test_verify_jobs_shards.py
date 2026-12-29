@@ -320,14 +320,11 @@ def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_fr
     assert "docker compose --profile migrate --profile app pull --ignore-buildable &" in build_run
     assert 'wait "$pull_pid"' in build_run
     assert "docker compose --profile migrate up -d --wait postgres &" in build_run
-    assert (
-        "docker compose --profile migrate --profile app build migrate web api worker" in build_run
-    )
+    assert "docker compose --profile migrate --profile app build migrate web" in build_run
+    assert "build migrate web api worker" not in build_run
     assert 'wait "$pg_pid"' in build_run
-    assert build_run.index('wait "$pull_pid"') < build_run.index("build migrate web api worker")
-    assert build_run.index("up -d --wait postgres &") < build_run.index(
-        "build migrate web api worker"
-    )
+    assert build_run.index('wait "$pull_pid"') < build_run.index("build migrate web")
+    assert build_run.index("up -d --wait postgres &") < build_run.index("build migrate web")
     migrate = _step("docker-boot", "Apply migrations explicitly (one-shot migrate profile)")
     assert str(migrate.get("run")) == "docker compose --profile migrate run --rm migrate"
     boot = _step("docker-boot", "Boot the app profile (prebuilt images)")
