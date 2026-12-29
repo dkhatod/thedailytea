@@ -792,6 +792,7 @@ jobs:
       # is exactly what `npm run test:unit -- --run` resolves; the adapter
       # needs a literal `vitest` token, which the npm spelling hides.
       - name: Setup pinned uv and Python 3.13
+        working-directory: .
         run: bash scripts/install_uv_ci.sh
       - name: Install (Python toolchain for the observer)
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
