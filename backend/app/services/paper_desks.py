@@ -8,14 +8,17 @@ from collections.abc import Iterable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.curated.contracts.style import Style
-from app.curated.editor.topic_desks import style_for_followed_topics
-from app.curated.facts.build import topic_word
 from app.curated.styles import load_style
 from app.repositories.profile_desks import DeskChoice, ProfileDeskRepository
 from app.repositories.sources import SourceRepository
 from app.services.paper_reader_desks import READER_DESK_ID, ROOMS, editor_choices, validate
+from app.services.source_sections import (
+    style_for_followed_sources,
+    topic_from_feed,
+    words_for_desks,
+)
 
-__all__ = ["ROOMS", "DeskChoice", "editor_choices", "validate"]
+__all__ = ["ROOMS", "DeskChoice", "editor_choices", "topic_from_feed", "validate"]
 
 
 async def get_choices(
@@ -46,26 +49,20 @@ async def set_choices(
     return kept
 
 
-def topic_from_feed(feed: object) -> str | None:
-    """A named topic or search says what its reader follows; opaque IDs say no name."""
-    if not isinstance(feed, str):
-        return None
-    for prefix in ("topic:", "search:"):
-        if feed.startswith(prefix):
-            return topic_word(feed.removeprefix(prefix))
-    return None
-
-
 async def followed_style(
     session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID, style: Style | None = None
 ) -> Style:
-    """Give this paper only its followed Google News topics, before or after fetch."""
+    """The style a paper's followed sources ask for, before or after fetch."""
     linked = await SourceRepository(session, user_id=user_id).list_for_profile(profile_id)
+    active = [one for one in linked if one.source.enabled and not one.muted]
+    base = style or load_style("magazine")
+    desks = [one.desk for one in active]
     words = [
         word
-        for one in linked
-        if one.source.plugin_id == "google_news" and one.source.enabled and not one.muted
+        for one in active
+        if one.source.plugin_id == "google_news"
         for word in [topic_from_feed(one.source.config.get("feed"))]
         if word is not None
     ]
-    return style_for_followed_topics(style or load_style("magazine"), words)
+    words.extend(word for word in words_for_desks(base, desks) if word not in words)
+    return style_for_followed_sources(base, tuple(dict.fromkeys(words)), desks)

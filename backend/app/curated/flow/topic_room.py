@@ -524,14 +524,15 @@ def _rows(
                 )
             )  # fmt: skip
         n = weight_of(item, spec.weight)
-        pitch = spec.tick_px + spec.tick_gap_px
-        out.append(
-            _shape(
-                _bars(n, tick=spec.tick_px, gap=spec.tick_gap_px, high=spec.gauge_px - 4),
-                x=x0 + w - n * pitch, y=cursor + pad + 4, w=n * pitch, h=spec.gauge_px - 4,
-                group="room:strip",
-            )
-        )  # fmt: skip
+        if n > 0:
+            pitch = spec.tick_px + spec.tick_gap_px
+            out.append(
+                _shape(
+                    _bars(n, tick=spec.tick_px, gap=spec.tick_gap_px, high=spec.gauge_px - 4),
+                    x=x0 + w - n * pitch, y=cursor + pad + 4, w=n * pitch,
+                    h=spec.gauge_px - 4, group="room:strip",
+                )
+            )  # fmt: skip
         cursor += cost
     return cursor - y
 

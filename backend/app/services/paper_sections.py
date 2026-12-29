@@ -320,7 +320,7 @@ def _row_for_section(
     )
 
 
-def _base_row_for_cloth(spec: PaperSectionSpec, *, cloth: str) -> PaperSectionRow:
+def _base_row_for_cloth(spec: PaperSectionSpec, *, cloth: str | None) -> PaperSectionRow:
     return PaperSectionRow(
         key=spec.id,
         name=None,
@@ -354,6 +354,20 @@ def _rows_for_config(state: _State, config: PaperSectionConfig) -> list[PaperSec
             rows.append(_row_for_section(spec, custom=False, cloth=cloth))
         else:
             rows.append(_row_for_section(spec, custom=True, cloth=cloth))
+    written = {row.key for row in rows}
+    parents = {
+        section.parent
+        for section in config.sections
+        if section.parent is not None and section.id in written
+    }
+    for parent_id in sorted(parents - written):
+        desk = style_desks.get(parent_id)
+        if desk is None:
+            continue
+        spec = _style_spec(state.style, desk)
+        prior = existing.get(parent_id)
+        cloth = prior.cloth if prior is not None else None
+        rows.append(_base_row_for_cloth(spec, cloth=cloth))
     return rows
 
 

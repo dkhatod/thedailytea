@@ -20,7 +20,6 @@ from app.curated.contracts.composition_identity import (
     ReplayScope,
     build_editorial_identity,
 )
-from app.curated.editor.topic_desks import style_for_followed_topics
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
@@ -65,6 +64,7 @@ from app.services.replay_receipt import (
     unavailable_receipt,
 )
 from app.services.source_cap import cap_source_pool
+from app.services.source_sections import style_for_followed_sources
 
 
 def _wire_rows(plans: Mapping[str, Mapping[str, object]]) -> tuple[dict[str, object], ...]:
@@ -363,7 +363,11 @@ async def recipe_receipt(
             reasons=reasons,
             stages=_stages_for(states),
         )
-    style = style_for_followed_topics(base_style, editorial.topic_words)
+    style = style_for_followed_sources(
+        base_style,
+        editorial.topic_words,
+        [source.desk for source in editorial.sources],
+    )
     profile, sources, desks, history, editorial = inputs_from_recipe(recipe, user_id=user_id)
     service = CuratedComposeService(session, user_id=user_id, style_name=style_name)
     source_list = list(sources)

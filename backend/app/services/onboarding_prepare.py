@@ -41,6 +41,7 @@ async def prepare_first_paper(
             handle_or_url=source.publication_url,
             alias=source.alias,
             name=source.name,
+            genre=source.genre,
         )
     await follow_configured_defaults(session, user_id=user_id, profile_id=profile.id, now=captured)
     return profile
