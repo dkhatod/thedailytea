@@ -35,6 +35,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		status = response.status;
 		const headers = new Headers(response.headers);
 		const noStore = (headers.get('cache-control') ?? '').toLowerCase().includes('no-store');
+		if (noStore) headers.delete('etag');
 		if (event.route.id === EDITION_ROUTE && response.ok) {
 			headers.set('cache-control', EDITION_HTML_CACHE_CONTROL);
 		}
