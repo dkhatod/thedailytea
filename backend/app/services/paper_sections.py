@@ -18,10 +18,7 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.curated.contracts.common import Reason
 from app.curated.contracts.desk_records import DeskRecord
-from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.form_route import FormPredicate
 from app.curated.contracts.paper_sections import (
     ROOMS,
     PaperSectionConfig,
@@ -40,19 +37,12 @@ from app.curated.contracts.procedural_section import (
     SectionConstraints,
     SectionGraph,
     SectionIntent,
-    SectionOffer,
 )
 from app.curated.contracts.style import Style
-from app.curated.facts import FactsError, StoredVersion
-from app.curated.facts.material_offers import offer_from_facts
-from app.curated.flow.section_routing import route_materials
-from app.plugins.builtin import BUILTIN_PLUGINS_DIR
-from app.plugins.materials import MaterialDeclarationError, declaration_for
-from app.repositories.editions import EditionReadRepo
 from app.repositories.paper_sections import PaperSectionRepository, PaperSectionRow, PaperSourceLink
 from app.repositories.profiles import ProfileRepository
-from app.services.curated_facts import facts_with_memo
 from app.services.paper_desks import followed_style
+from app.services.section_material_capture import capture_section_materials
 
 
 def _empty_graph() -> SectionGraph:
@@ -70,7 +60,7 @@ class SectionsView:
 
 
 @dataclass(frozen=True)
-class _State:
+class SectionState:
     style: Style
     rows: list[PaperSectionRow]
     links: list[PaperSourceLink]
@@ -171,7 +161,9 @@ def _tree_order(sections: Sequence[PaperSectionSpec]) -> tuple[PaperSectionSpec,
     return tuple(ordered)
 
 
-async def _load_state(session: AsyncSession, *, user_id: uuid.UUID, paper_id: uuid.UUID) -> _State:
+async def load_state(
+    session: AsyncSession, *, user_id: uuid.UUID, paper_id: uuid.UUID
+) -> SectionState:
     await ProfileRepository(session, user_id=user_id).get(paper_id)
     style = await followed_style(session, user_id=user_id, profile_id=paper_id)
     repo = PaperSectionRepository(session, user_id=user_id)
@@ -206,10 +198,10 @@ async def _load_state(session: AsyncSession, *, user_id: uuid.UUID, paper_id: uu
             )
     graph = SectionGraph.model_validate(graph_raw) if graph_raw is not None else _empty_graph()
     config = PaperSectionConfig(sections=config_sections, routes=tuple(routes), graph=graph)
-    return _State(style=style, rows=rows, links=links, config=config, style_ids=style_ids)
+    return SectionState(style=style, rows=rows, links=links, config=config, style_ids=style_ids)
 
 
-def _view(state: _State, config: PaperSectionConfig) -> SectionsView:
+def _view(state: SectionState, config: PaperSectionConfig) -> SectionsView:
     return SectionsView(
         config=config,
         style_ids=state.style_ids,
@@ -240,7 +232,7 @@ def _validate_supported(spec: PaperSectionSpec) -> None:
         )
 
 
-def _normalize(state: _State, proposed: PaperSectionConfig) -> PaperSectionConfig:
+def _normalize(state: SectionState, proposed: PaperSectionConfig) -> PaperSectionConfig:
     sources_by_alias = {link.alias: link for link in state.links}
     carried_ids = {
         row.key for row in state.rows if not row.custom and row.key not in state.style_ids
@@ -338,7 +330,7 @@ def _base_row_for_cloth(spec: PaperSectionSpec, *, cloth: str) -> PaperSectionRo
     )
 
 
-def _rows_for_config(state: _State, config: PaperSectionConfig) -> list[PaperSectionRow]:
+def _rows_for_config(state: SectionState, config: PaperSectionConfig) -> list[PaperSectionRow]:
     style_desks = {desk.id: desk for desk in state.style.desks}
     existing = {row.key: row for row in state.rows}
     rows: list[PaperSectionRow] = []
@@ -441,7 +433,7 @@ async def get_sections(
     session: AsyncSession, *, user_id: uuid.UUID, paper_id: uuid.UUID
 ) -> SectionsView:
     """The paper's full section configuration: style desks, custom sections, routes, graph."""
-    state = await _load_state(session, user_id=user_id, paper_id=paper_id)
+    state = await load_state(session, user_id=user_id, paper_id=paper_id)
     return _view(state, state.config)
 
 
@@ -453,7 +445,7 @@ async def save_sections(
     proposed: PaperSectionConfig,
 ) -> tuple[SectionsView, RoutingReceipt]:
     """Replace the paper's section configuration in one write and return its receipt."""
-    state = await _load_state(session, user_id=user_id, paper_id=paper_id)
+    state = await load_state(session, user_id=user_id, paper_id=paper_id)
     config = _normalize(state, proposed)
     receipt = _receipt(state.config, config)
     repo = PaperSectionRepository(session, user_id=user_id)
@@ -486,143 +478,27 @@ async def save_sections(
     return _view(state, config), receipt
 
 
-def _material_roots(plugins_dir: Path | None) -> list[Path]:
-    roots = [BUILTIN_PLUGINS_DIR]
-    if plugins_dir is not None:
-        roots.append(plugins_dir)
-    return roots
-
-
 async def _forecast(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
     paper_id: uuid.UUID,
-    state: _State,
+    state: SectionState,
     config: PaperSectionConfig,
     now: datetime,
     plugins_dir: Path | None,
 ) -> RoutingForecast:
-    live = [link for link in state.links if not link.removed and not link.muted]
-    by_source = {link.source_id: link for link in live}
-    extra: list[Reason] = []
-    if not live:
-        return route_materials(
-            sections=config.sections,
-            routes=config.routes,
-            offers=(),
-            style_claims=_style_claims(state.style, config),
-            graph=config.graph,
-        ).model_copy(
-            update={
-                "reasons": (
-                    Reason(
-                        kind="desk",
-                        code="routing.no_sources",
-                        params={"sections": len(config.sections)},
-                    ),
-                )
-            }
-        )
-    pool = await EditionReadRepo(session).load_pool(
-        profile_id=paper_id,
+    captured = await capture_section_materials(
+        session,
         user_id=user_id,
-        source_ids=[link.source_id for link in live],
+        paper_id=paper_id,
+        style=state.style,
+        links=state.links,
+        config=config,
         now=now,
+        plugins_dir=plugins_dir,
     )
-    roots = _material_roots(plugins_dir)
-    declarations: dict[str, dict[str, tuple[str, ...]]] = {}
-    inaccessible: set[str] = set()
-    offers: list[SectionOffer] = []
-    facts_by_offer: dict[str, ItemFacts] = {}
-    undeclared: set[tuple[str, str]] = set()
-    for candidate in pool.candidates:
-        link = by_source.get(candidate.source_id)
-        if link is None:
-            continue
-        plugin_id = link.plugin_id
-        if plugin_id not in declarations and plugin_id not in inaccessible:
-            try:
-                declarations[plugin_id] = declaration_for(plugin_id, roots)
-            except MaterialDeclarationError as error:
-                declarations[plugin_id] = {}
-                inaccessible.add(plugin_id)
-                extra.append(
-                    Reason(
-                        kind="desk",
-                        code="routing.material_invalid",
-                        params={"plugin": plugin_id, "cause": error.code},
-                    )
-                )
-        caps = declarations.get(plugin_id, {}).get(candidate.item_type)
-        if not caps:
-            mark = (plugin_id, candidate.item_type)
-            if mark not in undeclared:
-                undeclared.add(mark)
-                extra.append(
-                    Reason(
-                        kind="desk",
-                        code="routing.material_undeclared",
-                        params={"plugin": plugin_id, "kind": candidate.item_type},
-                    )
-                )
-            continue
-        stored = StoredVersion(
-            item_id=str(candidate.ref.item_id),
-            version_id=str(candidate.ref.item_version_id),
-            source_id=str(candidate.source_id),
-            plugin_id=plugin_id,
-            type=candidate.item_type,
-            payload=candidate.payload,
-            title=candidate.title,
-            url=candidate.url,
-            published_at=candidate.ref.published_at,
-            outlet=link.name,
-            stated_name=link.stated_name,
-        )
-        try:
-            facts = facts_with_memo(stored, siblings=(), source_pictures={}, named_hosts={})
-        except FactsError as error:
-            extra.append(
-                Reason(
-                    kind="desk",
-                    code="routing.material_unreadable",
-                    params={
-                        "source": link.alias,
-                        "item": str(candidate.ref.item_id),
-                        "cause": type(error).__name__,
-                    },
-                )
-            )
-            continue
-        offer = offer_from_facts(
-            facts,
-            item_type=candidate.item_type,
-            source_key=link.alias,
-            capabilities=caps,
-            priority=min(max(link.priority, 1), 5),
-            published_at=candidate.ref.published_at,
-        )
-        offers.append(offer)
-        facts_by_offer[offer.id] = facts
-    forecast = route_materials(
-        sections=config.sections,
-        routes=config.routes,
-        offers=offers,
-        style_claims=_style_claims(state.style, config),
-        facts=facts_by_offer,
-        graph=config.graph,
-    )
-    return forecast.model_copy(update={"reasons": tuple(extra)})
-
-
-def _style_claims(style: Style, config: PaperSectionConfig) -> dict[str, tuple[FormPredicate, ...]]:
-    claims: dict[str, tuple[FormPredicate, ...]] = {}
-    for spec in config.sections:
-        desk = style.desk_row(spec.id)
-        if desk is not None and desk.claim:
-            claims[spec.id] = desk.claim
-    return claims
+    return captured.forecast
 
 
 async def preview_routing(
@@ -635,7 +511,7 @@ async def preview_routing(
     plugins_dir: Path | None = None,
 ) -> RoutingPreview:
     """Dry-run a proposed configuration against the paper's real material; write nothing."""
-    state = await _load_state(session, user_id=user_id, paper_id=paper_id)
+    state = await load_state(session, user_id=user_id, paper_id=paper_id)
     config = state.config if proposed is None else _normalize(state, proposed)
     receipt = _receipt(state.config, config)
     proposed_forecast = await _forecast(

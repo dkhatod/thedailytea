@@ -20,6 +20,16 @@ class InvalidSectionConfigError(AppError):
     http_status = 422
 
 
+class SectionUnavailableError(AppError):
+    code = "section_unavailable"
+    http_status = 409
+
+
+class SectionMaterialUnavailableError(AppError):
+    code = "section_material_unavailable"
+    http_status = 409
+
+
 class PaperCreateError(AppError):
     """A paper could not be created; `code` names why (limit, name)."""
 
