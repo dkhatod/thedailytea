@@ -8,8 +8,9 @@ the page, and a pass that re-shapes a box uses the wrong aspect.
 
 One helper, one answer, for every layer that holds a plan and the facts: the composer's
 `form_compose`, the critic's `art.base`, and any later reader. It reads the item's own record and
-matches by `src_key` — the same identity the composer dedupes files by — so a stored address with
-a size query (`?w=640`) still finds its picture.
+matches by `src_key` — the same identity the composer dedupes files by — and by the
+candidate's own `facts.renditions` ladder, so a stored address with a size query (`?w=640`) or a
+host-published form (`maxresdefault.jpg` beside `sddefault.jpg`) still finds its picture.
 """
 
 from __future__ import annotations
@@ -17,24 +18,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from .picture_address import src_key
+
 if TYPE_CHECKING:  # a name only: the runtime read is an object's own `url`
     from .blocks import Picture
-
-
-def src_key(src: str | None) -> str:
-    """The address that decides "the same picture": the host and the path, no query.
-
-    Two addresses of one file differ only in the query (`?w=640`), and a paper that printed both
-    printed one picture twice. A page's picture primitive carries only the address, so the key is
-    worked out from the address alone. It lives here, with the resolver that uses it, because the
-    composer and the judge both need it and the critic may not import the flow (import-linter).
-    """
-    url = src or ""
-    _scheme, _, rest = url.partition("://")
-    host, _, path = rest.partition("/")
-    if not host:
-        return url.partition("?")[0]
-    return f"{host}/{path.partition('?')[0].partition('#')[0]}"
 
 
 def printed_picture(
@@ -44,17 +31,24 @@ def printed_picture(
 
     `src` is the primitive's own address. A plate that states no address (an older plan) keeps
     the lead, which is what every caller read before this helper existed. `None` when neither the
-    lead nor a body picture matches: an unmeasured plate, never a guessed one.
+    lead nor a body picture matches by address or stated rendition ladder: an unmeasured plate,
+    never a guessed one.
     """
     if not src:
         return lead
     key = src_key(src)
-    if lead is not None and src_key(lead.url) == key:
+    if lead is not None and _matches(lead, key):
         return lead
     for one in body:
-        if src_key(one.url) == key:
+        if _matches(one, key):
             return one
-    return lead
+    return None
+
+
+def _matches(picture: Picture, key: str) -> bool:
+    if src_key(picture.url) == key:
+        return True
+    return any(src_key(one.url) == key for one in picture.facts.renditions)
 
 
 def body_pictures(item: object) -> tuple[Picture, ...]:

@@ -22,7 +22,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .block_parts import BlockContext, is_video
+from .block_parts import BlockContext, Part, is_video
 from .column_items import (
     _image_item,
     block_item,
@@ -38,7 +38,7 @@ from .column_items import (
 from .columns import Item
 from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
-from .exhibit import FRAMES, story_exhibit, story_head
+from .exhibit import FRAMES, WIDE_MIN_PX, leaves_body, story_exhibit, story_head
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .makeup_row import preview_grid
@@ -204,8 +204,6 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         state.opener_refused[item.item_id] = "plate"
         exhibit = None
     if exhibit is not None:
-        # A story with three undrawn pictures prints one plate under its words: the body
-        # never stacks the same files down the column (§15 rule 3, the exhibit).
         head = story_head(
             state.style,
             state.cuts,
@@ -222,34 +220,39 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )
-        record_drawn(state, head)
-        items = _stream_of(
-            state,
-            feature,
-            item,
-            notes,
-            card=None,
-            tail="cut-tail",
-            notes_first=True,
-            pull=pull,
-        )
-        state.sections.append(
-            make_section(
+        if state.frame_width >= WIDE_MIN_PX and not leaves_body(
+            state.style, state.frame_width, head
+        ):
+            exhibit = None
+        else:
+            record_drawn(state, head)
+            items = _stream_of(
                 state,
-                name=SECTION_LEAD,
-                section_id=SECTION_LEAD,
-                items=tuple(items),
-                head=tuple(head),
-                features=(item.item_id,),
-                label=str(length_label(state.style, item, state.plan.ledger)),
-                starts_page=section.starts_page,
-                stock=section.starts_page,
-                stream=section.stream,
-                head_below_px=state.style.tokens.spacing_px[2],
-                finding=opener_reason(state, feature, item) or exhibit.reason(),
+                feature,
+                item,
+                notes,
+                card=None,
+                tail="cut-tail",
+                notes_first=True,
+                pull=pull,
             )
-        )
-        return
+            state.sections.append(
+                make_section(
+                    state,
+                    name=SECTION_LEAD,
+                    section_id=SECTION_LEAD,
+                    items=tuple(items),
+                    head=tuple(head),
+                    features=(item.item_id,),
+                    label=str(length_label(state.style, item, state.plan.ledger)),
+                    starts_page=section.starts_page,
+                    stock=section.starts_page,
+                    stream=section.stream,
+                    head_below_px=state.style.tokens.spacing_px[2],
+                    finding=opener_reason(state, feature, item) or exhibit.reason(),
+                )
+            )
+            return
     demoted = _plate_refused(state, feature, item) and item.picture is not None
     head, railed = lead_head(
         style,
@@ -326,8 +329,9 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     section = lede(style, SECTION_ARTICLE)
     pull = feature.pull
     exhibit = story_exhibit(item, state.drawn, frames=1 if feature.paced else FRAMES)
+    head: list[Part] | None = None
     if exhibit is not None:
-        head = story_head(
+        candidate = story_head(
             style,
             state.cuts,
             item,
@@ -344,11 +348,17 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )
-    else:
+        if state.frame_width >= WIDE_MIN_PX and not leaves_body(
+            state.style, state.frame_width, candidate
+        ):
+            exhibit = None
+        else:
+            head = candidate
+    if head is None:
         head = head_parts(
             state.style,
             state.cuts,
-            head_name(state.style, section, item),
+            head_name(style, section, item),
             item,
             width_px=state.frame_width,
             feature=feature,
