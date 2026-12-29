@@ -1,7 +1,7 @@
 """Per-host request budget: pacing, a concurrency cap, and header-driven deferral.
 
 The fetch layer owns politeness (ADR-0091 amendment 03, docs/plugins.md §5). One
-`HostBudget` lives beside one fetch client for one run:
+`HostBudget` lives in the host fetch runtime and serves every host-owned client:
 
 - **A token bucket per host** paces requests (burst `HOST_BURST`, then
   `HOST_RATE_PER_S` requests a second).
@@ -129,11 +129,15 @@ class HostBudget:
         host = urlsplit(url).netloc
         now = self._now()
         until = self._next_at.get(host)
-        if until is not None and until > now:
-            return Deferred(host, until, (until - now).total_seconds())
+        if until is not None:
+            if until > now:
+                return Deferred(host, until, (until - now).total_seconds())
+            self._next_at.pop(host, None)
         fresh = self._fresh_until.get(url)
-        if fresh is not None and fresh > now:
-            return Deferred(host, fresh, (fresh - now).total_seconds())
+        if fresh is not None:
+            if fresh > now:
+                return Deferred(host, fresh, (fresh - now).total_seconds())
+            self._fresh_until.pop(url, None)
         return None
 
     @asynccontextmanager
@@ -191,18 +195,24 @@ class BudgetTransport(httpx.AsyncBaseTransport):
         self._inner = inner
         self._budget = budget
 
+    def deferred_response(self, request: httpx.Request) -> httpx.Response | None:
+        deferred = self._budget.deferred_for(str(request.url))
+        if deferred is None:
+            return None
+        self._budget.deferred += 1
+        wait = max(1, math.ceil(deferred.wait_s))
+        return httpx.Response(
+            DEFERRED_STATUS,
+            headers={"Retry-After": str(wait), DEFERRED_HEADER: DEFERRED_VALUE},
+            content=b"",
+            request=request,
+        )
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
-        deferred = self._budget.deferred_for(url)
+        deferred = self.deferred_response(request)
         if deferred is not None:
-            self._budget.deferred += 1
-            wait = max(1, math.ceil(deferred.wait_s))
-            return httpx.Response(
-                DEFERRED_STATUS,
-                headers={"Retry-After": str(wait), DEFERRED_HEADER: DEFERRED_VALUE},
-                content=b"",
-                request=request,
-            )
+            return deferred
         async with self._budget.slot(url):
             response = await self._inner.handle_async_request(request)
             self._budget.note_response(url, response.status_code, response.headers)
