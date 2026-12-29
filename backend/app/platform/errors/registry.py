@@ -126,6 +126,22 @@ SPECS = (
         "papers",
         "section configuration is not valid",
     ),
+    ErrorSpec(
+        "section_unavailable",
+        _C.CONFLICT,
+        409,
+        False,
+        "papers",
+        "section cannot be published",
+    ),
+    ErrorSpec(
+        "section_material_unavailable",
+        _C.CONFLICT,
+        409,
+        False,
+        "papers",
+        "section material is unavailable",
+    ),
     ErrorSpec("invalid_paper_name", _C.VALIDATION, 422, False, "papers", "paper name is not valid"),
     ErrorSpec("paper_limit", _C.VALIDATION, 422, False, "papers", "paper limit reached"),
     ErrorSpec(
