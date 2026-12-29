@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel
+from pydantic.fields import FieldInfo
 
 from . import plugin_facts
 from .ordered_rows import OrderedRow
@@ -36,12 +37,20 @@ class SdkProjectionError(ValueError):
 
 def annotation_text(annotation: object) -> str:
     """One canonical annotation as a stdlib-only typing expression."""
-    if annotation in MODEL_NAMES:
-        return MODEL_NAMES[annotation]  # type: ignore[index]
+    if isinstance(annotation, type) and annotation in MODEL_NAMES:
+        return MODEL_NAMES[annotation]
     if annotation is None or annotation is type(None):
         return "None"
-    if annotation in (str, int, float, bool, bytes):
-        return annotation.__name__  # type: ignore[union-attr]
+    if annotation is str:
+        return "str"
+    if annotation is int:
+        return "int"
+    if annotation is float:
+        return "float"
+    if annotation is bool:
+        return "bool"
+    if annotation is bytes:
+        return "bytes"
     origin = get_origin(annotation)
     args = get_args(annotation)
     if origin is Annotated:
@@ -78,10 +87,10 @@ def _literal_annotation(values: tuple[object, ...], indent: str) -> list[str]:
     return lines
 
 
-def _field_lines(field_name: str, field: object) -> tuple[list[str], set[str]]:
-    annotation = field.annotation  # type: ignore[attr-defined]
+def _field_lines(field_name: str, field: FieldInfo) -> tuple[list[str], set[str]]:
+    annotation = field.annotation
     text = annotation_text(annotation)
-    required = field.is_required()  # type: ignore[attr-defined]
+    required = field.is_required()
     needs = {"NotRequired"} if not required else set()
     if "Literal[" in text:
         needs.add("Literal")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 from datetime import UTC, datetime
+from typing import Any, cast
 
 import pytest
 
@@ -71,7 +72,7 @@ def stored(**overrides: object) -> StoredVersion:
         "facts_capabilities": ALL,
     }
     data.update(overrides)
-    return StoredVersion(**data)  # type: ignore[arg-type]
+    return StoredVersion(**cast(Any, data))
 
 
 def test_the_boolean_capabilities_seam_is_gone() -> None:
