@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1547,
-  "inline": 1927,
+  "shared": 1551,
+  "inline": 1923,
   "total": 3474
  },
  "concepts": [
@@ -1358,6 +1358,16 @@
    "lines": 51
   },
   {
+   "name": "AlphaUnreadable",
+   "kind": "class",
+   "path": "backend/app/core/supplied_alpha.py",
+   "symbol": "AlphaUnreadable",
+   "area": "backend/core",
+   "purpose": "Supplied alpha bytes that are not a readable RGBA-alpha image or grayscale mask.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "ComposeJob",
    "kind": "class",
    "path": "backend/app/core/paper_status.py",
@@ -1698,6 +1708,16 @@
    "lines": 9
   },
   {
+   "name": "measure_supplied",
+   "kind": "function",
+   "path": "backend/app/core/supplied_alpha.py",
+   "symbol": "measure_supplied",
+   "area": "backend/core",
+   "purpose": "One supplied alpha as a measured plate, or the closed reason it cannot be one.",
+   "consumers": 2,
+   "lines": 67
+  },
+  {
    "name": "new_pkce",
    "kind": "function",
    "path": "backend/app/core/connections/__init__.py",
@@ -1796,6 +1816,16 @@
    "purpose": "Whether this item's stored body is the whole post.",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "read_alpha",
+   "kind": "function",
+   "path": "backend/app/core/supplied_alpha.py",
+   "symbol": "read_alpha",
+   "area": "backend/core",
+   "purpose": "Read one supplied alpha asset, or raise `AlphaUnreadable` without guessing.",
+   "consumers": 2,
+   "lines": 28
   },
   {
    "name": "read_only_fields",
@@ -5268,6 +5298,26 @@
    "lines": 168
   },
   {
+   "name": "PackAsset",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/pack.py",
+   "symbol": "PackAsset",
+   "area": "backend/curated",
+   "purpose": "One file a pack ships, pinned by its SHA-256 and its licence when it is a face or cut-out.",
+   "consumers": 3,
+   "lines": 15
+  },
+  {
+   "name": "PackCutout",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/pack.py",
+   "symbol": "PackCutout",
+   "area": "backend/curated",
+   "purpose": "The source picture a supplied alpha is aligned to, and its same-frame pixels.",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
    "name": "PageBox",
    "kind": "class",
    "path": "backend/app/curated/flow/furniture/head.py",
@@ -6856,26 +6906,6 @@
    "purpose": "The set the back page prints, with every decision that made it.",
    "consumers": 2,
    "lines": 30
-  },
-  {
-   "name": "PackAsset",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/pack.py",
-   "symbol": "PackAsset",
-   "area": "backend/curated",
-   "purpose": "One file a pack ships, pinned by its SHA-256 and its licence when it is a face or cut-out.",
-   "consumers": 2,
-   "lines": 15
-  },
-  {
-   "name": "PackCutout",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/pack.py",
-   "symbol": "PackCutout",
-   "area": "backend/curated",
-   "purpose": "The source picture a supplied alpha is aligned to, and its same-frame pixels.",
-   "consumers": 2,
-   "lines": 7
   },
   {
    "name": "PackManifest",
@@ -11928,6 +11958,16 @@
    "lines": 32
   },
   {
+   "name": "SuppliedCutout",
+   "kind": "class",
+   "path": "backend/app/services/supplied_cutout.py",
+   "symbol": "SuppliedCutout",
+   "area": "backend/services",
+   "purpose": "One pack's pinned supplied alpha asset, ready to bind to a source picture.",
+   "consumers": 3,
+   "lines": 9
+  },
+  {
    "name": "TwinProvenance",
    "kind": "class",
    "path": "backend/app/services/accessible_twin.py",
@@ -12418,16 +12458,6 @@
    "lines": 23
   },
   {
-   "name": "SuppliedCutout",
-   "kind": "class",
-   "path": "backend/app/services/supplied_cutout.py",
-   "symbol": "SuppliedCutout",
-   "area": "backend/services",
-   "purpose": "One pack's pinned supplied alpha asset, ready to bind to a source picture.",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "TwinExportError",
    "kind": "class",
    "path": "backend/app/services/accessible_twin.py",
@@ -12566,6 +12596,16 @@
    "purpose": "Whether this machine may spend a row whose `peak_mb` is `peak_mb`.",
    "consumers": 2,
    "lines": 28
+  },
+  {
+   "name": "apply_supplied_cutout",
+   "kind": "function",
+   "path": "backend/app/services/supplied_cutout.py",
+   "symbol": "apply_supplied_cutout",
+   "area": "backend/services",
+   "purpose": "Apply a matching supplied asset, or return `None` when none is declared for this source.",
+   "consumers": 2,
+   "lines": 99
   },
   {
    "name": "attach_recipe_renditions",
