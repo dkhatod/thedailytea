@@ -156,8 +156,8 @@ no network.
   `source_snapshot`, `composition_plan`, `composition_version`,
   `plan_schema_version`, `renderer_version`, `artifact_manifest`,
   nullable write-once `replay_recipe` (ReplayRecipe v1: frozen
-  CompositionIdentity v1, editorial input digests/material refs and engine
-  revision; object-or-null check; NULL on editions published before it),
+  CompositionIdentity v1, editorial or section input digests/material refs and
+  engine revision; object-or-null check; NULL on editions published before it),
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
   page plans hold layout. `source_snapshot` records per alias the stable
@@ -197,14 +197,18 @@ no network.
   edition belongs to another paper.
 - **Replay recipe and receipt:** `editions.replay_recipe` freezes one
   `ReplayRecipe v1` at publication through the existing `CompositionIdentity v1`
-  owner (`contracts/edition_replay.py`, `services/curated_recipe.py`); its
-  strict JCS digest rejects floats and it carries no item bodies, raw URLs or
-  source secrets. `GET /v1/editions/{id}/replay?level=render|recipe` returns the
+  owner (`contracts/edition_replay.py`, `services/curated_recipe.py`,
+  `services/section_recipe.py`); its strict JCS digest rejects floats and it
+  carries no item bodies, raw URLs or source secrets. An editorial recipe carries
+  the frozen editorial inputs; a stored section recipe carries the frozen section
+  input, section pack/style digest binding, and compact offer material refs
+  (owner `item_version_id` plus content/version digests) rebuilt from stored
+  item versions. `GET /v1/editions/{id}/replay?level=render|recipe` returns the
   closed `ReplayReceipt v1` (`{kind:"replay", code, params}` scalar reasons):
   render verifies stored plan/wire/manifest/shipped artifacts and the recipe
   self-digest for every owned edition (NULL recipe stays a render match with
-  `recipe_unrecorded`); recipe recomposes the editorial composition from the
-  frozen recipe plus only the stored item versions it names and compares
+  `recipe_unrecorded`); recipe recomposes the editorial or section composition
+  from the frozen recipe plus only the stored item versions it names and compares
   plan/wire/manifest bytes, never writing, reading live sources or fetching the
   network. A picture-bearing recipe carries an optional sorted
   `rendition_bindings` map from each printed locator's `address_sha256` to a
@@ -216,7 +220,11 @@ no network.
   account export and erase.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final
   locked transaction rechecks the decision fingerprint under the owned paper lock,
-  inserts the edition bundle and enqueues ingest atomically. Stale input or a lost
+  inserts the edition bundle and enqueues ingest atomically. A manual stored
+  section publication uses the same paper lock, next paper number and frozen
+  snapshot fingerprint; its `composition_plan` is the closed `{"section":
+  SectionComposerRecord}` summary and `publication_requests` binds an optional
+  `Idempotency-Key` request key in the same transaction. Stale input or a lost
   worker lease on the `jobs` row writes no partial edition and retries at most 3
   times; `editions` and `item_versions` remain append-only, and
   `paper_sections`/link updates serialize on the paper row. The single

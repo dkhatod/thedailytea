@@ -498,6 +498,7 @@ def compose_sheet_section(
     frame: Frame,
     *,
     page_id: str | None = None,
+    edition_id: str | None = None,
 ) -> SectionResult:
     """Compose the quiet cut-paper sheet for one frame or refuse with structured reasons."""
     selected = contract.presentation
@@ -625,7 +626,7 @@ def compose_sheet_section(
     )
     plan = PagePlan(
         schema_version=SCHEMA_VERSION,
-        edition_id=f"section-{input_.id}",
+        edition_id=edition_id or page_id or style.name,
         frame_id=frame.frame_id,
         provenance=Provenance(
             engine="curated",
