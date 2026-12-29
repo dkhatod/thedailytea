@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1505,
+  "shared": 1507,
   "inline": 1935,
-  "total": 3440
+  "total": 3442
  },
  "concepts": [
   {
@@ -13125,7 +13125,17 @@
    "area": "frontend/layout",
    "purpose": "A full-width wrapper, so the sheet's max-width follows the screen, not its own 720px.",
    "consumers": 3,
-   "lines": 267
+   "lines": 274
+  },
+  {
+   "name": "ReplayReceiptCard",
+   "kind": "component",
+   "path": "frontend/src/lib/layout/ReplayReceiptCard.svelte",
+   "symbol": "ReplayReceiptCard",
+   "area": "frontend/layout",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 206
   },
   {
    "name": "WhyHere",
@@ -13166,6 +13176,16 @@
    "purpose": "The sections that printed nothing (TASK-DK0102).",
    "consumers": 2,
    "lines": 71
+  },
+  {
+   "name": "ReplayCompare",
+   "kind": "component",
+   "path": "frontend/src/lib/layout/ReplayCompare.svelte",
+   "symbol": "ReplayCompare",
+   "area": "frontend/layout",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 132
   },
   {
    "name": "StoryShell",
@@ -13325,7 +13345,7 @@
    "area": "frontend/reader",
    "purpose": "The reader's chrome: what just happened (the edge hint and the flash), how to move (the help line), and the print edition, which is a separate output rather than a style of the screen.",
    "consumers": 4,
-   "lines": 197
+   "lines": 214
   },
   {
    "name": "CommentCard",
