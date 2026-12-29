@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1555,
-  "inline": 1925,
-  "total": 3480
+  "shared": 1554,
+  "inline": 1930,
+  "total": 3484
  },
  "concepts": [
   {
@@ -88,6 +88,16 @@
    "lines": 6
   },
   {
+   "name": "build_spec",
+   "kind": "function",
+   "path": "backend/app/export_openapi.py",
+   "symbol": "build_spec",
+   "area": "backend",
+   "purpose": "The spec the committed `openapi.json` must equal.",
+   "consumers": 6,
+   "lines": 18
+  },
+  {
    "name": "ConfigProfile",
    "kind": "class",
    "path": "backend/app/config_profiles.py",
@@ -126,16 +136,6 @@
    "purpose": "Build the Alembic config.",
    "consumers": 4,
    "lines": 12
-  },
-  {
-   "name": "build_spec",
-   "kind": "function",
-   "path": "backend/app/export_openapi.py",
-   "symbol": "build_spec",
-   "area": "backend",
-   "purpose": "The spec the committed `openapi.json` must equal.",
-   "consumers": 4,
-   "lines": 18
   },
   {
    "name": "etag_body",
@@ -256,6 +256,16 @@
    "purpose": "Return the fixed report for a job over the owner's local socket.",
    "consumers": 3,
    "lines": 21
+  },
+  {
+   "name": "render",
+   "kind": "function",
+   "path": "backend/app/export_openapi.py",
+   "symbol": "render",
+   "area": "backend",
+   "purpose": "The committed bytes: one serialisation, shared with the freshness test.",
+   "consumers": 3,
+   "lines": 3
   },
   {
    "name": "run_migrations",
@@ -5188,6 +5198,26 @@
    "lines": 57
   },
   {
+   "name": "EditionCutEntry",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "EditionCutEntry",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 8
+  },
+  {
+   "name": "EditionCutsResponse",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "EditionCutsResponse",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
    "name": "EffectRecipe",
    "kind": "class",
    "path": "backend/app/curated/contracts/effect_recipe.py",
@@ -6758,6 +6788,16 @@
    "lines": 16
   },
   {
+   "name": "ComposeJobResponse",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "ComposeJobResponse",
+   "area": "backend/curated",
+   "purpose": "The compose job accepted or already active for this paper: its id.",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "CoverageSink",
    "kind": "class",
    "path": "backend/app/curated/flow/accepted_coverage.py",
@@ -6796,6 +6836,36 @@
    "purpose": "What a block row's drawing rows resolved to, measured at its own box.",
    "consumers": 2,
    "lines": 5
+  },
+  {
+   "name": "EditionDetailResponse",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "EditionDetailResponse",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 21
+  },
+  {
+   "name": "EditionItemEntry",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "EditionItemEntry",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
+   "name": "EditionPreviewResponse",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "EditionPreviewResponse",
+   "area": "backend/curated",
+   "purpose": "An edition the composer has drawn but not written.",
+   "consumers": 2,
+   "lines": 15
   },
   {
    "name": "EffectRecipeSheet",
@@ -7296,6 +7366,16 @@
    "purpose": "A rotation and a skew about a stated origin, as the style states them.",
    "consumers": 2,
    "lines": 25
+  },
+  {
+   "name": "WhyLedger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_response.py",
+   "symbol": "WhyLedger",
+   "area": "backend/curated",
+   "purpose": "The decision ledger built from stored reasons and frozen metadata.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "WordAtom",
@@ -11008,16 +11088,6 @@
    "lines": 23
   },
   {
-   "name": "EditionSummary",
-   "kind": "class",
-   "path": "backend/app/schemas/edition_summary.py",
-   "symbol": "EditionSummary",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 24
-  },
-  {
    "name": "SourceCapabilityOut",
    "kind": "class",
    "path": "backend/app/schemas/source_preview.py",
@@ -11038,16 +11108,6 @@
    "lines": 16
   },
   {
-   "name": "EditionItemEntry",
-   "kind": "class",
-   "path": "backend/app/schemas/edition_item.py",
-   "symbol": "EditionItemEntry",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 17
-  },
-  {
    "name": "SourcePreviewOut",
    "kind": "class",
    "path": "backend/app/schemas/source_preview.py",
@@ -11056,16 +11116,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 18
-  },
-  {
-   "name": "EditionWhyResponse",
-   "kind": "class",
-   "path": "backend/app/schemas/edition_why.py",
-   "symbol": "EditionWhyResponse",
-   "area": "backend/schemas",
-   "purpose": "One frozen edition's read-only decision ledger.",
-   "consumers": 3,
-   "lines": 9
   },
   {
    "name": "PaperOut",
@@ -11096,56 +11146,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "ComposeJobResponse",
-   "kind": "class",
-   "path": "backend/app/schemas/editions.py",
-   "symbol": "ComposeJobResponse",
-   "area": "backend/schemas",
-   "purpose": "The compose job accepted or already active for this paper: its id.",
-   "consumers": 2,
-   "lines": 4
-  },
-  {
-   "name": "EditionCutEntry",
-   "kind": "class",
-   "path": "backend/app/schemas/edition_cuts.py",
-   "symbol": "EditionCutEntry",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
-   "name": "EditionDetailResponse",
-   "kind": "class",
-   "path": "backend/app/schemas/editions.py",
-   "symbol": "EditionDetailResponse",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 29
-  },
-  {
-   "name": "EditionListResponse",
-   "kind": "class",
-   "path": "backend/app/schemas/edition_summary.py",
-   "symbol": "EditionListResponse",
-   "area": "backend/schemas",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
-   "name": "EditionPreviewResponse",
-   "kind": "class",
-   "path": "backend/app/schemas/editions.py",
-   "symbol": "EditionPreviewResponse",
-   "area": "backend/schemas",
-   "purpose": "An edition the composer has drawn but not written.",
-   "consumers": 2,
-   "lines": 23
   },
   {
    "name": "HomeObservationResponse",
@@ -11246,16 +11246,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 22
-  },
-  {
-   "name": "WhyLedger",
-   "kind": "class",
-   "path": "backend/app/schemas/edition_why.py",
-   "symbol": "WhyLedger",
-   "area": "backend/schemas",
-   "purpose": "The decision ledger built from stored reasons and frozen metadata.",
-   "consumers": 2,
-   "lines": 7
   },
   {
    "name": "compose_plans",
