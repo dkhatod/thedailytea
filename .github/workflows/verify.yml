@@ -980,6 +980,7 @@ jobs:
     # Compose's migrate, api and worker run inside Docker and reach postgres by
     # service name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
+      COMPOSE_FILE: compose.yaml:.github/compose-ci-cache.yaml
       DATABASE_URL: >-
         postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
       DATABASE_DIRECT_URL: >-
@@ -1010,7 +1011,7 @@ jobs:
           wait "$pull_pid"
           docker compose --profile migrate up -d --wait postgres &
           pg_pid=$!
-          docker compose --profile migrate --profile app build migrate web api worker
+          docker compose --profile migrate --profile app build migrate web
           wait "$pg_pid"
       - name: Apply migrations explicitly (one-shot migrate profile)
         if: steps.gate.outputs.skip != 'true'
