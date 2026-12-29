@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1551,
+  "shared": 1556,
   "inline": 1923,
-  "total": 3474
+  "total": 3479
  },
  "concepts": [
   {
@@ -9938,6 +9938,16 @@
    "lines": 7
   },
   {
+   "name": "effective_policy",
+   "kind": "function",
+   "path": "backend/app/fetch/policy.py",
+   "symbol": "effective_policy",
+   "area": "backend/fetch",
+   "purpose": "Resolve a stored account policy defensively: unknown means stealth default.",
+   "consumers": 7,
+   "lines": 5
+  },
+  {
    "name": "ScrapeError",
    "kind": "class",
    "path": "backend/app/fetch/scrape.py",
@@ -9948,16 +9958,6 @@
    "lines": 10
   },
   {
-   "name": "effective_policy",
-   "kind": "function",
-   "path": "backend/app/fetch/policy.py",
-   "symbol": "effective_policy",
-   "area": "backend/fetch",
-   "purpose": "Resolve a stored account policy defensively: unknown means stealth default.",
-   "consumers": 6,
-   "lines": 5
-  },
-  {
    "name": "ScraplingBackend",
    "kind": "class",
    "path": "backend/app/fetch/stealth.py",
@@ -9966,6 +9966,16 @@
    "purpose": "Scrapling's browser renderer, imported only when a render runs.",
    "consumers": 5,
    "lines": 39
+  },
+  {
+   "name": "HostBudget",
+   "kind": "class",
+   "path": "backend/app/fetch/budget.py",
+   "symbol": "HostBudget",
+   "area": "backend/fetch",
+   "purpose": "One run's per-host pacing, concurrency and deferral windows.",
+   "consumers": 4,
+   "lines": 83
   },
   {
    "name": "read_document",
@@ -9996,6 +10006,16 @@
    "purpose": "The effective mode for one fetch and the reason recorded with it.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "OriginPacer",
+   "kind": "class",
+   "path": "backend/app/fetch/pacing.py",
+   "symbol": "OriginPacer",
+   "area": "backend/fetch",
+   "purpose": "Reserves one ordered slot per origin under a lock, then sleeps until it.",
+   "consumers": 3,
+   "lines": 22
   },
   {
    "name": "ScrapeService",
@@ -10045,7 +10065,7 @@
    "area": "backend/fetch",
    "purpose": "Applies a `HostBudget` around the guarded transport.",
    "consumers": 2,
-   "lines": 30
+   "lines": 39
   },
   {
    "name": "FetchedPage",
@@ -10068,16 +10088,6 @@
    "lines": 48
   },
   {
-   "name": "HostBudget",
-   "kind": "class",
-   "path": "backend/app/fetch/budget.py",
-   "symbol": "HostBudget",
-   "area": "backend/fetch",
-   "purpose": "One run's per-host pacing, concurrency and deferral windows.",
-   "consumers": 2,
-   "lines": 79
-  },
-  {
    "name": "ResponseTooLargeError",
    "kind": "class",
    "path": "backend/app/fetch/guard.py",
@@ -10088,6 +10098,16 @@
    "lines": 2
   },
   {
+   "name": "RobotsCache",
+   "kind": "class",
+   "path": "backend/app/fetch/robots.py",
+   "symbol": "RobotsCache",
+   "area": "backend/fetch",
+   "purpose": "Per-origin robots cache with one in-flight fetch per origin.",
+   "consumers": 2,
+   "lines": 58
+  },
+  {
    "name": "RobotsGuardTransport",
    "kind": "class",
    "path": "backend/app/fetch/robots.py",
@@ -10095,7 +10115,7 @@
    "area": "backend/fetch",
    "purpose": "Checks robots.txt before each safe request and enforces crawl pacing.",
    "consumers": 2,
-   "lines": 61
+   "lines": 85
   },
   {
    "name": "build_client",
@@ -10105,7 +10125,7 @@
    "area": "backend/fetch",
    "purpose": "The guarded client for one fetch policy and transport scope.",
    "consumers": 2,
-   "lines": 50
+   "lines": 63
   },
   {
    "name": "is_provider_api",
@@ -10146,6 +10166,16 @@
    "purpose": "Provider API/OAuth calls use the robots-exempt scope for one call.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "robots_rules",
+   "kind": "function",
+   "path": "backend/app/fetch/robots.py",
+   "symbol": "robots_rules",
+   "area": "backend/fetch",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "append_guard_trigger_name",
@@ -12068,6 +12098,16 @@
    "lines": 3
   },
   {
+   "name": "discover_feeds",
+   "kind": "function",
+   "path": "backend/app/services/feed_discovery.py",
+   "symbol": "discover_feeds",
+   "area": "backend/services",
+   "purpose": "Discover and preview feed candidates without writing anything.",
+   "consumers": 3,
+   "lines": 127
+  },
+  {
    "name": "engine_revision_for_publish",
    "kind": "function",
    "path": "backend/app/services/curated_recipe.py",
@@ -12126,6 +12166,16 @@
    "purpose": "Record picture sizes on the rows a run is about to insert, and only those.",
    "consumers": 3,
    "lines": 36
+  },
+  {
+   "name": "inspect_page",
+   "kind": "function",
+   "path": "backend/app/services/recipe_desk.py",
+   "symbol": "inspect_page",
+   "area": "backend/services",
+   "purpose": "Read a page once, keep it open, and say what it offers.",
+   "consumers": 3,
+   "lines": 29
   },
   {
    "name": "iso_utc",
@@ -12206,6 +12256,16 @@
    "purpose": "Every original picture address the stored payloads state, by explicit path.",
    "consumers": 3,
    "lines": 23
+  },
+  {
+   "name": "preview_recipe",
+   "kind": "function",
+   "path": "backend/app/services/recipe_preview.py",
+   "symbol": "preview_recipe",
+   "area": "backend/services",
+   "purpose": "Fetch a recipe once and return its first items, or raise PreviewError.",
+   "consumers": 3,
+   "lines": 21
   },
   {
    "name": "probe_scorecard",
@@ -12474,6 +12534,16 @@
    "symbol": "UnsupportedCapabilityError",
    "area": "backend/services",
    "purpose": "A package names a capability kind or contract this app does not implement.",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
+   "name": "_client_for_policy",
+   "kind": "function",
+   "path": "backend/app/services/ingest.py",
+   "symbol": "_client_for_policy",
+   "area": "backend/services",
+   "purpose": "A per-source stealth client; safe opt-out uses the shared safe client.",
    "consumers": 2,
    "lines": 10
   },
@@ -12788,14 +12858,14 @@
    "lines": 10
   },
   {
-   "name": "discover_feeds",
+   "name": "discover_feeds_for_user",
    "kind": "function",
    "path": "backend/app/services/feed_discovery.py",
-   "symbol": "discover_feeds",
+   "symbol": "discover_feeds_for_user",
    "area": "backend/services",
-   "purpose": "Discover and preview feed candidates without writing anything.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 128
+   "lines": 16
   },
   {
    "name": "edition_header",
@@ -12906,16 +12976,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 22
-  },
-  {
-   "name": "inspect_page",
-   "kind": "function",
-   "path": "backend/app/services/recipe_desk.py",
-   "symbol": "inspect_page",
-   "area": "backend/services",
-   "purpose": "Read a page once, keep it open, and say what it offers.",
-   "consumers": 2,
-   "lines": 29
   },
   {
    "name": "item_rows",
@@ -13146,16 +13206,6 @@
    "purpose": "The plugin's own fetch budget from its manifest, or None when unknown.",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "preview_recipe",
-   "kind": "function",
-   "path": "backend/app/services/recipe_preview.py",
-   "symbol": "preview_recipe",
-   "area": "backend/services",
-   "purpose": "Fetch a recipe once and return its first items, or raise PreviewError.",
-   "consumers": 2,
-   "lines": 21
   },
   {
    "name": "preview_routing",
