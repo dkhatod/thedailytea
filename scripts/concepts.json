@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1507,
-  "inline": 1935,
-  "total": 3442
+  "shared": 1508,
+  "inline": 1940,
+  "total": 3448
  },
  "concepts": [
   {
@@ -2588,6 +2588,16 @@
    "lines": 5
   },
   {
+   "name": "ReplayReceipt",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "ReplayReceipt",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 11,
+   "lines": 27
+  },
+  {
    "name": "RundownGroup",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2696,16 +2706,6 @@
    "purpose": "Which engine drew this plan, from which facts, style and contracts (§2.10).",
    "consumers": 10,
    "lines": 10
-  },
-  {
-   "name": "ReplayReceipt",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "ReplayReceipt",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 10,
-   "lines": 27
   },
   {
    "name": "_real_days",
@@ -3348,6 +3348,16 @@
    "lines": 39
   },
   {
+   "name": "ReplayRecipe",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "ReplayRecipe",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 69
+  },
+  {
    "name": "Resolution",
    "kind": "class",
    "path": "backend/app/curated/flow/section_result.py",
@@ -3706,16 +3716,6 @@
    "purpose": "The paper's whole section configuration: sections, one-level subsections, routes, graph.",
    "consumers": 5,
    "lines": 92
-  },
-  {
-   "name": "ReplayRecipe",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/edition_replay.py",
-   "symbol": "ReplayRecipe",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 40
   },
   {
    "name": "ReplayScope",
@@ -4678,6 +4678,16 @@
    "lines": 10
   },
   {
+   "name": "identity_body_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "identity_body_digest",
+   "area": "backend/curated",
+   "purpose": "Recompute the one digest a stranger checks without trusting the builder.",
+   "consumers": 4,
+   "lines": 3
+  },
+  {
    "name": "is_avatar_or_logo",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -4896,6 +4906,16 @@
    "purpose": "One pack folder's manifest, its row bytes and its parsed rows, with fix-bearing errors.",
    "consumers": 4,
    "lines": 89
+  },
+  {
+   "name": "recipe_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "recipe_digest",
+   "area": "backend/curated",
+   "purpose": "The recipe body digest: strict JCS (floats rejected), one shared implementation.",
+   "consumers": 4,
+   "lines": 3
   },
   {
    "name": "recorded_refusal",
@@ -5898,16 +5918,6 @@
    "lines": 4
   },
   {
-   "name": "identity_body_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "identity_body_digest",
-   "area": "backend/curated",
-   "purpose": "Recompute the one digest a stranger checks without trusting the builder.",
-   "consumers": 3,
-   "lines": 3
-  },
-  {
    "name": "is_beacon",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -6236,16 +6246,6 @@
    "purpose": "The text with nothing a column, a renderer or a face cannot take (design §3).",
    "consumers": 3,
    "lines": 15
-  },
-  {
-   "name": "recipe_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/edition_replay.py",
-   "symbol": "recipe_digest",
-   "area": "backend/curated",
-   "purpose": "The recipe body digest: strict JCS (floats rejected), one shared implementation.",
-   "consumers": 3,
-   "lines": 3
   },
   {
    "name": "recipe_digest_of",
@@ -6996,6 +6996,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "RecipeStoredRenditionBinding",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/edition_replay.py",
+   "symbol": "RecipeStoredRenditionBinding",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "RenditionMaterial",
@@ -11148,6 +11158,16 @@
    "lines": 3
   },
   {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ManifestInvalid",
+   "area": "backend/services",
+   "purpose": "The manifest fails its v1 shape or digest contract.",
+   "consumers": 8,
+   "lines": 19
+  },
+  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/services/composed.py",
@@ -11156,16 +11176,6 @@
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 7,
    "lines": 60
-  },
-  {
-   "name": "ManifestInvalid",
-   "kind": "class",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "ManifestInvalid",
-   "area": "backend/services",
-   "purpose": "The manifest fails its v1 shape or digest contract.",
-   "consumers": 7,
-   "lines": 19
   },
   {
    "name": "claim_batch",
@@ -11246,6 +11256,16 @@
    "purpose": "A directory of resized pictures, with a byte ceiling and no database.",
    "consumers": 6,
    "lines": 63
+  },
+  {
+   "name": "export_account",
+   "kind": "function",
+   "path": "backend/app/services/account_export.py",
+   "symbol": "export_account",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 220
   },
   {
    "name": "reader_plan",
@@ -11348,16 +11368,6 @@
    "lines": 7
   },
   {
-   "name": "export_account",
-   "kind": "function",
-   "path": "backend/app/services/account_export.py",
-   "symbol": "export_account",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 220
-  },
-  {
    "name": "font_records",
    "kind": "function",
    "path": "backend/app/services/artifact_manifest.py",
@@ -11386,6 +11396,16 @@
    "purpose": "One picture's stated facts from its own bytes, and whether it stated any.",
    "consumers": 5,
    "lines": 68
+  },
+  {
+   "name": "replay_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_replay.py",
+   "symbol": "replay_edition",
+   "area": "backend/services",
+   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
+   "consumers": 5,
+   "lines": 11
   },
   {
    "name": "transition",
@@ -11578,16 +11598,6 @@
    "lines": 43
   },
   {
-   "name": "replay_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_replay.py",
-   "symbol": "replay_edition",
-   "area": "backend/services",
-   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
-   "consumers": 4,
-   "lines": 11
-  },
-  {
    "name": "schedule_due",
    "kind": "function",
    "path": "backend/app/services/scheduler.py",
@@ -11686,6 +11696,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 21
+  },
+  {
+   "name": "PictureBytesStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "PictureBytesStore",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 89
   },
   {
    "name": "PreviewCache",
@@ -11918,6 +11938,16 @@
    "lines": 12
   },
   {
+   "name": "remember_origin",
+   "kind": "function",
+   "path": "backend/app/services/picture_bytes_store.py",
+   "symbol": "remember_origin",
+   "area": "backend/services",
+   "purpose": "Best effort: a refused disk costs a refetch, never the measurement.",
+   "consumers": 3,
+   "lines": 6
+  },
+  {
    "name": "squeeze",
    "kind": "function",
    "path": "backend/app/services/text.py",
@@ -12096,16 +12126,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "PictureBytesStore",
-   "kind": "class",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "PictureBytesStore",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 89
   },
   {
    "name": "RecipeNameTakenError",
@@ -12846,16 +12866,6 @@
    "purpose": "Answer a recipe against the page the reader already has open.",
    "consumers": 2,
    "lines": 60
-  },
-  {
-   "name": "remember_origin",
-   "kind": "function",
-   "path": "backend/app/services/picture_bytes_store.py",
-   "symbol": "remember_origin",
-   "area": "backend/services",
-   "purpose": "Best effort: a refused disk costs a refetch, never the measurement.",
-   "consumers": 2,
-   "lines": 6
   },
   {
    "name": "require_plugin_config_schema",
