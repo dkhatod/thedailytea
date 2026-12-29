@@ -23,11 +23,11 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
-from app.plugins.manifest import PluginDeclarations, declarations_from_stored
-from app.repositories.plugins import declarations_for_plugins
+from app.plugins.manifest import PluginDeclarations
 from app.services.accessible_twin import TwinExportError, TwinProvenance
 from app.services.accessible_twin_epub import linear_edition_epub
 from app.services.artifact_verify import verify_inclusions
+from app.services.curated_facts import load_plugin_declarations
 from app.services.edition_artifacts import EditionArtifactUnavailable, open_edition
 
 _EDITION = text(
@@ -201,18 +201,7 @@ async def export_edition_epub(
         )
     )
     lookup = _source_lookup(frozen_sources)
-    plugin_ids = {
-        str(plugin)
-        for row in item_rows
-        for plugin in (
-            row.get("plugin_id") or lookup.get(str(row.get("source_id")), {}).get("plugin_id"),
-        )
-        if plugin
-    }
-    stored_declarations = await declarations_for_plugins(session, plugin_ids=sorted(plugin_ids))
-    declarations = {
-        plugin_id: declarations_from_stored(raw) for plugin_id, raw in stored_declarations.items()
-    }
+    declarations = await load_plugin_declarations(session)
     versions = [_stored_version(row, lookup, declarations) for row in item_rows]
     source_pictures = source_picture_posts(versions)
     named_hosts = names_by_host(versions)

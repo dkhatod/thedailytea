@@ -13,13 +13,16 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from typing import cast
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import SourcePictures
 from app.curated.facts.source_names import host_of
 from app.curated.facts.values import text
-from app.plugins.manifest import PluginDeclarations
+from app.plugins.manifest import PluginDeclarations, declarations_from_stored
 from app.repositories.editions import PoolCandidate
+from app.repositories.plugin_manifests import list_manifests
 
 #: How many built item facts one worker keeps: one issue's capped pool (`SOURCE_POOL_CAP`
 #: times the sources) plus a day's new items. Bounded so a long-lived worker's memory is a
@@ -158,6 +161,16 @@ def _left_out(candidate: PoolCandidate, code: str, **params: object) -> dict[str
     return {
         "item_id": str(candidate.ref.item_id),
         "reason": {"kind": "refusal", "code": code, "params": params},
+    }
+
+
+async def load_plugin_declarations(session: AsyncSession) -> dict[str, PluginDeclarations]:
+    """Read every loaded plugin's closed facts/behaviour declaration once per capture."""
+    rows = await list_manifests(session)
+    return {
+        str(row["id"]): declarations_from_stored(row["manifest"])
+        for row in rows
+        if isinstance(row.get("manifest"), Mapping)
     }
 
 

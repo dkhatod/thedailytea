@@ -78,33 +78,6 @@ async def credits_for_sources(
     return out
 
 
-async def declarations_for_plugins(
-    session: AsyncSession, *, plugin_ids: Mapping[uuid.UUID, str] | Sequence[str]
-) -> dict[str, dict[str, object]]:
-    """Closed facts/behaviour declarations of the loaded plugins named, by plugin id."""
-    values = plugin_ids.values() if isinstance(plugin_ids, Mapping) else plugin_ids
-    ids = sorted({plugin_id for plugin_id in values if plugin_id})
-    if not ids:
-        return {}
-    rows = await session.execute(
-        text(
-            "SELECT id, manifest -> 'behaviours' AS behaviours,"
-            " manifest -> 'facts_contract' AS facts_contract,"
-            " manifest -> 'facts_capabilities' AS facts_capabilities"
-            " FROM plugins WHERE loaded AND id = ANY(:ids)"
-        ),
-        {"ids": ids},
-    )
-    out: dict[str, dict[str, object]] = {}
-    for row in rows.mappings():
-        out[str(row["id"])] = {
-            "behaviours": row["behaviours"],
-            "facts_contract": row["facts_contract"],
-            "facts_capabilities": row["facts_capabilities"],
-        }
-    return out
-
-
 async def list_loaded(session: AsyncSession) -> list[dict[str, Any]]:
     """Every loaded plugin, as the catalog route returns it.
 
