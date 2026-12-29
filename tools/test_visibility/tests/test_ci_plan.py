@@ -665,7 +665,7 @@ def test_workflow_dispatch_selection_input_is_optional_and_event_guarded() -> No
     setup = next(
         step
         for step in workflow["jobs"]["plan"]["steps"]
-        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+        if str(step.get("run") or "").strip() == "bash scripts/install_uv_ci.sh"
     )
     assert setup.get("if") == (
         "github.event_name != 'workflow_dispatch' || github.event.inputs.selection != 'profile'"

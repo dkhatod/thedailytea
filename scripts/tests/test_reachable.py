@@ -23,6 +23,7 @@ import ast
 import json
 import os
 import sys
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -378,7 +379,40 @@ def test_a_doc_that_only_discusses_a_module_is_not_a_command(tmp_path: Path) -> 
 
 def test_the_expiries_are_dated_ahead() -> None:
     """No manual row may be late on the tree that lands this: the count that lapses is 0."""
-    assert reachable.expiring_soon(reachable.pins_of()) == []
+    assert reachable._expiry_problems(reachable.pins_of()) == []
+
+
+def test_expiring_soon_names_the_seven_day_boundary() -> None:
+    """The review warning is the inclusive seven-day window, with no ambient clock."""
+    pins = {"manual": {"scripts/kept.py": {"why": "planted", "expires": "2027-01-05"}}}
+    assert reachable.expiring_soon(pins, today=date(2026, 12, 28)) == []
+    assert reachable.expiring_soon(pins, today=date(2026, 12, 29)) == [
+        "scripts/kept.py expires in 7 day(s), on 2027-01-05"
+    ]
+    assert reachable.expiring_soon(pins, today=date(2027, 1, 5)) == [
+        "scripts/kept.py expires in 0 day(s), on 2027-01-05"
+    ]
+    assert reachable.expiring_soon(pins, today=date(2027, 1, 6)) == []
+
+
+def test_expiry_lapses_on_its_utc_day_and_ignores_host_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate turns over on the UTC day and does not read the host's local date."""
+    pins = {"manual": {"scripts/kept.py": {"why": "planted", "expires": "2027-01-05"}}}
+    assert reachable._expiry_problems(pins, today=date(2027, 1, 4)) == []
+    lapsed = reachable._expiry_problems(pins, today=date(2027, 1, 5))
+    assert any("expiry 2027-01-05 has passed" in line for line in lapsed), lapsed
+
+    class UtcClock:
+        @staticmethod
+        def now(tz: object) -> datetime:
+            assert tz is UTC
+            return datetime(2026, 12, 29, 0, 30, tzinfo=UTC)
+
+    monkeypatch.setattr(reachable, "datetime", UtcClock)
+    assert reachable.expiring_soon(pins) == ["scripts/kept.py expires in 7 day(s), on 2027-01-05"]
+    assert reachable._expiry_problems(pins) == []
 
 
 def _cache_tree(root: Path, live_one: str) -> Path:

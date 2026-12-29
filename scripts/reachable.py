@@ -51,7 +51,7 @@ import sys
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 # The machine, in full: the universe, the edges, the roots. Nothing here decides a state; the
@@ -330,8 +330,8 @@ def _set_problems(verdicts: list[Verdict], pins: dict) -> list[str]:
 
 
 def _expiry_problems(pins: dict, today: date | None = None) -> list[str]:
-    """A `manual` decision is a decision with a date. Past it, the row is red, not stale."""
-    now = today.isoformat() if today is not None else date.today().isoformat()
+    """A `manual` decision is a decision with a UTC date. Past it, the row is red, not stale."""
+    now = today.isoformat() if today is not None else datetime.now(UTC).date().isoformat()
     problems: list[str] = []
     for module, row in _dated(pins):
         expires = str(row.get("expires") or "")
@@ -382,8 +382,8 @@ def _declared_problems(live: set[str], pins: dict) -> list[str]:
 
 
 def expiring_soon(pins: dict, days: int = 7, today: date | None = None) -> list[str]:
-    """The `manual` rows whose expiry is within `days`: what a review this week has to settle."""
-    now = today if today is not None else date.today()
+    """The `manual` rows whose expiry is within `days`: an advisory view warning, not a gate."""
+    now = today if today is not None else datetime.now(UTC).date()
     soon: list[str] = []
     for module, row in _dated(pins):
         expires = str(row.get("expires") or "")
