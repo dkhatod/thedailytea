@@ -23,6 +23,9 @@ class AlphaUnreadable(ValueError):
     """Supplied alpha bytes that are not a readable RGBA-alpha image or grayscale mask."""
 
 
+CRISP_EDGE_MIN_PX = 1.0
+
+
 @dataclass(frozen=True)
 class SuppliedAlpha:
     """One decoded supplied alpha at its own frame, as values from 0 to 1."""
@@ -32,6 +35,12 @@ class SuppliedAlpha:
     alpha: np.ndarray
 
 
+def _grayscale_palette(image: Image.Image) -> bool:
+    palette = image.getpalette() or []
+    entries = [palette[index : index + 3] for index in range(0, len(palette), 3)]
+    return bool(entries) and all(len(rgb) == 3 and rgb[0] == rgb[1] == rgb[2] for rgb in entries)
+
+
 def read_alpha(body: bytes) -> SuppliedAlpha:
     """Read one supplied alpha asset, or raise `AlphaUnreadable` without guessing."""
     try:
@@ -39,9 +48,18 @@ def read_alpha(body: bytes) -> SuppliedAlpha:
             width, height = image.size
             if width <= 0 or height <= 0:
                 raise AlphaUnreadable("supplied alpha has no pixels")
-            if image.mode in ("L", "1"):
+            if image.mode == "P":
+                if "transparency" in image.info:
+                    channel = image.convert("RGBA").getchannel("A")
+                elif _grayscale_palette(image):
+                    channel = image.convert("L")
+                else:
+                    raise AlphaUnreadable(
+                        "indexed supplied alpha needs a grayscale palette or transparency"
+                    )
+            elif image.mode in ("L", "1"):
                 channel = image.convert("L")
-            elif "A" in image.mode or image.mode == "P":
+            elif "A" in image.getbands():
                 channel = image.convert("RGBA").getchannel("A")
             else:
                 raise AlphaUnreadable(
@@ -97,9 +115,7 @@ def measure_supplied(
         return None, "no_subject"
     box, figures = region
     ramp = ramp_px(alpha)
-    if ramp <= 0:
-        ramp = 1.0
-    hold = holds_px(plate_w, ramp, chosen.hold_tolerance_px)
+    hold = holds_px(plate_w, max(ramp, CRISP_EDGE_MIN_PX), chosen.hold_tolerance_px)
     if hold <= 0:
         return None, "no_subject"
     rgb = np.asarray(picture, dtype=np.float32) / 255.0
@@ -124,4 +140,10 @@ def measure_supplied(
     )
 
 
-__all__ = ["AlphaUnreadable", "SuppliedAlpha", "measure_supplied", "read_alpha"]
+__all__ = [
+    "CRISP_EDGE_MIN_PX",
+    "AlphaUnreadable",
+    "SuppliedAlpha",
+    "measure_supplied",
+    "read_alpha",
+]
