@@ -28,6 +28,113 @@ const CHECK_NAMES = [
 ];
 const STAGE_NAMES = ['inputs', 'compose', 'fit', 'artifacts', 'verify'];
 
+const LAB_TEXT_SELECTORS = [
+	'.replay-lab',
+	'.replay-lab h1',
+	'.lab-nav a',
+	'.eyebrow',
+	'.lab-edition',
+	'.lab-lede',
+	'.run-button',
+	'.run-note',
+	'.card-title',
+	'.card-status strong',
+	'.fact dt',
+	'.fact dd',
+	'.card-scope',
+	'.reason-label',
+	'.reason-params',
+	'.receipt-details summary',
+	'.subhead',
+	'.step-list li',
+	'.step-state',
+	'.compare-title',
+	'.compare-table caption',
+	'.compare-table thead th',
+	'.compare-table tbody th',
+	'.compare-table td',
+	'.group-row th',
+	'.lab-limits h2',
+	'.lab-limits li'
+];
+
+interface LabContrastRow {
+	selector: string;
+	text: string;
+	color: string;
+	background: string;
+	ratio: number;
+	threshold: number;
+}
+
+async function labContrastRows(page: import('@playwright/test').Page): Promise<LabContrastRow[]> {
+	return page.evaluate((selectors) => {
+		const parseColor = (value: string): [number, number, number, number] | null => {
+			const match = /rgba?\(([^)]+)\)/.exec(value);
+			if (!match) return null;
+			const parts = match[1]
+				.split(/[\s,/]+/)
+				.filter(Boolean)
+				.map(Number);
+			if (parts.length < 3 || parts.slice(0, 3).some(Number.isNaN)) return null;
+			return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
+		};
+		const linear = (channel: number) => {
+			const value = channel / 255;
+			return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+		};
+		const luminance = (rgb: [number, number, number, number]) =>
+			0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
+		const contrast = (
+			foreground: [number, number, number, number],
+			background: [number, number, number, number]
+		) => {
+			const first = luminance(foreground);
+			const second = luminance(background);
+			return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+		};
+		const rows: LabContrastRow[] = [];
+		for (const selector of selectors) {
+			const element = document.querySelector(selector);
+			if (!element) continue;
+			const style = getComputedStyle(element);
+			const rect = element.getBoundingClientRect();
+			if (
+				style.display === 'none' ||
+				style.visibility === 'hidden' ||
+				rect.width === 0 ||
+				rect.height === 0
+			) {
+				continue;
+			}
+			let background = 'rgb(255, 255, 255)';
+			for (let node: Element | null = element; node; node = node.parentElement) {
+				const value = getComputedStyle(node).backgroundColor;
+				const parsed = parseColor(value);
+				if (parsed && parsed[3] > 0) {
+					background = value;
+					break;
+				}
+			}
+			const foreground = parseColor(style.color);
+			const behind = parseColor(background);
+			if (!foreground || !behind) continue;
+			const fontSize = parseFloat(style.fontSize);
+			const fontWeight = parseInt(style.fontWeight, 10) || 400;
+			const large = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+			rows.push({
+				selector,
+				text: (element.textContent ?? '').trim().slice(0, 60),
+				color: style.color,
+				background,
+				ratio: Number(contrast(foreground, behind).toFixed(2)),
+				threshold: large ? 3 : 4.5
+			});
+		}
+		return rows;
+	}, LAB_TEXT_SELECTORS);
+}
+
 function receipt(level: 'render' | 'recipe') {
 	return {
 		receipt_version: 1,
@@ -174,6 +281,44 @@ test('hover preload never runs the recipe and the run control is keyboard focusa
 		}));
 		expect(focused.active).toBe(true);
 		expect(focused.outline).not.toBe('none');
+	} finally {
+		await browser.close();
+	}
+});
+
+test('night and day text contrast meets WCAG AA across every visible lab selector', async () => {
+	const browser = await chromium.launch();
+	try {
+		for (const theme of ['day', 'night'] as const) {
+			const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+			await context.addCookies([{ name: 'tdt_session', value: 'replay-lab-e2e', url: ORIGIN }]);
+			const page = await context.newPage();
+			await page.route('**/api/appearance/prefs', (route) =>
+				route.fulfill({
+					json: {
+						user_id: PROFILE,
+						write_token: 'appearance-token',
+						saved: true,
+						preferences: { time_preference: theme }
+					}
+				})
+			);
+			try {
+				await page.goto(`${ORIGIN}/papers/${PROFILE}/editions/3/replay?check=recipe`);
+				await expect(page.locator('h1')).toHaveText('Replay lab');
+				await page.waitForFunction((expected) => document.body.dataset.time === expected, theme);
+				const rows = await labContrastRows(page);
+				expect(rows.length, `${theme} visible selectors`).toBeGreaterThanOrEqual(26);
+				for (const row of rows) {
+					expect(
+						row.ratio,
+						`${theme} ${row.selector}: ${row.ratio}:1 (${row.color} on ${row.background}) "${row.text}"`
+					).toBeGreaterThanOrEqual(row.threshold);
+				}
+			} finally {
+				await context.close();
+			}
+		}
 	} finally {
 		await browser.close();
 	}
