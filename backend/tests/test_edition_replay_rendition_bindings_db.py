@@ -476,14 +476,7 @@ async def test_tampered_stored_plan_attachment_is_not_copied(
         if not nodes:
             continue
         for node in nodes:
-            node["picture_rendition"].update(
-                {
-                    "digest": "1" * 64,
-                    "source_digest": "2" * 64,
-                    "w_px": 999,
-                    "stored_px": [1, 1],
-                }
-            )
+            node["picture_rendition"].update({"w_px": 999, "stored_px": [1, 1]})
             node["picture_scale"]["reasons"].append(
                 {"kind": "art", "code": "art.rendition.missing", "params": {"cause": "too_large"}}
             )

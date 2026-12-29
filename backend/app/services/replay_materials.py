@@ -225,7 +225,7 @@ def compare_identity(
 def verify_recipe_renditions(
     bindings: Sequence[RecipeRenditionBinding],
     rows: Sequence[Mapping[str, object]],
-) -> tuple[dict[str, Mapping[str, Any]], list[ReplayReason], bool]:
+) -> tuple[list[ReplayReason], bool]:
     """Verify every stored binding against its edition_pictures row and bytes."""
     by_digest = {str(row["digest"]): row for row in rows}
     reasons: list[ReplayReason] = []
@@ -265,7 +265,7 @@ def verify_recipe_renditions(
                         params={"address_sha256": binding.address_sha256, "field": field},
                     )
                 )
-    return by_digest, reasons, unavailable
+    return reasons, unavailable
 
 
 def attach_recipe_renditions(

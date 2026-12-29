@@ -320,9 +320,7 @@ async def recipe_receipt(
                 states=states,
             )
     else:
-        _stored_rows_by_digest, rendition_reasons, unavailable = verify_recipe_renditions(
-            bindings, picture_rows
-        )
+        rendition_reasons, unavailable = verify_recipe_renditions(bindings, picture_rows)
         if unavailable:
             states["materials"] = "fail"
             reasons.extend(rendition_reasons)
