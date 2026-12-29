@@ -43,6 +43,11 @@ SETUP_RULES: tuple[StepRule, ...] = (
         "installs the ripgrep binary the guards or selected tests need; ubuntu-latest ships none, "
         "so its absence is NOT MEASURED, not a fact about the code under review",
     ),
+    StepRule(
+        r"scripts/install_uv_ci\.sh",
+        SETUP,
+        "installs the pinned uv binary and selects the runner's Python 3.13; judges no fact",
+    ),
     StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
     StepRule(
         r"docker run -d --name tdt-postgres|docker pull postgres:17",

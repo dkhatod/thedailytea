@@ -12,8 +12,8 @@
       "expires": "2027-06-30"
     },
     "scripts/brief_check.py": {
-      "why": "`make brief-check` is the refusal a manager runs on a brief before handing it out",
-      "expires": "2027-01-05"
+      "why": "`make brief-check` is the refusal a manager runs on a brief before handing it out; renewed in the 2026-12-29 integration refresh with the target still wired",
+      "expires": "2027-03-01"
     },
     "scripts/cover.py": {
       "why": "`make cover` prints one front's band count, display step and rung; an inspection",

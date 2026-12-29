@@ -352,11 +352,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.selection != 'profile'
-        with:
-          python-version: "3.13"
-          enable-cache: false
       - name: Plan base, gates and shards
         id: ci_plan
         env:
@@ -402,12 +400,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: false
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Start Postgres (DB shards)
         if: matrix.shard.needs_db == true
         timeout-minutes: 3
@@ -540,12 +536,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database
@@ -637,12 +631,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: false
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Start Postgres (integration-mode pins)
         timeout-minutes: 3
         env:
@@ -693,17 +685,15 @@ jobs:
           # Full history: the seam gate diffs against an explicit base commit.
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: false
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Dead code at 100% confidence (vulture)
         run: uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
       - name: PII scrub (harness scrub)
@@ -798,16 +788,14 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       # The observer is Python, so this job now carries the Python toolchain
-      # too (the backend job's setup, same pins and cache). `npx vitest --run`
+      # too (the backend job's pinned uv + Python 3.13 setup). `npx vitest --run`
       # is exactly what `npm run test:unit -- --run` resolves; the adapter
       # needs a literal `vitest` token, which the npm spelling hides.
-      # v4 is an annotated tag: pin the commit it points to (see backend job).
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
+      - name: Setup pinned uv and Python 3.13
+        working-directory: .
+        run: bash scripts/install_uv_ci.sh
       - name: Install (Python toolchain for the observer)
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       # Observed gate run, deferred verdict exactly as in the backend job: the
       # observer preserves a failing child's rc and returns rc=2 only when
       # tests passed but observation was untrustworthy, so capture the rc and
@@ -932,11 +920,8 @@ jobs:
           persist-credentials: false
           # gitleaks needs full history to scan for leaked tokens.
           fetch-depth: 0
-      # v4 is an annotated tag: pin the commit it points to (see backend job).
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: zizmor (workflow lint)
         env:
           # Enables zizmor's online audits (impostor commits, ref mismatches).
@@ -980,7 +965,6 @@ jobs:
     # Compose's migrate, api and worker run inside Docker and reach postgres by
     # service name, so the URL must use `postgres`, not the runner's `localhost`.
     env:
-      COMPOSE_FILE: compose.yaml:.github/compose-ci-cache.yaml
       DATABASE_URL: >-
         postgresql+psycopg://dailytea:dailytea@postgres:5432/dailytea
       DATABASE_DIRECT_URL: >-
@@ -1053,12 +1037,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Env-stripped subset (no inherited environment)
         run: make test-env-stripped
 
@@ -1105,12 +1087,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database
@@ -1143,12 +1123,10 @@ jobs:
           # Full history for the selector shadow diff against the PR base.
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Download merged visibility run
         if: always()
         continue-on-error: true
@@ -1242,20 +1220,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # v4 is an annotated tag: pin the commit it points to (see backend job).
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
-        with:
-          python-version: "3.13"
-          enable-cache: true
-      # v4 annotated tag pinned as in the backend job; harness/tests symlinks frontend/node_modules
-      # for its real-vitest cases (`test_visibility_vitest_e2e`).
+      - name: Setup pinned uv and Python 3.13
+        run: bash scripts/install_uv_ci.sh
+      # harness/tests symlinks frontend/node_modules for its real-vitest cases
+      # (`test_visibility_vitest_e2e`).
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install
-        run: uv sync --locked
+        run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Install frontend tree (harness/tests vitest cases)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
