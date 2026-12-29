@@ -132,7 +132,7 @@
   "backend/tests/source_plugin_support.py": "PR #265 plugin test support for policy/stealth ingest within the 700-line ceiling (104 lines)",
   "backend/tests/test_artifact_manifest.py": "app-perf integration merged-tree raise: canonical proof cache witnesses beside landed manifest contract tests within the 700-line ceiling (525 lines)",
   "backend/tests/test_composition_identity.py": "schema16 Slice A closed presentation layer, quiet cut-paper sheet packs, owned fixtures, composition identity and preview receipt witnesses",
-  "backend/tests/test_curated_cap_handoff.py": "fix PR #337 review blocker: give hand-built PoolCandidate fixtures a valid 32-byte content_hash for recipe material identity within the 700 ceiling",
+  "backend/tests/test_curated_cap_handoff.py": "S1a declared facts: compose run witness stubs captured plugin declarations beside PoolCandidate fixtures within the 700 ceiling",
   "backend/tests/test_curated_compose_page.py": "base sync 1f4068364: merged base changes from PR249/PR252 to files recorded in this branch at the old base size; record merged size within the ceiling",
   "backend/tests/test_curated_editor.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "backend/tests/test_curated_facts.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
@@ -378,5 +378,7 @@
   "backend/app/services/edition_epub.py": "S1a declared facts: EPUB rebuilds versions with stored plugin declarations within the 700-line ceiling",
   "backend/app/services/section_material_capture.py": "S1a declared facts: section capture routes declared payload.facts through offer_from_declared and passes StoredVersion declarations within the 700-line ceiling",
   "backend/tests/test_curated_clean_names.py": "S1a declared facts: youtube channel-name witness declares own_channel on StoredVersion within the 700-line ceiling",
-  "backend/tests/test_facts_capabilities_10.py": "S1a manifest behaviours: behaviour tests read closed manifest declarations and assert the boolean table is removed within the 700-line ceiling"
+  "backend/tests/test_facts_capabilities_10.py": "S1a manifest behaviours: behaviour tests read closed manifest declarations and assert the boolean table is removed within the 700-line ceiling",
+  "backend/tests/test_credit_attribution.py": "S1a declared facts: read_raw credit witness stubs captured plugin declarations beside its plugin-session double within the 700-line ceiling",
+  "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling"
 }
