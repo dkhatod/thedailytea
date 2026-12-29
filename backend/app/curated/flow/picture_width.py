@@ -170,9 +170,13 @@ def aspect_of(style: Style, picture: Picture) -> str:
     refuses a real day for an unsized picture (28 of 120 in the corpus have no size).
     """
     capacity = of(picture).capacity
-    stated = capacity.aspect_label
-    if stated is None and capacity.px_w is not None and capacity.px_h is not None:
-        stated = f"{capacity.px_w}:{capacity.px_h}"
+    width, height = content_size(capacity)
+    if capacity.frame is not None and width is not None and height is not None:
+        stated = f"{width}:{height}"
+    else:
+        stated = capacity.aspect_label
+        if stated is None and width is not None and height is not None:
+            stated = f"{width}:{height}"
     return style.aspect_for(picture.kind, stated)
 
 
