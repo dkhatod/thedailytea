@@ -365,5 +365,7 @@
   "backend/app/services/edition_replay_recipe.py": "Option A replay rendition bindings: verify stored picture rows against recipe bindings and rebuild plan pictures from the recipe within the 700-line ceiling",
   "backend/app/services/replay_materials.py": "Option A replay rendition bindings: shared recipe-binding attachment and row verification replace stored-plan copying within the 700-line ceiling",
   "backend/tests/test_edition_rendition_identity.py": "Option A replay rendition bindings: stored/missing binding and shared attach helper parity tests within the 700-line ceiling",
-  "backend/tests/test_edition_replay_contract.py": "Option A replay rendition bindings: optional binding contract, canonical ordering and identity consistency tests within the 700-line ceiling"
+  "backend/tests/test_edition_replay_contract.py": "Option A replay rendition bindings: optional binding contract, canonical ordering and identity consistency tests within the 700-line ceiling",
+  "backend/app/core/supplied_alpha.py": "supplied-alpha followups: decode indexed grayscale P masks and record measured ramp_px with a 1 px hold edge minimum within the 700-line ceiling",
+  "backend/app/services/supplied_cutout.py": "supplied-alpha followups: refuse conflicting duplicate asset claims by deterministic arbitration within the 700-line ceiling"
 }
