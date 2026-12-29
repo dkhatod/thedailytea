@@ -446,7 +446,7 @@ def test_checked_in_profile_plans_measured_wave_selection_with_bounded_fanout() 
     shard_plan.validate_plan(plan, files)
     uniform = shard_plan.plan_shards(files)
     assert uniform["shard_count"] == 1
-    assert plan["shard_count"] == 13
+    assert plan["shard_count"] == 14
     assert plan["selection_count"] == len(files) == 142
     assert sum(len(shard["files"]) for shard in plan["shards"]) == plan["selection_count"]
     assert sorted(_all_shard_files(plan)) == sorted(files)
@@ -457,10 +457,16 @@ def test_checked_in_profile_plans_measured_wave_selection_with_bounded_fanout() 
     assert plan["predicted_wall_s"] < uniform["predicted_wall_s"]
     assert plan["max_case_s"] == pytest.approx(36.876, abs=0.001)
     assert plan["slowest_shard_s"] == pytest.approx(36.876, abs=0.001)
-    assert plan["predicted_wall_s"] == pytest.approx(125.046, abs=0.001)
+    assert plan["predicted_wall_s"] == pytest.approx(124.945, abs=0.001)
     assert plan["max_case_s"] <= shard_plan.MAX_CASE_CAP_S
     assert plan["within_max_case_cap"] is True
     assert plan["within_budget"] is False
+    isolated = next(
+        shard
+        for shard in plan["shards"]
+        if "scripts/tests/test_land_precheck_clean.py" in shard["files"]
+    )
+    assert isolated["files"] == ["scripts/tests/test_land_precheck_clean.py"]
     eleven = shard_plan.plan_from_file(files, requested_shards=11)
     assert eleven["predicted_wall_s"] > plan["predicted_wall_s"]
     requested = shard_plan.plan_from_file(files, requested_shards=7)
@@ -476,6 +482,21 @@ def test_checked_in_profile_shards_need_no_postgres() -> None:
     files = sorted(loaded)
     plan = shard_plan.plan_from_file(files)
     assert all(not shard["needs_db"] for shard in plan["shards"])
+
+
+def test_a_single_case_over_thirty_seconds_is_isolated_within_the_case_cap() -> None:
+    files = ["slow.py", "a.py", "b.py"]
+    durations = {"slow.py": 31.0, "a.py": 5.0, "b.py": 5.0}
+    plan = shard_plan.plan_shards(
+        files,
+        durations=durations,
+        max_cases={"slow.py": 31.0},
+        max_case_cap_s=50.0,
+    )
+    slow = next(shard for shard in plan["shards"] if "slow.py" in shard["files"])
+    assert slow["files"] == ["slow.py"]
+    assert plan["max_case_s"] == pytest.approx(31.0)
+    assert plan["within_max_case_cap"] is True
 
 
 def test_loadfile_floor_keeps_heavy_file_work_off_extra_serial_load() -> None:
