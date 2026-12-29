@@ -196,9 +196,7 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
         "needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'"
     )
     assert (checkout.get("with") or {}).get("sparse-checkout") == "tools/test_visibility"
-    assert not any(
-        str(s.get("uses", "")).startswith("astral-sh/setup-uv@") for s in backend["steps"]
-    )
+    assert "astral-sh/setup-uv@" not in VERIFY.read_text(encoding="utf-8")
 
 
 def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
@@ -252,13 +250,12 @@ def test_backend_jobs_install_pinned_ripgrep_and_conditional_node_only() -> None
             assert "if" not in step
     static_steps = _job("static")["steps"]
     assert any(str(s.get("uses", "")).startswith("actions/setup-node@") for s in static_steps)
-    for job_name in ("backend-test", "backend-floor", "static"):
-        setup = next(
-            step
-            for step in _job(job_name)["steps"]
-            if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
-        )
-        assert (setup.get("with") or {}).get("enable-cache") is False, job_name
+    script = (ROOT / "scripts" / "install_uv_ci.sh").read_text()
+    assert all(t in script for t in ("uv==0.12.19", "timeout 45", "hostedtoolcache", "UV_PYTHON"))
+    runs = [str(s.get("run") or "") for j in _workflow()["jobs"].values() for s in j["steps"]]
+    assert sum(r.strip() == "bash scripts/install_uv_ci.sh" for r in runs) == 11
+    sync = "timeout 25 uv sync --locked || timeout 25 uv sync --locked"
+    assert all(sync in r for r in runs if "uv sync --locked" in r)
     report = _step("static", "Report page drift (report.py --check)")
     assert report.get("if") == "github.event_name != 'pull_request'", report
     assert "uv run python scripts/report.py --check" in str(report.get("run") or "")
