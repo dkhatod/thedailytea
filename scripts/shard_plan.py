@@ -21,7 +21,7 @@ appears exactly once, shards are pairwise disjoint, and the union equals the sel
 validates that before returning and `validate_plan` lets a falsifier check the same invariant on any
 plan. Files with a max single-case weight above `max_case_cap_s` (or named in `heavy_files`) are
 isolated in their own shard so one dominant case cannot drag another file's shard over the wall
-budget.
+budget, and a single case over 30 s gets its own shard even below the cap.
 
 Stored timings accepted by `durations` and `load_durations` are either a flat mapping of file to
 work seconds, or `{"files": {path: {...}}}` where each entry may carry `work_s` / `weight_s` /
@@ -70,6 +70,7 @@ SMALL_SELECTION_WORK_S = 2.0 * SETUP_S
 MIN_SHARDS = 1
 MAX_SHARDS = 16
 MAX_CASE_CAP_S = 50.0
+HEAVY_CASE_S = 30.0
 DEFAULT_FILE_WEIGHT_S = 1.0
 DEFAULT_DURATIONS_PATH = Path("backend/tests/test-durations.json")
 
@@ -339,7 +340,9 @@ def plan_shards(
     heavy = [
         path
         for path in selection
-        if path in explicit_heavy or (cap is not None and cases[path] > cap)
+        if path in explicit_heavy
+        or (cap is not None and cases[path] > cap)
+        or cases[path] > HEAVY_CASE_S
     ]
     heavy_sorted = tuple(sorted(heavy, key=lambda path: (-cases[path], -weights[path], path)))
     if len(heavy_sorted) >= MAX_SHARDS:

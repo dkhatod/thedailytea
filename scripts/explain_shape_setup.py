@@ -33,7 +33,7 @@ SETUP_RULES: tuple[StepRule, ...] = (
     StepRule(
         r"\.cache/tdt-shards/shard-|\.cache/tdt-shards",
         SETUP,
-        "writes the fallback shard manifest so the backend aggregate can join its run dir",
+        "writes the fallback shard manifest so the telemetry merge can join its run dir",
     ),
     StepRule(r"\bnpm ci\b", SETUP, "installs the locked node tree"),
     StepRule(r"npx playwright install", SETUP, "downloads the browsers the e2e steps drive"),

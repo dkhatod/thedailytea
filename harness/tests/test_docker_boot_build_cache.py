@@ -1,10 +1,11 @@
-"""Docker-boot's default stealth image must stay cacheable without weakening its smoke.
+"""Docker-boot's default stealth image keeps shared layers, lean opt-out and no cache tax.
 
 The post-opt-out K13 receipt 52409920371 at 319f278d6 built the default stealth backend
 image three times (migrate/api/worker), installed the extra after the source copy, and
 started the apt/browser layers behind a source-dependent COPY, so a fresh runner repeated
 the full 146 s build and exported ~2 GB three times. These tests pin the smallest CI
-delivery shape that keeps stealth on by default and the opt-out lean.
+delivery shape that keeps stealth on by default, the opt-out lean and docker-boot cache-free
+after the exact-head mode=max GHA cache export cost 138 s cold in run 52444539220.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ DOCKERFILE = ROOT / "backend" / "Dockerfile"
 COMPOSE = ROOT / "compose.yaml"
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 CACHE_OVERLAY = ROOT / ".github" / "compose-ci-cache.yaml"
+CACHE_ACTION = ROOT / ".github" / "actions" / "export-cache-env"
 
 
 def _yaml(path: Path) -> dict[str, Any]:
@@ -48,7 +50,7 @@ def test_compose_runs_one_shared_backend_image_for_migrate_api_and_worker() -> N
 
 
 APT_CHROMIUM_DEPS = (
-    "xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable "
+    "fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable "
     "fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf "
     "fonts-freefont-ttf libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcairo2 "
     "libcups2 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 "
@@ -73,6 +75,9 @@ def test_dockerfile_puts_shared_stealth_layers_before_source_and_keeps_opt_out_l
     copy_venv = runtime.index("COPY --from=deps /opt/venv /opt/venv")
     apt_block = runtime[apt:copy_venv]
     assert all(pkg in apt_block.split() for pkg in APT_CHROMIUM_DEPS.split())
+    assert "xvfb" not in apt_block.split(), (
+        "headed-only display server and its libgl/libllvm chain stay out"
+    )
     assert "playwright install-deps chromium" not in runtime
     browser = runtime.index("playwright install chromium --no-shell")
     fetch_script = runtime.index("COPY scripts/fetch_core_models.py ./scripts/")
@@ -102,21 +107,28 @@ def test_dockerfile_build_stage_reinstalls_project_with_the_same_extra_guard() -
     assert 'if [ "$INSTALL_STEALTH" = "1" ]' in build
 
 
-def test_docker_boot_removes_the_inert_gha_cache_overlay_and_warm_claim() -> None:
+def test_docker_boot_stays_cache_free_after_the_measured_cold_cache_export_penalty() -> None:
     workflow = _yaml(VERIFY)
     docker = workflow["jobs"]["docker-boot"]
     env = docker.get("env") or {}
     assert "COMPOSE_FILE" not in env
     assert "INSTALL_STEALTH" not in env
+    steps = docker["steps"]
+    names = [str(step.get("name") or "") for step in steps]
+    uses = [str(step.get("uses") or "") for step in steps]
+    assert "Export cache runtime env" not in names
+    assert not any("export-cache-env" in use for use in uses)
     assert not CACHE_OVERLAY.exists(), CACHE_OVERLAY
+    assert not CACHE_ACTION.exists(), CACHE_ACTION
     raw = VERIFY.read_text(encoding="utf-8")
     docker_section = raw[raw.index("  docker-boot:") : raw.index("  env-matrix:")]
-    assert "INSTALL_STEALTH" not in docker_section
-    assert "compose-ci-cache" not in raw
+    assert "COMPOSE_FILE" not in docker_section
     assert "type=gha" not in raw
     assert "cache_from" not in COMPOSE.read_text(encoding="utf-8")
     assert workflow.get("permissions") == {"contents": "read"}
+    assert "docker login" not in raw and "registry" not in docker_section
     tooling = (ROOT / "docs" / "tooling.md").read_text(encoding="utf-8")
-    assert "COMPOSE_FILE=compose.yaml:.github" not in tooling
-    assert "type=gha,mode=min" not in tooling
-    assert "warm cache run projects" not in tooling
+    assert "COMPOSE_FILE=compose.yaml:.github/compose-ci-cache.yaml" not in tooling
+    assert "`mode=max` cold export cost 138.0 s" in tooling
+    assert "docker-boot 237 s wall" in tooling
+    assert "measured 138" in tooling

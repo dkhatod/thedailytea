@@ -1,4 +1,4 @@
-"""CI critical path: plan -> shard matrix/fallback -> merge -> fail-closed aggregate.
+"""CI critical path: plan -> shard matrix/fallback -> fail-closed aggregate; telemetry merges.
 
 The required check name stays backend, now an aggregate job with needs: every blocking job and
 if: always() that rejects missing, failed, cancelled and skipped scheduled jobs, validates the
@@ -179,23 +179,22 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     assert "Upload fallback report" in _step_names("backend-fallback")
     assert "merge-reports" not in _workflow()["jobs"]
     backend = _job("backend")
-    assert "Merge shard reports" in _step_names("backend")
-    merge_step = _step("backend", "Merge shard reports")
+    assert _step_names("backend") == ["Aggregate blocking job results"]
+    assert "Merge shard reports" not in _step_names("backend")
+    assert "Upload merged visibility" not in _step_names("backend")
+    assert "actions/checkout@" not in json.dumps(backend["steps"])
+    assert "Merge shard reports" in _step_names("telemetry")
+    merge_step = _step("telemetry", "Merge shard reports")
+    assert merge_step.get("continue-on-error") is not True
     body = str(merge_step["run"])
     assert "python3 -m tools.test_visibility.merge_shards" in body
     assert "--plan .cache/tdt-ci/plan.json" in body
     assert "tools/observe ingest" not in body
     assert "uv run" not in body
-    assert "Upload merged visibility" in _step_names("backend")
-    steps = _step_names("backend")
-    assert steps.index("Merge shard reports") < steps.index("Aggregate blocking job results")
-    checkout = next(
-        s for s in backend["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")
-    )
-    assert checkout.get("if") == (
-        "needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'"
-    )
-    assert (checkout.get("with") or {}).get("sparse-checkout") == "tools/test_visibility"
+    assert "Upload merged visibility" in _step_names("telemetry")
+    names = _step_names("telemetry")
+    assert names.index("Download plan manifest") < names.index("Merge shard reports")
+    assert names.index("Merge shard reports") < names.index("Upload merged visibility")
     assert "astral-sh/setup-uv@" not in VERIFY.read_text(encoding="utf-8")
 
 
@@ -214,18 +213,35 @@ def test_drills_job_has_postgres_direct_fail_and_bounded_timeout() -> None:
 def test_telemetry_is_non_blocking_always_runs_and_owns_the_single_shadow_record() -> None:
     telemetry = _job("telemetry")
     assert telemetry.get("if") == "always()"
-    assert telemetry.get("needs") == ["backend-floor", "backend"]
+    assert telemetry.get("needs") == ["plan", "backend-floor", "backend"]
+    assert "telemetry" not in (_job("backend").get("needs") or [])
     assert (telemetry.get("permissions") or {}).get("pull-requests") == "write"
     workflow_text = VERIFY.read_text(encoding="utf-8")
     assert workflow_text.count("observe affected") == 1
     assert "observe affected" in str(_step("telemetry", "Record selector shadow selection")["run"])
     floor_runs = [str(s.get("run") or "") for s in _job("backend-floor")["steps"]]
     assert not any("observe affected" in run for run in floor_runs)
-    download = _step("telemetry", "Download merged visibility run")
-    assert download.get("uses", "").startswith("actions/download-artifact@")
+    assert "Download merged visibility run" not in _step_names("telemetry")
+    plan_download = _step("telemetry", "Download plan manifest")
+    assert plan_download.get("uses", "").startswith("actions/download-artifact@")
     assert (
-        download.get("with", {}).get("name")
+        plan_download.get("with", {}).get("name")
+        == "ci-plan-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    shard_download = _step("telemetry", "Download shard reports")
+    assert shard_download.get("uses", "").startswith("actions/download-artifact@")
+    assert (
+        shard_download.get("with", {}).get("pattern")
+        == "shard-visibility-*-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    upload = _step("telemetry", "Upload merged visibility")
+    assert upload.get("uses", "").startswith("actions/upload-artifact@")
+    assert (
+        upload.get("with", {}).get("name")
         == "merged-visibility-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    assert upload.get("if") == (
+        "always() && needs.plan.result == 'success' && needs.plan.outputs.needs_backend == 'true'"
     )
 
 
@@ -320,14 +336,16 @@ def test_tail_budget_builds_once_gates_floor_postgres_and_moves_typecheck_off_fr
         "Apply migrations explicitly (one-shot migrate profile)"
     )
     build_run = str(_step("docker-boot", build_name).get("run") or "")
-    assert "docker compose --profile migrate --profile app pull --ignore-buildable &" in build_run
-    assert 'wait "$pull_pid"' in build_run
+    assert (
+        "docker compose --profile migrate --profile app pull --ignore-buildable &" not in build_run
+    )
+    assert 'wait "$pull_pid"' not in build_run
     assert "docker compose --profile migrate up -d --wait postgres &" in build_run
     assert "docker compose --profile migrate --profile app build migrate web" in build_run
     assert "build migrate web api worker" not in build_run
     assert 'wait "$pg_pid"' in build_run
-    assert build_run.index('wait "$pull_pid"') < build_run.index("build migrate web")
     assert build_run.index("up -d --wait postgres &") < build_run.index("build migrate web")
+    assert build_run.index("build migrate web") < build_run.index('wait "$pg_pid"')
     migrate = _step("docker-boot", "Apply migrations explicitly (one-shot migrate profile)")
     assert str(migrate.get("run")) == "docker compose --profile migrate run --rm migrate"
     boot = _step("docker-boot", "Boot the app profile (prebuilt images)")

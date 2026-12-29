@@ -87,7 +87,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "backend-fallback", "Verify verify-changed selection install witness"),
         ("verify", "backend-fallback", "Install ripgrep"),
         ("verify", "backend-fallback", "Record fallback shard manifest"),
-        ("verify", "backend", "Merge shard reports"),
+        ("verify", "telemetry", "Merge shard reports"),
         ("verify", "backend-floor", "Pull Postgres image (integration mode)"),
         ("verify", "backend-floor", "Install"),
         ("verify", "backend-floor", "Start Postgres (integration-mode pins)"),
