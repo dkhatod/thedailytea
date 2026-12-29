@@ -2,10 +2,9 @@
 #
 # Fifteen jobs; the one required check name is backend, a fail-closed aggregate over every
 # blocking job. Independent gates run in parallel instead of serially inside the backend floor.
-#   backend      aggregate required check (if: always(), needs: every blocking job): downloads
-#                the plan and shard reports, merges merged-pytest.xml + merge-manifest.json
-#                (NOT RUN rows for missing shards), then validates the plan booleans/mode and
-#                rejects missing, failure, cancelled and skipped scheduled jobs; prints one line
+#   backend      aggregate required check (if: always(), needs: every blocking job): validates
+#                the plan booleans/mode and rejects missing, failure, cancelled and skipped
+#                scheduled jobs from job results alone (no checkout or artifacts); prints one line
 #                per blocking job.
 #   plan         resolves the compare base (scripts/land_floor.py), runs verify_changed --ci-plan
 #                and uploads the plan manifest: fail-open path-gate booleans, mode selected/
@@ -22,8 +21,11 @@
 #                after it; Postgres starts only for the integration-mode disposable schema-doc
 #                check; no Node and no test suite.
 #   drills       the fault drills D1/D2/D4 in their own Postgres job, parallel to the floor.
-#   telemetry    if: always() observer ingest, the single selector shadow record, error budget,
-#                PR visibility comment and canonical evidence upload; never gates merge.
+#   telemetry    if: always(), non-blocking observer: downloads the plan and shard reports,
+#                merges merged-pytest.xml + merge-manifest.json (NOT RUN rows for missing shards),
+#                uploads merged visibility, ingests the lake, records the single selector shadow
+#                row, warns on error budget, posts the PR comment and uploads canonical evidence;
+#                never gates merge.
 #   land-suite   optional/manual whole Python truth run (workflow_dispatch only, never
 #                pull_request or push): make land-suite BASE=<sha> runs every pytest root
 #                (land_suite_config.SUITE_PATHS) on a clean tree and writes the

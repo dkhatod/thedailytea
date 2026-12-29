@@ -1,4 +1,4 @@
-"""CI critical path: plan -> shard matrix/fallback -> merge -> fail-closed aggregate.
+"""CI critical path: plan -> shard matrix/fallback -> fail-closed aggregate; telemetry merges.
 
 The required check name stays backend, now an aggregate job with needs: every blocking job and
 if: always() that rejects missing, failed, cancelled and skipped scheduled jobs, validates the
@@ -185,6 +185,7 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     assert "actions/checkout@" not in json.dumps(backend["steps"])
     assert "Merge shard reports" in _step_names("telemetry")
     merge_step = _step("telemetry", "Merge shard reports")
+    assert merge_step.get("continue-on-error") is not True
     body = str(merge_step["run"])
     assert "python3 -m tools.test_visibility.merge_shards" in body
     assert "--plan .cache/tdt-ci/plan.json" in body
@@ -213,6 +214,7 @@ def test_telemetry_is_non_blocking_always_runs_and_owns_the_single_shadow_record
     telemetry = _job("telemetry")
     assert telemetry.get("if") == "always()"
     assert telemetry.get("needs") == ["plan", "backend-floor", "backend"]
+    assert "telemetry" not in (_job("backend").get("needs") or [])
     assert (telemetry.get("permissions") or {}).get("pull-requests") == "write"
     workflow_text = VERIFY.read_text(encoding="utf-8")
     assert workflow_text.count("observe affected") == 1

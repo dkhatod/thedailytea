@@ -1,11 +1,11 @@
 """Merge shard reports into one pytest XML and a fail-closed merge manifest.
 
-The backend aggregate CI job downloads the plan manifest, the shard manifests and every shard's
-observed run dir, then runs this module. Each scheduled shard must report the files the plan
-assigned it; a missing, cancelled or unreadable shard never turns green: every expected file it
-did not report gets an explicit NOT RUN error case in the merged XML and a row in the manifest.
-The required backend check still fails on the shard job itself, and this module exits non-zero on
-a corrupt plan, an unreadable report or a duplicated file.
+The non-blocking telemetry CI job downloads the plan manifest, the shard manifests and every
+shard's observed run dir, then runs this module. Each scheduled shard must report the files the
+plan assigned it; a missing, cancelled or unreadable shard never turns green in merged evidence:
+every unreported file gets an explicit NOT RUN error case in the merged XML and a manifest row.
+The required backend aggregate gates shard job results directly; this module exits non-zero on
+a corrupt plan, an unreadable report or a duplicated file (loud, non-blocking telemetry).
 """
 
 from __future__ import annotations

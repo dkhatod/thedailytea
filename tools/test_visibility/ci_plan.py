@@ -2,7 +2,7 @@
 
 The plan job in verify.yml runs verify-changed once with --ci-plan. This module turns the two
 selections and the changed-path diff into validated booleans for the path-gated jobs, the shard
-matrix for backend-test, and one JSON manifest for the backend aggregate merge step. Only a
+matrix for backend-test, and one JSON manifest for the telemetry merge step. Only a
 pull_request diff is classified; every other event, an empty/unknown/mixed diff, or a classifier
 error keeps every gate on (fail-open), and the selection invariant can only turn a boolean on,
 never off.
