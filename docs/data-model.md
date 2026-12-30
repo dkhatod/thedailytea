@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Data model
@@ -469,9 +469,12 @@ no network.
   evidence in edition-first order, paper links/sections, papers, source state and
   runs, recipes and connections, then items/versions/sources, prefs, sessions and
   the user row. There is no anonymous/public keepsake after erase. The disclosure
-  helper reports that owned papers/editions are deleted; backup copies expire
-  under the operator's configured backup window (the exact RPO/RTO and expiry
-  remain pending owner policy B5).
+  helper reports that owned papers/editions are deleted, backup copies expire
+  after the configured retention window (default 30 days), and the erasure is
+  recorded in a durable append-only tombstone log outside backups. New backups
+  refuse while tombstoned rows remain live; any restore re-applies the tombstone
+  deletions before serving or reopening an edition, so erased accounts cannot
+  resurrect. RPO/RTO and scheduling remain pending owner policy B5.
 - **Export packet scope** (`app.services.account_export.export_account`): identity
   (without password hash), preferences, papers (with schedules), links and section
   choices (room/hidden/position), non-secret source config, recipes,
@@ -485,10 +488,13 @@ no network.
 
 ## 10. Known limits and pending owner design
 
-- Durable content-addressed asset/font pinning (B3), backup/RPO/RTO commitments
-  (B5) and renderer retirement policy (B6) remain pending owner design; manifest
-  v1 pins shipped asset descriptors, reference-only picture locators and optional
-  stored edition picture descriptors (bytes in `edition_pictures`), while pinned
-  cut-out/CAS bytes remain B3.
+- Durable content-addressed asset/font pinning (B3), backup/RPO/RTO and
+  scheduling commitments (B5) and renderer retirement policy (B6) remain pending
+  owner design; manifest v1 pins shipped asset descriptors, reference-only
+  picture locators and optional stored edition picture descriptors (bytes in
+  `edition_pictures`), while pinned cut-out/CAS bytes remain B3. Local backup
+  retention, expiry refusal/rotation and external erasure-tombstone
+  reconciliation are implemented in `scripts/db_backup.py` and
+  `app.services.erasure_log`.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.

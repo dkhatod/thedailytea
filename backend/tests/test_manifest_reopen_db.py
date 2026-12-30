@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -558,7 +559,7 @@ async def test_reference_only_assets_never_fail_reopen_and_never_leak(
 
 
 async def test_provenance_view_uses_exact_inclusions(
-    session: AsyncSession, client: httpx.AsyncClient
+    session: AsyncSession, client: httpx.AsyncClient, tmp_path: Path
 ) -> None:
     owner = await make_user(session)
     edition_id, _ = await publish_edition(session, user_id=owner)
@@ -617,7 +618,9 @@ async def test_provenance_view_uses_exact_inclusions(
         assert "source_run" in item["unknown"]
     assert view["items"][0]["item_version_id"] == str(first["item_version_id"])
     assert view["items"][0]["source_id"] == str(first["source_id"])
-    await erase_account(session, user_id=owner)
+    await erase_account(
+        session, user_id=owner, tombstone_path=tmp_path / "erasure-tombstones.jsonl"
+    )
     await session.commit()
     remaining = await session.scalar(
         text("SELECT count(*) FROM editions WHERE user_id = :u"), {"u": owner}
