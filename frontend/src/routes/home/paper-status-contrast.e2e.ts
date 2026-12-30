@@ -262,4 +262,3 @@ for (const theme of THEMES) {
 		expect(readableFailures(`${theme} print`, await probeStatus(page))).toEqual([]);
 	});
 }
-

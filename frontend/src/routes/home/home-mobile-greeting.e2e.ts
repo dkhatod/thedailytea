@@ -122,4 +122,3 @@ test('long username keeps Home inside the viewport and both view controls tappab
 	}
 	expect(failures, failures.join('\n')).toEqual([]);
 });
-
