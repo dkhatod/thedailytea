@@ -30,7 +30,7 @@ from .compile_form_marks import apply_form_marks
 from .compose_settle import settle_winner, with_critique
 from .composition import render_composition
 from .composition_items import render_item_compositions
-from .continuation import with_continuation
+from .continuation import forward_marks, with_continuation
 from .cut_tables import cuts_for
 from .desk_more_count import restated_details
 from .edition_sections import build, lead_on_cover
@@ -592,6 +592,7 @@ def _compose_at(
     plan, display, composed = placement_transfer.filled(
         plan, display, composed, style, facts, tables, frame, words
     )
+    composed = forward_marks(composed, style, frame)
     pages = list(composed.pages)
     if not plan.desks:
         pages = close_and_furnish(style, display, facts, tables, frame, pages, goodbye)

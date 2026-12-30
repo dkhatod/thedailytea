@@ -52,6 +52,7 @@
   "backend/app/curated/flow/colophon_facts.py": "fix-composer-layout-followup-3: colophon page count convergence and Other pages chart bar within the 700-line ceiling",
   "backend/app/curated/flow/column_widths.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/compose_page.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
+  "backend/app/curated/flow/continuation.py": "fix-composer-layout-followup-5: add the forward continuation line for a sparse page whose story continues on the next page",
   "backend/app/curated/flow/desk_format.py": "fix-composer-layout-followup-5: one minute-key owner reads the settled desk read share for the contents row, keeping the zero printed guard",
   "backend/app/curated/flow/desk_forms.py": "fix-composer-layout-followup-1: cover lead excluded from interior forms and feature tape suppressed when a wall form prints the rest; prevents duplicate pictures (F-004)",
   "backend/app/curated/flow/desk_more_count.py": "fix-composer-layout-followup-5: restated desk rows read the displayed read share for old and new minutes so the row matches the weight chart",
