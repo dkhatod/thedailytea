@@ -643,6 +643,15 @@ test('phone: bottom Following/Settings tabs sit above panes and navigate by touc
 	p = await expectTabOnTop('following');
 	await page.mouse.click(p.cx, p.cy);
 	await expect(page.locator('#pane-following')).toBeVisible();
+	await page.tap('#row-30000000-0000-4000-8000-000000000009 .kebab');
+	await page.tap('text=Open details');
+	await expect(page.locator('.slip')).toBeVisible();
+	const slipOnTop = await page.evaluate(() => {
+		const rect = document.querySelector('.ps-root .tabs [data-tab="settings"]')?.getBoundingClientRect();
+		const el = document.elementFromPoint((rect?.left ?? 0) + (rect?.width ?? 0) / 2, (rect?.top ?? 0) + (rect?.height ?? 0) / 2);
+		return !!el?.closest('.slip');
+	});
+	expect(slipOnTop).toBe(true);
 	await ctx.close();
 });
 
