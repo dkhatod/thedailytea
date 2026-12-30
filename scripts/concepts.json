@@ -13615,7 +13615,7 @@
    "area": "frontend/atlas",
    "purpose": "The chart itself: a painted ground (WebGL) under a layer of ink (SVG).",
    "consumers": 2,
-   "lines": 444
+   "lines": 428
   },
   {
    "name": "Page",
