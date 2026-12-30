@@ -530,5 +530,9 @@
   "tools/test_visibility/tests/test_visibility_lake.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_obligations.py": "obligation placement and bracketed route witness regression tests for the frontend whole-suite fallback fix (626 lines within 700 ceiling)",
   "tools/test_visibility/tests/test_visibility_reports.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload"
+  "tools/test_visibility/tests/test_visibility_secrecy.py": "CI Slice 1: canonical upload step moved after frontend upload",
+  "backend/app/db_targets.py": "reset manifest verification: typed backup_verifier seam refuses applied reset without a verified manifest within the 700-line ceiling (328 lines)",
+  "backend/tests/test_db_targets.py": "reset manifest verification: prove applied reset requires and calls a backup verifier within the 700-line ceiling (332 lines)",
+  "backend/tests/test_reset_dev_db.py": "reset manifest verification: CLI witnesses verify the backup manifest before preflight within the 700-line ceiling (98 lines)",
+  "scripts/reset_dev_db.py": "reset manifest verification: applied reset requires scripts.db_backup.verify_backup manifest and target identity before preflight/drop within the 700-line ceiling (148 lines)"
 }

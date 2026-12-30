@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1586,
+  "shared": 1587,
   "inline": 1941,
-  "total": 3527
+  "total": 3528
  },
  "concepts": [
   {
@@ -14,7 +14,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 63,
+   "consumers": 64,
    "lines": 196
   },
   {
@@ -74,7 +74,7 @@
    "symbol": "to_sync_url",
    "area": "backend",
    "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 6
   },
   {
@@ -128,6 +128,16 @@
    "lines": 2
   },
   {
+   "name": "ResetRefused",
+   "kind": "class",
+   "path": "backend/app/db_targets.py",
+   "symbol": "ResetRefused",
+   "area": "backend",
+   "purpose": "A destructive development reset was refused before touching anything.",
+   "consumers": 4,
+   "lines": 2
+  },
+  {
    "name": "alembic_config",
    "kind": "function",
    "path": "backend/app/migrations.py",
@@ -146,6 +156,16 @@
    "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
    "consumers": 4,
    "lines": 7
+  },
+  {
+   "name": "parse_database_url",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "parse_database_url",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 16
   },
   {
    "name": "preflight_reset_target",
@@ -168,14 +188,14 @@
    "lines": 27
   },
   {
-   "name": "ResetRefused",
+   "name": "ResetPreflight",
    "kind": "class",
    "path": "backend/app/db_targets.py",
-   "symbol": "ResetRefused",
+   "symbol": "ResetPreflight",
    "area": "backend",
-   "purpose": "A destructive development reset was refused before touching anything.",
+   "purpose": "",
    "consumers": 3,
-   "lines": 2
+   "lines": 3
   },
   {
    "name": "_Job",
@@ -216,16 +236,6 @@
    "purpose": "Build a sync engine for migrations and scripts.",
    "consumers": 3,
    "lines": 24
-  },
-  {
-   "name": "parse_database_url",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "parse_database_url",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 16
   },
   {
    "name": "parse_kinds",
@@ -288,6 +298,16 @@
    "lines": 13
   },
   {
+   "name": "same_database",
+   "kind": "function",
+   "path": "backend/app/db_targets.py",
+   "symbol": "same_database",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
    "name": "validate_reset_target",
    "kind": "function",
    "path": "backend/app/db_targets.py",
@@ -295,7 +315,7 @@
    "area": "backend",
    "purpose": "",
    "consumers": 3,
-   "lines": 41
+   "lines": 45
   },
   {
    "name": "DatabaseIdentity",
@@ -466,16 +486,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 30
-  },
-  {
-   "name": "same_database",
-   "kind": "function",
-   "path": "backend/app/db_targets.py",
-   "symbol": "same_database",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 7
   },
   {
    "name": "setup_logging",
@@ -14468,6 +14478,16 @@
    "lines": 42
   },
   {
+   "name": "ToolResult",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "ToolResult",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 4
+  },
+  {
    "name": "append",
    "kind": "function",
    "path": "scripts/life_sources.py",
@@ -14546,16 +14566,6 @@
    "purpose": "A fact, its cells, and the one place its rules live.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "ToolResult",
-   "kind": "class",
-   "path": "scripts/db_backup.py",
-   "symbol": "ToolResult",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 4
   },
   {
    "name": "as_utc",
