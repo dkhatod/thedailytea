@@ -135,6 +135,21 @@ describe('onboarding load', () => {
 		expect(data.catalog).toEqual([]);
 	});
 
+	it('opens the setup card for a platform link without leaving onboarding', async () => {
+		const plugin = { id: 'youtube', name: 'YouTube', version: '1.0.0', config_schema: { type: 'object', properties: {} } };
+		const data = (await load(
+			event('setup=youtube&link=https%3A%2F%2Fwww.youtube.com%2F%40veritasium', {
+				'/v1/onboarding/paper': { paper_id: PROFILE, name: 'Ada Daily Tea' },
+				[`/v1/papers/${PROFILE}/sources`]: [],
+				'/v1/onboarding/catalog': [],
+				'/v1/plugins': [plugin]
+			})
+		)) as { openSetup: typeof plugin | null; setupLink: string | null };
+
+		expect(data.openSetup).toEqual(plugin);
+		expect(data.setupLink).toBe('https://www.youtube.com/@veritasium');
+	});
+
 	it('says so when the paper cannot be prepared', async () => {
 		const data = (await load(event('', {}))) as { stage: string; paper: unknown };
 		expect(data.stage).toBe('error');

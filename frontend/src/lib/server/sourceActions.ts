@@ -29,7 +29,14 @@ function paperContext(event: RequestEvent) {
 
 function sourcesPath(event: RequestEvent) {
 	if (event.url.pathname.endsWith('/settings')) return `${event.url.pathname}?view=library`;
-	return event.params?.slug ? `/papers/${encodeURIComponent(event.params.slug)}/sources` : '/sources';
+	if (event.params?.slug) return `/papers/${encodeURIComponent(event.params.slug)}/sources`;
+	if (event.url.pathname === '/onboarding') return '/onboarding';
+	return '/sources';
+}
+
+function setupPath(event: RequestEvent, pluginId: string, typed: string) {
+	const base = sourcesPath(event);
+	return `${base}${base.includes('?') ? '&' : '?'}setup=${pluginId}&link=${encodeURIComponent(typed)}`;
 }
 
 /** File a newly followed source when the reader started from a section row. */
@@ -157,16 +164,16 @@ export const sourceActions = {
 		// A pasted allevents link opens the setup card prefilled, like the card's
 		// Add button does: one surface for the city and the options.
 		if (detected.kind === 'allevents') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=all_events&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'all_events', typed));
 		}
 		if (detected.kind === 'anilist') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=anilist&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'anilist', typed));
 		}
 		if (detected.kind === 'youtube') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=youtube&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'youtube', typed));
 		}
 		if (detected.kind === 'google_news') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=google_news&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'google_news', typed));
 		}
 		const result =
 			detected.kind === 'feed'
