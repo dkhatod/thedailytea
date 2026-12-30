@@ -23,6 +23,7 @@ LINE_FILE = "scripts/tests/test_script_cli_imports.py"
 LINE_TEXT = "def test_base():\n    assert True\n\n#: pin.\nEXPECTED = 1\n"
 STYLE_ROWS = "frontend/src/lib/settingsV5/generated/styleRows.ts"
 FACE_CSS = "frontend/src/lib/curated/curated-fonts.css"
+FACE_PINS = "frontend/static/fonts/curated/shipped-assets-pins.json"
 SCHEMA_FILE = "docs/schema.md"
 SCHEMA_BASE = (
     "# Schema\n\n"
@@ -59,6 +60,7 @@ def _repo(tmp_path: Path) -> tuple[Path, Path, str]:
         "docs/concepts.md": "base concepts\n",
         STYLE_ROWS: "// base rows\n",
         FACE_CSS: "/* base fonts */\n",
+        FACE_PINS: "{}\n",
         SCHEMA_FILE: SCHEMA_BASE,
         "scripts/size_budgets.json": "{}\n",
         "scripts/reachable_pins.json": "{}\n",

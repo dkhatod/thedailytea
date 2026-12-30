@@ -47,6 +47,7 @@ DOCS = {
     SCHEMA_FILE: SCHEMA_BASE,
     "frontend/src/lib/settingsV5/generated/styleRows.ts": "// floor rows\n",
     "frontend/src/lib/curated/curated-fonts.css": "/* floor faces */\n",
+    "frontend/static/fonts/curated/shipped-assets-pins.json": "{}\n",
     "docs/concepts.md": "# Concepts\n\nfloor ledger\n",
     "scripts/concepts.json": "{}\n",
     "scripts/size_budgets.json": "{}\n",

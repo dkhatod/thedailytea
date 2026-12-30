@@ -66,11 +66,12 @@ class ShippedAssets:
         return self.root / "frontend" / "static" / "fonts" / "curated"
 
     @property
+    def legacy_licence_dir(self) -> Path:
+        return self.root / "frontend" / "static" / "fonts" / "licenses"
+
+    @property
     def licence_dirs(self) -> tuple[Path, ...]:
-        return (
-            self.fonts_dir,
-            self.root / "frontend" / "static" / "fonts" / "licenses",
-        )
+        return (self.fonts_dir, self.legacy_licence_dir)
 
     @property
     def font_css(self) -> Path:
@@ -79,6 +80,32 @@ class ShippedAssets:
     @property
     def pins(self) -> Path:
         return self.fonts_dir / "shipped-assets-pins.json"
+
+    def font_path(self, file_name: str) -> Path:
+        return self.fonts_dir / Path(file_name).name
+
+    def licence_by_name(self, name: str) -> Path | None:
+        safe = Path(name).name
+        if safe != name:
+            return None
+        for directory in self.licence_dirs:
+            path = directory / safe
+            if path.is_file():
+                return path
+        return None
+
+    def licence_path(self, typeface: str) -> tuple[Path, str]:
+        slug = typeface.lower()
+        candidates = (
+            f"OFL-{slug}.txt",
+            f"OFL-{slug.replace(' ', '')}.txt",
+            f"OFL-{slug.replace(' ', '-')}.txt",
+        )
+        for name in candidates:
+            path = self.licence_by_name(name)
+            if path is not None:
+                return path, name
+        raise ArtifactMissing("missing_licence", {"asset": typeface})
 
 
 SHIPPED_ASSETS = ShippedAssets(ROOT)
