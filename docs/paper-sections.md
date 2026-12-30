@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/contracts/paper_sections.py backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/section_routing.py backend/app/curated/facts/material_offers.py backend/app/plugins/materials.py backend/app/repositories/paper_sections.py backend/app/services/paper_sections.py backend/app/api/v1/paper_sections.py
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Paper sections and routing
@@ -45,6 +45,6 @@ Deleting a custom section moves its sources to **Unfiled** (`unfiled_sources`, h
 
 ## Existing desks endpoint
 
-Paper Settings reads and replaces the whole configuration through `GET`/`PUT /v1/papers/{paper_id}/sections` in one atomic save, shows the save receipt and Undo (saving the previous configuration again), and previews routing through `POST /v1/papers/{paper_id}/routing/preview`; a new sub-section is a paper-owned `custom` section, and section colour stays on the device.
+Paper Settings reads and replaces the whole configuration through `GET`/`PUT /v1/papers/{paper_id}/sections` in one atomic save, shows the save receipt and Undo (saving the previous configuration again), and previews routing through `POST /v1/papers/{paper_id}/routing/preview`; a new sub-section is a paper-owned `custom` section, and section colour stays on the device. Section order is direct manipulation on the section shelf rows: each persisted section row has a drag handle (44px touch target on coarse pointers) with pointer capture, lifted ghost, drop placeholder, edge auto-scroll, Escape cancel with focus restoration, screen-reader live-region announcements and reduced-motion respect. Dropping swaps the sibling `position` values in the same atomic PUT with Undo; the section settings Move up/Move down buttons remain the keyboard/assistive fallback (and the grip supports Enter to pick up, Up/Down to move, Enter to drop, Escape to cancel). Moving reorders existing siblings only; it never creates a section.
 
 `GET`/`PUT /v1/papers/{paper_id}/desks` keeps its style-desk placement contract for other readers (such as Atlas evidence). Its replace path updates only `custom = false` rows and preserves paper-owned sections and their routing rows; a choice whose id names an existing custom section row is refused (`invalid_desk_choice` 422) before any write instead of being echoed unpersisted.

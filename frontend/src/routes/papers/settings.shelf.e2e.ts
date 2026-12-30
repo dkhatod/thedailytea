@@ -327,7 +327,8 @@ async function reset(page: import('@playwright/test').Page) {
 }
 
 async function goto(page: import('@playwright/test').Page, query = 'hour=11') {
-	await page.goto(`${origin}${SETTINGS}?${query}`);
+	const withTab = /(?:^|&)tab=/.test(query) ? query : `${query}&tab=following`;
+	await page.goto(`${origin}${SETTINGS}?${withTab}`);
 	await expect(page.locator('.ps-root')).toBeVisible();
 }
 
@@ -577,6 +578,108 @@ test('contrast: every palette x day/night keeps text pairs >= 4.5', async ({ pag
 			}
 		}
 	}
+});
+
+test('route: /settings lands on the Settings pane with its title', async ({ page }) => {
+	await reset(page);
+	await page.goto(`${origin}${SETTINGS}?hour=11`);
+	await expect(page.locator('.ps-root')).toBeVisible();
+	await expect(page).toHaveTitle('After Hours · Settings · The Daily Tea');
+	await expect(page.locator('.ps-root .tabs [role="tab"][data-tab="settings"]')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('.ps-root .tabs [role="tab"][data-tab="following"]')).toHaveAttribute('aria-selected', 'false');
+	await expect(page.locator('#pane-settings')).toBeVisible();
+	await expect(page.locator('#pane-following')).toBeHidden();
+	await page.locator('.ps-root .tabs [role="tab"][data-tab="following"]').click();
+	await expect(page).toHaveURL(/tab=following/);
+	await expect(page.locator('#pane-following')).toBeVisible();
+});
+
+test('add source: a failed follow keeps the dialog, typed text and focus for a retry', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.keyboard.press('Control+k');
+	const dialog = page.getByRole('dialog', { name: 'Add source to After Hours' });
+	await expect(dialog).toBeVisible();
+	const input = dialog.getByLabel('Paste a link, or type to find');
+	await input.fill('not a link');
+	await input.press('Enter');
+	await expect(dialog).toContainText('New source: not a link');
+	await dialog.getByRole('button', { name: 'Follow in After Hours' }).click();
+	await expect(dialog.getByRole('alert')).toContainText('not a link we can read');
+	await expect(dialog).toBeVisible();
+	await expect(input).toHaveValue('not a link');
+	expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+	await expect(page.locator('.toast', { hasText: 'still in the box' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Change link' }).click();
+	await expect(input).toBeFocused();
+	await expect(input).toHaveValue('not a link');
+	await input.fill('not a link either');
+	await input.press('Enter');
+	await expect(dialog).toContainText('New source: not a link either');
+	await expect(dialog.getByRole('alert')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+});
+
+test('sections: Move up/down reorders, Undo restores and the order persists', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&desk=world');
+	const treeTops = page.locator('.tree .shelfitem .desk.book .dn');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await page.getByRole('button', { name: 'Settings for World' }).click();
+	const dialog = page.getByRole('dialog', { name: 'World settings' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Move World up' })).toBeEnabled();
+	await expect(dialog.getByRole('button', { name: 'Move World down' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Move World up' }).click();
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(dialog.getByRole('button', { name: 'Move World up' })).toBeDisabled();
+	await expect(dialog.getByRole('button', { name: 'Move World down' })).toBeEnabled();
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Undid: Moved World up');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await dialog.getByRole('button', { name: 'Move World up' }).click();
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await goto(page, 'hour=11');
+	await expect(treeTops).toHaveText(['World', 'News']);
+});
+
+test('sections: drag grip reorders, keyboard drag and Escape cancel work, Undo and reload persist', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&desk=world');
+	const treeTops = page.locator('.tree .shelfitem .desk.book .dn');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	const worldGrip = page.locator('.sec-grip[data-grip="world"]');
+	const newsRow = page.locator('.desk.book[data-desk="news"]');
+	const gripBox = await worldGrip.boundingBox();
+	const newsBox = await newsRow.boundingBox();
+	expect(gripBox && newsBox).toBeTruthy();
+	await page.mouse.move(gripBox!.x + gripBox!.width / 2, gripBox!.y + gripBox!.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(gripBox!.x + gripBox!.width / 2, newsBox!.y + 4, { steps: 12 });
+	await expect(page.locator('[data-drop-placeholder]')).toBeVisible();
+	await page.mouse.up();
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await expect(page.locator('.toast').last()).toContainText('Undid: Moved World');
+	await page.locator('.sec-grip[data-grip="world"]').focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Enter');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.tree [role="status"]')).toContainText('moved to position 1');
+	await goto(page, 'hour=11');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await page.locator('.sec-grip[data-grip="world"]').focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowDown');
+	await expect(page.locator('.tree [role="status"]')).toContainText('at position 2');
+	await page.keyboard.press('Escape');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.tree [role="status"]')).toContainText('Reorder cancelled');
 });
 
 test('device sub-section: create, file into it, persist, delete', async ({ page }) => {
