@@ -609,3 +609,58 @@ describe('the split page plan (ADR-0197)', () => {
 		vi.unstubAllGlobals();
 	});
 });
+
+describe('the phone reading surface', () => {
+	const PREF_PAIR = { pace: 'paper', pages: 2, text_size_px: 17, turn: 'slide', motion: 'auto' };
+	const PHONE_PLAN: ReaderPagePlan = { ...PLAN, frame_id: 'phone' };
+
+	function phone(prefs: typeof PREF_PAIR | null = PREF_PAIR) {
+		const state = new ReaderState(
+			{
+				...DATA,
+				edition: {
+					...PLACED,
+					composerVersion: 'curated/1',
+					pagePlan: PHONE_PLAN,
+					planUrl: PLAN_URL,
+					frames: FRAMES
+				}
+			} as EditionPageData,
+			prefs
+		);
+		state.load({ matches: false }, 390);
+		state.viewport = { w: 390, h: 754 };
+		return state;
+	}
+
+	it('keeps Newspaper one page per turn when the saved record pairs two', () => {
+		const r = phone();
+		expect(r.mode).toBe('newspaper');
+		expect(r.narrow).toBe(true);
+		expect(r.desk.groups.map((group) => group.keys)).toEqual([['P1'], ['P2']]);
+		expect(r.spreadKeys(1)).toEqual(['P2']);
+		expect(r.groupFor(1)).toBe(1);
+	});
+
+	it('opens the phone page near full width, not a half-width spread', () => {
+		const r = phone();
+		expect(r.frameCurrent().s).toBeGreaterThanOrEqual(0.85);
+		expect(r.frameCurrent().s * 17).toBeGreaterThan(14);
+	});
+
+	it('pairs two pages again on a screen wide enough to hold them', () => {
+		const r = phone();
+		r.viewport = { w: 900, h: 900 };
+		r.settings = { ...r.saved, pages: 2, pace: 'paper' };
+		expect(r.narrow).toBe(false);
+		expect(r.desk.groups.map((group) => group.keys)).toEqual([['P1', 'P2']]);
+		expect(r.groupFor(1)).toBe(0);
+	});
+
+	it('uses one page per group below the pair floor for Magazine and Newspaper', () => {
+		const r = phone();
+		r.viewport = { w: 700, h: 900 };
+		expect(r.narrow).toBe(true);
+		expect(r.groupFor(1)).toBe(1);
+	});
+});

@@ -877,6 +877,37 @@ test.describe('narrow screen', () => {
 		await expect(page.locator('.range')).toHaveText('P2', { timeout: 2500 });
 	});
 
+	test('newspaper is one readable page per turn, and every bar target is 44 px', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		await page.getByRole('button', { name: 'Newspaper' }).click();
+		await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'newspaper');
+		await expect(page.locator('.range')).toHaveText('P1');
+		await expect(page.locator('.tab[aria-current="page"]')).toHaveCount(1);
+		const sheet = await page.locator('.curated-sheet[data-sheet="P1"]').boundingBox();
+		expect(sheet!.width).toBeGreaterThanOrEqual(330);
+		const targets = await page.locator('.reader-bar button, .reader-bar a').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return {
+						label: el.getAttribute('aria-label') ?? el.textContent?.trim(),
+						w: rect.width,
+						h: rect.height
+					};
+				})
+		);
+		expect(targets.filter((target) => target.w < 44 || target.h < 44)).toEqual([]);
+		await page.keyboard.press('ArrowRight');
+		await expect(page.locator('.range')).toHaveText('P2');
+	});
+
 	test('a double tap toggles the zoom, and the zoom has a ceiling', async ({ page, baseURL }) => {
 		await openReader(page, baseURL);
 		await expect(page.locator('.readout')).toHaveText('Fit');
