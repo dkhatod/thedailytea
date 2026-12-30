@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1563,
-  "inline": 1933,
+  "shared": 1564,
+  "inline": 1932,
   "total": 3496
  },
  "concepts": [
@@ -13835,7 +13835,7 @@
    "area": "frontend/paperSettings",
    "purpose": "",
    "consumers": 2,
-   "lines": 534
+   "lines": 578
   },
   {
    "name": "AppearancePane",
@@ -13875,7 +13875,17 @@
    "area": "frontend/paperSettings",
    "purpose": "",
    "consumers": 2,
-   "lines": 671
+   "lines": 706
+  },
+  {
+   "name": "ShelfTree",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/ShelfTree.svelte",
+   "symbol": "ShelfTree",
+   "area": "frontend/paperSettings",
+   "purpose": "svelte-ignore a11y_click_events_have_key_events",
+   "consumers": 2,
+   "lines": 636
   },
   {
    "name": "Sheet",
