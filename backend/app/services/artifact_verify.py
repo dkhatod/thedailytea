@@ -17,10 +17,10 @@ from pathlib import Path
 
 from app.services import reader_plan
 from app.services.artifact_contract import (
-    FONT_CSS_ASSET_ID,
     ArtifactUnavailable,
     ManifestInvalid,
     RendererUnsupported,
+    ShippedAssets,
     ensure_renderer_supported,
     sha256_digest,
     validate_manifest,
@@ -127,9 +127,7 @@ def verify_wire_bytes(part: Mapping[str, object], payload: bytes, etag: object) 
 
 def verify_shipped_assets(manifest: Mapping[str, object], root: Path) -> list[Failure]:
     failures: list[Failure] = []
-    fonts_dir = root / "frontend" / "static" / "fonts" / "curated"
-    licence_dirs = (fonts_dir, root / "frontend" / "static" / "fonts" / "licenses")
-    css_path = root / FONT_CSS_ASSET_ID
+    shipped = ShippedAssets(root=root)
     assets = manifest.get("style_assets")
     if isinstance(assets, list):
         for asset in assets:
@@ -137,7 +135,7 @@ def verify_shipped_assets(manifest: Mapping[str, object], root: Path) -> list[Fa
                 continue
             role = str(asset.get("role"))
             if role == "font_css":
-                body = _safe_read(css_path)
+                body = _safe_read(shipped.font_css)
                 if body is None:
                     failures.append(Failure("style_asset", "missing", asset="font_css"))
                 else:
@@ -150,7 +148,7 @@ def verify_shipped_assets(manifest: Mapping[str, object], root: Path) -> list[Fa
             if font.get("face") == "native":
                 continue
             file_name = str(font.get("file"))
-            body = _safe_read(fonts_dir / Path(file_name).name)
+            body = _safe_read(shipped.font_path(file_name))
             if body is None:
                 failures.append(Failure("font", "missing", asset=file_name))
             else:
@@ -158,11 +156,8 @@ def verify_shipped_assets(manifest: Mapping[str, object], root: Path) -> list[Fa
             licence = font.get("licence")
             if isinstance(licence, Mapping):
                 licence_file = str(licence.get("file"))
-                licence_body = None
-                for directory in licence_dirs:
-                    licence_body = _safe_read(directory / Path(licence_file).name)
-                    if licence_body is not None:
-                        break
+                licence_path = shipped.licence_by_name(licence_file)
+                licence_body = _safe_read(licence_path) if licence_path is not None else None
                 if licence_body is None:
                     failures.append(Failure("licence", "missing", asset=licence_file))
                 else:
