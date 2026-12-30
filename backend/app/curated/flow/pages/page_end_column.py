@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from app.curated.contracts.edition_shape import EditionShape
 from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame
 
 from ..band_rows import plan_more_rows, printed_elsewhere
 from ..page_end_band import KICKER_AIR_PX
-from .page_end_hole import Hole, desk_items
+from .page_end_hole import Hole, _is_ground, desk_items
 
 
 def column_holes(
@@ -36,11 +37,15 @@ def column_holes(
             page.role != "body"
             or page.n in existing
             or page.air
-            or page.section in ("more", "colophon", "cover", "contents")
+            or page.section in BACK_MATTER_SECTIONS
             or not page.desk
         ):
             continue
-        ink = [one for one in page.primitives if one.role not in ("folio", "masthead")]
+        ink = [
+            one
+            for one in page.primitives
+            if one.role not in ("folio", "masthead") and not _is_ground(one)
+        ]
         if not ink:
             continue
         cols: list[tuple[int, int, int]] = []

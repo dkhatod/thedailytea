@@ -343,7 +343,12 @@
     "room.axis": "When published",
     "room.ledger.head": "{n} more stories",
     "room.ledger.head.one": "1 more story",
-    "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}"
+    "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}",
+    "colophon.desks.other": "Other pages",
+    "wall.head.one": "{screens} screen · {total} to watch",
+    "wall.head.untimed.one": "{screens} screen",
+    "suite.sub.title_floor_px": "18",
+    "suite.sub.title_lines": "5"
   },
   "reason_text": {
     "page.part": {

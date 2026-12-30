@@ -206,3 +206,24 @@ def _reason_sections(state: Built, desk: DeskPlan, reasons: list[Reason]) -> lis
             finding=reasons[0],
         )
     ]
+
+
+def form_capacity(state: Built, desk: DeskPlan, ids: list[str], spec: object, *, form: str) -> int:
+    """How many of ids one page of this form seats, without placing it."""
+    from .desk_forms import PROCEDURES, Slot, _PlateAsk
+
+    procedure = PROCEDURES.get(form)
+    if procedure is None:
+        return 0
+    frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
+    slot = Slot(first=0, count=1, name=form, form=form, spec=spec)  # type: ignore[arg-type]
+    drawn = procedure(
+        slot,
+        desk=desk.model_copy(update={"item_ids": list(ids)}),
+        facts=state.facts,
+        style=state.style,
+        frame=frame,
+        cuts=state.cuts,
+        plate=_PlateAsk(seated=()),
+    )
+    return len(drawn.placed or ([drawn.chosen] if drawn.chosen else []))

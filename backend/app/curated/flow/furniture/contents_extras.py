@@ -38,10 +38,20 @@ def extras(
     if compact:
         return ()
     out: list[Tail] = []
-    weights = [
-        (desk, reading_minutes(plan.ledger, desk.desk_id, desk.given_minutes))
-        for desk in plan.desks
-    ]
+    weights = []
+    for desk in plan.desks:
+        key = f"desk.{desk.desk_id}.read"
+        settled = (
+            plan.ledger.number(key).value
+            if plan.ledger is not None and key in plan.ledger.numbers
+            else 0
+        )
+        value = (
+            settled
+            if settled > 0
+            else reading_minutes(plan.ledger, desk.desk_id, desk.given_minutes)
+        )
+        weights.append((desk, value))
     weights = [(desk, value) for desk, value in weights if value > 0]
     if weights:
         out.append(
@@ -69,11 +79,14 @@ def extras(
             shown = shown if "min" in shown else f"{shown} min"
             # The row states the desk's printed minutes, so it carries the ledger key it
             # read (amendment 10 §1: a printed minute with no key is a refusal waiting).
-            number = (
-                plan.ledger.numbers.get(f"desk.{desk.desk_id}.printed")
+            key = (
+                f"desk.{desk.desk_id}.read"
                 if plan.ledger is not None
-                else None
+                and f"desk.{desk.desk_id}.read" in plan.ledger.numbers
+                and plan.ledger.number(f"desk.{desk.desk_id}.read").value > 0
+                else f"desk.{desk.desk_id}.printed"
             )
+            number = plan.ledger.numbers.get(key) if plan.ledger is not None else None
             parts = render(
                 style,
                 "contents-weight-row",

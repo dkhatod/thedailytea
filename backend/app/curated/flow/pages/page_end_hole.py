@@ -48,6 +48,12 @@ from ..band_rows import plan_more_rows, printed_elsewhere
 #: running masthead print past the foot and say nothing about the room a band has.
 MARGIN = ("folio", "masthead")
 
+
+def _is_ground(one: Primitive) -> bool:
+    group = one.group_id or ""
+    return one.role == "ground" or group == "ground" or group.endswith(":ground")
+
+
 #: The group families a run's words flow in. A later page printing one of this page's own items
 #: in one of these families continues the run; every other family *re-uses* the item without
 #: continuing it — a breather's quote (`air:`), a rundown row (`rundown:`), More's row
@@ -143,7 +149,11 @@ def hole_depth(page: Page, frame: Frame, ended: set[int], min_share: float) -> i
     if not any(one.item_id for one in page.primitives):
         return None
     top = max(
-        (min(one.y_px + one.h_px, foot) for one in page.primitives if one.role not in MARGIN),
+        (
+            min(one.y_px + one.h_px, foot)
+            for one in page.primitives
+            if one.role not in MARGIN and not _is_ground(one)
+        ),
         default=frame.margin_top_px,
     )
     if (foot - top) / max(1, foot) < min_share:

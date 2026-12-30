@@ -16,7 +16,10 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.title_key import display_title
+from app.curated.contracts.type_scale import TypeScale
 from app.curated.typeset import Cut
+from app.curated.typeset.lines import balance_lines
 
 from .block_parts import ROLE_BY_TYPE, UNKNOWN_ROLE, Part
 from .column_items import block_item, item_words
@@ -187,6 +190,39 @@ def suite_head(
         """One story in one block at one measure: its brief closes to `lines` when it is given."""
         item_id, picture = ids[index], exhibit.pictures[index]
         item = facts[item_id]
+        title_scale = scale
+        if index != lead_index:
+            spec = (
+                scale.spec("band-lead-title", style.types["band-lead-title"])
+                if scale
+                else style.types["band-lead-title"]
+            )
+            title = display_title(item.title)
+            font = style.fonts[spec.cut]
+            cut = cuts[font.metrics_id]
+            floor_px = int(style.labels.get("suite.sub.title_floor_px", "20"))
+            line_cap = int(style.labels.get("suite.sub.title_lines", "5"))
+            size_px = round(spec.size_px)
+            chosen_px = floor_px
+            while size_px >= floor_px:
+                title_lines = balance_lines(title, cut, size_px, width)
+                if len(title_lines) <= line_cap and not any(
+                    len(one.text.split()) == 1 for one in title_lines
+                ):
+                    chosen_px = size_px
+                    break
+                size_px -= 2
+            if chosen_px < spec.size_px:
+                narrow_spec = spec.model_copy(
+                    update={
+                        "size_px": chosen_px,
+                        "line_px": round(chosen_px * spec.line_px / spec.size_px),
+                    }
+                )
+                base_scale = scale or TypeScale()
+                title_scale = base_scale.model_copy(
+                    update={"roles": {**base_scale.roles, "band-lead-title": narrow_spec}}
+                )
         # No measured pixels, no frame. The story keeps its headline and minutes.
         printable = item if capacity(picture) else item.model_copy(update={"picture": None})
         values = {
@@ -205,7 +241,7 @@ def suite_head(
                 item=printable,
                 item_id=item_id,
                 group_id=group,
-                type_scale=scale,
+                type_scale=title_scale,
                 box_h_px=box_h,
             )
 

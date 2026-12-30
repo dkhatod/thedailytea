@@ -41,9 +41,11 @@ from .desk_format import more as desk_more
 from .desk_format import opener as desk_opener
 from .desk_format import rows as desk_rows
 from .desk_ids import desk_item_ids as _desk_item_ids
+from .desk_stage import stages_desk
 from .desk_words import section_id
 from .edition_sections import _flush_notices, _mixed, _notices, _place
 from .feature_sections import _article, _lead, _ordered
+from .ledger_spill import seat_ledger_spill
 from .makeup_row import meta_words
 from .placement_errors import FlowError
 from .reading_front import reading_front
@@ -145,29 +147,7 @@ def build_desks(state: Built) -> None:
                 ids = [one for one in ids if one not in seated]
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
-                ledger = (
-                    next(
-                        (
-                            one
-                            for one in (record.compositions or ())
-                            if one.form == "room" and getattr(one.spec(), "mode", None) == "ledger"
-                        ),
-                        None,
-                    )
-                    if record is not None
-                    else None
-                )
-                while ids and ledger is not None and ledger.spec() is not None:
-                    spec = ledger.spec()
-                    adapter = SECTION_PROCEDURES.get(ledger.form) or partial(
-                        form_section, form=ledger.form
-                    )
-                    taken = adapter(state, desk, ids, spec)
-                    seated = {taken} if isinstance(taken, str) else set(taken)
-                    remaining = [one for one in ids if one not in seated]
-                    if len(remaining) == len(ids):
-                        break
-                    ids = remaining
+                ids = seat_ledger_spill(state, desk, ids, record)
                 if ids:
                     _append_rows(
                         state,
@@ -187,7 +167,7 @@ def build_desks(state: Built) -> None:
             elif watch_cards.prints_program(state, desk, ids):
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # why: a slate prints no picture, so cover art takes cards · ADR-0121
-                _watch_program(state, desk, ids, stage=_stocked(state, desk))
+                _watch_program(state, desk, ids, stage=stages_desk(state, desk))
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
                 # week): its shape is the day head and the rows under it, not a dominant band
@@ -291,7 +271,7 @@ def _character(state: Built, desk: DeskPlan, *, after_form: bool = False) -> dic
         "section_id": record.section or desk.format,
         "stock": record.stock
         and not (after_form and record.rows_stock is False)
-        and _stocked(state, desk),
+        and stages_desk(state, desk),
     }
 
 
@@ -374,19 +354,6 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
         ),
         width,
     )
-
-
-def _stocked(state: Built, desk: DeskPlan) -> bool:
-    """Whether this desk's marquee page carries the edition's one interior stage.
-
-    A stage is a page drawn on the Look's ground, so it is never the paper's last page: beside
-    the back cover it reads as a second cover. A desk that closes the paper therefore stages
-    nothing — the paper's last desk is the one answered here, and every other desk has a section
-    of its own after it. The cover is never at risk: the contents page stands between it and
-    the body (the cover is page 1, the contents page 2).
-    """
-    printed = [one.desk_id for one in state.plan.desks if one.item_ids]
-    return bool(printed) and printed[-1] != desk.desk_id
 
 
 def _across(state: Built, desk: DeskPlan) -> int:

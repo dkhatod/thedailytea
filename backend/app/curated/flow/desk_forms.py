@@ -68,6 +68,7 @@ class _PlateAsk:
     #: The stories the desk's earlier pages seated: a ledger takes what is left.
     seated: tuple[str, ...] = ()
     tape: bool = True
+    drawn_keys: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -356,6 +357,7 @@ def _feature_page(
         cuts=cuts,  # type: ignore[arg-type]
         desk_id=desk.desk_id,
         tape=plate.tape,
+        avoid_keys=plate.drawn_keys,
     )
     return Drawn(
         drawn.primitives,
@@ -380,7 +382,11 @@ def _wall_page(
 
     if not isinstance(slot.spec, WallSpec):
         return Drawn([], [])
-    tape = [one for one in desk.item_ids if one != plate.taken]
+    tape = [
+        one
+        for one in desk.item_ids
+        if one != plate.taken and not _has_drawn_picture(facts, one, plate.drawn_keys)
+    ]
     drawn = draw_wall(
         style,
         facts,
@@ -497,17 +503,11 @@ def _draw(
     seated: list[str] = []
     drop: set[int] = set()
     slot_pages = {slot.first + offset for slot in slots for offset in range(slot.count)}
-    cover_ids, cover_keys = _cover_drawn(pages, slot_pages)
+    _cover_ids, cover_keys = _cover_drawn(pages, slot_pages)
     has_wall = any(slot.form == "wall" for slot in slots)
     for slot in slots:
         active_desk = desk.model_copy(
-            update={
-                "item_ids": [
-                    one
-                    for one in desk.item_ids
-                    if one not in set(seated) and not _on_cover(facts, one, cover_ids, cover_keys)
-                ]
-            }
+            update={"item_ids": [one for one in desk.item_ids if one not in set(seated)]}
         )
         for offset in range(slot.count):
             index = slot.first + offset
@@ -542,6 +542,7 @@ def _draw(
                     direction=direction,
                     seated=tuple(seated),
                     tape=not (slot.form == "feature" and has_wall),
+                    drawn_keys=frozenset(cover_keys),
                 ),
             )
             taken = drawn.chosen or taken
@@ -593,10 +594,18 @@ def _draw(
                     "reasons": [*page.reasons, *drawn.reasons],
                     # The stories the form printed are the page's features: the critic's `once`
                     # counts a story the page states, so a form page's own prints are counted.
-                    "feats": _feats_of(printed),
+                    "feats": list(dict.fromkeys([*_feats_of(printed), *found])),
                 }
             )
     return [page for index, page in enumerate(out) if index not in drop]
+
+
+def _has_drawn_picture(
+    facts: Mapping[str, ItemFacts], item_id: str, drawn_keys: frozenset[str]
+) -> bool:
+    item = facts.get(item_id)
+    picture = item.picture if item is not None else None
+    return picture is not None and bool(picture.url) and src_key(picture.url) in drawn_keys
 
 
 def _cover_drawn(pages: Sequence[Page], slot_pages: set[int]) -> tuple[set[str], set[str]]:
@@ -617,17 +626,6 @@ def _cover_drawn(pages: Sequence[Page], slot_pages: set[int]) -> tuple[set[str],
                 stories.add(group.split(":", 1)[1])
         stories.update(page.feats)
     return stories, keys
-
-
-def _on_cover(
-    facts: Mapping[str, ItemFacts], item_id: str, cover_ids: set[str], cover_keys: set[str]
-) -> bool:
-    """Whether this item's picture is the one already drawn on a page outside the form."""
-    if item_id not in cover_ids:
-        return False
-    item = facts.get(item_id)
-    picture = item.picture if item is not None else None
-    return picture is not None and bool(picture.url) and src_key(picture.url) in cover_keys
 
 
 def _look_palette(style: Style, desk_id: str) -> Palette | None:

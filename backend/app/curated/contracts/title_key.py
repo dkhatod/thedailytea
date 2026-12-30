@@ -53,6 +53,28 @@ def title_key(title: str, *, byline: str | None = None) -> str:
         text = trimmed
 
 
+def display_title(title: str) -> str:
+    """The title as the paper prints it, never ending on a word the record cut in two.
+
+    A feed may store a title truncated at its own limit (the 30 Dec lead ended on an opening
+    quote and a cut word). An opening quote on the final word with no closer is that cut, so
+    the partial token is replaced by an ellipsis and every complete word before it stays.
+    """
+    text = " ".join(title.split())
+    if not text:
+        return text
+    tokens = text.split(" ")
+    last = tokens[-1]
+    if (
+        len(last) > 1
+        and last[0] in "\u2018\u201c([\u00ab"
+        and not any(closer in last[1:] for closer in "\u2019\u201d)]\u00bb")
+    ):
+        tokens[-1] = "…"
+        return " ".join(tokens)
+    return text
+
+
 def _letters(text: str) -> str:
     """A name's letters and digits only, so one spelling of a name matches another."""
     folded = unicodedata.normalize("NFKC", text).casefold()

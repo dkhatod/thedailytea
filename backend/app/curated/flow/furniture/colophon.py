@@ -71,7 +71,7 @@ def colophon_pages(
     """
     pages: list[Page] = []
     record: ColophonFacts | None = None
-    for estimate in (first, first + 1, first + 2):
+    for estimate in range(first, first + 9):
         record = colophon_facts(
             style,
             plan,
@@ -109,9 +109,14 @@ def colophon_pages(
                 break
             offset += len(pending) - len(left)
             head, _ = _units(style, record, frame, cuts, continued=True)
-        written_pages[-1] = _closed(style, frame, record, cuts, written_pages[-1])
         pages = written_pages
         if first + len(pages) - 1 == estimate:
+            known = {one.page_n for one in record.inks}
+            extra = tuple(
+                ColophonInk(page_n=page.n, ink=ink) for page in pages if page.n not in known
+            )
+            closing = replace(record, inks=(*record.inks, *extra)) if extra else record
+            pages[-1] = _closed(style, frame, closing, cuts, pages[-1])
             return pages, record.numbers()
     return pages, record.numbers() if record is not None else ()
 
@@ -543,6 +548,12 @@ def _page(
     top = frame.margin_top_px + head.height() if pour_top is None else pour_top
     room = frame.height_px - frame.margin_bottom_px - top - COLOPHON_FOOT_AIR_PX
     poured, left = _pour(list(rest), room, columns)
+    overflow: list[_Unit] = []
+    for index in range(len(poured) - 1, -1, -1):
+        while len(poured[index]) > 1 and sum(one.height() for one in poured[index]) > room:
+            overflow.insert(0, poured[index].pop())
+    if overflow:
+        left = [*overflow, *left]
     # The first page's head is placed above, with its charts (`_above`); a continuation page
     # prints its own head here, so a page never turns without saying what it continues.
     parts: list[Part] = [] if above else list(head.parts)

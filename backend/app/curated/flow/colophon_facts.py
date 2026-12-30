@@ -206,12 +206,12 @@ def colophon_facts(
         reasons=_reasons(style, plan, findings, printed),
         accents=_accents(style, accents, inks),
         inks=tuple(inks),
-        charts=_charts(style, plan, inks, desk_pages),
+        charts=_charts(style, plan, inks, desk_pages, page_count=page_count),
         silent_note=_silent_note(style, inks),
         ink=ink,
         paper_ink=paper_ink,
         stats=_stats(style, plan, facts, printed=printed, page_count=page_count, pictures=pictures),
-        desks=_desks(style, plan, desk_pages),
+        desks=_desks(style, plan, desk_pages, page_count=page_count),
         sources=source_rows,
         owners=tuple(
             (owner, label[f"colophon.owner.{owner}"])
@@ -319,6 +319,8 @@ def _charts(
     plan: EditorialPlan,
     inks: Sequence[ColophonInk],
     desk_pages: Sequence[tuple[str, int]],
+    *,
+    page_count: int = 0,
 ) -> tuple[ColophonChart, ...]:
     """The record's charts, in reading order, each with the one sentence that reads it.
 
@@ -329,7 +331,7 @@ def _charts(
     charts: list[ColophonChart] = []
     if inks:
         charts.append(ColophonChart("inks", _inks_headline(style, inks), tuple(inks)))
-    bars = _desks(style, plan, desk_pages)
+    bars = _desks(style, plan, desk_pages, page_count=page_count)
     if bars:
         charts.append(ColophonChart("desks", _desks_headline(style, bars), tuple(bars)))
     return tuple(charts)
@@ -403,7 +405,11 @@ def _stats(
 
 
 def _desks(
-    style: Style, plan: EditorialPlan, desk_pages: Sequence[tuple[str, int]]
+    style: Style,
+    plan: EditorialPlan,
+    desk_pages: Sequence[tuple[str, int]],
+    *,
+    page_count: int = 0,
 ) -> tuple[ColophonBar, ...]:
     """Pages per desk, in the editor's own order, named as the contents names them.
 
@@ -411,7 +417,6 @@ def _desks(
     without reading a row. A desk that printed no page is left out, and a page no desk owns
     (the cover, the colophon) is not a desk's page.
     """
-    del style
     names = {desk.desk_id: desk.name for desk in plan.desks}
     counts = {desk.desk_id: len(desk.item_ids) for desk in plan.desks}
     bars: list[ColophonBar] = []
@@ -419,6 +424,9 @@ def _desks(
         if pages <= 0:
             continue
         bars.append(ColophonBar(names.get(desk_id, desk_id), pages, counts.get(desk_id, 0)))
+    other = page_count - sum(one.pages for one in bars)
+    if other > 0:
+        bars.append(ColophonBar(style.labels.get("colophon.desks.other", "Other pages"), other, 0))
     return tuple(bars)
 
 

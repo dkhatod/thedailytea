@@ -11,7 +11,6 @@ structured finding.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -29,7 +28,6 @@ from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown, c
 from .cover_air import above_folio, glue_px, one_band, quiet_air, to_the_foot
 from .cover_blocks import lead_block, type_cast
 from .cover_cast import Cast
-from .cover_line import line as cover_line
 from .cover_quiet import quiet_block
 from .cover_rundown import rundown_page
 from .covers import (
@@ -144,14 +142,12 @@ def cover_page(
             "item.creator": credit,
             "cover.kicker": kicker_text,
         }
-        inside = lead.item_id in pages and pages.get(lead.item_id) != 1
-        swapped = cover_line(values, inside)
         # A deck that repeats its own title is not a sentence: it is the same fact twice.
         deck = str(values.get("item.deck", "")).strip().casefold()
         title = str(values.get("item.title", "")).strip().casefold()
         if deck and (deck in title or title in deck):
             values["item.deck"] = ""
-        parts = render(
+        return render(
             sheet or style,
             block_name or block,
             values,
@@ -160,9 +156,6 @@ def cover_page(
             item=lead,
             type_scale=frame.type_scale,
         )
-        if swapped:
-            parts = [replace(part, role="title") if part.role == "body" else part for part in parts]
-        return parts
 
     body = body_of()
     # A title that needs more display lines than the style allows gives the room back

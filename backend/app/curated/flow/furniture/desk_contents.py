@@ -138,8 +138,9 @@ def desk_rows(
     out: list[Row] = []
     number = 0
     live_more = more_active(plan, pages)
+    more_desks = {row.id for row in style.desks if row.fallback}
     for desk in plan.desks:
-        more_row = desk.desk_id == "more" and live_more
+        more_row = desk.desk_id in more_desks and live_more
         if quiet(desk) and not more_row:
             continue
         # The rows are numbered 1..N: a quiet desk keeps no row, so it keeps no number. A
@@ -254,10 +255,13 @@ def quiet_sentence(
     # More row is Craft2's work, not a number invented here.
     muted = {row.id for row in style.desks if row.mute_when_quiet}
     live_more = more_active(plan, pages)
+    more_desks = {row.id for row in style.desks if row.fallback}
     names = [
         desk.name
         for desk in plan.desks
-        if quiet(desk) and desk.desk_id not in muted and not (desk.desk_id == "more" and live_more)
+        if quiet(desk)
+        and desk.desk_id not in muted
+        and not (desk.desk_id in more_desks and live_more)
     ]
     if not names:
         return ""
