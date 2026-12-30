@@ -1018,6 +1018,7 @@
           "scripts/verify_shard.py"
         ],
         "tests": [
+          "backend/tests/test_curated_faces.py",
           "backend/tests/test_schema_doc_gate.py",
           "scripts/tests/test_concepts.py",
           "scripts/tests/test_derive_gate.py",
@@ -1051,7 +1052,7 @@
     "derive_manifest": {
       "role": "library",
       "owner": "harness",
-      "lines": 661,
+      "lines": 663,
       "callers": {
         "make": [],
         "scripts": [
@@ -1713,7 +1714,7 @@
     "export_faces": {
       "role": "gate",
       "owner": "product",
-      "lines": 145,
+      "lines": 217,
       "callers": {
         "make": [
           "faces-check"
@@ -1722,7 +1723,9 @@
         "tests": [],
         "docs": [
           "docs/README.md",
-          "docs/style-authoring.md"
+          "docs/data-model.md",
+          "docs/style-authoring.md",
+          "docs/third-party-assets.md"
         ],
         "ci": []
       },
@@ -3705,7 +3708,7 @@
     "rederive_docs": {
       "role": "library",
       "owner": "harness",
-      "lines": 64,
+      "lines": 66,
       "callers": {
         "make": [],
         "scripts": [

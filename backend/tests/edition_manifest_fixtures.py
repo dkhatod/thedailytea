@@ -32,19 +32,14 @@ NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 
 
 def fixture_assets(tmp_path: Path) -> ShippedAssets:
+    source = ShippedAssets(ROOT)
     root = tmp_path / "assets"
-    shutil.copytree(
-        ROOT / "frontend/static/fonts/curated",
-        root / "frontend/static/fonts/curated",
-    )
-    shutil.copytree(
-        ROOT / "frontend/static/fonts/licenses",
-        root / "frontend/static/fonts/licenses",
-    )
-    css_target = root / "frontend/src/lib/curated/curated-fonts.css"
-    css_target.parent.mkdir(parents=True)
-    shutil.copyfile(ROOT / "frontend/src/lib/curated/curated-fonts.css", css_target)
-    return ShippedAssets(root=root)
+    assets = ShippedAssets(root=root)
+    for directory in source.licence_dirs:
+        shutil.copytree(directory, root / directory.relative_to(ROOT))
+    assets.font_css.parent.mkdir(parents=True)
+    shutil.copyfile(source.font_css, assets.font_css)
+    return assets
 
 
 def payload(title: str) -> dict[str, object]:
