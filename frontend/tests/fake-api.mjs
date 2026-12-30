@@ -1358,6 +1358,30 @@ const server = http.createServer(async (req, res) => {
 		const { external, ...shown } = connection;
 		return send(res, 200, shown);
 	}
+	if (url.pathname === '/v1/extensions') {
+		return send(res, 200, [{
+			id: 'rss',
+			name: 'RSS / Atom feed',
+			version: '1.0.0',
+			owner: 'The Daily Tea',
+			license: 'AGPL-3.0-or-later',
+			compatibility: 'plugin sdk >=1.0,<2.0',
+			description: 'Follow any RSS or Atom feed.',
+			preview: null,
+			capabilities: [{
+				id: 'rss.source',
+				kind: 'source',
+				contract: 'source-plugin@1',
+				entry: 'fetch',
+				assets: [],
+				permissions: ['network'],
+				trust_tier: 'operator_code',
+				install_policy: 'operator_only',
+				status: 'enabled',
+				used_by: ['Popup test paper']
+			}]
+		}]);
+	}
 	if (url.pathname === '/v1/papers/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
 	const paper = url.pathname.match(/^\/v1\/papers\/([^/]+)$/);
 	if (paper && req.method === 'GET') {
