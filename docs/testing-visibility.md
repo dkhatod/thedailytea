@@ -1,6 +1,6 @@
 ---
 governs: tools/test_visibility/ tools/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Test visibility Lake
@@ -21,6 +21,12 @@ make visibility-report REPORT=slow                 # = $OBS report slow
 - A killed run is resumable: the marker and `--restore` continue it rather than starting a second full run; a killed run records cause and cost.
 - Failure triage asks "is this red mine?" with `make verify-static-delta BASE=<sha>` (tooling). Slow/flaky/order-dependent tests: `make flake-test` names varying nodes; quarantine with an expiry ([tooling](tooling.md)).
 - `make drills` and env-gated tests follow the CLI's own `--list`; the lake stores schema, reports, refusal codes and retention owners under `tools/test_visibility/`. Values are owned by the live report output, not copied here.
+
+## PR test-visibility comment
+
+`tools/observe pr-comment --post` upserts one marked comment (`<!-- tdt-visibility:start -->` … `<!-- tdt-visibility:end -->`) in place. It does not repeat the green/red check verdict or a pass/fail/skip counts table, because PR checks already show status. One **Scope** line states what ran (test count, files, stage), the PR selection from `selection_runs` (impact-selected test files or tests, or full suite when selection fell back; changed path count; or `selection not recorded for this run`), 12-character base/head SHA labels (commit links carry the full SHA when `GITHUB_REPOSITORY` is set), an uncommitted-snapshot caveat, and a workflow-run link when the CI environment supplies it. Obligations, dropped and not-run counts are absent from `selection_runs`, so the comment makes no claim about them. It pairs like stages only: a first run says there is no baseline to compare, and a cross-stage fallback says so.
+
+Only actionable sections appear: **Failures** lists failing nodeids with their reason code, marks `(new)` signatures absent from the previous same-stage run, and names fixed baseline failures; **Slow regressions** shows at most three rows from the owned `regressions` report and is absent when no row matches; **Environment changes** shows only Python, Pillow and platform differences where both runs recorded a value, never `None → …` noise or runner `cwd`/`hostname` extras. A clean run ends with `No notable changes.` and stays short. The comment never embeds raw report markdown headings, lake source footers or internal row caps; the writer preserves both markers when it truncates. The full-body contract tests live in `tools/test_visibility/tests/test_visibility_agentloop.py`. The touched-seams section was removed: its receipt was an unimplemented stub and harness seam vocabulary is not a public PR fact.
 
 ## Configuration
 

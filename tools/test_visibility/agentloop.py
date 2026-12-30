@@ -23,18 +23,17 @@ from itertools import pairwise
 from typing import Any
 
 from .agentloop_sections import (
-    SECTION_BUILDERS,
+    END_MARKER,
+    START_MARKER,
     _connection,
-    _DiffContext,
     _fetch,
     _is_fail,
     _is_pass,
     _one_line,
     _reports_run,
+    compose_pr_comment,
 )
 
-START_MARKER = "<!-- tdt-visibility:start -->"
-END_MARKER = "<!-- tdt-visibility:end -->"
 NEAR_TIMEOUT_MS = 5000
 MAX_COMMENT_CHARS = 60000
 MAX_FRICTION_BYTES = 280
@@ -69,6 +68,7 @@ def _runs(conn) -> list[tuple]:
         conn,
         "SELECT run_id, started_at, finished_at, stage, exit_code, verdict,"
         " passed, failed, skipped, xfail, host FROM runs"
+        " WHERE stage IS DISTINCT FROM 'receipt'"
         " ORDER BY started_at DESC, run_id DESC",
     )
 
@@ -78,7 +78,8 @@ def _history(conn, files: list[str] | None = None) -> list[tuple]:
     joined = _fetch(
         conn,
         "SELECT tr.run_id, tr.nodeid, tr.file, tr.outcome, tr.signature, tr.total_ms,"
-        " r.started_at FROM test_results tr LEFT JOIN runs r ON r.run_id = tr.run_id"
+        " r.started_at, tr.reason_code FROM test_results tr"
+        " LEFT JOIN runs r ON r.run_id = tr.run_id"
         " ORDER BY r.started_at, tr.run_id, tr.nodeid, tr.attempt",
     )
     if joined:
@@ -86,7 +87,7 @@ def _history(conn, files: list[str] | None = None) -> list[tuple]:
     else:
         rows = _fetch(
             conn,
-            "SELECT run_id, nodeid, file, outcome, signature, total_ms, NULL"
+            "SELECT run_id, nodeid, file, outcome, signature, total_ms, NULL, reason_code"
             " FROM test_results ORDER BY run_id, nodeid, attempt",
         )
     return [row for row in rows if not files or _matches(row[2], files) or _matches(row[1], files)]
@@ -249,35 +250,7 @@ def file_friction(conn=None, min_seen: int = 3, dry_run: bool = False) -> list[s
 
 def pr_comment_body(conn=None) -> str:
     with _connection(conn) as c:
-        lines = [START_MARKER, "## Test visibility — run diff", ""]
-        runs = _runs(c)
-        if not runs:
-            lines += ["- none recorded", "", END_MARKER, ""]
-            return "\n".join(lines)
-        latest = runs[0]
-        # Pair same-stage runs only: stages run different populations
-        # (ci-backend-slow is the slow subset of ci-backend), so a
-        # cross-stage delta mostly reflects stage composition, not change.
-        same_stage = next(
-            (r for r in runs[1:] if str(r[3] or "") == str(latest[3] or "") and r[0] != latest[0]),
-            None,
-        )
-        previous = same_stage or (runs[1] if len(runs) > 1 else None)
-        header = (
-            f"Latest `{latest[0]}` ({latest[3]}: {latest[5]}) vs previous"
-            f" `{previous[0] if previous else 'none'}`"
-            + (f" ({previous[3]}: {previous[5]})" if previous else "")
-        )
-        if previous and same_stage is None:
-            header += " — no prior same-stage run; compared across stages"
-        lines.append(header)
-        ctx = _DiffContext(conn=c, latest=latest, previous=previous, history=_history(c))
-        for build in SECTION_BUILDERS:
-            section = build(ctx)
-            if section:
-                lines += ["", section]
-        lines += ["", END_MARKER, ""]
-        return "\n".join(lines)
+        return compose_pr_comment(c, _runs(c), _history(c))
 
 
 def _gh_json(args: list[str], *, input_text: str | None = None):
@@ -328,6 +301,13 @@ def _resolve_repo() -> str | None:
         return None
 
 
+def _cap_body(body: str) -> str:
+    if len(body) <= MAX_COMMENT_CHARS:
+        return body
+    suffix = f"\n… (truncated)\n{END_MARKER}\n" if START_MARKER in body else "\n… (truncated)\n"
+    return body[: MAX_COMMENT_CHARS - len(suffix)].rstrip() + suffix
+
+
 def upsert_pr_comment(
     pr: int | None, body: str, *, dry_run: bool = False, repo: str | None = None
 ) -> int:
@@ -339,7 +319,7 @@ def upsert_pr_comment(
     Fail-soft: never raises.
     """
     try:
-        body = str(body)[:MAX_COMMENT_CHARS]
+        body = _cap_body(str(body))
         has_token = bool(os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
         if dry_run or not has_token or shutil.which("gh") is None:
             sys.stdout.write(body if body.endswith("\n") else body + "\n")
