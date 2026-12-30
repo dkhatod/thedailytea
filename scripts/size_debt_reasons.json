@@ -396,6 +396,7 @@
   "frontend/src/lib/paperSettings/AddSourceDialog.svelte": "blind cohesion fix: failed follow keeps dialog, typed link and focus with honest server error, Change link and retry",
   "frontend/src/lib/paperSettings/PaperSettings.svelte": "blind cohesion fix: section Move up/down with Undo plus URL-synced tab state",
   "frontend/src/lib/paperSettings/ShelfSettingsPanel.svelte": "blind cohesion fix: accessible Move up/down section order controls with edge-disabled states",
+  "frontend/src/lib/paperSettings/ShelfTree.svelte": "section drag/drop reorder: pointer-capture drag handle, lifted ghost, drop placeholder, edge auto-scroll, Escape cancel, focus restore, live announcements and keyboard drag within the 1900 Svelte ceiling",
   "frontend/src/routes/extensions/+page.svelte": "blind cohesion fix: Extensions document title and description metadata",
   "frontend/src/routes/papers/[slug]/settings/+page.svelte": "blind cohesion fix: Settings document title/description and add-source failure result"
 }

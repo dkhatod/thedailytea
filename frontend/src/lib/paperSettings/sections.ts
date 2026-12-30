@@ -87,6 +87,30 @@ export function moveSectionAmongSiblings(
 	return orderSectionsForTree(next);
 }
 
+export function reorderSectionAmongSiblings(
+	sections: readonly SectionRow[],
+	id: string,
+	targetIndex: number
+): SectionRow[] | null {
+	const moving = sections.find((row) => row.id === id);
+	if (!moving) return null;
+	const siblings = orderSectionsForTree(sections).filter((row) => row.parent === moving.parent);
+	const from = siblings.findIndex((row) => row.id === id);
+	if (from < 0) return null;
+	const clamped = Math.max(0, Math.min(siblings.length - 1, Math.trunc(targetIndex)));
+	if (!Number.isFinite(clamped) || clamped === from) return null;
+	const rest = siblings.filter((row) => row.id !== id);
+	const reordered = [...rest.slice(0, clamped), moving, ...rest.slice(clamped)];
+	const stored = siblings.map((row, index) => positionOf(row, index)).sort((a, b) => a - b);
+	const positions = new Set(stored).size === stored.length ? stored : reordered.map((_, index) => index);
+	const assigned = new Map(reordered.map((row, index) => [row.id, positions[index]!]));
+	const next = sections.map((row) => {
+		const position = assigned.get(row.id);
+		return position === undefined ? row : { ...row, position };
+	});
+	return orderSectionsForTree(next);
+}
+
 export function customSectionRow(parentId: string, name: string, existing: readonly SectionRow[]): SectionRow {
 	const siblings = existing.filter((row) => row.parent === parentId);
 	const position = siblings.reduce((max, row) => Math.max(max, row.position ?? 0), -1) + 1;

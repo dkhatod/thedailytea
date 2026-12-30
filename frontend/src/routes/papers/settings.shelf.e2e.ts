@@ -645,6 +645,43 @@ test('sections: Move up/down reorders, Undo restores and the order persists', as
 	await expect(treeTops).toHaveText(['World', 'News']);
 });
 
+test('sections: drag grip reorders, keyboard drag and Escape cancel work, Undo and reload persist', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&desk=world');
+	const treeTops = page.locator('.tree .shelfitem .desk.book .dn');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	const worldGrip = page.locator('.sec-grip[data-grip="world"]');
+	const newsRow = page.locator('.desk.book[data-desk="news"]');
+	const gripBox = await worldGrip.boundingBox();
+	const newsBox = await newsRow.boundingBox();
+	expect(gripBox && newsBox).toBeTruthy();
+	await page.mouse.move(gripBox!.x + gripBox!.width / 2, gripBox!.y + gripBox!.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(gripBox!.x + gripBox!.width / 2, newsBox!.y + 4, { steps: 12 });
+	await expect(page.locator('[data-drop-placeholder]')).toBeVisible();
+	await page.mouse.up();
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await expect(page.locator('.toast').last()).toContainText('Undid: Moved World');
+	await page.locator('.sec-grip[data-grip="world"]').focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Enter');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.tree [role="status"]')).toContainText('moved to position 1');
+	await goto(page, 'hour=11');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await page.locator('.sec-grip[data-grip="world"]').focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowDown');
+	await expect(page.locator('.tree [role="status"]')).toContainText('at position 2');
+	await page.keyboard.press('Escape');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.tree [role="status"]')).toContainText('Reorder cancelled');
+});
+
 test('device sub-section: create, file into it, persist, delete', async ({ page }) => {
 	await reset(page);
 	await goto(page, 'hour=11&desk=news');

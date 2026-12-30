@@ -26,7 +26,7 @@
 	import AppearancePane from './AppearancePane.svelte';
 	import RoutingPreviewPane from './RoutingPreviewPane.svelte';
 	import {
-		customSectionRow, draftConfig, moveSectionAmongSiblings, orderSectionsForTree, receiptLines, savedDraftState,
+		customSectionRow, draftConfig, moveSectionAmongSiblings, orderSectionsForTree, receiptLines, reorderSectionAmongSiblings, savedDraftState,
 		type PaperSectionConfig, type PreviewResult, type RoutingPreview as RoutingPreviewData,
 		type SavedSections, type SectionGraph, type SourceRoute
 	} from './sections';
@@ -604,6 +604,18 @@
 		toast([{ b: sec.name }, direction < 0 ? ' moved up.' : ' moved down.'], [{ label: 'Undo', run: () => void doUndo() }]);
 		void persistSections(prev);
 	}
+	function moveSectionTo(id: string, targetIndex: number) {
+		const sec = deskOf(id);
+		if (!sec || deviceById(id)) return;
+		const next = reorderSectionAmongSiblings(sections, id, targetIndex);
+		if (!next) return;
+		const prev = snap();
+		sections = next;
+		configVersion += 1;
+		pushUndo(`Moved ${sec.name}`, 'order', async () => { restore(prev); await persistSections(prev); });
+		toast([{ b: sec.name }, ' moved.'], [{ label: 'Undo', run: () => void doUndo() }]);
+		void persistSections(prev);
+	}
 	function setRoom(id: string, room: SectionRow['room']) {
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, room } : s));
@@ -972,6 +984,7 @@
 					onSelect={goDesk}
 					onToggleOpen={(id) => { openList = openList.includes(id) ? openList.filter((x) => x !== id) : [...openList, id]; }}
 					onDropSection={(id) => { const ids = dragIds ?? []; dragIds = null; if (ids.length) moveSources(ids, id); }}
+					onReorderSection={moveSectionTo}
 				/>
 			{/if}
 			<div class="side-bottom">
