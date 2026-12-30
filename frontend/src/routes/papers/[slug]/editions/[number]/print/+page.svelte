@@ -53,7 +53,6 @@
 		overflow-x: auto;
 		padding: 24px 0;
 		background: var(--desk);
-		color: var(--desk-ink);
 	}
 	.print-mode,
 	.print-caption,
@@ -63,7 +62,6 @@
 		font-size: 14px;
 	}
 	.print-mode a {
-		color: inherit;
 		text-decoration: underline;
 	}
 	.home-print-scroll {
@@ -86,7 +84,6 @@
 			overflow: visible;
 			padding: 0;
 			background: #fff;
-			color: #000;
 		}
 		.print-mode,
 		.print-caption {
