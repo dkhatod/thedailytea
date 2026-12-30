@@ -57,7 +57,6 @@ def _class_of(group_id: str | None) -> tuple[str, str] | None:
         and len(parts) > 2
         and parts[1] in (FEATURE_GROUPS | ROW_GROUPS)
     ):
-        # A desk form prefixes its group with the desk id (topic-space-exploration:room:item).
         group = parts[1]
     if not group or group in LIST_GROUPS or group in ("note", "numbers", "air"):
         return None
