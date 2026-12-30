@@ -51,11 +51,8 @@ SCRIPTS = Path(__file__).resolve().parent
 if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, from any cwd
     sys.path.insert(0, str(SCRIPTS))
 
+import doc_checks.citations as doc_citations  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
-from doc_checks.citations import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
-    defines as _defines,
-    resolve as _resolve,
-)
 from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
     MAKEFILE,
     check_makefile,
@@ -64,6 +61,9 @@ from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ig
 from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
     _targets as _targets,
 )
+
+_defines = doc_citations.defines
+_resolve = doc_citations.resolve
 
 #: The floor, per population: how many citations this tree holds in `root/` pages, in `docs/` and
 #: in `scripts/`, under exactly the `CITATION` and `MAKEFILE` rules below. Constants, not recounts,
