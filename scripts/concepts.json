@@ -2048,6 +2048,16 @@
    "lines": 52
   },
   {
+   "name": "PictureCapacity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureCapacity",
+   "area": "backend/curated",
+   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
+   "consumers": 51,
+   "lines": 90
+  },
+  {
    "name": "FlowError",
    "kind": "class",
    "path": "backend/app/curated/flow/placement_errors.py",
@@ -2104,8 +2114,8 @@
    "symbol": "Picture",
    "area": "backend/curated",
    "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 35,
-   "lines": 174
+   "consumers": 34,
+   "lines": 85
   },
   {
    "name": "DeskPlan",
@@ -2198,6 +2208,16 @@
    "lines": 8
   },
   {
+   "name": "facts_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "facts_for",
+   "area": "backend/curated",
+   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
+   "consumers": 25,
+   "lines": 51
+  },
+  {
    "name": "FormDirection",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_grammar.py",
@@ -2226,16 +2246,6 @@
    "purpose": "The resolved colours of the edition.",
    "consumers": 23,
    "lines": 52
-  },
-  {
-   "name": "PictureCapacity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureCapacity",
-   "area": "backend/curated",
-   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
-   "consumers": 23,
-   "lines": 90
   },
   {
    "name": "StoredVersion",
@@ -2276,16 +2286,6 @@
    "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
    "consumers": 21,
    "lines": 8
-  },
-  {
-   "name": "facts_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "facts_for",
-   "area": "backend/curated",
-   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
-   "consumers": 21,
-   "lines": 51
   },
   {
    "name": "score",
@@ -2506,6 +2506,16 @@
    "purpose": "One move the composer made to close a short page.",
    "consumers": 13,
    "lines": 10
+  },
+  {
+   "name": "PicturePalette",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PicturePalette",
+   "area": "backend/curated",
+   "purpose": "The picture's own tones: the four printed colours unchanged, plus measured clusters.",
+   "consumers": 13,
+   "lines": 27
   },
   {
    "name": "ReplayReceipt",
@@ -2756,16 +2766,6 @@
    "purpose": "One primitive's share of the form: a layer, a fill, a scale, a colour, a word.",
    "consumers": 10,
    "lines": 40
-  },
-  {
-   "name": "PicturePalette",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PicturePalette",
-   "area": "backend/curated",
-   "purpose": "The picture's own tones: the four printed colours unchanged, plus measured clusters.",
-   "consumers": 10,
-   "lines": 27
   },
   {
    "name": "PictureScale",
@@ -3848,6 +3848,16 @@
    "lines": 62
   },
   {
+   "name": "PictureShape",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_shape.py",
+   "symbol": "PictureShape",
+   "area": "backend/curated",
+   "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
+   "consumers": 5,
+   "lines": 27
+  },
+  {
    "name": "ReplayScope",
    "kind": "class",
    "path": "backend/app/curated/contracts/composition_identity.py",
@@ -4426,16 +4436,6 @@
    "purpose": "A pack row or manifest the loader cannot honour, with a code and a fix.",
    "consumers": 4,
    "lines": 8
-  },
-  {
-   "name": "PictureShape",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_shape.py",
-   "symbol": "PictureShape",
-   "area": "backend/curated",
-   "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
-   "consumers": 4,
-   "lines": 27
   },
   {
    "name": "PlanVariant",

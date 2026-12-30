@@ -12,7 +12,9 @@ from datetime import UTC, datetime
 from app.core.picture_quality import measure
 from app.curated.contracts.facts import Creator, ItemFacts, Length, When
 from app.curated.contracts.form_route import FormPredicate
+from app.curated.contracts.picture_facts import PictureCapacity, PicturePalette
 from app.curated.contracts.picture_scale import PictureTreatment
+from app.curated.contracts.picture_shape import PictureShape
 from app.curated.contracts.picture_treatment import (
     DEFAULT_TREATMENT,
     PictureTreatmentRow,
@@ -20,6 +22,7 @@ from app.curated.contracts.picture_treatment import (
 )
 from app.curated.flow import picture_moves
 from app.curated.styles import load_style
+from tests.curated_picture_fixtures import stated_picture
 from tests.private_study import bytes_of
 
 PANORAMA = "4452fbb5a6e7.jpg"  # a real 4.4:1 frame from the study: a strip, not a plate
@@ -44,14 +47,19 @@ def item_with(name: str, kind: str | None = "photograph") -> ItemFacts:
             "language": "en",
             "text_extent": "full",
             "length": Length(value=9, unit="read", source="counted"),
-            "picture": {
-                "url": f"https://example.test/{name}",
-                "kind": kind,
-                "px_w": quality.px_w,
-                "px_h": quality.px_h,
-                "shape": {"aspect": round(quality.px_w / quality.px_h, 3), "stated": True},
-                "palette": quality.palette,
-            },
+            "picture": stated_picture(
+                url=f"https://example.test/{name}",
+                kind=kind,  # type: ignore[arg-type]
+                capacity=PictureCapacity(
+                    px_w=quality.px_w,
+                    px_h=quality.px_h,
+                    shape=PictureShape(
+                        aspect=round(quality.px_w / quality.px_h, 3),
+                        stated=True,
+                    ),
+                ),
+                palette=PicturePalette.model_validate(quality.palette),
+            ),
         }
     )
 

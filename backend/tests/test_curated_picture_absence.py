@@ -27,11 +27,13 @@ from app.curated.contracts.absence import stem, withdraw
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import cuts_for
 from app.curated.probes.day_source import MEASURED
 from app.curated.probes.review import compose, one_day_edition, rhythm_score
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
+from tests.curated_picture_fixtures import recast
 
 DAY = "day-2026-12-01"
 STYLE = load_style()
@@ -227,8 +229,16 @@ def _item(item_id: str, url: str) -> ItemFacts:
     one = facts(item_id, minutes=4, words=120, picture=True)
     return one.model_copy(
         update={
-            "picture": picture_of(one).model_copy(
-                update={"url": url, "px_w": 1600, "px_h": 1067, "sharpness": 0.7, "contrast": 0.55}
+            "picture": recast(
+                picture_of(one),
+                url=url,
+                capacity=PictureCapacity(
+                    px_w=1600,
+                    px_h=1067,
+                    aspect_label="3:2",
+                    sharpness=0.7,
+                    contrast=0.55,
+                ),
             )
         }
     )
