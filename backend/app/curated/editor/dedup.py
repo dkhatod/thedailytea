@@ -43,7 +43,6 @@ from app.curated.facts.franchise import canonical_id
 #: title in its comparable form, and the summary the row prints. A reader who disagrees can
 #: see both in the reason and widen or narrow the rule without touching the facts.
 REPEAT_RULE = "title_key+summary"
-# why: one source states one headline twice under wrapper summaries - fix6
 TITLE_RULE = "title_key+source"
 #: Two sources can state the same story address and comparable title.
 ADDRESS_RULE = "url+title_key"

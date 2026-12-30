@@ -322,6 +322,7 @@ def test_no_picture_is_drawn_twice_across_a_desk_s_forms() -> None:
 
     items = []
     for index, one in enumerate(videos(7)):
+        assert one.picture is not None
         picture = one.picture.model_copy(
             update={"url": f"https://i.ytimg.com/vi/video{index}/maxresdefault.jpg"}
         )
