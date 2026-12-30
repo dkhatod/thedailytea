@@ -384,6 +384,30 @@
 			top: 104px;
 		}
 	}
+	@media (max-width: 600px), (pointer: coarse) {
+		.close {
+			width: 44px;
+			height: 44px;
+		}
+		.segmented button {
+			min-width: 44px;
+			height: 44px;
+		}
+		input[type='range'] {
+			height: 44px;
+		}
+		.switch-row {
+			position: relative;
+			min-height: 44px;
+		}
+		.switch-row input {
+			width: 44px;
+			height: 44px;
+		}
+		footer button {
+			height: 44px;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.track,
 		.thumb {

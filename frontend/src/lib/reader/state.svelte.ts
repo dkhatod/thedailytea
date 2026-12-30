@@ -270,7 +270,7 @@ export class ReaderState {
 				? 'Turn the cover, or tap a page.'
 				: 'Arrow keys turn. Esc steps out.'
 			: this.stop === 'shelf'
-				? 'Pick a page, or use the arrows.'
+				? 'Pick a page. Esc returns.'
 				: this.mode === 'single'
 					? 'Scroll the stack. ← → jump pages. Esc opens all pages.'
 					: 'Arrow keys move the way they point. Esc opens all pages.'
@@ -608,6 +608,14 @@ export class ReaderState {
 
 	settingsForMode(next: ReaderMode): ReaderSettings {
 		return settingsForMode(this.settings, next);
+	}
+
+	closeSettings() {
+		this.settingsOpen = false;
+		if (typeof document === 'undefined') return;
+		requestAnimationFrame(() => {
+			document.querySelector<HTMLElement>('.reader-bar .settings')?.focus({ preventScroll: true });
+		});
 	}
 
 	setTextSize(direction: -1 | 1) {

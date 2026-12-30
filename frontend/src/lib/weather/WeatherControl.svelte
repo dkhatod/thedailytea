@@ -45,4 +45,5 @@
 	.weather-settings:not([open]) > .weather-popover { display: none; }
 	.weather-settings :global(:focus-visible) { outline: 2px solid #7f3925; outline-offset: 4px; }
 	@media (max-width: 640px) { .weather-popover { right: 50%; transform: translateX(50%); } }
+	@media (max-width: 640px), (pointer: coarse) { .weather-settings .wxchip { min-height: 44px; padding: 0 2px; } }
 </style>

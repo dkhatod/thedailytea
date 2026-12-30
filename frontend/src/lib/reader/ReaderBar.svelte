@@ -137,20 +137,6 @@
 		</button>
 	{/if}
 
-	<div class="strip" bind:this={strip} aria-label="Edition pages" role="group">
-		{#each pageKeys as key (key)}
-			<button
-				type="button"
-				class="tab"
-				aria-current={activeKeys.includes(key) ? 'page' : undefined}
-				aria-label={activeKeys.includes(key) ? `${key}, current page` : key}
-				onclick={() => onJump(key)}
-			>
-				{key}
-			</button>
-		{/each}
-	</div>
-
 	<div class="tools">
 		<span class="range" aria-live="polite">{rangeLabel}</span>
 
@@ -225,6 +211,20 @@
 			{@render gearIcon()}
 		</button>
 	</div>
+
+	<div class="strip" bind:this={strip} aria-label="Edition pages" role="group">
+		{#each pageKeys as key (key)}
+			<button
+				type="button"
+				class="tab"
+				aria-current={activeKeys.includes(key) ? 'page' : undefined}
+				aria-label={activeKeys.includes(key) ? `${key}, current page` : key}
+				onclick={() => onJump(key)}
+			>
+				{key}
+			</button>
+		{/each}
+	</div>
 </header>
 
 <style>
@@ -250,6 +250,7 @@
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
 	}
 	.brand {
+		order: 1;
 		color: var(--bar-ink);
 		text-decoration: none;
 		font-size: 11px;
@@ -264,6 +265,7 @@
 		color: #fff8e9;
 	}
 	.strip {
+		order: 3;
 		display: flex;
 		align-items: center;
 		gap: 4px;
@@ -312,6 +314,7 @@
 			inset 0 1px 0 rgb(255 255 255 / 0.6);
 	}
 	.tools {
+		order: 4;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -437,6 +440,7 @@
 	}
 
 	.return {
+		order: 2;
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
