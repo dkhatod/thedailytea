@@ -13624,8 +13624,8 @@
    "symbol": "Page",
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
-   "consumers": 11,
-   "lines": 103
+   "consumers": 13,
+   "lines": 89
   },
   {
    "name": "Primitive",

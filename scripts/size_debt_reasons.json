@@ -200,7 +200,7 @@
   "frontend/src/lib/curated/primitives/Rows.svelte": "base sync 1f4068364: merged base changes from PR249/PR252 to files recorded in this branch at the old base size; record merged size within the ceiling",
   "frontend/src/lib/layout/Colophon.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/layout/EditionPage.svelte": "Replay lab B entry link under the edition stamp (274 lines within 1900 Svelte ceiling)",
-  "frontend/src/lib/reader/Reader.svelte": "Replay lab B passes the lab href to ReaderChrome (523 lines within 1900 Svelte ceiling)",
+  "frontend/src/lib/reader/Reader.svelte": "Reader paper tone context for composed pages beside the printed-passage context (525 lines within 1900 Svelte ceiling)",
   "frontend/src/lib/reader/ReaderArticle.svelte": "generic source credit seam: optional plugin [credit] metadata, frozen edition snapshot, operator credit config/opt-out and reader/colophon/footer credit rendering within existing ceilings",
   "frontend/src/lib/reader/ReaderChrome.svelte": "Replay lab B entry link inside the stamp disclosure (214 lines within 1900 Svelte ceiling)",
   "frontend/src/routes/papers/[slug]/editions/[number]/print/+page.svelte": "R3 reader render-receipt stamp merged into app-perf integration base: static print route stamp within Svelte ceiling (97 lines)",

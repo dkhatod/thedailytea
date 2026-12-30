@@ -11,16 +11,13 @@
 	import { faceVar } from './faces';
 	import { ensureNativeFace, nativeStack } from './native-face';
 	import {
-		accentOn,
-		matOn,
-		mutedColour,
 		orderedPrimitives,
-		textColourOn,
 		type Frame,
 		type ReaderPage,
 		type ReaderPagePlan,
 		type ReaderPrimitive as Planned
 	} from './page-plan';
+	import { PAPER_TONE_CONTEXT, resolvePagePaint, type PaperToneReader } from '../reader/paperTone';
 	interface Props {
 		page: ReaderPage;
 		plan: ReaderPagePlan;
@@ -35,6 +32,7 @@
 	const primitives = $derived(orderedPrimitives(plan, page));
 	const printedPassage = getContext<(() => PrintedPassage | null) | undefined>(PRINTED_PASSAGE_CONTEXT);
 	const passage = $derived(printedPassage?.() ?? null);
+	const paperTone = getContext<PaperToneReader | undefined>(PAPER_TONE_CONTEXT);
 
 function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean {
 	if (!sheet) return false;
@@ -47,22 +45,9 @@ function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean
 	);
 	$effect(() => ensureNativeFace(plan.native_face));
 	const base = $derived(page.palette ?? plan.palette);
-	const background = $derived(page.stock ? base.stock : base.paper);
-	const palette = $derived.by(() => {
-		const ink = textColourOn(base, background);
-		return {
-			...base,
-			ink,
-			soft: page.stock
-				? base.muted_stock || mutedColour(ink)
-				: base.soft || mutedColour(ink),
-			accent: accentOn(base, background),
-			mat: matOn(base, background),
-			hair: (page.stock ? base.hair_stock : base.hair) ?? ink,
-			mid: (page.stock ? base.mid_stock : base.mid) ?? ink,
-			head: (page.stock ? base.head_stock : base.head) ?? ink
-		};
-	});
+	const paint = $derived(resolvePagePaint(base, Boolean(page.stock), paperTone?.()));
+	const background = $derived(paint.background);
+	const palette = $derived(paint.palette);
 </script>
 
 <section
@@ -90,6 +75,7 @@ function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean
 <style>
 	.curated-page {
 		position: relative;
+		isolation: isolate;
 		flex: none;
 		overflow: hidden;
 		font-family: var(--curated-face-body);

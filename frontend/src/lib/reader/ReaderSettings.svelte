@@ -254,10 +254,10 @@
 		border: 1px solid rgb(0 0 0 / 0.22);
 	}
 	.swatch.bright {
-		background: #faf8f1;
+		background: var(--paper-tone-bright);
 	}
 	.swatch.news {
-		background: #f2e6c6;
+		background: var(--paper-tone-newsprint);
 	}
 	input[type='range'] {
 		width: 100%;

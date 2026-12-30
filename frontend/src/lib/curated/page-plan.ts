@@ -177,7 +177,7 @@ export function mutedColour(hex: string, strength = 0.68): string {
 }
 
 /** WCAG 2.1 relative luminance of an sRGB hex, or `null` for a colour this cannot read. */
-function luminance(hex: string): number | null {
+export function luminance(hex: string): number | null {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
   const [r, g, b] = [1, 3, 5].map((at) => {
     const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
@@ -189,7 +189,7 @@ function luminance(hex: string): number | null {
 }
 
 /** WCAG 2.1 contrast between two colours; `null` when either is not a hex. */
-function contrastRatio(one: string, other: string): number | null {
+export function contrastRatio(one: string, other: string): number | null {
   const first = luminance(one);
   const second = luminance(other);
   if (first === null || second === null) return null;
