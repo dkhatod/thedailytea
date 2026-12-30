@@ -1,29 +1,28 @@
-"""PR-comment section builders for the agent-loop routes.
+"""PR-comment composition for the agent-loop routes.
 
-Split out of agentloop.py at the 700-line module budget: each section is a
-pure (ctx) -> str builder over the lake snapshot in _DiffContext, and
-SECTION_BUILDERS is the ordered registry pr_comment_body composes. A new
-section = one builder + one SECTION_BUILDERS entry.
+SECTION_BUILDERS is the ordered registry of actionable note builders over the
+lake snapshot in _DiffContext; compose_pr_comment renders the marked comment
+the PR writer updates in place. A new section = one builder + one
+SECTION_BUILDERS entry.
 """
 
 from __future__ import annotations
 
-import json
+import os
 import re
-import subprocess
-import time
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
+
+START_MARKER = "<!-- tdt-visibility:start -->"
+END_MARKER = "<!-- tdt-visibility:end -->"
 
 _FAIL_WORDS = ("failed", "fail", "error")
 _PASS_WORDS = ("passed", "pass")
-
-
-def _root() -> Path:
-    return Path(__file__).resolve().parents[2]
+_XFAIL_WORDS = ("xfail", "xfailed", "xpass", "xpassed")
+_SHOWN_FAILURES = 8
+_SHOWN_FIXED = 5
 
 
 @contextmanager
@@ -70,33 +69,18 @@ def _one_line(text: Any, limit: int = 160) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
+def _code(text: Any, limit: int = 80) -> str:
+    return "`" + _one_line(str(text or "").replace("`", "'"), limit) + "`"
+
+
 def _is_fail(outcome: Any) -> bool:
     word = str(outcome or "").strip().lower()
-    return word in _FAIL_WORDS or "fail" in word
+    return word not in _XFAIL_WORDS and (word in _FAIL_WORDS or "fail" in word)
 
 
 def _is_pass(outcome: Any) -> bool:
     word = str(outcome or "").strip().lower()
     return word in _PASS_WORDS
-
-
-def _delta(latest: Any, previous: Any) -> str:
-    try:
-        return f"{int(latest) - int(previous):+d}"
-    except (TypeError, ValueError):
-        return "?"
-
-
-def _parameters(value: Any) -> dict[str, Any]:
-    if isinstance(value, dict):
-        return value
-    if isinstance(value, str):
-        try:
-            parsed = json.loads(value)
-            return parsed if isinstance(parsed, dict) else {"value": value}
-        except ValueError:
-            return {"value": value}
-    return {"value": value}
 
 
 def _env_row(conn, run_id: Any) -> tuple | None:
@@ -119,256 +103,300 @@ class _DiffContext:
     history: list[tuple]
 
 
-def _section_counts(ctx: _DiffContext) -> str:
-    lines = ["### Counts (latest - previous)", ""]
-    labels = (("passed", 6), ("failed", 7), ("skipped", 8), ("xfail", 9))
-    if ctx.previous:
-        for label, idx in labels:
-            delta = _delta(ctx.latest[idx], ctx.previous[idx])
-            lines.append(f"- {label}: {ctx.latest[idx]} ({delta})")
-    else:
-        for label, idx in labels:
-            lines.append(f"- {label}: {ctx.latest[idx]}")
+def _short_nodeid(nodeid: Any) -> str:
+    text = str(nodeid or "").strip()
+    if text.startswith("backend/tests/"):
+        text = text[len("backend/tests/") :]
+    text = text.replace("`", "'")
+    return text if len(text) <= 90 else text[:55] + "…" + text[-30:]
+
+
+def _reason(row: tuple) -> str:
+    code = str(row[7] if len(row) > 7 and row[7] else "").strip().lower()
+    if code and code != "ok":
+        return _one_line(code.replace("_", " "), 40)
+    return "failed"
+
+
+def _failure_key(row: tuple) -> str:
+    return str(row[4] or row[1] or "")
+
+
+def _section_failures(ctx: _DiffContext) -> str:
+    latest_rows = [r for r in ctx.history if r[0] == ctx.latest[0]]
+    current = [r for r in latest_rows if _is_fail(r[3])]
+    baseline = (
+        [r for r in ctx.history if r[0] == ctx.previous[0] and _is_fail(r[3])]
+        if ctx.previous
+        else []
+    )
+    if not current and not baseline:
+        return ""
+    current_keys = {_failure_key(r) for r in current}
+    current_nodes = {str(r[1]) for r in current}
+    baseline_keys = {_failure_key(r) for r in baseline}
+    latest_by_node = {str(r[1]): r for r in latest_rows}
+    fixed: set[str] = set()
+    unverified: dict[str, str] = {}
+    for row in baseline:
+        if _failure_key(row) in current_keys:
+            continue
+        node = str(row[1])
+        if node in current_nodes:
+            continue
+        name = _short_nodeid(node)
+        latest_row = latest_by_node.get(node)
+        if latest_row is not None and _is_pass(latest_row[3]):
+            fixed.add(name)
+        else:
+            state = (
+                "not in latest run"
+                if latest_row is None
+                else f"{_one_line(latest_row[3], 20).lower()} in latest run"
+            )
+            unverified.setdefault(name, state)
+    fixed_names = sorted(fixed)
+    unverified_names = sorted(unverified)
+    more_fixed = len(fixed_names) - _SHOWN_FIXED
+    fixed_text = ", ".join(_code(name, 90) for name in fixed_names[:_SHOWN_FIXED])
+    if more_fixed > 0:
+        fixed_text += f" (+{more_fixed} more)"
+    lines: list[str] = []
+    if current:
+        lines += ["### Failures", ""]
+        for row in current[:_SHOWN_FAILURES]:
+            marker = " (new)" if ctx.previous and _failure_key(row) not in baseline_keys else ""
+            lines.append(f"- {_code(_short_nodeid(row[1]), 90)} — {_reason(row)}{marker}")
+        if len(current) > _SHOWN_FAILURES:
+            lines.append(f"- +{len(current) - _SHOWN_FAILURES} more failing test(s) not shown")
+        if fixed_names:
+            lines += ["", f"Fixed since the previous same-stage run: {fixed_text}"]
+    elif fixed_names:
+        lines += ["### Fixed", ""]
+        for name in fixed_names[:_SHOWN_FIXED]:
+            lines.append(f"- {_code(name, 90)} — now passing")
+        if more_fixed > 0:
+            lines.append(f"- +{more_fixed} more fixed test(s) not shown")
+    if unverified_names:
+        if lines:
+            lines.append("")
+        lines += ["### Baseline failures without a passing result", ""]
+        for name in unverified_names[:_SHOWN_FIXED]:
+            lines.append(f"- {_code(name, 90)} — {unverified[name]}")
+        more_unverified = len(unverified_names) - _SHOWN_FIXED
+        if more_unverified > 0:
+            lines.append(f"- +{more_unverified} more baseline failure(s) not shown")
     return "\n".join(lines)
 
 
-def _section_signatures(ctx: _DiffContext) -> str:
-    def fail_sigs(run_id: Any) -> set[str]:
-        return {str(r[4]) for r in ctx.history if r[0] == run_id and r[4] and _is_fail(r[3])}
+def _duration(ms: Any) -> str:
+    try:
+        value = float(ms)
+    except (TypeError, ValueError):
+        return "?"
+    if abs(value) >= 1000:
+        return f"{value / 1000:.1f}s".replace(".0s", "s")
+    return f"{value:.0f}ms"
 
-    lines = ["### New / removed failure signatures", ""]
-    if ctx.previous:
-        new = sorted(fail_sigs(ctx.latest[0]) - fail_sigs(ctx.previous[0]))
-        removed = sorted(fail_sigs(ctx.previous[0]) - fail_sigs(ctx.latest[0]))
-        lines.append(f"- new: {', '.join(f'`{s}`' for s in new) if new else 'none'}")
-        lines.append(f"- removed: {', '.join(f'`{s}`' for s in removed) if removed else 'none'}")
-    else:
-        cur = sorted(fail_sigs(ctx.latest[0]))
-        lines.append(f"- current: {', '.join(f'`{s}`' for s in cur) if cur else 'none'}")
-    return "\n".join(lines)
+
+def _regression_rows(conn) -> list[tuple]:
+    try:
+        from .reports_sql import REPORTS
+
+        spec = REPORTS.get("regressions")
+        if spec is None:
+            return []
+        return _fetch(conn, spec.sql, {"limit": 3, "runs_window": 20})
+    except Exception:
+        return []
 
 
 def _section_regressions(ctx: _DiffContext) -> str:
-    lines = ["### Top regressions", ""]
-    report = _reports_run("regressions", ctx.conn)
-    if report:
-        text = report if len(report) <= 2000 else report[:2000] + "\n… (truncated)"
-        lines.append(text.rstrip())
-        return "\n".join(lines)
-    if not ctx.previous:
-        lines.append("- none recorded")
-        return "\n".join(lines)
-
-    def totals(run_id: Any) -> dict[str, float]:
-        out: dict[str, float] = {}
-        for r in ctx.history:
-            if r[0] == run_id and isinstance(r[5], (int, float)):
-                out[str(r[1])] = max(out.get(str(r[1]), 0), float(r[5]))
-        return out
-
-    cur_t, prev_t = totals(ctx.latest[0]), totals(ctx.previous[0])
-    deltas = sorted(((cur_t[n] - prev_t[n], n) for n in cur_t.keys() & prev_t.keys()), reverse=True)
-    shown = [(d, n) for d, n in deltas if d > 0][:5]
-    if shown:
-        for d, n in shown:
-            lines.append(f"- `{n}` — +{int(d)}ms (latest {int(cur_t[n])}ms vs {int(prev_t[n])}ms)")
-    else:
-        lines.append("- none recorded")
-    return "\n".join(lines)
-
-
-def _section_env_delta(ctx: _DiffContext) -> str:
-    lines = ["### Environment delta", ""]
-    cur_env = _env_row(ctx.conn, ctx.latest[0])
-    prev_env = _env_row(ctx.conn, ctx.previous[0]) if ctx.previous else None
-    if cur_env is None and prev_env is None:
-        lines.append("- none recorded")
-        return "\n".join(lines)
-    changed: list[str] = []
-    names = ["python", "pillow", "platform", "corpus", "model_files", "parameters", "extra"]
-    for i, name in enumerate(names):
-        a = cur_env[i] if cur_env else None
-        b = prev_env[i] if prev_env else None
-        if name == "parameters":
-            ka, kb = _parameters(a), _parameters(b)
-            diff = sorted(k for k in set(ka) | set(kb) if ka.get(k) != kb.get(k))
-            if diff:
-                detail = ", ".join(f"{k}: {kb.get(k)!r} → {ka.get(k)!r}" for k in diff)
-                changed.append(f"- parameters changed ({detail})")
-        elif a != b:
-            changed.append(f"- {name}: {b!r} → {a!r}")
-    lines += changed or ["- none recorded (no environment change)"]
-    return "\n".join(lines)
-
-
-_SEAM_SCAN_BUDGET_S = 2.0
-_SEAM_SCAN_MAX_BYTES = 200_000
-_SEAM_CANDIDATES_PER_SEAM = 3
-
-
-def _sha_for_run(conn, run_id: Any) -> str | None:
-    rows = _fetch(conn, "SELECT sha FROM git_snapshots WHERE run_id = ?", (run_id,))
+    rows = _regression_rows(ctx.conn)
     if not rows:
-        return None
-    sha = str(rows[0][0] or "").strip()
-    return sha if sha and not sha.startswith("-") else None
-
-
-def _changed_files(ctx: _DiffContext) -> list[str]:
-    """Paths changed between the previous and latest run snapshots.
-
-    Fail-soft by contract: no previous run, a missing/unresolvable snapshot
-    sha, a git failure, or a timeout all mean "no receipt", never a broken
-    PR comment. The diff is read-only and the argv is fixed (shas are data
-    from the lake, rejected early if they look like options).
-    """
-    if not ctx.previous:
-        return []
-    try:
-        latest_sha = _sha_for_run(ctx.conn, ctx.latest[0])
-        previous_sha = _sha_for_run(ctx.conn, ctx.previous[0])
-        if not latest_sha or not previous_sha:
-            return []
-        # Fixed git argv, no shell; shas were validated by _sha_for_run.
-        proc = subprocess.run(
-            ["git", "diff", "--name-only", previous_sha, latest_sha],
-            cwd=_root(),
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except Exception:
-        return []
-    if proc.returncode != 0:
-        return []
-    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-
-
-def _touched_seams(paths: list[str]):
-    return []
-
-
-def _dotted_module(rel: str) -> str | None:
-    """Dotted module for a Python path (`__init__` -> its package)."""
-    if not rel.endswith(".py"):
-        return None
-    stem = rel[len("backend/") :] if rel.startswith("backend/") else rel
-    dotted = stem[: -len(".py")].replace("/", ".")
-    if dotted.endswith(".__init__"):
-        dotted = dotted[: -len(".__init__")]
-    return dotted or None
-
-
-def _candidate_tests(paths: list[str]) -> tuple[dict[str, list[str]], bool]:
-    """Seam path -> backend test files naming its dotted module.
-
-    A deliberately light version of scripts/seam_impact.py's matching: no
-    AST, no frontend scan -- just a whole-text substring search for the
-    dotted module in backend/tests/*.py, capped per seam. Oversized files
-    are skipped unread (stat first), and the whole scan stops at a 2s
-    budget, reporting degraded=True so the caller can say the candidate
-    list is incomplete instead of silently short. Candidates are grep
-    references, not test runs and not verdicts.
-    """
-    needles = {rel: dotted for rel in paths if (dotted := _dotted_module(rel))}
-    if not needles:
-        return {}, False
-    found: dict[str, list[str]] = {rel: [] for rel in needles}
-    root = _root()
-    try:
-        files = sorted((root / "backend" / "tests").glob("*.py"))
-    except OSError:
-        return {}, True
-    deadline = time.monotonic() + _SEAM_SCAN_BUDGET_S
-    degraded = False
-    for test_path in files:
-        if all(len(v) >= _SEAM_CANDIDATES_PER_SEAM for v in found.values()):
-            break
-        if time.monotonic() >= deadline:
-            degraded = True
-            break
-        try:
-            if test_path.stat().st_size > _SEAM_SCAN_MAX_BYTES:
-                continue
-            text = test_path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        rel_test = test_path.relative_to(root).as_posix()
-        for rel, dotted in needles.items():
-            if len(found[rel]) < _SEAM_CANDIDATES_PER_SEAM and dotted in text:
-                found[rel].append(rel_test)
-    return {rel: hits for rel, hits in found.items() if hits}, degraded
-
-
-def _section_seams(ctx: _DiffContext) -> str:
-    """Seams touched between the two run snapshots, with candidate tests.
-
-    Advisory receipt only: which changed files land on a seam (warn path or
-    doc tier), what domain/tier/checks the seam config assigns them, and
-    which backend tests grep-reference the module. Empty when nothing
-    seam-shaped changed (or the receipt cannot be built) so the section
-    disappears from the PR comment instead of crashing it.
-    """
-    try:
-        changed = _changed_files(ctx)
-        if not changed:
-            return ""
-        touches = [
-            touch
-            for touch in _touched_seams(changed)
-            if getattr(touch, "seam_warn", False)
-            or getattr(touch, "tiers", ())
-            or getattr(touch, "tier", None)
-        ]
-        seams_with_path = [(str(getattr(touch, "path", "") or ""), touch) for touch in touches]
-        seams_with_path = [(path, touch) for path, touch in seams_with_path if path]
-        if not seams_with_path:
-            return ""
-        raw = _candidate_tests([path for path, _touch in seams_with_path])
-        if isinstance(raw, tuple):
-            candidates = raw[0] if raw else {}
-            degraded = bool(raw[1]) if len(raw) > 1 else False
-        else:  # a plain mapping is the whole answer (stub-friendly)
-            candidates, degraded = raw or {}, False
-        if not isinstance(candidates, dict):
-            candidates, degraded = {}, True
-        lines = ["### Touched seams", ""]
-        for path, touch in seams_with_path:
-            tiers = tuple(getattr(touch, "tiers", ()) or ())
-            if not tiers and getattr(touch, "tier", None):
-                tiers = (str(touch.tier),)
-            tier_text = "/".join(str(t) for t in tiers) or "none"
-            domain = getattr(touch, "domain", None) or "unmapped"
-            checks = [str(c) for c in (getattr(touch, "checks", None) or [])]
-            checks_text = "none"
-            if checks:
-                checks_text = _one_line(checks[0], 140)
-                if len(checks) > 1:
-                    checks_text += f" (+{len(checks) - 1} more)"
-            lines.append(f"- `{path}` — {domain}, {tier_text}, checks: {checks_text}")
-            hits = candidates.get(path) or []
-            if hits:
-                rendered = ", ".join(f"`{hit}`" for hit in hits)
-                lines.append(f"  - candidate tests: {rendered}")
-        if degraded:
-            lines.append(
-                "- candidate test scan incomplete (time budget) "
-                "— grep references only, not test runs"
-            )
-        return "\n".join(lines)
-    except Exception:
         return ""
+    lines = ["### Slow regressions in this run", ""]
+    for row in rows[:3]:
+        nodeid = _short_nodeid(row[0])
+        current_ms, prior_ms, delta_ms = row[1], row[2], row[3]
+        pct = row[4]
+        pct_text = f", +{float(pct):.0f}%" if isinstance(pct, (int, float)) else ""
+        lines.append(
+            f"- {_code(nodeid, 90)} — {_duration(current_ms)} vs {_duration(prior_ms)}"
+            f" (+{_duration(delta_ms)}{pct_text})"
+        )
+    return "\n".join(lines)
 
 
-# Phase-4 routes (budgets, selective-CI advice) append one builder here;
-# pr_comment_body below never needs restructuring to gain a section.
+def _env_text(value: Any) -> str | None:
+    text = str(value or "").strip()
+    return text or None
+
+
+def _section_environment(ctx: _DiffContext) -> str:
+    if not ctx.previous:
+        return ""
+    cur_env = _env_row(ctx.conn, ctx.latest[0])
+    prev_env = _env_row(ctx.conn, ctx.previous[0])
+    if cur_env is None or prev_env is None:
+        return ""
+    changes: list[str] = []
+    for index, label in ((0, "Python"), (1, "Pillow"), (2, "Platform")):
+        before = _env_text(prev_env[index])
+        after = _env_text(cur_env[index])
+        if before and after and before != after:
+            changes.append(f"- {label}: {_code(before, 80)} → {_code(after, 80)}")
+    if not changes:
+        return ""
+    return "### Environment changes\n\n" + "\n".join(changes)
+
+
+def _git_snapshot(conn, run_id: Any) -> tuple[str | None, bool]:
+    rows = _fetch(conn, "SELECT sha, dirty FROM git_snapshots WHERE run_id = ?", (run_id,))
+    if not rows:
+        return None, False
+    sha = str(rows[0][0] or "").strip()
+    if not sha or sha.startswith("-"):
+        sha = None
+    return sha, bool(rows[0][1])
+
+
+def _selection_row(conn, run_id: Any, head_sha: str | None) -> tuple[tuple | None, str]:
+    joined = _fetch(
+        conn,
+        "SELECT run_id, base_sha, head_sha, selected_nodeids, changed_files, mode,"
+        " created_at FROM selection_runs WHERE run_id = ?"
+        " ORDER BY created_at DESC, run_id DESC LIMIT 1",
+        (run_id,),
+    )
+    if joined:
+        return joined[0], "run"
+    if not head_sha:
+        return None, "none"
+    matched = _fetch(
+        conn,
+        "SELECT run_id, base_sha, head_sha, selected_nodeids, changed_files, mode,"
+        " created_at FROM selection_runs WHERE head_sha = ?"
+        " ORDER BY CASE WHEN mode LIKE 'verify-changed:%' THEN 0 ELSE 1 END,"
+        " created_at DESC, run_id DESC LIMIT 1",
+        (head_sha,),
+    )
+    return (matched[0], "pr") if matched else (None, "none")
+
+
+def _selection_text(row: tuple | None, source: str) -> str:
+    if row is None:
+        return "selection not recorded for this run"
+    mode = str(row[5] or "")
+    selected = list(row[3] or [])
+    changed = list(row[4] or [])
+    paths = f"{len(changed)} changed path{'s' if len(changed) != 1 else ''}"
+    if mode.endswith(":fallback") or mode == "fallback":
+        text = f"full suite (selection fell back; {paths})"
+    elif mode == "all":
+        text = f"full suite (safety valve; {paths})"
+    elif mode == "verify-changed:selected":
+        count = len(selected)
+        text = f"impact-selected: {count} test file{'s' if count != 1 else ''} from {paths}"
+    elif mode == "coverage":
+        count = len(selected)
+        text = f"impact-selected: {count} test{'s' if count != 1 else ''} from {paths}"
+    elif not mode:
+        text = f"selection recorded (unclassified; {paths})"
+    else:
+        text = f"selection {_code(mode, 40)}: {len(selected)} selected from {paths}"
+    return f"PR selection: {text}" if source == "pr" else text
+
+
+def _repo_link_base() -> str | None:
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip("/")
+    if not repo:
+        return None
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
+    return f"{server}/{repo}"
+
+
+def _commit_label(sha: Any) -> str | None:
+    text = str(sha or "").strip()
+    if not text:
+        return None
+    short = text[:12]
+    base = _repo_link_base()
+    if base and len(text) >= 7:
+        return f"[`{short}`]({base}/commit/{text})"
+    return f"`{short}`"
+
+
+def _workflow_link() -> str | None:
+    base = _repo_link_base()
+    run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
+    if not base or not run_id:
+        return None
+    return f"[workflow run]({base}/actions/runs/{run_id})"
+
+
+def _scope_line(ctx: _DiffContext) -> str:
+    results = [r for r in ctx.history if r[0] == ctx.latest[0]]
+    stage = str(ctx.latest[3] or "unknown")
+    parts: list[str] = []
+    if results:
+        files = {str(r[2]) for r in results if r[2]}
+        noun = "test" if len(results) == 1 else "tests"
+        files_note = f" across {len(files)} file{'s' if len(files) != 1 else ''}" if files else ""
+        parts.append(f"{len(results)} {noun}{files_note} in {_code(stage, 40)}")
+    else:
+        parts.append(f"run {_code(stage, 40)} (test results not recorded)")
+    head_sha, dirty = _git_snapshot(ctx.conn, ctx.latest[0])
+    selection, selection_source = _selection_row(ctx.conn, ctx.latest[0], head_sha)
+    parts.append(_selection_text(selection, selection_source))
+    base_sha = str(selection[1] or "").strip() if selection else ""
+    selected_head = str(selection[2] or "").strip() if selection else ""
+    if selected_head and not selected_head.startswith("-"):
+        head_sha = head_sha or selected_head
+    base_label = _commit_label(base_sha)
+    head_label = _commit_label(head_sha)
+    if base_label and head_label:
+        parts.append(f"base {base_label} → head {head_label}")
+    elif head_label:
+        parts.append(f"head {head_label} (base not recorded)")
+    else:
+        parts.append("commit not recorded")
+    if dirty:
+        parts.append("uncommitted worktree snapshot")
+    link = _workflow_link()
+    if link:
+        parts.append(link)
+    return "**Scope:** " + " · ".join(parts)
+
+
+def compose_pr_comment(conn, runs: list[tuple], history: list[tuple]) -> str:
+    lines = [START_MARKER, "## Test visibility", ""]
+    if not runs:
+        lines += ["No test runs recorded in the visibility lake yet.", "", END_MARKER, ""]
+        return "\n".join(lines)
+    latest = runs[0]
+    same_stage = next(
+        (r for r in runs[1:] if str(r[3] or "") == str(latest[3] or "") and r[0] != latest[0]),
+        None,
+    )
+    ctx = _DiffContext(conn=conn, latest=latest, previous=same_stage, history=history)
+    lines.append(_scope_line(ctx))
+    if same_stage is None:
+        if len(runs) > 1:
+            lines += ["", "No earlier same-stage run found, so there is no baseline to compare."]
+        else:
+            lines += ["", "First recorded run for this stage, so there is no baseline to compare."]
+    sections = [section for build in SECTION_BUILDERS if (section := build(ctx))]
+    for section in sections:
+        lines += ["", section]
+    if not sections:
+        lines += ["", "No notable changes."]
+    lines += ["", END_MARKER, ""]
+    return "\n".join(lines)
 
 
 SECTION_BUILDERS: list[Callable[[_DiffContext], str]] = [
-    _section_counts,
-    _section_signatures,
+    _section_failures,
     _section_regressions,
-    _section_env_delta,
-    _section_seams,
+    _section_environment,
 ]
