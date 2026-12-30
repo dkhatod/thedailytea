@@ -235,7 +235,12 @@ class _PourSection(_PourState):
                     self._begin(section)
                     mark = self._mark()
                     continue
-                if self.page.y > self.top and (not fresh or self.page.primitives):
+                if self.page.y > self.top and (
+                    not fresh
+                    or any(
+                        (one.group_id or "") != "continuation:mark" for one in self.page.primitives
+                    )
+                ):
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
                     if not fresh:
