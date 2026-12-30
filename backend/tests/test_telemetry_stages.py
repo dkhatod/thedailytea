@@ -109,6 +109,7 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
         curated_inputs, "edition_header", AsyncMock(return_value=(1, date(2026, 12, 17), {}))
     )
     monkeypatch.setattr(curated_inputs, "load_style", lambda name: style)
+    monkeypatch.setattr(curated_inputs, "load_plugin_declarations", AsyncMock(return_value={}))
     monkeypatch.setattr(curated_inputs, "goodbye_words", lambda *_args, **_kw: "")
     seen: list[tuple[str, int]] = []
 

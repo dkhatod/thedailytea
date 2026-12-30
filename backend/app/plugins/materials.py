@@ -14,7 +14,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.plugins.errors import ManifestError
-from app.plugins.manifest import load_manifest
+from app.plugins.manifest import (
+    PluginDeclarations,
+    declarations_from_manifest,
+    load_manifest,
+)
 
 MATERIALS_FILE = "materials.json"
 _MATERIALS_SCHEMA = 1
@@ -90,6 +94,28 @@ def read_material_declaration(plugin_dir: Path) -> dict[str, tuple[str, ...]]:
             clean.append(tag)
         declared[item_type] = tuple(clean)
     return declared
+
+
+def manifest_declarations_for(plugin_id: str, roots: Sequence[Path]) -> PluginDeclarations:
+    """The closed facts/behaviour declaration of the plugin with this id, else empty."""
+    for root in roots:
+        if root is None or not root.is_dir():
+            continue
+        for child in sorted(root.iterdir()):
+            if not child.is_dir() or not (child / "plugin.toml").is_file():
+                continue
+            if child.name == plugin_id:
+                try:
+                    return declarations_from_manifest(load_manifest(child / "plugin.toml"))
+                except ManifestError:
+                    return PluginDeclarations()
+            try:
+                manifest = load_manifest(child / "plugin.toml")
+            except ManifestError:
+                continue
+            if manifest.id == plugin_id:
+                return declarations_from_manifest(manifest)
+    return PluginDeclarations()
 
 
 def declaration_for(plugin_id: str, roots: Sequence[Path]) -> dict[str, tuple[str, ...]]:
