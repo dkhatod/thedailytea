@@ -2361,7 +2361,6 @@
   "scripts/tests/test_review_verdict.py": 224,
   "scripts/tests/test_run_drills_watchdog.py": 220,
   "scripts/tests/test_sabotage.py": 254,
-  "scripts/tests/test_sabotage_anchors.py": 134,
   "scripts/tests/test_sabotage_unproved.py": 90,
   "scripts/tests/test_scratch_cleanup.py": 242,
   "scripts/tests/test_script_cli_imports.py": 113,
