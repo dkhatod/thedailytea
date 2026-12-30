@@ -36,9 +36,14 @@
 		treatment?: 'always_feature' | 'list_only' | null;
 		muted?: boolean;
 	}
+	export interface RestoreSourceInput extends SourceChangeInput {
+		alias?: string | null;
+	}
+	export type RemoveSourceOutcome = 'removed' | 'gone' | 'failed';
 	export interface PaperSettingsCallbacks {
 		saveSourceChange: (id: string, change: SourceChangeInput) => Promise<boolean>;
-		removeSource: (id: string) => Promise<boolean>;
+		removeSource: (id: string) => Promise<RemoveSourceOutcome>;
+		restoreSource: (id: string, restore: RestoreSourceInput) => Promise<boolean>;
 		saveSections: (config: PaperSectionConfig) => Promise<SavedSections>;
 		previewSections: (config: PaperSectionConfig) => Promise<PreviewResult>;
 		saveSchedule: (days: number[], time: string) => Promise<boolean>;
@@ -132,7 +137,7 @@
 	let toasts = $state<ToastItem[]>([]);
 	let toastSeq = 0;
 	const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
-	interface UndoEntry { label: string; short: string; run: () => void | Promise<void> }
+	interface UndoEntry { label: string; short: string; run: () => void | boolean | Promise<void | boolean> }
 	let undoStack = $state<UndoEntry[]>([]);
 
 	const paperCloth = $derived(clothKeyFor(paperName));
@@ -357,8 +362,14 @@
 		const u = undoStack[undoStack.length - 1];
 		if (!u) return;
 		undoStack = undoStack.slice(0, -1);
-		await u.run();
-		toast(`Undid: ${u.label}`);
+		let ok = true;
+		try {
+			const result = await u.run();
+			ok = result !== false;
+		} catch {
+			ok = false;
+		}
+		toast(ok ? `Undid: ${u.label}` : `Couldn’t undo: ${u.label}.`);
 	}
 	const undoTop = $derived(undoStack[undoStack.length - 1]);
 
@@ -409,7 +420,13 @@
 		arriveIds = [...targets];
 		setTimeout(() => { arriveIds = arriveIds.filter((x) => !targets.includes(x)); }, 900);
 		pushUndo(`Moved ${targets.length === 1 ? sourceOf(targets[0])?.name ?? 'source' : `${targets.length} sources`} to ${sectionPath(deskId)}`, 'move', async () => {
-			for (const [id, prev] of prevs) { restoreDeskSnap(id, prev); await callbacks.saveSourceChange(id, { desk: prev.desk }); }
+			let ok = true;
+			for (const [id, prev] of prevs) {
+				const saved = await callbacks.saveSourceChange(id, { desk: prev.desk });
+				if (saved) restoreDeskSnap(id, prev);
+				else ok = false;
+			}
+			return ok;
 		});
 		void (async () => {
 			for (const [id, prev] of prevs) {
@@ -429,8 +446,9 @@
 		const prev = snapChange(s);
 		patchSource(id, { treatment });
 		pushUndo(`${treatment === 'always_feature' ? 'Made' : 'Took'} ${s.name} ${treatment ? (treatment === 'always_feature' ? 'Essential' : 'List only') : 'back to the usual'}`, treatment === 'always_feature' ? 'Essential' : 'treatment', async () => {
-			patchSource(id, prev as Partial<SourceRow>);
-			await callbacks.saveSourceChange(id, prev);
+			const ok = await callbacks.saveSourceChange(id, prev);
+			if (ok) patchSource(id, prev as Partial<SourceRow>);
+			return ok;
 		});
 		void persistSource(id, { treatment }, prev);
 		if (!quiet && treatment === 'always_feature') arriveIds = [id];
@@ -441,8 +459,9 @@
 		const prev = snapChange(s);
 		patchSource(id, { muted });
 		pushUndo(`${muted ? 'Muted' : 'Unmuted'} ${s.name}`, 'mute', async () => {
-			patchSource(id, prev as Partial<SourceRow>);
-			await callbacks.saveSourceChange(id, prev);
+			const ok = await callbacks.saveSourceChange(id, prev);
+			if (ok) patchSource(id, prev as Partial<SourceRow>);
+			return ok;
 		});
 		void persistSource(id, { muted }, prev);
 	}
@@ -470,11 +489,14 @@
 		const label = `Removed ${snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`}`;
 		void (async () => {
 			const failed: SourceRow[] = [];
+			const gone: SourceRow[] = [];
 			for (const s of snaps) {
-				const ok = await callbacks.removeSource(s.id);
-				if (!ok) {
+				const outcome = await callbacks.removeSource(s.id);
+				if (outcome === 'failed') {
 					failed.push(s);
 					if (alive) patchSource(s.id, { inPaper: true });
+				} else if (outcome === 'gone') {
+					gone.push(s);
 				}
 			}
 			if (!alive) return;
@@ -483,13 +505,31 @@
 				return;
 			}
 			pushUndo(label, 'remove', async () => {
+				let ok = true;
+				const restored: string[] = [];
 				for (const s of snaps) {
+					const accepted = await callbacks.restoreSource(s.id, {
+						alias: s.alias,
+						desk: s.desk,
+						treatment: s.treatment,
+						muted: s.muted
+					});
+					if (!accepted) {
+						ok = false;
+						continue;
+					}
 					patchSource(s.id, { inPaper: true, desk: s.desk, treatment: s.treatment, muted: s.muted });
-					await callbacks.saveSourceChange(s.id, snapChange(s));
+					restored.push(s.id);
 				}
-				arriveIds = snaps.map((s) => s.id);
+				if (restored.length) arriveIds = restored;
+				return ok;
 			});
-			toast(['Removed ', { b: snaps.length === 1 ? snaps[0].name : `${snaps.length} sources` }, '.'], [{ label: 'Undo', run: () => void doUndo() }]);
+			const names = snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`;
+			const undo = [{ label: 'Undo', run: () => void doUndo() }];
+			if (gone.length === snaps.length) toast(['Already removed ', { b: names }, '.'], undo);
+			else if (gone.length) {
+				toast(['Removed ', { b: names }, `; ${gone.length} ${gone.length === 1 ? 'was' : 'were'} already removed.`], undo);
+			} else toast(['Removed ', { b: names }, '.'], undo);
 		})();
 	}
 	async function retrySource(id: string) {
@@ -515,11 +555,26 @@
 		arriveIds = [id];
 		setTimeout(() => { arriveIds = arriveIds.filter((x) => x !== id); }, 900);
 		pushUndo(`Followed ${s.name} in ${paperName}`, 'follow', async () => {
-			if (wasIn) { patchSource(id, prev as Partial<SourceRow>); setOverlay(id, prevOverlay); await callbacks.saveSourceChange(id, prev); }
-			else { patchSource(id, { inPaper: false }); setOverlay(id, undefined); await callbacks.removeSource(id); }
+			if (wasIn) {
+				const ok = await callbacks.saveSourceChange(id, prev);
+				if (ok) { patchSource(id, prev as Partial<SourceRow>); setOverlay(id, prevOverlay); }
+				return ok;
+			}
+			const outcome = await callbacks.removeSource(id);
+			if (outcome === 'failed') return false;
+			patchSource(id, { inPaper: false });
+			setOverlay(id, undefined);
+			return true;
 		});
 		void (async () => {
-			const ok = await persistDesk(id, deskId);
+			const ok = wasIn
+				? await callbacks.saveSourceChange(id, { desk: serverDeskOf(deskId) })
+				: await callbacks.restoreSource(id, {
+						alias: s.alias,
+						desk: serverDeskOf(deskId),
+						treatment: s.treatment,
+						muted: s.muted
+					});
 			if (!ok && alive) { patchSource(id, { inPaper: wasIn, ...prev }); setOverlay(id, prevOverlay); }
 		})();
 		if (reason) {
@@ -544,8 +599,10 @@
 		const prev = [...s.tags];
 		patchSource(id, { tags });
 		pushUndo(`Labels on ${s.name}`, 'label', async () => {
-			patchSource(id, { tags: prev });
-			await callbacks.setTags?.(id, prev);
+			if (!callbacks.setTags) { patchSource(id, { tags: prev }); return true; }
+			const ok = await callbacks.setTags(id, prev);
+			if (ok) patchSource(id, { tags: prev });
+			return ok;
 		});
 		if (callbacks.setTags) void callbacks.setTags(id, tags);
 	}
@@ -577,18 +634,26 @@
 		sources = next.sources;
 		configVersion += 1;
 	}
+	async function undoSections(prev: Snap): Promise<boolean> {
+		const before = snap();
+		restore(prev);
+		const saved = await persistSections(prev);
+		if (!saved) restore(before);
+		return saved;
+	}
 	async function persistSections(prev: Snap) {
 		const names = Object.fromEntries([...prev.sections, ...sections].map((s) => [s.id, s.name]));
 		const result = await callbacks.saveSections(draft());
 		if (!result.ok || !result.sections) {
 			restore(prev);
 			toast('Couldn’t save those section choices.');
-			return;
+			return false;
 		}
 		applySaved(result.sections);
 		const lines = receiptLines(result.receipt, names);
 		if (lines.length) toast([{ b: 'Saved' }, `: ${lines.join(' · ')}`], [{ label: 'Undo', run: () => void doUndo() }]);
 		else toast('Saved.');
+		return true;
 	}
 	async function runPreview() {
 		previewBusy = true;
@@ -611,7 +676,7 @@
 		sections = next;
 		configVersion += 1;
 		const label = `Moved ${sec.name} ${direction < 0 ? 'up' : 'down'}`;
-		pushUndo(label, 'order', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(label, 'order', () => undoSections(prev));
 		toast([{ b: sec.name }, direction < 0 ? ' moved up.' : ' moved down.'], [{ label: 'Undo', run: () => void doUndo() }]);
 		void persistSections(prev);
 	}
@@ -623,7 +688,7 @@
 		const prev = snap();
 		sections = next;
 		configVersion += 1;
-		pushUndo(`Moved ${sec.name}`, 'order', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Moved ${sec.name}`, 'order', () => undoSections(prev));
 		toast([{ b: sec.name }, ' moved.'], [{ label: 'Undo', run: () => void doUndo() }]);
 		void persistSections(prev);
 	}
@@ -631,14 +696,14 @@
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, room } : s));
 		configVersion += 1;
-		pushUndo(`Room for ${deskOf(id)?.name ?? 'section'}`, 'room', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Room for ${deskOf(id)?.name ?? 'section'}`, 'room', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function setHidden(id: string, hidden: boolean) {
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, hidden } : s));
 		configVersion += 1;
-		pushUndo(`${hidden ? 'Hid' : 'Showed'} ${deskOf(id)?.name ?? 'section'}`, 'hide', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`${hidden ? 'Hid' : 'Showed'} ${deskOf(id)?.name ?? 'section'}`, 'hide', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function setCloth(topId: string, key: string) {
@@ -676,7 +741,7 @@
 		sections = [...sections, customSectionRow(parentId, clean, sections)];
 		openList = [...new Set([...openList, parentId])];
 		configVersion += 1;
-		pushUndo(`Added sub-section ${clean}`, 'sub-section', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Added sub-section ${clean}`, 'sub-section', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function renameSubSection(id: string, name: string) {
@@ -690,7 +755,7 @@
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, name: clean } : s));
 		configVersion += 1;
-		pushUndo(`Renamed sub-section to ${clean}`, 'rename', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Renamed sub-section to ${clean}`, 'rename', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function deleteSubSection(id: string) {
@@ -716,7 +781,7 @@
 		sections = sections.filter((s) => s.id !== id);
 		if (deskSel === id) deskSel = parent;
 		configVersion += 1;
-		pushUndo(`Deleted sub-section ${sec.name}`, 'sub-section', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Deleted sub-section ${sec.name}`, 'sub-section', () => undoSections(prev));
 		void persistSections(prev);
 	}
 
@@ -795,7 +860,13 @@
 	function openPicker(anchor: HTMLElement, ids: string[]) { pop = { kind: 'picker', anchor, ids }; }
 	function openMenuFor(id: string, anchor: HTMLElement) { pop = { kind: 'menu', anchor, id }; }
 	function openLabelFor(anchor: HTMLElement, ids: string[]) { pop = { kind: 'label', anchor, ids }; }
-	function closePop() { pop = null; }
+	function closePop() {
+		const anchor = pop?.anchor;
+		pop = null;
+		const focusable = anchor?.matches('a[href],button,input,select,textarea,[tabindex]') ?? false;
+		const target = focusable && anchor ? anchor : (rootEl?.querySelector('#list') as HTMLElement | null);
+		if (target && document.contains(target)) target.focus({ preventScroll: true });
+	}
 
 	let pickerQ = $state('');
 	let pickerAct = $state(0);
@@ -836,7 +907,17 @@
 			const prevs: [string, string[]][] = changed.map((id) => [id, [...sourceOf(id)!.tags]]);
 			for (const [id, prev] of prevs) patchSource(id, { tags: [...prev, tag.trim()] });
 			pushUndo(`Labelled ${changed.length} ${tag.trim()}`, 'label', async () => {
-				for (const [id, prev] of prevs) { patchSource(id, { tags: [...prev] }); await callbacks.setTags?.(id, [...prev]); }
+				if (!callbacks.setTags) {
+					for (const [id, prev] of prevs) patchSource(id, { tags: [...prev] });
+					return true;
+				}
+				let ok = true;
+				for (const [id, prev] of prevs) {
+					const saved = await callbacks.setTags(id, [...prev]);
+					if (saved) patchSource(id, { tags: [...prev] });
+					else ok = false;
+				}
+				return ok;
 			});
 			if (callbacks.setTags) void (async () => { for (const [id, prev] of prevs) await callbacks.setTags!(id, [...prev, tag.trim()]); })();
 		}
@@ -1188,7 +1269,13 @@
 									const prevs = ids.map((id) => [id, snapChange(sourceOf(id)!)] as const).filter(([id]) => sourceOf(id));
 									for (const id of ids) patchSource(id, { treatment: on ? 'always_feature' : null });
 									pushUndo(`${on ? 'Made' : 'Took'} ${ids.length} Essential`, 'Essential', async () => {
-										for (const [id, prev] of prevs) { patchSource(id, prev as Partial<SourceRow>); await callbacks.saveSourceChange(id, prev); }
+										let ok = true;
+										for (const [id, prev] of prevs) {
+											const saved = await callbacks.saveSourceChange(id, prev);
+											if (saved) patchSource(id, prev as Partial<SourceRow>);
+											else ok = false;
+										}
+										return ok;
 									});
 									void (async () => { for (const id of ids) await callbacks.saveSourceChange(id, { treatment: on ? 'always_feature' : null }); })();
 									toast([`${on ? 'Made' : 'Took'} `, { b: String(ids.length) }, ' Essential.'], [{ label: 'Undo', run: () => void doUndo() }]);

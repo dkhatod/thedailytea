@@ -140,7 +140,8 @@
 	function onListKey(e: KeyboardEvent) {
 		const v = rows;
 		if (!v.length) return;
-		let i = v.findIndex((l) => l.id === focusId);
+		const activeId = focusId && v.some((l) => l.id === focusId) ? focusId : v[0].id;
+		let i = v.findIndex((l) => l.id === activeId);
 		const go = (n2: number) => {
 			n2 = Math.max(0, Math.min(v.length - 1, n2));
 			onFocus(v[n2].id);
@@ -157,14 +158,19 @@
 		else if (e.key === 'End') { e.preventDefault(); go(v.length - 1); }
 		else if (e.key === 'PageDown') { e.preventDefault(); go(i + Math.floor((listEl?.clientHeight ?? 0) / rowH)); }
 		else if (e.key === 'PageUp') { e.preventDefault(); go(i - Math.floor((listEl?.clientHeight ?? 0) / rowH)); }
-		else if (!focusId) return;
-		else if (e.key === 'Enter') { e.preventDefault(); onToggleSlip(focusId); }
-		else if (e.key === 'x' || e.key === ' ') { e.preventDefault(); onToggleSel(focusId); }
+		else if (!activeId) return;
+		else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+			e.preventDefault();
+			if (activeId !== focusId) onFocus(activeId);
+			const row = listEl?.querySelector(`#row-${CSS.escape(activeId)}`) as HTMLElement | null;
+			if (row) onMenu(activeId, row);
+		} else if (e.key === 'Enter') { e.preventDefault(); onToggleSlip(activeId); }
+		else if (e.key === 'x' || e.key === ' ') { e.preventDefault(); onToggleSel(activeId); }
 		else if (e.key === 'm') {
 			e.preventDefault();
-			const anchor = (listEl?.querySelector(`#row-${CSS.escape(focusId)}`) as HTMLElement | null) ?? listEl;
-			if (anchor) onMoveRequest(sel.size ? [...sel] : [focusId], anchor);
-		} else if (e.key === 'e') { e.preventDefault(); onToggleEssential(focusId); }
+			const anchor = (listEl?.querySelector(`#row-${CSS.escape(activeId)}`) as HTMLElement | null) ?? listEl;
+			if (anchor) onMoveRequest(sel.size ? [...sel] : [activeId], anchor);
+		} else if (e.key === 'e') { e.preventDefault(); onToggleEssential(activeId); }
 		else if (e.key === 'Escape' && sel.size) { onClearSel(); }
 	}
 

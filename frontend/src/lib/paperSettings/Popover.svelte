@@ -63,7 +63,8 @@
 			first?.focus({ preventScroll: true });
 		} else if (!open && wasOpen) {
 			wasOpen = false;
-			const back = anchorEl ?? lastFocus;
+			const focusable = anchorEl?.matches('a[href],button,input,select,textarea,[tabindex]') ?? false;
+			const back = focusable ? anchorEl : lastFocus;
 			if (back && document.contains(back)) back.focus({ preventScroll: true });
 		}
 	});

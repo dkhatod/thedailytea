@@ -32,7 +32,21 @@
 					: []),
 				...(change.muted !== undefined ? ([['muted', change.muted ? '1' : '0']] as [string, string][]) : [])
 			]),
-		removeSource: (id) => postAction('sourceChange', [['id', id], ['remove', '1']]),
+		removeSource: async (id) => {
+			const result = await postData<{ outcome?: string }>('sourceChange', [['id', id], ['remove', '1']]);
+			if (!result.ok) return 'failed';
+			return result.data?.outcome === 'gone' ? 'gone' : 'removed';
+		},
+		restoreSource: (id, snap) =>
+			postAction('restoreSource', [
+				['id', id],
+				...(snap.alias ? ([['alias', snap.alias]] as [string, string][]) : []),
+				...(snap.desk !== undefined ? ([['desk', snap.desk ?? '']] as [string, string][]) : []),
+				...(snap.treatment !== undefined
+					? ([['treatment', snap.treatment === 'always_feature' ? 'always' : snap.treatment === 'list_only' ? 'list' : 'auto']] as [string, string][])
+					: []),
+				...(snap.muted !== undefined ? ([['muted', snap.muted ? '1' : '0']] as [string, string][]) : [])
+			]),
 		saveSections: async (config: PaperSectionConfig): Promise<SavedSections> => {
 			const result = await postData<Pick<SavedSections, 'sections' | 'receipt'>>('save', [['sections', JSON.stringify(config)]]);
 			return result.ok && result.data?.sections

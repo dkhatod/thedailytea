@@ -55,6 +55,7 @@ interface MockPlacement { offer: string; item_id: string; source: string; title:
 const STYLE_IDS = new Set(['news', 'science', 'world']);
 const mockState = new Map<string, MockState>();
 let origin = '';
+let restoreFault: number | null = null;
 let app: ChildProcess | undefined;
 let proxy: Server | undefined;
 let proxyOrigin = '';
@@ -248,6 +249,11 @@ async function mockRoute(req: IncomingMessage, res: ServerResponse, pathname: st
 		sendJson(res, 200, await mockPreview(preview[1] as string, req, body));
 		return true;
 	}
+	const sourceFollow = pathname.match(/^\/v1\/papers\/([^/]+)\/sources\/([^/]+)$/);
+	if (sourceFollow && req.method === 'POST' && restoreFault) {
+		sendJson(res, restoreFault, { code: 'not_found' });
+		return true;
+	}
 	return false;
 }
 
@@ -318,6 +324,7 @@ test.afterAll(async () => {
 
 async function reset(page: import('@playwright/test').Page) {
 	mockState.clear();
+	restoreFault = null;
 	const res = await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
@@ -375,6 +382,73 @@ test('source actions: stop following removes the source without crashing the pag
 	await expect(page.locator('#row-30000000-0000-4000-8000-000000000001')).toHaveCount(0);
 	await expect(page.getByText('500 Internal Error')).toHaveCount(0);
 	expect(errors).toEqual([]);
+});
+
+test('source actions: Undo restores the removed source through the follow route and persists', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	const row = page.locator('#row-30000000-0000-4000-8000-000000000001');
+	await expect(row).toHaveCount(0);
+	const restoreRequest = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/restoreSource'));
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await restoreRequest;
+	await expect(page.locator('.toast').last()).toContainText('Undid: Removed The Long Margin');
+	await expect(row).toBeVisible();
+	await expect(row).toContainText('News');
+	await page.reload();
+	await expect(page.locator('.ps-root')).toBeVisible();
+	await expect(row).toBeVisible();
+	await expect(row).toContainText('News');
+});
+
+test('source actions: a failed Undo reports failure and leaves no phantom row', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	const row = page.locator('#row-30000000-0000-4000-8000-000000000001');
+	await expect(row).toHaveCount(0);
+	restoreFault = 404;
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Couldn’t undo: Removed The Long Margin.');
+	await expect(page.locator('.toast').last()).not.toContainText('Undid');
+	await expect(row).toHaveCount(0);
+	await goto(page);
+	await expect(row).toHaveCount(0);
+});
+
+test('source actions: a stale DELETE 404 reconciles as already removed without a phantom row', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	const id = '30000000-0000-4000-8000-000000000001';
+	const row = page.locator(`#row-${id}`);
+	await expect(row).toBeVisible();
+	const direct = await page.request.delete(`${FAKE_API}/v1/papers/${PROFILE}/sources/${id}`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	expect(direct.status()).toBe(204);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Already removed The Long Margin');
+	await expect(page.getByText('Couldn’t remove The Long Margin')).toHaveCount(0);
+	await expect(row).toHaveCount(0);
+	await goto(page);
+	await expect(row).toHaveCount(0);
+});
+
+test('source actions: keyboard opens the focused row actions menu', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.locator('#list').focus();
+	await expect(page.locator('#list')).toBeFocused();
+	await page.keyboard.press('Shift+F10');
+	await expect(page.getByRole('menu')).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Stop following' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await expect(page.locator('#list')).toBeFocused();
 });
 
 test('following list: drag a row onto a tree section', async ({ page }) => {
@@ -603,7 +677,7 @@ test('route: /settings lands on the Settings pane with its title', async ({ page
 	await expect(page.locator('.ps-root .tabs [role="tab"][data-tab="following"]')).toHaveAttribute('aria-selected', 'false');
 	await expect(page.locator('#pane-settings')).toBeVisible();
 	await expect(page.locator('#pane-following')).toBeHidden();
-	await page.locator('.ps-root .tabs [role="tab"][data-tab="following"]').click();
+	await page.locator('.ps-root .secnav [data-tab="following"]').click();
 	await expect(page).toHaveURL(/tab=following/);
 	await expect(page.locator('#pane-following')).toBeVisible();
 });

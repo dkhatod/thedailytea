@@ -441,7 +441,7 @@
 								<a
 									class="gear"
 									href={actionPath && actionPath !== '/sources' ? `${actionPath}?settings=${encodeURIComponent(source.id)}` : sourceSettingsPath(source.id)}
-									data-sveltekit-preload-data="off"
+									data-sveltekit-preload-data="false"
 									onclick={onsettings}
 									onpointerdown={onsettingsdown}
 									onpointerenter={onsettinghover}

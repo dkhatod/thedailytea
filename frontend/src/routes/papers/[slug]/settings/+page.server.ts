@@ -111,7 +111,12 @@ export const actions: Actions = {
 		};
 		if (form.get('remove') === '1') {
 			const result = await apiFetch(event, sourcePath, { method: 'DELETE' });
-			return guard(result.ok, result.status, result.ok ? '' : (result.code ?? 'unknown')) ?? { ok: true, id };
+			if (result.ok) return { ok: true, id, outcome: 'removed' as const };
+			if (result.status === 401) redirect(303, '/login');
+			if (result.status === 404) return { ok: true, id, outcome: 'gone' as const };
+			return fail(result.status >= 500 ? 502 : result.status, {
+				message: `That change was not saved: ${messageFor(result.code)}`
+			});
 		}
 		const body: Record<string, string | boolean | null> = {};
 		if (form.has('desk')) {
@@ -141,6 +146,39 @@ export const actions: Actions = {
 		if (!Object.keys(body).length) return { ok: true, id };
 		const result = await apiFetch(event, sourcePath, { method: 'PUT', body });
 		return guard(result.ok, result.status, result.ok ? '' : (result.code ?? 'unknown')) ?? { ok: true, id };
+	},
+
+	restoreSource: async (event) => {
+		const form = await event.request.formData();
+		const id = String(form.get('id') ?? '');
+		if (!id) return fail(400, { message: 'No source was selected.' });
+		const body: Record<string, unknown> = {};
+		const alias = String(form.get('alias') ?? '').trim();
+		if (form.has('desk')) {
+			const desk = String(form.get('desk') ?? '');
+			body.desk = desk === '' ? null : desk;
+		}
+		if (form.has('treatment')) {
+			const raw = String(form.get('treatment') ?? '');
+			const map: Record<string, Treatment | null> = { auto: null, always: 'always_feature', list: 'list_only' };
+			if (!(raw in map)) return fail(400, { message: 'That treatment is not understood.' });
+			body.treatment = map[raw];
+		}
+		if (form.has('muted')) body.muted = form.get('muted') === '1';
+		const query = alias ? `?alias=${encodeURIComponent(alias)}` : '';
+		const result = await apiFetch<Schemas['PaperSourceOut']>(
+			event,
+			`/v1/papers/${encodeURIComponent(event.params.slug!)}/sources/${encodeURIComponent(id)}${query}`,
+			{ method: 'POST', body }
+		);
+		if (!result.ok) {
+			if (result.status === 401) redirect(303, '/login');
+			if (result.status === 404) return fail(404, { message: 'That source is no longer in your library.' });
+			return fail(result.status >= 500 ? 502 : result.status, {
+				message: `That source was not restored: ${messageFor(result.code)}`
+			});
+		}
+		return { ok: true, id };
 	},
 
 	tags: async (event) => {
