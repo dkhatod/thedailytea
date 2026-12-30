@@ -64,7 +64,7 @@
   "backend/app/curated/flow/picture_width.py": "composer duplicate pictures: aspect_of reads the measured content frame (467 lines within 700 ceiling)",
   "backend/app/curated/flow/plan_assemble.py": "app-perf integration merged-tree raise: precompute ledger number tokens and skip empty text in _stamp_numbers (294 lines within 700 ceiling)",
   "backend/app/curated/flow/pour/pour_fill.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
-  "backend/app/curated/flow/pour/pour_section.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
+  "backend/app/curated/flow/pour/pour_section.py": "fix-composer-layout-followup-1: continuation marks name the previous page after the first jump within the 700-line ceiling",
   "backend/app/curated/flow/room_axis.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_monument.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_support.py": "fix-composer-layout-followup-1: frame-aware room type rows wrapped within the 700-line ceiling",

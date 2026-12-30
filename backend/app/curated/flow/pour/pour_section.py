@@ -530,6 +530,8 @@ def _continuation_mark(self, section: Section, *, from_page: int) -> int:
     size = round(spec.size_px or 12)
     cut = spec.cut
     tracking = float(spec.tracking_px or 0)
+    if self.page.n > from_page + 1:
+        from_page = self.page.n - 1
     phrase = self.style.labels.get("continue.from", "Continued from page {n}").format(n=from_page)
     record = self.style.desk_row(section.desk_id) if section.desk_id else None
     prefix = (
