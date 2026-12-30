@@ -14,7 +14,12 @@ import type { components } from '../api/generated/client';
 
 type Schemas = components['schemas'];
 
-export type SourceSettings = Schemas['SourceSettingsOut'];
+export type SourceQuality = {
+	tier: 'none' | 'bronze' | 'silver' | 'gold';
+	unmet: { code: string; statement: string }[];
+	capability: string;
+};
+export type SourceSettings = Schemas['SourceSettingsOut'] & { quality: SourceQuality };
 export type JsonSchema = Record<string, unknown>;
 export type Config = Record<string, unknown>;
 
