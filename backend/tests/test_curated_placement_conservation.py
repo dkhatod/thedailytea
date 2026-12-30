@@ -220,9 +220,8 @@ def test_a_band_transfer_leaves_no_more_source_or_page_residual() -> None:
     ]
     assert {item for item, _, _ in moved} == bands
     assert all(source == "more" for _, source, _ in moved)
-    targets = {page_n for _, _, page_n in moved}
-    assert len(targets) == 1
-    target = targets.pop()
+    target = 3
+    assert all(page_n == target for _, _, page_n in moved)
     assert not once(Context.of(paper, plan, item_facts, style))
     for rendered in paper.pages:
         if rendered.section == "more":

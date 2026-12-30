@@ -477,5 +477,5 @@
   "backend/tests/test_curated_contents_desks.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_pour.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
-  "backend/tests/test_curated_placement_conservation.py": "fix-composer-layout-followup-1: band target page follows the levelled last-page layout; assertion derives the page from the moved bands within the 700-line ceiling"
+  "backend/tests/test_curated_placement_conservation.py": "fix-composer-layout-followup-1: pin band target page 3 after levelled last-page balance; refs equality kept within the 700-line ceiling"
 }

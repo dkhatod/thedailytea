@@ -159,23 +159,29 @@ class _PourSection(_PourState):
         section_start = self.page.n
         index = 0
         while index < len(items):
-            if (
-                self.page.n != section_start
-                and self.page.y == self.top
-                and not self.page.primitives
-            ):
-                self.page.y = _continuation_mark(self, section, from_page=section_start)
             while index < len(items) and items[index].kind == "gap":
                 index += 1
             if index >= len(items):
                 break
+            if (
+                self.page.n != section_start
+                and self.page.y == self.top
+                and not self.page.primitives
+                and items[index].height_px
+                <= self.bottom - self.top - _continuation_advance(self.frame, self.style)
+            ):
+                self.page.y = _continuation_mark(self, section, from_page=section_start)
             if spans_columns(items[index], self.column_widths):
                 # A spanning picture (the beat leaf at the content width) prints as
                 # a band in the room the text run leaves, never inside a column: at
                 # the content's left edge, its own measured width — in the second
                 # column it would run past the trim (`beat/stream` inline leaf).
                 # Too tall for the room left, it takes the next page's top.
-                if items[index].height_px > self.bottom - self.page.y and self.page.y > self.top:
+                if (
+                    items[index].height_px > self.bottom - self.page.y
+                    and self.page.y > self.top
+                    and _page_has_content(self.page)
+                ):
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
                     fresh = True
@@ -235,12 +241,7 @@ class _PourSection(_PourState):
                     self._begin(section)
                     mark = self._mark()
                     continue
-                if self.page.y > self.top and (
-                    not fresh
-                    or any(
-                        (one.group_id or "") != "continuation:mark" for one in self.page.primitives
-                    )
-                ):
+                if self.page.y > self.top and (not fresh or _page_has_content(self.page)):
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
                     if not fresh:
@@ -515,6 +516,17 @@ FILL_ONLY_GROUPS = ("pull:", "tail")
 def _fills_never_starts(item: Item) -> bool:
     """Whether this item fills a page rather than making one."""
     return (item.group_id or "").startswith(FILL_ONLY_GROUPS)
+
+
+def _page_has_content(page: _PageState) -> bool:
+    return any((one.group_id or "") != "continuation:mark" for one in page.primitives)
+
+
+def _continuation_advance(frame, style) -> int:
+    base = style.types.get("head-label") or style.types["label"]
+    spec = frame.type_scale.spec("head-label", base)
+    size = round(spec.size_px or 12)
+    return max(size + 2, 1) + style.tokens.spacing_px[0]
 
 
 def _section_headline(head: Sequence[Part]) -> str:

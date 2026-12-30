@@ -615,3 +615,14 @@ def test_a_stream_whose_tail_is_gaps_levels_its_last_page_columns() -> None:
     ]
     assert len(left) + len(right) == 40
     assert len(left) >= 16 and len(right) >= 16, (len(left), len(right))
+
+
+def test_a_spanning_item_on_a_continuation_page_terminates_and_prints_once() -> None:
+    """A marker-only fresh page must never loop when the next item spans the columns."""
+    from app.curated.flow.column_items import box_of
+
+    part = _part(900, lines=(TextLine(text="span", width_px=8),))
+    span = box_of((replace(part, w_px=646),), item_id="span")
+    poured = at(section(*[box(400) for _ in range(4)], span))
+    assert len(poured.pages) == 2
+    assert any(part.item_id == "span" for part in poured.pages[1].primitives)
