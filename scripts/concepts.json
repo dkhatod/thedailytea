@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1586,
-  "inline": 1941,
-  "total": 3527
+  "shared": 1597,
+  "inline": 1955,
+  "total": 3552
  },
  "concepts": [
   {
@@ -1934,7 +1934,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 258,
+   "consumers": 259,
    "lines": 292
   },
   {
@@ -1944,7 +1944,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 256,
+   "consumers": 257,
    "lines": 210
   },
   {
@@ -1974,7 +1974,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 139,
+   "consumers": 140,
    "lines": 235
   },
   {
@@ -1984,7 +1984,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 127,
+   "consumers": 128,
    "lines": 77
   },
   {
@@ -1994,7 +1994,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 120,
+   "consumers": 125,
    "lines": 349
   },
   {
@@ -2004,7 +2004,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 108,
+   "consumers": 111,
    "lines": 45
   },
   {
@@ -2074,7 +2074,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 40,
+   "consumers": 44,
    "lines": 49
   },
   {
@@ -2164,7 +2164,7 @@
    "symbol": "RuleRow",
    "area": "backend/curated",
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 25
   },
   {
@@ -2468,6 +2468,16 @@
    "lines": 50
   },
   {
+   "name": "FitCode",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "FitCode",
+   "area": "backend/curated",
+   "purpose": "One move the composer made to close a short page.",
+   "consumers": 14,
+   "lines": 10
+  },
+  {
    "name": "body_items",
    "kind": "function",
    "path": "backend/app/curated/flow/column_items.py",
@@ -2496,16 +2506,6 @@
    "purpose": "One furniture block, measured at the width the page gives it.",
    "consumers": 14,
    "lines": 25
-  },
-  {
-   "name": "FitCode",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "FitCode",
-   "area": "backend/curated",
-   "purpose": "One move the composer made to close a short page.",
-   "consumers": 13,
-   "lines": 10
   },
   {
    "name": "PicturePalette",
@@ -2648,6 +2648,16 @@
    "lines": 85
   },
   {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 12,
+   "lines": 7
+  },
+  {
    "name": "render_primitives",
    "kind": "function",
    "path": "backend/app/curated/flow/measure/block_layout.py",
@@ -2706,16 +2716,6 @@
    "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
    "consumers": 11,
    "lines": 108
-  },
-  {
-   "name": "fixture_facts",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_facts",
-   "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
-   "consumers": 11,
-   "lines": 7
   },
   {
    "name": "Block",
@@ -2798,6 +2798,16 @@
    "lines": 10
   },
   {
+   "name": "Refusal",
+   "kind": "class",
+   "path": "backend/app/curated/errors.py",
+   "symbol": "Refusal",
+   "area": "backend/curated",
+   "purpose": "The engine refuses this input.",
+   "consumers": 10,
+   "lines": 2
+  },
+  {
    "name": "SectionConstraints",
    "kind": "class",
    "path": "backend/app/curated/contracts/procedural_section.py",
@@ -2826,6 +2836,16 @@
    "purpose": "Compose the same section in every requested frame (or every style frame).",
    "consumers": 10,
    "lines": 17
+  },
+  {
+   "name": "fixture_editions",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_editions",
+   "area": "backend/curated",
+   "purpose": "The mockup's editorial plans, prepared for a new composition.",
+   "consumers": 10,
+   "lines": 7
   },
   {
    "name": "reason",
@@ -2878,16 +2898,6 @@
    "lines": 6
   },
   {
-   "name": "Refusal",
-   "kind": "class",
-   "path": "backend/app/curated/errors.py",
-   "symbol": "Refusal",
-   "area": "backend/curated",
-   "purpose": "The engine refuses this input.",
-   "consumers": 9,
-   "lines": 2
-  },
-  {
    "name": "ReplayReason",
    "kind": "class",
    "path": "backend/app/curated/contracts/composition_identity.py",
@@ -2916,16 +2926,6 @@
    "purpose": "The cut a role names in this scope, falling back to the house hand.",
    "consumers": 9,
    "lines": 10
-  },
-  {
-   "name": "fixture_editions",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_editions",
-   "area": "backend/curated",
-   "purpose": "The mockup's editorial plans, prepared for a new composition.",
-   "consumers": 9,
-   "lines": 7
   },
   {
    "name": "has_still",
@@ -4378,6 +4378,16 @@
    "lines": 10
   },
   {
+   "name": "InvariantFinding",
+   "kind": "class",
+   "path": "backend/app/curated/critic/invariant_model.py",
+   "symbol": "InvariantFinding",
+   "area": "backend/curated",
+   "purpose": "One layout invariant failure: canonical code, page/frame, measurement, threshold.",
+   "consumers": 4,
+   "lines": 20
+  },
+  {
    "name": "Judge",
    "kind": "class",
    "path": "backend/app/curated/critic/checks.py",
@@ -4598,6 +4608,16 @@
    "lines": 10
   },
   {
+   "name": "_finding",
+   "kind": "function",
+   "path": "backend/app/curated/critic/invariant_model.py",
+   "symbol": "_finding",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 13
+  },
+  {
    "name": "_pixel",
    "kind": "function",
    "path": "backend/app/curated/flow/page_primitives.py",
@@ -4708,6 +4728,16 @@
    "lines": 41
   },
   {
+   "name": "column_bottoms",
+   "kind": "function",
+   "path": "backend/app/curated/critic/geometry.py",
+   "symbol": "column_bottoms",
+   "area": "backend/curated",
+   "purpose": "How deep each column's content reaches, clipped to the page's content box.",
+   "consumers": 4,
+   "lines": 17
+  },
+  {
    "name": "column_spans",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -4788,6 +4818,16 @@
    "lines": 32
   },
   {
+   "name": "group_of",
+   "kind": "function",
+   "path": "backend/app/curated/critic/printed_policy.py",
+   "symbol": "group_of",
+   "area": "backend/curated",
+   "purpose": "A primitive's group, without its key: `rundown:read` is a rundown row.",
+   "consumers": 4,
+   "lines": 3
+  },
+  {
    "name": "head_band",
    "kind": "function",
    "path": "backend/app/curated/critic/geometry.py",
@@ -4846,6 +4886,16 @@
    "purpose": "One text run's lines, height, leading and cut, measured at the width.",
    "consumers": 4,
    "lines": 34
+  },
+  {
+   "name": "measured_slack",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/page_geometry.py",
+   "symbol": "measured_slack",
+   "area": "backend/curated",
+   "purpose": "How much empty page is left at the flow's foot.",
+   "consumers": 4,
+   "lines": 13
   },
   {
    "name": "minutes",
@@ -5748,6 +5798,16 @@
    "lines": 10
   },
   {
+   "name": "_map_rows",
+   "kind": "function",
+   "path": "backend/app/curated/critic/invariant_model.py",
+   "symbol": "_map_rows",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 22
+  },
+  {
    "name": "_meta",
    "kind": "function",
    "path": "backend/app/curated/flow/form_primitives.py",
@@ -5756,6 +5816,16 @@
    "purpose": "One band line from the typed batch, with the style's own words.",
    "consumers": 3,
    "lines": 33
+  },
+  {
+   "name": "_placed",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "_placed",
+   "area": "backend/curated",
+   "purpose": "Every item id the plan accounts for.",
+   "consumers": 3,
+   "lines": 6
   },
   {
    "name": "_pool",
@@ -5786,6 +5856,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 11
+  },
+  {
+   "name": "_text_of",
+   "kind": "function",
+   "path": "backend/app/curated/critic/invariant_model.py",
+   "symbol": "_text_of",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
   },
   {
    "name": "accent_of",
@@ -5926,16 +6006,6 @@
    "purpose": "Whether a whole paragraph is a feed's link label, and what kind it is.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "column_bottoms",
-   "kind": "function",
-   "path": "backend/app/curated/critic/geometry.py",
-   "symbol": "column_bottoms",
-   "area": "backend/curated",
-   "purpose": "How deep each column's content reaches, clipped to the page's content box.",
-   "consumers": 3,
-   "lines": 17
   },
   {
    "name": "compile_form_marks",
@@ -6376,6 +6446,16 @@
    "purpose": "One page's cost: the findings on it, and the foot it left empty.",
    "consumers": 3,
    "lines": 3
+  },
+  {
+   "name": "page_content",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/page_geometry.py",
+   "symbol": "page_content",
+   "area": "backend/curated",
+   "purpose": "The area one page prints inside: the frame's margins, or its role's own inset.",
+   "consumers": 3,
+   "lines": 11
   },
   {
    "name": "page_holes",
@@ -7578,6 +7658,16 @@
    "lines": 3
   },
   {
+   "name": "_norm",
+   "kind": "function",
+   "path": "backend/app/curated/critic/invariant_model.py",
+   "symbol": "_norm",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
    "name": "_one_block",
    "kind": "function",
    "path": "backend/app/curated/facts/body.py",
@@ -7628,16 +7718,6 @@
    "lines": 90
   },
   {
-   "name": "_placed",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "_placed",
-   "area": "backend/curated",
-   "purpose": "Every item id the plan accounts for.",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
    "name": "_placements",
    "kind": "function",
    "path": "backend/app/curated/editor/edition_plan.py",
@@ -7656,6 +7736,16 @@
    "purpose": "One captured day's items as facts, the same way the corpus's test builds them.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "_station_goodbye",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "_station_goodbye",
+   "area": "backend/curated",
+   "purpose": "The close this bundle composes: the next slot after its own day's opening.",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "_text_colour",
@@ -7946,6 +8036,16 @@
    "purpose": "Refuse a faces row that names nothing, and a movement that remaps the house hand.",
    "consumers": 2,
    "lines": 72
+  },
+  {
+   "name": "check_invariants",
+   "kind": "function",
+   "path": "backend/app/curated/critic/invariants.py",
+   "symbol": "check_invariants",
+   "area": "backend/curated",
+   "purpose": "Every canonical invariant this frame's plan earns, as structured findings.",
+   "consumers": 2,
+   "lines": 36
   },
   {
    "name": "check_obligations",
@@ -8448,6 +8548,26 @@
    "lines": 8
   },
   {
+   "name": "frame_parity",
+   "kind": "function",
+   "path": "backend/app/curated/critic/invariants.py",
+   "symbol": "frame_parity",
+   "area": "backend/curated",
+   "purpose": "Report every frame the style declares that this run did not measure.",
+   "consumers": 2,
+   "lines": 17
+  },
+  {
+   "name": "furniture_area",
+   "kind": "function",
+   "path": "backend/app/curated/critic/geometry.py",
+   "symbol": "furniture_area",
+   "area": "backend/curated",
+   "purpose": "Where a page's own furniture may print: the content's width on the page's own height.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "gates",
    "kind": "function",
    "path": "backend/app/curated/flow/beat/gates.py",
@@ -8474,16 +8594,6 @@
    "symbol": "geometry_for",
    "area": "backend/curated",
    "purpose": "The geometry a form id draws with, or `None` when no geometry has landed.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
-   "name": "group_of",
-   "kind": "function",
-   "path": "backend/app/curated/critic/printed_policy.py",
-   "symbol": "group_of",
-   "area": "backend/curated",
-   "purpose": "A primitive's group, without its key: `rundown:read` is a rundown row.",
    "consumers": 2,
    "lines": 3
   },
@@ -8816,16 +8926,6 @@
    "purpose": "The first measured rule that refuses this picture, in decision order.",
    "consumers": 2,
    "lines": 25
-  },
-  {
-   "name": "measured_slack",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/page_geometry.py",
-   "symbol": "measured_slack",
-   "area": "backend/curated",
-   "purpose": "How much empty page is left at the flow's foot.",
-   "consumers": 2,
-   "lines": 13
   },
   {
    "name": "menu_items",
@@ -9746,6 +9846,16 @@
    "purpose": "The edition's spreads as page pairs: 1-2, 3-4, and a last odd page alone.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "src_key",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_address.py",
+   "symbol": "src_key",
+   "area": "backend/curated",
+   "purpose": "One picture across its host width forms: its case-folded host and unquoted path.",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "stated_a_crown",
