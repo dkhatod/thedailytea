@@ -249,13 +249,17 @@ def plate(
                     inner_h = _shot_height(style, picture, inner_w, inner_h)
                     return inner_h + 2 * pad
 
-                rates = [height_at(picture, 1000) / 1000 for picture in (anchor, *details)]
-                left, rights = rates[0], sum(rates[1:])
-                if left + rights > 0:
-                    solved = ((width_px - gutter) * rights + gutter) / (left + rights)
-                    low = max(60, round(width_px * 0.18))
-                    high = width_px - gutter - low
-                    anchor_base = max(low, min(high, round(solved)))
+                detail_base = width_px - anchor_base - gutter
+                left_h = height_at(anchor, anchor_base)
+                right_h = sum(height_at(one, detail_base) for one in details) + gutter
+                if abs(left_h - right_h) > 0.15 * max(left_h, right_h):
+                    rates = [height_at(picture, 1000) / 1000 for picture in (anchor, *details)]
+                    left, rights = rates[0], sum(rates[1:])
+                    if left + rights > 0:
+                        solved = ((width_px - gutter) * rights + gutter) / (left + rights)
+                        low = max(60, round(width_px * 0.18))
+                        high = width_px - gutter - low
+                        anchor_base = max(low, min(high, round(solved)))
             anchor_w = round(anchor_base * scale)
             detail_w = round((width_px - anchor_base - gutter) * scale)
             anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
