@@ -20,7 +20,7 @@ test('remove confirmation button is hit-testable for a non-last row across group
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	for (const name of ['Velvet Noise by Maja', 'The Verge', 'Smitten Kitchen']) {
 		const row = await openRow(page, name);
-		const button = row.locator('.remove-panel button');
+		const button = row.getByRole('button', { name: 'Remove', exact: true });
 		await button.scrollIntoViewIfNeeded();
 		const box = await button.boundingBox();
 		expect(box, name).not.toBeNull();
@@ -37,7 +37,7 @@ test('remove confirmation button is hit-testable for a non-last row across group
 		await row.locator('details.remove summary').click();
 	}
 	const velvet = await openRow(page, 'Velvet Noise by Maja');
-	const box = await velvet.locator('.remove-panel button').boundingBox();
+	const box = await velvet.getByRole('button', { name: 'Remove', exact: true }).boundingBox();
 	expect(box).not.toBeNull();
 	const posted = page.waitForRequest(
 		(request) => request.method() === 'POST' && request.url().includes('/sources?/removeSource')
@@ -55,7 +55,7 @@ test('remove confirmation stays above the next group and inside the viewport at 
 	const page = await ctx.newPage();
 	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	const row = await openRow(page, 'Velvet Noise by Maja');
-	const button = row.locator('.remove-panel button');
+	const button = row.getByRole('button', { name: 'Remove', exact: true });
 	const box = await button.boundingBox();
 	const panel = await row.locator('.remove-panel').boundingBox();
 	expect(box).not.toBeNull();
@@ -70,3 +70,59 @@ test('remove confirmation stays above the next group and inside the viewport at 
 	expect(hit.tag).toBe('BUTTON');
 	await ctx.close();
 });
+
+for (const viewport of [
+	{ label: '1440', width: 1440, height: 1000, mobile: false },
+	{ label: '390', width: 390, height: 844, mobile: true },
+	{ label: '320', width: 320, height: 568, mobile: true }
+]) {
+	test(`remove confirmation closes on Escape, outside click, and Cancel with focus return at ${viewport.label}`, async ({ browser }) => {
+		const ctx = await browser.newContext({
+			viewport: { width: viewport.width, height: viewport.height },
+			hasTouch: viewport.mobile,
+			isMobile: viewport.mobile
+		});
+		const page = await ctx.newPage();
+		await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
+		const row = await openRow(page, 'Smitten Kitchen');
+		const details = row.locator('details.remove');
+		const summary = row.locator('details.remove summary');
+		const panel = row.locator('.remove-panel');
+		const confirm = panel.getByRole('button', { name: 'Remove', exact: true });
+		const cancel = panel.getByRole('button', { name: 'Cancel', exact: true });
+		const closed = () => expect(details).toHaveJSProperty('open', false);
+		const open = () => expect(details).toHaveJSProperty('open', true);
+
+		await confirm.focus();
+		await expect(confirm).toBeFocused();
+		await page.keyboard.press('Escape');
+		await closed();
+		await expect(summary).toBeFocused();
+
+		await summary.focus();
+		await page.keyboard.press('Enter');
+		await expect(panel).toBeVisible();
+		await open();
+		await page.keyboard.press('Escape');
+		await closed();
+		await expect(summary).toBeFocused();
+
+		await summary.click();
+		await expect(panel).toBeVisible();
+		await row.locator('.who').click();
+		await closed();
+
+		await summary.click();
+		await expect(panel).toBeVisible();
+		await expect(cancel).toBeVisible();
+		await cancel.click();
+		await closed();
+		await expect(summary).toBeFocused();
+
+		await summary.click();
+		await expect(panel).toBeVisible();
+		await summary.click();
+		await closed();
+		await ctx.close();
+	});
+}

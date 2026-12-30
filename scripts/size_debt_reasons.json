@@ -422,7 +422,7 @@
   "backend/app/services/paper_library.py": "PR #448 follow_source restores a paper link through the source repository with saved choices within the 700-line ceiling",
   "backend/tests/test_curated_faces.py": "build-curated-asset-pins-1: red-first pin projection, byte-digest, seeded drift and path-owner tests within the 700-line ceiling",
   "backend/tests/test_paper_library_api.py": "PR #448 restore/follow route contract tests for link restore, scoping and archived refusal within the 700-line ceiling",
-  "frontend/src/lib/paper/SourceManager.svelte": "fix-onboarding-auto-sections-blind-3-1: raise the open remove confirmation container above later platform groups so its button is hit-testable at every row within 1900 ceiling",
+  "frontend/src/lib/paper/SourceManager.svelte": "fix-onboarding-auto-sections-blind-4-1: remove confirmation closes on Escape, outside click and Cancel with focus return beside its Cancel/Remove actions, keeping the blind-3 container layering above later groups within the 1900 Svelte ceiling",
   "frontend/src/lib/paperSettings/Popover.svelte": "PR #448 keyboard menu focus returns to the listbox when its anchor is not focusable within the 1900-line ceiling",
   "frontend/src/lib/paperSettings/SourceList.svelte": "PR #448 Shift+F10 and ContextMenu open the focused source row actions menu within the 1900-line ceiling",
   "frontend/src/routes/onboarding/+page.svelte": "Onboarding Add setup flows through the inline setup card and stays on welcome screen within 1900 ceiling",
