@@ -224,7 +224,9 @@ def _ground(
     pad = 4
     texts = [one for one in placed if one.type == "text"]
     blocked = [
-        one for one in placed if one.type == "rule" or (one.type == "text" and (one.size_px or 0) <= 14)
+        one
+        for one in placed
+        if one.type == "rule" or (one.type == "text" and (one.size_px or 0) <= 14)
     ]
     best: tuple[float, str, float, float] | None = None
     for step in spec.ground_steps:

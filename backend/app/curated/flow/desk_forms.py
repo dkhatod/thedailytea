@@ -66,7 +66,6 @@ class _PlateAsk:
     direction: FormDirection | None = None
     #: The stories the desk's earlier pages seated: a ledger takes what is left.
     seated: tuple[str, ...] = ()
-    #: Whether this feature page may repeat other items in its tape strip.
     tape: bool = True
 
 
