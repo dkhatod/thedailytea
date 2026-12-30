@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/sources.py backend/app/api/v1/source_shapes.py backend/app/api/v1/source_tags.py backend/app/services/sources.py backend/app/services/plugins.py backend/app/plugins/sdk.py
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Plugins and ingestion
@@ -165,6 +165,8 @@ An item is `{type, schema_version, external_id, title, url, published_at, payloa
 `app.services.ingest_store.CONTENT_HASH_VERSION` tracks the rule (currently 9). Changing the allowlist appends one version on next fetch when the new hash differs; nothing rewrites stored rows.
 
 ## Sources and configuration
+
+A live source the caller owns links to one paper—or is restored after stopping a follow—through `POST /v1/papers/{paper_id}/sources/{source_id}` with optional saved alias, desk, treatment and mute; `PUT` changes an existing paper link, `DELETE` removes it, and an absent link answers 404.
 
 Source creation has four per-type routes: `POST /v1/sources/substack` (`handle_or_url`), `POST /v1/sources/feed` (`url`), `POST /v1/sources/plugin` (`plugin_id`, `config` and `name`; optional `alias`), and `POST /v1/sources/recipe` (`recipe_id`). Each accepts optional `paper_id`, `verify` (default true) and `tags` fields, and Substacks and recipes also accept optional `name`; there is no collection-wide add route and no discriminated `type` body. `PUT /v1/sources/{source_id}/tags` replaces one source's channels; the old bulk tags route is retired with no aliases. The API validates plugin configuration against `config.schema.json`, refuses secrets in plain config, applies schema defaults and returns `404 plugin_unknown` for an unknown plugin and `422 invalid_config` for invalid config. With `verify` (default) the first worker fetch runs within the plugin's `timeout_s`: an empty first fetch is accepted for a configured plugin source or a recipe; a failed first fetch removes the source, except that `POST /v1/sources/plugin` keeps it for later retry when the failure is `unreachable`, `timeout` or `rate_limited`. [openapi.json](../openapi.json) owns the source and plugin routes and fields. Stealth fetch is the default and may bypass robots.txt; safe mode is an explicit account opt-out that respects robots.txt. SSRF and network bounds remain hard in both modes.
 

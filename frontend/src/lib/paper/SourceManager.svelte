@@ -352,13 +352,13 @@
 									<p class="desc">{copy.blurb}</p>
 									{#if plugin.id === 'web_recipe'}
 										<a class="card-add" href="/recipes">Recipe box</a>
-										<a class="card-link" href={`${actionPath || '/sources'}?setup=${plugin.id}`} rel="nofollow">
+										<a class="card-link" href={`${actionPath}?setup=${plugin.id}`} rel="nofollow">
 											Set up manually
 										</a>
 									{:else}
 										<a
 											class="card-add"
-											href={`${actionPath || '/sources'}?setup=${plugin.id}`}
+											href={`${actionPath}?setup=${plugin.id}`}
 											rel="nofollow"
 										>
 											Add
@@ -441,7 +441,7 @@
 								<a
 									class="gear"
 									href={actionPath && actionPath !== '/sources' ? `${actionPath}?settings=${encodeURIComponent(source.id)}` : sourceSettingsPath(source.id)}
-									data-sveltekit-preload-data="off"
+									data-sveltekit-preload-data="false"
 									onclick={onsettings}
 									onpointerdown={onsettingsdown}
 									onpointerenter={onsettinghover}
@@ -1035,6 +1035,10 @@
 	}
 	.row:last-child {
 		border-bottom: 0;
+	}
+	.row:has(.remove[open]),
+	.row:focus-within {
+		z-index: 10;
 	}
 	.row:hover {
 		background: #fff8;

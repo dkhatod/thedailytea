@@ -6,6 +6,7 @@ import hashlib
 from collections.abc import Mapping
 from pathlib import Path
 
+from app.services.artifact_contract import ShippedAssets
 from scripts.backup.manifest import (
     AssetChecksumMismatch,
     AssetMissing,
@@ -18,18 +19,17 @@ from scripts.backup.manifest import (
     safe_relative_path,
 )
 
-ASSET_DIRS = (
-    ("frontend/static/fonts/curated", "*.woff2"),
-    ("frontend/static/fonts/curated", "*.txt"),
-    ("frontend/static/fonts/licenses", "*.txt"),
-    ("frontend/src/lib/curated", "curated-fonts.css"),
-)
-
 
 def pinned_asset_sources(repo_root: Path) -> tuple[tuple[str, Path], ...]:
     found: dict[str, Path] = {}
-    for relative_dir, pattern in ASSET_DIRS:
-        directory = repo_root / relative_dir
+    shipped = ShippedAssets(root=repo_root)
+    globs = (
+        (shipped.fonts_dir, "*.woff2"),
+        (shipped.fonts_dir, "*.txt"),
+        (shipped.legacy_licence_dir, "*.txt"),
+        (shipped.font_css.parent, shipped.font_css.name),
+    )
+    for directory, pattern in globs:
         for path in sorted(directory.glob(pattern)):
             if not path.is_file():
                 continue
