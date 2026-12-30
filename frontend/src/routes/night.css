@@ -1,4 +1,6 @@
 /* Appearance belongs to the app surfaces, not the printed edition or sign-in card. */
+body[data-time='night'] { --focus-ring: #c9b98f; }
+body[data-time='night'] .mastbar .weather-settings .wxchip:focus-visible { outline-color: var(--focus-ring); }
 body[data-time='night'] .mastbar { --masthead-ink: #f4e8cf; }
 body[data-time='night'] .mastbar .dateline { color: #cdbba0; }
 body[data-time='night'] .mastbar .weather-settings { color: #f1e6d0; }
@@ -59,6 +61,15 @@ body[data-time='night'] .newsstand {
 	--home-muted: #b9a58c;
 	--home-line: rgb(224 185 140 / 35%);
 }
+body[data-time='night'] .archive {
+	--chrome-ink: var(--night-heading);
+	--seg-bg: rgb(255 255 255 / 7%);
+	--seg-ink: var(--night-subheading);
+	--seg-active-bg: var(--accent);
+	--seg-active-ink: var(--desk);
+}
+body[data-time='night'] .archive .empty { background: var(--sheet); }
+body[data-time='night'] .archive :focus-visible { outline-color: var(--rule-strong); }
 body[data-time='night'] .sources-desk .head h1,
 body[data-time='night'] .sources-desk .latest h2,
 body[data-time='night'] .sources-desk .sm-head h2,
@@ -108,3 +119,4 @@ body[data-time='night'] .sources-desk .btn.ghost:hover {
 	background: var(--night-heading);
 	color: var(--desk);
 }
+body[data-time='night'] .profile-desk > main { --focus-ring: #c9b98f; }
