@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import uuid
+from pathlib import Path
 
 import httpx
 import pytest
@@ -104,7 +105,7 @@ def mb_handler(request: httpx.Request) -> httpx.Response:
     return httpx.Response(404, json={"error": "Not Found"})
 
 
-async def test_follows_roundtrip_isolation_export_and_erase(database) -> None:
+async def test_follows_roundtrip_isolation_export_and_erase(database, tmp_path: Path) -> None:
     async with app_with_client(database) as (app, client):
         app.state.musicbrainz_http_factory = musicbrainz(mb_handler)
         app.state.musicbrainz_pacer = MusicBrainzPacer(0.0)
@@ -164,7 +165,9 @@ async def test_follows_roundtrip_isolation_export_and_erase(database) -> None:
                 exported["packet"]["preferences"]["music_follows"][0]["artists"][0]["mbid"] == MBID
             )
             assert "spotify" not in json.dumps(exported, default=str).lower()
-            counts = await erase_account(session, user_id=user)
+            counts = await erase_account(
+                session, user_id=user, tombstone_path=tmp_path / "erasure-tombstones.jsonl"
+            )
             assert counts["music_follows"] == 1
             assert (
                 await session.scalar(
