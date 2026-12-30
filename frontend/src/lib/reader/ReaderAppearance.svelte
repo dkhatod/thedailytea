@@ -183,4 +183,15 @@
 			width: min(258px, calc(100vw - 20px));
 		}
 	}
+	@media (max-width: 640px), (pointer: coarse) {
+		.swatch {
+			width: 44px;
+			height: 44px;
+		}
+		.font-segmented button,
+		.size-controls button {
+			min-width: 44px;
+			height: 44px;
+		}
+	}
 </style>

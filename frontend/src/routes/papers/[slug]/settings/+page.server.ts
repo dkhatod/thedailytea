@@ -86,7 +86,7 @@ export const load: PageServerLoad = async (event) => {
 		latest: await latestPromise,
 		next_name: null,
 		next_id: null,
-		tab: event.url.searchParams.get('tab') ?? 'following',
+		tab: event.url.searchParams.get('tab') ?? 'settings',
 		desk: event.url.searchParams.get('desk') ?? 'all'
 	};
 };

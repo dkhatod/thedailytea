@@ -41,6 +41,11 @@
 	const packages = $derived(data.packages.filter((pkg) => matches(pkg, data.filter)));
 </script>
 
+<svelte:head>
+	<title>Extensions · The Daily Tea</title>
+	<meta name="description" content="Add sources and change how your papers look." />
+</svelte:head>
+
 <main class="extensions-desk font-serif">
 	<div class="wrap">
 		<header class="head">

@@ -232,6 +232,6 @@
 	.colophon b { display: block; font-size: 30px; color: #a9825a; margin-bottom: 8px; }
 	.colophon a { display: inline-block; margin-top: 10px; text-underline-offset: 3px; font-size: 12px; }
 	.newsstand :global(:focus-visible) { outline: 2px solid #7f3925; outline-offset: 4px; }
-	@media (max-width: 720px) { .page { padding: 8px 16px 60px; } .hero { grid-template-columns: 1fr; gap: 8px; max-width: 400px; } .hero-side { text-align: center; } .teacup { margin: 0 auto 16px; } .hero-side h3 { font-size: 26px; } .row { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px; } .sw { width: 44px; height: 56px; } .chip { padding: 5px 7px; font-size: 9px; } .r-go { display: none; } }
+	@media (max-width: 720px) { .page { padding: 8px 16px 60px; } .hero { grid-template-columns: 1fr; gap: 8px; max-width: 400px; } .hero-side { text-align: center; } .teacup { margin: 0 auto 16px; } .hero-side h3 { font-size: 26px; } .row { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px; } .sw { width: 44px; height: 56px; } .chip { padding: 5px 7px; font-size: 9px; } .r-go { display: none; } .c-foot a, .read-link, .paper-settings-link, .seg button, .btn, .colophon a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; } .c-foot a { padding: 0 4px; } .read-link, .paper-settings-link { padding: 0 4px; } .seg button { padding: 0 14px; } .colophon a { padding: 0 4px; } }
 	@media (prefers-reduced-motion: reduce) { .cover { transition: none; } .cover:hover { translate: none; rotate: -1.2deg; } }
 </style>

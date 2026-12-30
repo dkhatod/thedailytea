@@ -10,6 +10,20 @@ function block(name: string): string {
 	return css.slice(at, css.indexOf("}", at));
 }
 
+describe("the page dismissal control is scoped to page primitives", () => {
+	it("qualifies every .not-this-one rule with .curated-text", () => {
+		const selectors = [...css.matchAll(/([^{}]+)\{/g)]
+			.map((match) => match[1].trim())
+			.filter((selector) => selector.includes(".not-this-one"));
+		expect(selectors.length).toBeGreaterThan(0);
+		for (const selector of selectors) {
+			for (const part of selector.split(",")) {
+				expect(part.trim()).toContain(".curated-text");
+			}
+		}
+	});
+});
+
 describe("every drawing primitive stands at the box the plan states", () => {
 	// A primitive is one absolutely positioned element at its own x/y, because the plan's box is
 	// law. The shape was the one that flowed with the page's words, so a designer's rule printed

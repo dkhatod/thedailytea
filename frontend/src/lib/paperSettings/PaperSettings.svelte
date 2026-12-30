@@ -11,7 +11,7 @@
 	import { TERMS } from './terms';
 	import {
 		essentialsOf, KIND_LABELS,
-		type SectionRow, type SourceRow
+		type AddNewResult, type SectionRow, type SourceRow
 	} from './types';
 	import { conditionLine, sweepUnsorted, type RuleMatch, type ShelfRule } from './rules';
 	import Popover from './Popover.svelte';
@@ -26,7 +26,7 @@
 	import AppearancePane from './AppearancePane.svelte';
 	import RoutingPreviewPane from './RoutingPreviewPane.svelte';
 	import {
-		customSectionRow, draftConfig, receiptLines, savedDraftState,
+		customSectionRow, draftConfig, moveSectionAmongSiblings, orderSectionsForTree, receiptLines, reorderSectionAmongSiblings, savedDraftState,
 		type PaperSectionConfig, type PreviewResult, type RoutingPreview as RoutingPreviewData,
 		type SavedSections, type SectionGraph, type SourceRoute
 	} from './sections';
@@ -42,7 +42,7 @@
 		saveSections: (config: PaperSectionConfig) => Promise<SavedSections>;
 		previewSections: (config: PaperSectionConfig) => Promise<PreviewResult>;
 		saveSchedule: (days: number[], time: string) => Promise<boolean>;
-		addNew: (typed: string, deskId: string | null) => Promise<boolean>;
+		addNew: (typed: string, deskId: string | null) => Promise<AddNewResult>;
 		fetchNow: (id: string) => Promise<boolean>;
 		setTags?: (id: string, tags: string[]) => Promise<boolean>;
 	}
@@ -66,7 +66,7 @@
 
 	let {
 		slug, paperName, homeHref, timezone, initialSections, initialRoutes = [], initialGraph, initialSources,
-		initialDays, initialTime, initialTab = 'following', initialDesk = 'all',
+		initialDays, initialTime, initialTab = 'settings', initialDesk = 'all',
 		dataVersion = 0, callbacks
 	}: Props = $props();
 
@@ -532,14 +532,10 @@
 			]);
 		}
 	}
-	async function followNew(typed: string, deskId: string | null) {
-		const ok = await callbacks.addNew(typed, deskId);
-		if (ok) {
-			addOpen = false;
-			toast('Following in this paper.');
-		} else {
-			toast('Couldn’t add that. Check the link and try again — your text is still in the box.');
-		}
+	async function followNew(typed: string, deskId: string | null): Promise<AddNewResult> {
+		const result = await callbacks.addNew(typed, deskId);
+		if (result.ok) toast('Following in this paper.');
+		return result;
 	}
 
 	function setTagsLocal(id: string, tags: string[]) {
@@ -605,6 +601,31 @@
 		}
 		preview = result.preview;
 		previewVersion = configVersion;
+	}
+	function moveSection(id: string, direction: -1 | 1) {
+		const sec = deskOf(id);
+		if (!sec || deviceById(id)) return;
+		const next = moveSectionAmongSiblings(sections, id, direction);
+		if (!next) return;
+		const prev = snap();
+		sections = next;
+		configVersion += 1;
+		const label = `Moved ${sec.name} ${direction < 0 ? 'up' : 'down'}`;
+		pushUndo(label, 'order', async () => { restore(prev); await persistSections(prev); });
+		toast([{ b: sec.name }, direction < 0 ? ' moved up.' : ' moved down.'], [{ label: 'Undo', run: () => void doUndo() }]);
+		void persistSections(prev);
+	}
+	function moveSectionTo(id: string, targetIndex: number) {
+		const sec = deskOf(id);
+		if (!sec || deviceById(id)) return;
+		const next = reorderSectionAmongSiblings(sections, id, targetIndex);
+		if (!next) return;
+		const prev = snap();
+		sections = next;
+		configVersion += 1;
+		pushUndo(`Moved ${sec.name}`, 'order', async () => { restore(prev); await persistSections(prev); });
+		toast([{ b: sec.name }, ' moved.'], [{ label: 'Undo', run: () => void doUndo() }]);
+		void persistSections(prev);
 	}
 	function setRoom(id: string, room: SectionRow['room']) {
 		const prev = snap();
@@ -736,12 +757,21 @@
 		const d = deskOf(id);
 		if (d?.parent) openList = [...new Set([...openList, d.parent])];
 	}
+	function syncTabUrl(t: 'following' | 'settings') {
+		if (typeof window === 'undefined') return;
+		const url = new URL(window.location.href);
+		if (t === 'settings') url.searchParams.delete('tab');
+		else url.searchParams.set('tab', t);
+		history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+	}
 	function goTab(t: 'following' | 'settings') {
 		tab = t;
 		if (t === 'following') { deskSel = 'all'; selIds = []; q = ''; }
+		syncTabUrl(t);
 	}
 	function jumpTo(id: string) {
 		tab = 'following';
+		syncTabUrl('following');
 		const s = sourceOf(id);
 		deskSel = 'all';
 		q = ''; kindFilters = []; tagFilters = []; attentionOnly = false;
@@ -965,6 +995,7 @@
 					onSelect={goDesk}
 					onToggleOpen={(id) => { openList = openList.includes(id) ? openList.filter((x) => x !== id) : [...openList, id]; }}
 					onDropSection={(id) => { const ids = dragIds ?? []; dragIds = null; if (ids.length) moveSources(ids, id); }}
+					onReorderSection={moveSectionTo}
 				/>
 			{/if}
 			<div class="side-bottom">
@@ -1250,12 +1281,19 @@
 			onJump={(id) => { addOpen = false; jumpTo(id); }}
 			onJumpSection={(id) => { addOpen = false; goDesk(id); }}
 			onAddExisting={(id, deskId) => { addOpen = false; followExisting(id, deskId); }}
-			onAddNew={(typed, deskId) => void followNew(typed, deskId).then(() => { addOpen = false; })}
+			onAddNew={(typed, deskId) => followNew(typed, deskId)}
 			onAutoFile={(id, match) => { addOpen = false; followExisting(id, match.params.sectionId, match); }}
 		/>
 	{/if}
 
 	{#if settingsSection}
+		{@const settingsMove = (() => {
+			if (deviceById(settingsSection.id)) return { canMoveUp: false, canMoveDown: false };
+			const sec = deskOf(settingsSection.id);
+			const siblings = orderSectionsForTree(sections).filter((s) => s.parent === (sec?.parent ?? null));
+			const at = siblings.findIndex((s) => s.id === settingsSection.id);
+			return { canMoveUp: at > 0, canMoveDown: at >= 0 && at < siblings.length - 1 };
+		})()}
 		<ShelfSettingsPanel
 			open={!!settingsSection}
 			section={settingsSection}
@@ -1273,6 +1311,9 @@
 			onLiveCloth={(hex) => { clothPreview = hex; clothPreviewTop = settingsSection ? (topOf(settingsSection.id)?.id ?? null) : null; }}
 			onSetRoom={(room) => setRoom(settingsSection.id, room)}
 			onSetHidden={(hidden) => setHidden(settingsSection.id, hidden)}
+			onMove={deviceById(settingsSection.id) ? undefined : (direction) => moveSection(settingsSection.id, direction)}
+			canMoveUp={settingsMove.canMoveUp}
+			canMoveDown={settingsMove.canMoveDown}
 			isDevice={!!deviceById(settingsSection.id)}
 			isReader={!!settingsSection.isReader}
 			deviceParentName={deskOf(settingsSection.parent)?.name ?? ''}
