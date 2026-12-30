@@ -22,8 +22,9 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.title_key import display_title
+from app.curated.typeset.lines import fit_lines
 
-from .form_primitives import _lines, _text, _width
+from .form_primitives import _cut, _lines, _text, _width, line_px_for
 from .room_axis import _axis
 from .room_monument import _monument
 from .room_photo import photo_ground
@@ -129,7 +130,19 @@ def room(
         shown.append(one)
         used += cost
     left = rest[len(shown) :]
-    y += _rows(out, style, spec, tier, shown, x0=x0, w=w, y=y, costs=row_cost, frame=frame)
+    y += _rows(
+        out,
+        style,
+        spec,
+        tier,
+        shown,
+        x0=x0,
+        w=w,
+        y=y,
+        costs=row_cost,
+        frame=frame,
+        findings=reasons,
+    )
     if left:
         out.append(
             _text(
@@ -415,21 +428,26 @@ def _lead(
                     },
                 )
             )
-    h_size, h_line, h_cut = _row(style, tier.headline_type, "title", frame=frame)
-    base_size, base_line = int(h_size), h_line
+    h_size, _, h_cut = _row(style, tier.headline_type, "title", frame=frame)
+    title_text = display_title(lead.title)
+    fitted, _ = fit_lines(
+        title_text, _cut(h_cut), float(h_size), float(w), floor_share=0.55, findings=reasons
+    )
+    base_size = max(24, int(fitted))
     fit_size = base_size
-    lines = _lines(display_title(lead.title), w, fit_size, h_cut, balanced=True)
+    lines = _lines(title_text, w, fit_size, h_cut, balanced=True)
     while len(lines) > 8 and fit_size > max(24, int(base_size * 0.55)):
         fit_size -= 2
-        lines = _lines(display_title(lead.title), w, fit_size, h_cut, balanced=True)
+        lines = _lines(title_text, w, fit_size, h_cut, balanced=True)
     h_size = fit_size
-    h_line = max(1, round(base_line * fit_size / base_size))
+    h_line = max(1, round(line_px_for("title", fit_size)))
+    headline_h = h_line * len(lines)
     headline = _text(
-        "title", display_title(lead.title), x=x0, y=y, w=w, h=h_line * len(lines),
+        "title", display_title(lead.title), x=x0, y=y, w=w, h=headline_h,
         size=h_size, cut=h_cut, tone="chalk", lines=lines, slot="lead",
     )  # fmt: skip
     out.append(headline.model_copy(update={"item_id": lead.item_id, "group_id": "room:item"}))
-    y += h_line * len(lines) + 14
+    y += headline_h + 14
     if _restates(lead):
         reasons.append(
             Reason(kind="layout", code="room.summary_dropped", params={"why": "restates_title"})
@@ -437,13 +455,14 @@ def _lead(
     else:
         s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)
         sm = _lines((lead.brief or ""), int(w * 0.8), int(s_size), s_cut, limit=3, ellipsis=True)
+        deck_h = round(s_line * len(sm))
         out.append(
             _text(
-                "deck", lead.brief or "", x=x0, y=y, w=int(w * 0.8), h=s_line * len(sm),
+                "deck", lead.brief or "", x=x0, y=y, w=int(w * 0.8), h=deck_h,
                 size=s_size, cut=s_cut, tone="soft", lines=sm,
             )
         )  # fmt: skip
-        y += s_line * len(sm) + 14
+        y += deck_h + 14
     if outlets:
         if not monument:
             n = len(outlets)
@@ -467,13 +486,14 @@ def _lead(
         names = _lines(
             " · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2, ellipsis=True
         )
+        names_h = round(m_line * len(names))
         out.append(
             _text(
-                "note", " · ".join(outlets), x=x0, y=y, w=int(w * 0.9), h=m_line * len(names),
+                "note", " · ".join(outlets), x=x0, y=y, w=int(w * 0.9), h=names_h,
                 size=m_size, cut=m_cut, tone="soft", lines=names,
             )
         )  # fmt: skip
-        y += m_line * len(names)
+        y += names_h
     return y - top
 
 
@@ -551,6 +571,7 @@ def _ledger(
         first=first,
         frame=frame,
         after_px=share_px,
+        findings=reasons,
     )
     if left:
         l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)

@@ -19,7 +19,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.title_key import display_title
 from app.curated.contracts.type_scale import TypeScale
 from app.curated.typeset import Cut
-from app.curated.typeset.lines import balance_lines
+from app.curated.typeset.lines import balance_lines, fits_unbroken
 
 from .block_parts import ROLE_BY_TYPE, UNKNOWN_ROLE, Part
 from .column_items import block_item, item_words
@@ -168,13 +168,17 @@ def suite_head(
         else first.series or first.series_id or ""
     )
     kicker_key = "suite.kicker.creator" if exhibit.trigger == "creator" else "suite.kicker.series"
-    kicker = ""
-    if voice:
-        kicker = (
+
+    def kicker_for(count: int) -> str:
+        if not voice:
+            return ""
+        return (
             style.labels.get(kicker_key, "")
-            .replace("{n}", str(len(ids)))
+            .replace("{n}", str(count))
             .replace("{" + ("creator" if exhibit.trigger == "creator" else "series") + "}", voice)
         )
+
+    kicker = kicker_for(len(ids))
 
     # The lead prints first: the row's reading order follows its visual hierarchy.
     order = [lead_index, *[index for index in range(len(ids)) if index != lead_index]]
@@ -206,8 +210,10 @@ def suite_head(
             chosen_px = floor_px
             while size_px >= floor_px:
                 title_lines = balance_lines(title, cut, size_px, width)
-                if len(title_lines) <= line_cap and not any(
-                    len(one.text.split()) == 1 for one in title_lines
+                if (
+                    fits_unbroken(title, cut, size_px, width)
+                    and len(title_lines) <= line_cap
+                    and not any(len(one.text.split()) == 1 for one in title_lines)
                 ):
                     chosen_px = size_px
                     break
@@ -311,9 +317,11 @@ def suite_head(
 
     def lay(over: bool) -> list[Part]:
         """The row in one arrangement: the lead beside the others, or the others under it."""
+        nonlocal kicker
         kept, widths = _cells(
             style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter, over=over
         )
+        kicker = kicker_for(kept)
         out: list[Part] = []
         x, y = 0, top_px
         for position, index in enumerate(order[:kept]):

@@ -11,7 +11,7 @@ from app.curated.contracts.desk_records import RoomSpec
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style
 
-from .form_primitives import _text, _width
+from .form_primitives import _text, _width, line_px_for
 from .room_support import _bars, _row, _shape
 
 #: The same for Fraunces' lining figures, which stand taller than the capitals' ink box
@@ -53,7 +53,8 @@ def _monument(
         tick = max(1, round(pitch * spec.monument_bar_share))
         out.append(
             _text(
-                "title", text, x=x0, y=max(0, y - ink_top), w=numeral_w, h=ink_bottom,
+                "title", text, x=x0, y=max(0, y - ink_top), w=numeral_w,
+                h=round(line_px_for("title", size)),
                 size=size, cut=cut, tone="accent", group="room:numeral",
             )
         )  # fmt: skip

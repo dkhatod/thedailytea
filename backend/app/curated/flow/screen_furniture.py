@@ -20,7 +20,7 @@ from app.curated.contracts.style import Style
 from app.curated.contracts.wall_spec import WallSpec
 
 from .film_words import weight_word
-from .form_primitives import _lines, _text
+from .form_primitives import _lines, _text, line_px_for
 
 #: A cell's furniture, in px: the lower-third's pad, the timecode's inset and its size.
 PAD_PX = 7
@@ -52,7 +52,13 @@ def cell_caption(
     measure = max(1, int((width - 2 * PAD_PX) * spec.caption_fit_share))
     while size >= floor:
         lines = _lines(item.title or "", measure, size, cut, 0.0, limit=_LINE_LIMIT)
-        band = (size + 2) * len(lines) + TITLE_GAP_PX + CHANNEL_PX + 4 + 2 * PAD_PX
+        band = (
+            round(line_px_for("title", size)) * len(lines)
+            + TITLE_GAP_PX
+            + CHANNEL_PX
+            + 4
+            + 2 * PAD_PX
+        )
         if lines and band <= height:
             return size, [one.text for one in lines], cut
         size -= 2
@@ -167,7 +173,7 @@ def furniture(
             x=cx + PAD_PX,
             y=cursor,
             w=cw - 2 * PAD_PX,
-            h=(size + 2) * len(lines),
+            h=round(line_px_for("title", size)) * len(lines),
             size=size,
             cut=cut,
             lines=[TextLine(text=one, width_px=cw - 2 * PAD_PX) for one in lines],

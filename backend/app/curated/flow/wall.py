@@ -175,10 +175,12 @@ def _strip(
     """The short-clips strip: the screens the sheet had no room for, one frame each.
 
     Each frame is the picture's own content shape (a portrait short is not stretched into a
-    landscape cell), and its label keeps the style's channel word. The strip negotiates one
-    cell width per item from the frame and a label that wraps to two lines, with the
-    style's label gap between cells; a screen that cannot hold its label at the strip's
-    room is stated as overflow instead of drawn as a sliver.
+    landscape cell), and its label keeps the style's channel word. The strip negotiates the
+    largest frame height at or above WallSpec.strip_px whose cells fill the measure: each
+    cell is at least its frame and the narrowest width that wraps its label within
+    WallSpec.strip_label_lines lines, and spare width is shared across the cells. A screen
+    that cannot hold its label at the strip's floor is stated as overflow instead of drawn as
+    a sliver.
     """
     x, _y, width, height = box
     out: list[Primitive] = []
@@ -191,21 +193,42 @@ def _strip(
     timecode_height = timecode_size + 2
     label_size = foot_px
     label_cut = cut_of(style, spec.meta_type, fallback="row-meta")
-    full_widths = [
-        max(1, _lines(word, 10000, label_size, label_cut, 0.0)[0].width_px) if word else 1
-        for word in words
-    ]
-    min_label_w = max(1, max(full_widths) // 2 + 4)
+    max_lines = max(1, spec.strip_label_lines)
+
+    def min_cell(word: str, frame_w: int) -> int:
+        """The narrowest cell holding the frame and wrapping the label in max_lines lines."""
+        if not word:
+            return frame_w
+        full = max(1, _lines(word, 10000, label_size, label_cut, 0.0)[0].width_px)
+        start = max(frame_w, (full + max_lines - 1) // max_lines)
+        for candidate in range(start, full + 1):
+            if len(_wrapped_label(style, word, candidate, label_size, spec)) <= max_lines:
+                return candidate
+        return max(frame_w, full)
+
     chosen = None
-    for size in range(height_px, timecode_height - 1, -1):
+    max_size = height_px - 2 - (label_size + 2)
+    for size in range(max_size, spec.strip_px - 1, -1):
         frame_ws = [max(1, round(size * aspect)) for aspect in aspects]
-        cell_ws = [max(frame_w, min_label_w) for frame_w in frame_ws]
-        if sum(cell_ws) + gap * (len(items) - 1) > width:
+        cell_ws_min = [
+            min_cell(word, frame_w) for word, frame_w in zip(words, frame_ws, strict=True)
+        ]
+        available = width - gap * (len(items) - 1)
+        if available < 1 or sum(cell_ws_min) > available:
             continue
+        spare = available - sum(cell_ws_min)
+        total_min = sum(cell_ws_min)
+        cell_ws = [
+            cell_w + (spare * cell_w) // total_min if total_min else cell_w
+            for cell_w in cell_ws_min
+        ]
+        cell_ws[-1] += available - sum(cell_ws)
         line_lists = [
             _wrapped_label(style, word, cell_w, label_size, spec)
             for word, cell_w in zip(words, cell_ws, strict=True)
         ]
+        if any(len(lines) > max_lines for lines in line_lists):
+            continue
         label_h = max((len(lines) for lines in line_lists), default=1) * (label_size + 2)
         if size + 2 + label_h > height_px:
             continue

@@ -576,3 +576,92 @@ def test_a_short_clips_strip_keeps_its_frames_their_shape_and_labels_apart() -> 
         item = next(fact for fact in tape if fact.item_id == one.item_id)
         wanted = _content_aspect(item)
         assert abs(one.w_px / one.h_px - wanted) < 0.15, (one.w_px, one.h_px, wanted)
+
+
+def test_a_strip_meets_its_style_floor_fills_its_measure_and_wraps_labels_in_two_lines() -> None:
+    """F-004 phone p36: frames meet WallSpec.strip_px, cells spend the measure, labels <=2 lines."""
+    from app.curated.flow.wall import _strip, channel_numbers
+    from app.curated.styles import load_style
+
+    style = load_style()
+    row = style.desk_row("youtube")
+    assert row is not None and row.wall is not None
+    spec = row.wall
+    portrait = stated_picture(
+        url="https://i.ytimg.com/vi/short/hqdefault.jpg",
+        kind="video still",
+        capacity=PictureCapacity(px_w=180, px_h=320),
+    )
+    tape = [
+        one.model_copy(update={"picture": portrait}) if index in (1, 2) else one
+        for index, one in enumerate(_laddered(3))
+    ]
+    reasons: list[Any] = []
+    primitives, shown, _ = _strip(
+        style,
+        tape,
+        foot_px=11,
+        channels=channel_numbers(tape),
+        box=(22, 701, 346, 83),
+        top=701,
+        height_px=83,
+        spec=spec,
+        reason=reasons,
+    )
+    assert shown == 3, f"strip seated {shown}: {reasons}"
+    pictures = [one for one in primitives if one.type == "picture"]
+    assert len(pictures) == 3
+    for one in pictures:
+        assert one.h_px >= spec.strip_px, (
+            f"strip frame {one.w_px}x{one.h_px} below {spec.strip_px} floor"
+        )
+    labels = [
+        one
+        for one in primitives
+        if one.type == "text"
+        and one.role == "label"
+        and "CH " in " ".join(line.text for line in one.lines)
+    ]
+    assert len(labels) == 3
+    for one in labels:
+        assert len(one.lines) <= 2, (one.lines, one.w_px)
+    ordered = sorted(labels, key=lambda one: one.x_px)
+    span = ordered[-1].x_px + ordered[-1].w_px - ordered[0].x_px
+    assert span >= 344, f"strip cells span {span} of the 346px measure"
+
+
+def test_wall_title_boxes_use_the_one_line_box_owner_and_cover_their_lines() -> None:
+    """F-004/wall: declared title boxes match line_px_for's line box on both frames."""
+    from app.curated.flow.form_primitives import line_px_for
+
+    tape = _laddered(11)
+    for frame_id in ("a4", "phone"):
+        paper = _paper(tape, desks=(FORM_DESK,), frames=(frame_id,))
+        page = _wall_page(paper)
+        checked = 0
+        for pr in page.primitives:
+            gid = str(pr.group_id or "")
+            if pr.type != "text" or not gid.startswith("wall:"):
+                continue
+            lines = pr.lines or []
+            if not lines:
+                continue
+            assert pr.line_px is not None and pr.size_px is not None, (frame_id, page.n, pr.role)
+            assert abs(pr.line_px - line_px_for(pr.role, pr.size_px)) < 0.6, (
+                frame_id,
+                page.n,
+                pr.role,
+                pr.size_px,
+                pr.line_px,
+            )
+            if pr.role == "title":
+                assert pr.h_px + 0.5 >= round(pr.line_px * len(lines)), (
+                    frame_id,
+                    page.n,
+                    pr.role,
+                    pr.h_px,
+                    pr.line_px,
+                    len(lines),
+                )
+            checked += 1
+        assert checked > 0, frame_id

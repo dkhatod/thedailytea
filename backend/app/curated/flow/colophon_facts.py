@@ -396,7 +396,7 @@ def _stats(
     caption = label["colophon.stat.pictures"]
     if printed_pictures and measured != len(printed_pictures):
         caption = label["colophon.stat.pictures.unmeasured"].replace("{measured}", str(measured))
-    kept = plan.ledger.numbers.get("edition.rundown")
+    kept = plan.ledger.numbers.get("more.items") or plan.ledger.numbers.get("edition.rundown")
     return (
         ColophonStat(str(page_count), label["colophon.stat.pages"]),
         ColophonStat(minutes, label["colophon.stat.minutes"]),

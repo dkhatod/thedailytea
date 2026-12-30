@@ -154,7 +154,7 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
     kicker = [
         part
         for part in head
-        if part.type == "text" and any("3 from One Maker" in line.text for line in part.lines)
+        if part.type == "text" and any(" from One Maker" in line.text for line in part.lines)
     ]
     # Two cells, not three: `suite_row._cells` refuses to squeeze three stories into a 129 px
     # cell, so the plate keeps the lead and one sub and the third story stays in the desk's own
@@ -179,7 +179,10 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
         assert {part.group_id for part in own} == {f"rundown:desk:news:{item_id}"}
     words = " ".join(line.text for part in head if part.type == "text" for line in part.lines)
     assert "[1]" not in words and "1" not in words.split()
-    assert "3 from One Maker" in words
+    assert f"{len(pictures)} from One Maker" in words, (
+        "blind F-004: the plate's label counts the cells it printed, not the suite it shed"
+    )
+    assert "3 from One Maker" not in words
     assert any("min read" in line.text for part in head for line in part.lines)
 
 
@@ -339,10 +342,11 @@ def test_a_later_story_leads_only_when_the_editors_first_picture_is_too_small() 
     kicker = [
         part
         for part in head
-        if part.type == "text" and "3 from One Maker" in " ".join(line.text for line in part.lines)
+        if part.type == "text" and " from One Maker" in " ".join(line.text for line in part.lines)
     ]
     assert len(kicker) == 1
     assert kicker[0].item_id == ids[1]
+    assert f"{len(pictures)} from One Maker" in " ".join(line.text for line in kicker[0].lines)
 
 
 def _photo(url: str, subject: tuple[float, float, float, float] | None = None) -> Picture:

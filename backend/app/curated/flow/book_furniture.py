@@ -98,9 +98,12 @@ def _with_colophon(
         house_ink=str(composed.palette.accent) if composed.palette is not None else "",
         labels=style.labels,
     )
+    plan_with_ledger = (
+        plan.model_copy(update={"ledger": composed.ledger}) if composed.ledger is not None else plan
+    )
     colophon, figures = colophon_pages(
         style,
-        plan,
+        plan_with_ledger,
         facts,
         frame,
         cuts,
