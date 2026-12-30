@@ -46,7 +46,7 @@
 	<meta name="description" content="Add sources and change how your papers look." />
 </svelte:head>
 
-<main class="extensions-desk font-serif">
+<main class="extensions-desk paper-ground font-serif">
 	<div class="wrap">
 		<header class="head">
 			<p class="eyebrow">The Daily Tea</p>
@@ -121,8 +121,6 @@
 <style>
 	.extensions-desk {
 		min-height: 100vh;
-		background: #f7f3ec;
-		color: #241f1a;
 	}
 	.wrap {
 		max-width: 960px;
@@ -139,11 +137,11 @@
 		font-size: 0.75rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
-		color: #7a6e62;
+		color: var(--paper-ink-3);
 	}
 	.lede {
 		margin: 0.5rem 0 0;
-		color: #5b5147;
+		color: var(--paper-ink-2);
 	}
 	.jobs {
 		display: flex;
@@ -153,16 +151,16 @@
 	}
 	.jobs a {
 		padding: 0.4rem 0.85rem;
-		border: 1px solid #d9cfc3;
+		border: 1px solid var(--paper-rule);
 		border-radius: 999px;
-		color: #3b332b;
+		color: var(--paper-ink);
 		text-decoration: none;
-		background: #fffdf9;
+		background: var(--paper-sheet);
 	}
 	.jobs a[aria-current='page'] {
-		background: #241f1a;
-		border-color: #241f1a;
-		color: #fffdf9;
+		background: var(--paper-ink);
+		border-color: var(--paper-ink);
+		color: var(--paper-ground);
 	}
 	.cards {
 		display: grid;
@@ -173,9 +171,9 @@
 	}
 	.card {
 		padding: 1.25rem;
-		border: 1px solid #e2d8cc;
+		border: 1px solid var(--paper-rule);
 		border-radius: 12px;
-		background: #fffdf9;
+		background: var(--paper-sheet);
 	}
 	.card-head h2 {
 		margin: 0;
@@ -189,7 +187,7 @@
 	.used-by {
 		margin: 0.35rem 0 0;
 		font-size: 0.9rem;
-		color: #5b5147;
+		color: var(--paper-ink-2);
 	}
 	.description {
 		margin: 0.5rem 0 0;
@@ -197,7 +195,7 @@
 	.capability {
 		margin-top: 1rem;
 		padding-top: 1rem;
-		border-top: 1px solid #ece4da;
+		border-top: 1px solid var(--paper-rule);
 	}
 	.capability h3 {
 		margin: 0;
@@ -206,9 +204,9 @@
 	.paper-context {
 		margin: 0.5rem 0 0;
 		font-size: 0.9rem;
-		color: #5b5147;
+		color: var(--paper-ink-2);
 	}
 	.quiet {
-		color: #7a6e62;
+		color: var(--paper-ink-3);
 	}
 </style>

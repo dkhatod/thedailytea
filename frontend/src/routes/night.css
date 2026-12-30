@@ -59,6 +59,15 @@ body[data-time='night'] .newsstand {
 	--home-muted: #b9a58c;
 	--home-line: rgb(224 185 140 / 35%);
 }
+body[data-time='night'] .archive {
+	--chrome-ink: var(--night-heading);
+	--seg-bg: rgb(255 255 255 / 7%);
+	--seg-ink: var(--night-subheading);
+	--seg-active-bg: var(--accent);
+	--seg-active-ink: var(--desk);
+}
+body[data-time='night'] .archive .empty { background: var(--sheet); }
+body[data-time='night'] .archive :focus-visible { outline-color: var(--rule-strong); }
 body[data-time='night'] .sources-desk .head h1,
 body[data-time='night'] .sources-desk .latest h2,
 body[data-time='night'] .sources-desk .sm-head h2,
