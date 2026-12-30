@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/verify_changed.py scripts/derive_manifest.py scripts/derive_gate.py scripts/rederive.py scripts/wave_materialize.py scripts/wave_source.py tools/openapi_codegen.py tools/schema_doc.py scripts/check_perf.py harness/perf/journeys.toml scripts/perf_baseline.json
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Tooling and checks
