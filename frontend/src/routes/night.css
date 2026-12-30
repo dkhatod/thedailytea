@@ -1,4 +1,6 @@
 /* Appearance belongs to the app surfaces, not the printed edition or sign-in card. */
+body[data-time='night'] { --focus-ring: #c9b98f; }
+body[data-time='night'] .mastbar .weather-settings .wxchip:focus-visible { outline-color: var(--focus-ring); }
 body[data-time='night'] .mastbar { --masthead-ink: #f4e8cf; }
 body[data-time='night'] .mastbar .dateline { color: #cdbba0; }
 body[data-time='night'] .mastbar .weather-settings { color: #f1e6d0; }
@@ -102,3 +104,4 @@ body[data-time='night'] .newsstand .seg { background: rgb(255 255 255 / 7%); }
 body[data-time='night'] .newsstand .seg button { color: #cdbba0; }
 body[data-time='night'] .newsstand .seg button[aria-pressed='true'] { background: #e8c48d; color: #2a1a10; }
 body[data-time='night'] .profile-desk input { color: var(--ink); background: #150f0b; }
+body[data-time='night'] .profile-desk > main { --focus-ring: #c9b98f; }

@@ -118,6 +118,87 @@ async function measure(page: Page, targets: Target[]): Promise<Measurement> {
 	return result;
 }
 
+interface FocusSpec { name: string; selector: string; index: number; backgroundSelector?: string; }
+interface FocusRow { name: string; outline: string; width: number; style: string; offset: number; background: string; ratio: number; }
+
+async function keyboardFocus(page: Page, specs: FocusSpec[], label: string, failures: string[]): Promise<FocusRow[]> {
+	const rows: FocusRow[] = [];
+	const seen = new Set<string>();
+	for (let step = 0; step < 80 && seen.size < specs.length; step++) {
+		await page.keyboard.press('Tab');
+		const result = await page.evaluate((input) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = 1;
+			canvas.height = 1;
+			const context = canvas.getContext('2d')!;
+			const colorToRgba = (value: string): [number, number, number, number] => {
+				context.clearRect(0, 0, 1, 1);
+				context.fillStyle = '#000';
+				context.fillStyle = value;
+				context.fillRect(0, 0, 1, 1);
+				const data = context.getImageData(0, 0, 1, 1).data;
+				return [data[0], data[1], data[2], data[3] / 255];
+			};
+			const linear = (channel: number) => {
+				const value = channel / 255;
+				return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+			};
+			const luminance = (rgb: [number, number, number]) => 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
+			const composite = (top: [number, number, number, number], bottom: [number, number, number, number]): [number, number, number, number] => [
+				top[0] * top[3] + bottom[0] * (1 - top[3]),
+				top[1] * top[3] + bottom[1] * (1 - top[3]),
+				top[2] * top[3] + bottom[2] * (1 - top[3]),
+				1
+			];
+			const contrast = (foreground: [number, number, number, number], background: [number, number, number, number]) => {
+				const solid = composite(foreground, background);
+				const first = luminance([solid[0], solid[1], solid[2]]);
+				const second = luminance([background[0], background[1], background[2]]);
+				return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+			};
+			const effectiveBackground = (start: Element, overrideSelector?: string): [number, number, number, number] => {
+				const layers: [number, number, number, number][] = [];
+				const origin = overrideSelector ? document.querySelector(overrideSelector) : start;
+				for (let node: Element | null = origin; node; node = node.parentElement) {
+					const layer = colorToRgba(getComputedStyle(node).backgroundColor);
+					if (layer[3] > 0) layers.push(layer);
+					if (layer[3] >= 1 && !overrideSelector) break;
+				}
+				let result: [number, number, number, number] = [255, 255, 255, 1];
+				for (let index = layers.length - 1; index >= 0; index--) result = composite(layers[index], result);
+				return result;
+			};
+			const active = document.activeElement;
+			if (!active || active === document.body) return null;
+			const spec = input.specs.find((candidate) => document.querySelectorAll(candidate.selector)[candidate.index] === active);
+			if (!spec) return null;
+			const style = getComputedStyle(active);
+			const background = effectiveBackground(active.parentElement ?? active, spec.backgroundSelector);
+			const outline = colorToRgba(style.outlineColor);
+			const row: FocusRow = {
+				name: spec.name,
+				outline: style.outlineColor,
+				width: parseFloat(style.outlineWidth) || 0,
+				style: style.outlineStyle,
+				offset: parseFloat(style.outlineOffset) || 0,
+				background: 'rgb(' + Math.round(background[0]) + ', ' + Math.round(background[1]) + ', ' + Math.round(background[2]) + ')',
+				ratio: Number(contrast(outline, background).toFixed(2))
+			};
+			return { row, visible: active.matches(':focus-visible') };
+		}, { specs });
+		if (!result || seen.has(result.row.name)) continue;
+		seen.add(result.row.name);
+		rows.push(result.row);
+		const prefix = label + ' ' + result.row.name;
+		if (!result.visible) failures.push(prefix + ': focused element is not :focus-visible');
+		if (result.row.style === 'none' || result.row.width < 2) failures.push(prefix + ': outline not visible (' + result.row.style + ' ' + result.row.width + 'px)');
+		if (result.row.offset < 2) failures.push(prefix + ': outline-offset ' + result.row.offset + 'px < 2px');
+		if (result.row.ratio < 3) failures.push(prefix + ': focus ring ' + result.row.ratio + ':1 < 3:1 (' + result.row.outline + ' on ' + result.row.background + ')');
+	}
+	for (const spec of specs) if (!seen.has(spec.name)) failures.push(label + ' ' + spec.name + ': keyboard focus never reached');
+	return rows;
+}
+
 const EXTENSIONS_TARGETS: Target[] = [
 	{ name: 'brand', selector: '.mastbar .brand', minRatio: 4.5, backgroundSelector: 'main.extensions-desk' },
 	{ name: 'nav', selector: '.mastbar nav a', all: true, limit: 5, minRatio: 4.5, backgroundSelector: 'main.extensions-desk' },
@@ -268,5 +349,31 @@ for (const theme of ['day', 'night'] as Theme[]) {
 		expect((await measure(page, [{ name: 'cover-hover', selector: '.cover .c-name', minRatio: 3 }])).failures).toEqual([]);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		expect((await measure(page, [{ name: 'colophon-reduced', selector: '.colophon', minRatio: 4.5 }])).failures).toEqual([]);
+	});
+}
+
+for (const theme of ['day', 'night'] as Theme[]) {
+	test('focus rings stay visible and readable in ' + theme, async ({ context, page, baseURL }, testInfo) => {
+		await setAppearance(page, theme);
+		const failures: string[] = [];
+		for (const viewport of VIEWPORTS) {
+			await page.setViewportSize(viewport);
+			const size = theme + ' ' + viewport.width + 'x' + viewport.height;
+			await openAs(context, baseURL, page, '/extensions', theme, testInfo);
+			await keyboardFocus(page, [
+				{ name: 'extensions-brand', selector: '.mastbar .brand', index: 0, backgroundSelector: 'main.extensions-desk' },
+				...[0, 1, 2, 3, 4].map((index) => ({ name: 'extensions-nav-' + index, selector: '.mastbar nav a', index, backgroundSelector: 'main.extensions-desk' })),
+				...[0, 1, 2].map((index) => ({ name: 'extensions-job-' + index, selector: '.jobs a', index }))
+			], size + ' extensions', failures);
+			await openAs(context, baseURL, page, '/archive', theme, testInfo);
+			await keyboardFocus(page, [
+				{ name: 'archive-brand', selector: '.mastbar .brand', index: 0, backgroundSelector: '.weather-ground' },
+				{ name: 'archive-weather', selector: '.weather-settings .wxchip', index: 0, backgroundSelector: '.weather-ground' },
+				...[0, 1, 2, 3, 4].map((index) => ({ name: 'archive-nav-' + index, selector: '.mastbar nav a', index, backgroundSelector: '.weather-ground' }))
+			], size + ' archive', failures);
+			await openAs(context, baseURL, page, '/papers/placed/editions/45/print', theme, testInfo);
+			await keyboardFocus(page, [{ name: 'print-back-link', selector: '.print-mode a', index: 0 }], size + ' print', failures);
+		}
+		expect(failures, failures.join('\n')).toEqual([]);
 	});
 }

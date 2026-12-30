@@ -34,6 +34,9 @@
 	--rule-strong: #1f1a14;
 	--accent: #7a2a18;
 	--reader: #faf6ec;
+	/* Day paper keeps a dark focus ring; dark surfaces keep the cream ring. */
+	--focus-ring: #7a2a18;
+	--focus-ring-on-dark: #c9b98f;
 	/* One veil for every overlay, so a popup and a refreshed page dim to the
 	   same depth. Settings paints it in CSS; the popup uses it as ::backdrop. */
 	--veil: rgb(39 33 23 / 0.18);
@@ -132,11 +135,16 @@
 	--font-label: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-/* Keyboard focus (Reader notes): 2px accent ring, 2px offset, on everything. */
+/* Keyboard focus (Reader notes): 2px ring, 2px offset, on everything; the ring token
+   follows the surface so paper and dark desk both keep 3:1 or better. */
 :focus-visible {
-	outline: 2px solid #c9b98f;
+	outline: 2px solid var(--focus-ring);
 	outline-offset: 2px;
 }
+
+.profile-desk { --focus-ring: var(--focus-ring-on-dark); }
+.profile-desk > main { --focus-ring: #7a2a18; }
+body:has(.profile-desk) .mastbar { --focus-ring: var(--focus-ring-on-dark); }
 
 .sheet :focus-visible,
 .reader-open :focus-visible {
@@ -145,11 +153,13 @@
 
 /* The desk: dark, with a little grain. */
 .desk {
+	--focus-ring: var(--focus-ring-on-dark);
 	background-color: var(--desk);
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .print-output {
+	--focus-ring: var(--focus-ring-on-dark);
 	color: var(--desk-ink);
 }
 
