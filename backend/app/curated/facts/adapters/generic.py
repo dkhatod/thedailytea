@@ -27,6 +27,7 @@ from typing import Any
 
 from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.common import ItemKind
+from app.curated.contracts.picture_facts import facts_for
 from app.curated.contracts.plugin_facts import DeclaredFacts
 from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import Body, extent
@@ -93,6 +94,7 @@ def declared_draft(version: StoredVersion, declared: DeclaredFacts) -> Draft:
             credit=picture.credit,
             caption=picture.caption,
             credit_label=picture.credit_label,
+            facts=facts_for(url=picture.url),
         )
         if picture is not None
         else None

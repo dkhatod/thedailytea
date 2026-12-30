@@ -15,18 +15,26 @@ import copy
 from collections.abc import Sequence
 from typing import Any
 
+from app.curated.contracts.blocks import Picture
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.contracts.style import Style
 from app.curated.styles import style_document
-from tests.curated_editor_fixtures import facts, legacy_picture
+from tests.curated_editor_fixtures import facts
+from tests.curated_picture_fixtures import stated_picture
 
 #: One 320x180 mqdefault still: the size every warm-cache YouTube still states.
-STILL: dict[str, Any] = {
-    "url": "https://i.ytimg.com/vi/fixture/mqdefault.jpg",
-    "kind": "video still",
-    "px_w": 320,
-    "px_h": 180,
-}
+STILL_URL = "https://i.ytimg.com/vi/fixture/mqdefault.jpg"
+
+
+def still(**capacity_changes: Any) -> Picture:
+    """The 320x180 mqdefault still, its capacity changed only where a test asks."""
+    return stated_picture(
+        url=STILL_URL,
+        kind="video still",
+        capacity=PictureCapacity(px_w=320, px_h=180).model_copy(update=capacity_changes),
+    )
+
 
 #: A desk of pictures: the house row's values, and nothing that names it in code.
 CLIPS_DESK: dict[str, Any] = {
@@ -115,5 +123,5 @@ def videos(
             creator=f"Channel {index % 3}",
             outlet="YouTube",
         )
-        out.append(item.model_copy(update={"picture": legacy_picture(**STILL)}))
+        out.append(item.model_copy(update={"picture": still()}))
     return out
