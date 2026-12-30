@@ -33,6 +33,7 @@ from app.services.source_channels import (
     normalize_channels,
 )
 from app.services.source_follow import FollowResult as FollowResult
+from app.services.source_sections import default_section
 from app.services.worker_health import worker_is_alive
 
 RSS_PLUGIN = "rss"
@@ -76,6 +77,7 @@ async def add_substack(
     alias: str | None = None,
     name: str | None = None,
     tags: list[str] | None = None,
+    genre: str | None = None,
 ) -> FollowResult:
     """Follow a Substack in a paper (the default paper when none is given).
 
@@ -101,6 +103,7 @@ async def add_substack(
         alias=alias or substack.alias,
         tags=[SUBSTACK_TAG, *RSS_KINDS, *(normalize_channels(tags) if tags else [])],
         feed_url=substack.feed_url,
+        genre=genre,
     )
 
 
@@ -205,6 +208,7 @@ async def _follow(
     alias: str,
     tags: list[str],
     feed_url: str | None,
+    genre: str | None = None,
 ) -> FollowResult:
     # `name` and `alias` land in Postgres text columns, which cannot hold a
     # NUL byte; a caller-supplied one (a Substack follow's name, a plugin
@@ -238,6 +242,11 @@ async def _follow(
     linked_alias, link_added = await sources.link(
         profile_id=profile_id, source_id=source_id, alias=alias
     )
+    if link_added:
+        choice = default_section(plugin_id=plugin_id, tags=tags, genre=genre, config=config)
+        await sources.set_initial_home(
+            profile_id=profile_id, source_id=source_id, section=choice.section
+        )
     return FollowResult(
         source_id=source_id,
         paper_id=profile_id,

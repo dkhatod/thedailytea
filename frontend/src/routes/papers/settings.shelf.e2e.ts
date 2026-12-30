@@ -655,6 +655,68 @@ test('phone: bottom Following/Settings tabs sit above panes and navigate by touc
 	await ctx.close();
 });
 
+test('phone: tablist arrow keys move selection and focus between the bottom tabs', async ({ browser }) => {
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page, 'hour=11&tab=settings');
+	const following = page.locator('.ps-root .tabs [role="tab"][data-tab="following"]');
+	const settings = page.locator('.ps-root .tabs [role="tab"][data-tab="settings"]');
+	await expect(settings).toHaveAttribute('aria-selected', 'true');
+	await settings.focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(following).toHaveAttribute('aria-selected', 'true');
+	await expect(following).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(settings).toHaveAttribute('aria-selected', 'true');
+	await expect(settings).toBeFocused();
+	await ctx.close();
+});
+
+test('move picker stays inside the viewport when opened from a lower source row', async ({ page }) => {
+	await reset(page);
+	const seeded = await page.request.post(`${FAKE_API}/__seed-scale?count=30`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	expect(seeded.ok()).toBeTruthy();
+	const sections = [
+		{
+			id: 'news', name: 'News', parent: null, position: 0, hidden: false, room: 'usual',
+			origin: 'style' as const, intent: { emphasis: 'image_first' }, mode: 'derived' as const,
+			constraints: freshConstraints(), priority: 0, cap: null, fallback: false
+		},
+		...Array.from({ length: 16 }, (_, index) => ({
+			id: `extra-${index}`, name: `Extra section ${index}`, parent: null, position: index + 1,
+			hidden: false, room: 'usual', origin: 'custom' as const,
+			intent: { emphasis: 'image_first' }, mode: 'derived' as const,
+			constraints: freshConstraints(), priority: 0, cap: null, fallback: false
+		}))
+	];
+	mockState.set(PROFILE, { config: { sections, routes: [], graph: { groups: [], relations: [] } } });
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await goto(page, 'hour=11');
+	await page.locator('#list').evaluate((el) => {
+		el.scrollTop = el.scrollHeight;
+		el.dispatchEvent(new Event('scroll'));
+	});
+	await expect(page.locator('.row', { hasText: 'Scale Source 0029' })).toBeVisible();
+	await page.getByLabel('Actions for Scale Source 0029').click();
+	await page.getByRole('menuitem', { name: 'Move…' }).click();
+	const picker = page.getByRole('dialog', { name: 'Move to…' });
+	await expect(picker).toBeVisible();
+	const box = await picker.boundingBox();
+	expect(box).not.toBeNull();
+	expect(box!.y).toBeGreaterThanOrEqual(8);
+	expect(box!.y + box!.height).toBeLessThanOrEqual(992);
+	await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+});
+
 test('no horizontal overflow at 320/390/1440, every tab, text xl', async ({ page }) => {
 	await reset(page);
 	for (const w of [320, 390, 1440]) {
@@ -896,6 +958,122 @@ test('sections: routing preview explains each placement and marks itself stale a
 	await expect(preview).toContainText('Sections changed since this preview');
 	await page.getByRole('button', { name: 'Preview routing' }).click();
 	await expect(preview).not.toContainText('Sections changed since this preview');
+});
+
+test('add source: a new link names its usual section instead of promising Unsorted', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.keyboard.press('Control+k');
+	const dialog = page.getByRole('dialog', { name: 'Add source to After Hours' });
+	await expect(dialog).toBeVisible();
+	const input = dialog.getByLabel('Paste a link, or type to find');
+	await input.fill('https://www.bonappetit.com/feed/rss');
+	await input.press('Enter');
+	await expect(dialog).toContainText('New source: https://www.bonappetit.com/feed/rss');
+	await expect(dialog).not.toContainText('Unsorted');
+	await expect(dialog).not.toContainText('waits in');
+	await expect(dialog).toContainText('usual section');
+});
+
+test('add source: Escape returns focus to the control that opened it', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	const trigger = page.locator('.addtop');
+	await trigger.focus();
+	await page.keyboard.press('Control+k');
+	const dialog = page.getByRole('dialog', { name: 'Add source to After Hours' });
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+});
+
+test('source actions: arrow keys move focus inside the menu', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.locator('#list').focus();
+	await page.keyboard.press('Shift+F10');
+	const menu = page.getByRole('menu');
+	await expect(menu).toBeVisible();
+	const first = menu.getByRole('menuitem', { name: 'Open details' });
+	await expect(first).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(menu.getByRole('menuitem', { name: 'Move…' })).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect(first).toBeFocused();
+});
+
+test('source actions: header Undo clears the action toast instead of stacking a duplicate', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Removed The Long Margin');
+	const headerUndo = page.getByRole('button', { name: 'Undo: Removed The Long Margin' });
+	await expect(headerUndo).toBeEnabled();
+	await headerUndo.click();
+	await expect(page.locator('.toast').last()).toContainText('Undid: Removed The Long Margin');
+	await expect(page.locator('.toast')).toHaveCount(1);
+});
+
+test('phone: max scroll keeps panes above the tab bar and Settings hides the Add source FAB', async ({ browser }) => {
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page, 'hour=11&tab=settings');
+	await expect(page.locator('.fab')).toBeHidden();
+	await page.locator('.ps-settings-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+	const settingsBoxes = await page.evaluate(() => {
+		const footer = document.querySelector('.ps-appear-bare .frontpage footer') as HTMLElement | null;
+		const tabs = document.querySelector('.ps-root .tabs') as HTMLElement | null;
+		const scroller = document.querySelector('.ps-settings-scroll') as HTMLElement | null;
+		return {
+			footerBottom: footer?.getBoundingClientRect().bottom ?? -1,
+			scrollerBottom: scroller?.getBoundingClientRect().bottom ?? -1,
+			tabTop: tabs?.getBoundingClientRect().top ?? -1
+		};
+	});
+	expect(settingsBoxes.scrollerBottom).toBeLessThanOrEqual(settingsBoxes.tabTop + 0.5);
+	expect(settingsBoxes.footerBottom).toBeLessThanOrEqual(settingsBoxes.tabTop + 0.5);
+	for (const id of [
+		'30000000-0000-4000-8000-000000000002',
+		'30000000-0000-4000-8000-000000000004',
+		'30000000-0000-4000-8000-000000000005',
+		'30000000-0000-4000-8000-000000000006',
+		'30000000-0000-4000-8000-000000000007',
+		'30000000-0000-4000-8000-000000000008',
+		'30000000-0000-4000-8000-000000000009'
+	]) {
+		await page.request.delete(FAKE_API + '/v1/papers/' + PROFILE + '/sources/' + id, { headers: { cookie: 'tdt_session=e2e' } });
+	}
+	await goto(page, 'hour=11&tab=following');
+	const invite = page.locator('.invite .btn.primary');
+	await expect(invite).toBeVisible();
+	const followingHit = await page.evaluate(() => {
+		const button = document.querySelector('.invite .btn.primary') as HTMLElement | null;
+		const tabs = document.querySelector('.ps-root .tabs') as HTMLElement | null;
+		if (!button || !tabs) return null;
+		const b = button.getBoundingClientRect();
+		const t = tabs.getBoundingClientRect();
+		const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+		return { bottom: b.bottom, tabTop: t.top, hit: hit?.closest('button')?.textContent?.trim() ?? '' };
+	});
+	expect(followingHit?.bottom ?? 9999).toBeLessThanOrEqual((followingHit?.tabTop ?? 0) + 0.5);
+	expect(followingHit?.hit).toContain('Add source');
+	await ctx.close();
+});
+
+test('phone: source actions menu items are at least 44px tall', async ({ browser }) => {
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page);
+	await page.tap('#row-30000000-0000-4000-8000-000000000009 .kebab');
+	const items = page.getByRole('menuitem');
+	await expect(items.first()).toBeVisible();
+	const heights = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+	expect(heights.every((height) => height >= 44)).toBe(true);
+	await ctx.close();
 });
 
 test('scale: 3,000 sources render a window, not 3,000 nodes', async ({ page }) => {

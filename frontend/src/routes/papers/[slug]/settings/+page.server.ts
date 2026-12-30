@@ -6,6 +6,7 @@ import { apiFetch, messageFor } from '../../../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 import { parseScheduleForm, type PaperSchedule } from '../../../../lib/paper/schedule';
 import { changesFrom } from '../../../../lib/settingsV5/form';
+import { DESKS } from '../../../../lib/settingsV5/generated/styleRows';
 import type { components } from '../../../../lib/api/generated/client';
 import type {
 	LibraryPage, MemoryReport, PaperSettingsData, SourceChange, Treatment
@@ -130,7 +131,8 @@ export const actions: Actions = {
 						message: `That change was not saved: ${messageFor(sections.code)}`
 					});
 				}
-				if (!sections.data.sections.some((section) => section.id === desk)) {
+				const knownStyle = DESKS.some((row) => row.id === desk);
+				if (!sections.data.sections.some((section) => section.id === desk) && !knownStyle) {
 					return fail(400, { message: 'That section is not on this paper’s style.' });
 				}
 			}
