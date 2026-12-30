@@ -25,11 +25,12 @@ def test_a_feed_id_is_replaced_by_the_facts_display_name() -> None:
 
 
 def test_a_repo_breadcrumb_is_not_a_deck() -> None:
-    from app.curated.contracts.blocks import BodyBlock, Picture
+    from app.curated.contracts.blocks import BodyBlock
     from app.curated.facts.body_summary import deck_with_edits
+    from tests.curated_picture_fixtures import stated_picture
 
     body = [
-        BodyBlock(kind="image", picture=Picture(url="https://example.com/a.jpg")),
+        BodyBlock(kind="image", picture=stated_picture(url="https://example.com/a.jpg")),
         BodyBlock(kind="list", items=["ShinMegamiBoson", "lookatmyquant"]),
         BodyBlock(kind="heading", text="About", level=2),
         BodyBlock(kind="paragraph", text="LookAtMyQuant is a quantization compiler."),

@@ -294,14 +294,10 @@ def test_the_envelope_margin_is_a_parameter() -> None:
 
 def _focused(count: int):
     """The same videos, each still's subject stated off centre: the margin then changes its box."""
-    from tests.curated_editor_fixtures import legacy_picture
-    from tests.wall_fixtures import STILL
+    from tests.wall_fixtures import still
 
     items = videos(count)
-    return [
-        one.model_copy(update={"picture": legacy_picture(**STILL, focus_x=0.2, focus_y=0.5)})
-        for one in items
-    ]
+    return [one.model_copy(update={"picture": still(focus=(0.2, 0.5))}) for one in items]
 
 
 # --------------------------------------------------------------------------- the second consumer
