@@ -132,9 +132,9 @@ def stage_exhibits(state: Built) -> None:
             # the foot's own height, so the page closes on a grid that fits rather than on the
             # air a fixed row count left.
             top = height_of(head) + state.style.tokens.spacing_px[3]
-            room = _page_room(state) - top
+            room = _page_room(state) - top - state.style.tokens.spacing_px[2]
             best: tuple[list[str], Any] | None = None
-            for rows in range(preview.rows, preview.rows + 3):
+            for rows in range(preview.rows, preview.rows + 2):
                 ids = pool[: preview.columns * rows]
                 if not ids:
                     break
@@ -160,7 +160,7 @@ def stage_exhibits(state: Built) -> None:
             # already reaches the foot leaves the stories to the desk flow, which pours
             # them on the next page (no ink past the folio, A1's own boundary).
             top = height_of(head) + state.style.tokens.spacing_px[3]
-            if top + grid.height_px <= _page_room(state):
+            if top + grid.height_px <= _page_room(state) - state.style.tokens.spacing_px[2]:
                 head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
                 spare_ids = set(preview_ids)
             else:

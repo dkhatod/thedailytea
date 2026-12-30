@@ -57,13 +57,21 @@ LADDER_FORMS: list[dict[str, Any]] = [
 ]
 
 
-def _paper(items, *, desks: tuple[dict, ...], source: str = "clips") -> PagePlan:
+def _paper(
+    items,
+    *,
+    desks: tuple[dict, ...],
+    source: str = "clips",
+    frames: tuple[str, ...] = (),
+) -> PagePlan:
     """One composed paper: the house style plus the fixture desk, its items routed to it."""
     style = walled_style(*desks)
     plan = make_plan(
         edition(*items, source_desks={"src1": source}), cut_rule=HOUSE_RULE, style=style
     )
-    composed = compose_plans(style=style, editorial=plan, facts={one.item_id: one for one in items})
+    composed = compose_plans(
+        style=style, editorial=plan, facts={one.item_id: one for one in items}, frames=frames
+    )
     return composed.lead_frame
 
 
@@ -526,3 +534,45 @@ def _screen(item, cell: tuple[int, int, int, int]):
 
     style = walled_style(FORM_DESK)
     return at(style, item, cell, max_factor=1.0)
+
+
+def test_a_short_clips_strip_keeps_its_frames_their_shape_and_labels_apart() -> None:
+    """A portrait short is its own content shape, and each label keeps its CH word and gap."""
+    from app.curated.flow.wall import _content_aspect
+
+    tape = _laddered(12)
+    portrait = stated_picture(
+        url="https://i.ytimg.com/vi/short/hqdefault.jpg",
+        kind="video still",
+        capacity=PictureCapacity(px_w=480, px_h=360).model_copy(
+            update={"frame": (0.30, 0.0, 0.70, 1.0)}
+        ),
+    )
+    tape = [
+        one.model_copy(update={"picture": portrait}) if index < 3 else one
+        for index, one in enumerate(tape)
+    ]
+    paper = _paper(tape, desks=(FORM_DESK,), frames=("phone",))
+    page = _wall_page(paper)
+    strip_rules = [one for one in page.primitives if "strip" in str(one.group_id or "")]
+    labels = [
+        one
+        for one in strip_rules
+        if one.type == "text"
+        and one.role == "label"
+        and "CH " in " ".join(line.text for line in one.lines)
+    ]
+    assert labels, "the strip prints its channel label with the CH prefix"
+    assert all(" ".join(line.text for line in one.lines).startswith("CH ") for one in labels)
+    ordered = sorted(labels, key=lambda one: one.x_px)
+    from itertools import pairwise
+
+    for left, right in pairwise(ordered):
+        gap = right.x_px - (left.x_px + left.w_px)
+        assert gap >= 8, (left.x_px, left.w_px, right.x_px, gap)
+    pictures = [one for one in strip_rules if one.type == "picture"]
+    assert pictures
+    for one in pictures:
+        item = next(fact for fact in tape if fact.item_id == one.item_id)
+        wanted = _content_aspect(item)
+        assert abs(one.w_px / one.h_px - wanted) < 0.15, (one.w_px, one.h_px, wanted)

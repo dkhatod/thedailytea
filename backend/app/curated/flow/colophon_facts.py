@@ -178,6 +178,12 @@ def colophon_facts(
         else (label["colophon.reading.under_minute"] if ledger is not None else "—")
     )
     source_rows, source_count = _sources(plan, facts, printed)
+    desk_count = plan.ledger.numbers.get("edition.desks") if plan.ledger is not None else None
+    desks_alive = (
+        int(desk_count.value)
+        if desk_count is not None
+        else sum(1 for desk in plan.desks if desk.item_ids)
+    )
     paper = (
         ColophonRow(
             label["colophon.reading_time"],
@@ -187,7 +193,8 @@ def colophon_facts(
         ColophonRow(label["colophon.pages_items"], f"{page_count} · {len(printed)}"),
         ColophonRow(
             label["colophon.desks_sources"],
-            f"{len(plan.desks)} · {source_count}",
+            f"{desks_alive} · {source_count}",
+            (desk_count,) if desk_count is not None else (),
         ),
     )
     marks = len(plan.inputs.favourites.creator_ids) + len(plan.inputs.favourites.series_ids)

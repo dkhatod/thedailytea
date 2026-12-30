@@ -163,3 +163,25 @@ def test_a_continuation_mark_is_only_a_continued_story_body() -> None:
     assert not _is_continuation(
         previous, Item(kind="line", height_px=20, item_id="story-b", group_id="body:1")
     )
+    opened = _PageState(
+        n=3,
+        y=0,
+        primitives=[
+            Primitive(
+                type="rule",
+                role="rule",
+                x_px=0,
+                y_px=0,
+                w_px=100,
+                h_px=1,
+                open_item_id="story-c",
+                group_id=None,
+            )
+        ],
+    )
+    assert _is_continuation(
+        opened, Item(kind="box", height_px=20, item_id="story-c", group_id="card")
+    )
+    assert _is_continuation(
+        opened, Item(kind="line", height_px=20, item_id="story-c", group_id="body:1")
+    )

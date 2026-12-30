@@ -515,3 +515,20 @@ def test_the_first_colophon_page_opens_with_the_head_then_its_two_charts() -> No
         ]
         assert sentence, f"the {group} chart states the one sentence that reads it"
         assert sentence[0].y_px - (top.y_px + top.h_px) <= 24, "its sentence sits beside it"
+
+
+def test_the_colophon_desk_count_is_the_contents_edition_desks_number() -> None:
+    """F-006: one edition.desks figure, whether the plan lists quiet desks or not."""
+    from app.curated.contracts.editorial import LedgerNumber
+    from app.curated.flow.colophon_facts import colophon_facts
+
+    plan, by_id = _plan()
+    numbers = dict(plan.ledger.numbers)
+    numbers["edition.desks"] = LedgerNumber(
+        key="edition.desks", value=2, unit="items", sitting_minutes=int(plan.ledger.sitting.value)
+    )
+    plan = plan.model_copy(update={"ledger": plan.ledger.model_copy(update={"numbers": numbers})})
+    record = colophon_facts(STYLE, plan, by_id, printed=frozenset(by_id), page_count=3)
+    row = next(one for one in record.paper if one.label == STYLE.labels["colophon.desks_sources"])
+    assert row.value.startswith("2 · "), (row.value, len(plan.desks))
+    assert any(number.key == "edition.desks" for number in row.numbers)

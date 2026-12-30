@@ -239,8 +239,25 @@ def plate(
             height = inner_h + 2 * pad
             return (PlateFrame(anchor, anchor_w, height, 0, 0, pad, inner_w, inner_h),), height
         if width_px >= WIDE_MIN_PX:
-            anchor_w = round(min(ANCHOR_PX, width_px - gutter - 1) * scale)
-            detail_w = round((width_px - min(ANCHOR_PX, width_px - gutter - 1) - gutter) * scale)
+            anchor_base = min(ANCHOR_PX, width_px - gutter - 1)
+            # why: the wide plate columns end level from picture heights · ADR-0121
+            matted_any = any(matted(p) for p in (anchor, *details))
+            if not matted_any:
+
+                def height_at(picture: Picture, width: int) -> int:
+                    inner_w, inner_h, pad = box(style, picture, width)
+                    inner_h = _shot_height(style, picture, inner_w, inner_h)
+                    return inner_h + 2 * pad
+
+                rates = [height_at(picture, 1000) / 1000 for picture in (anchor, *details)]
+                left, rights = rates[0], sum(rates[1:])
+                if left + rights > 0:
+                    solved = ((width_px - gutter) * rights + gutter) / (left + rights)
+                    low = max(60, round(width_px * 0.18))
+                    high = width_px - gutter - low
+                    anchor_base = max(low, min(high, round(solved)))
+            anchor_w = round(anchor_base * scale)
+            detail_w = round((width_px - anchor_base - gutter) * scale)
             anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
             boxes = [box(style, one, detail_w) for one in details]
             anchor_inner_h = _shot_height(style, anchor, anchor_inner_w, anchor_inner_h)

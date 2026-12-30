@@ -16,6 +16,7 @@ from app.curated.contracts.beat import BeatStyle
 from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_geometry import flow_foot
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -147,7 +148,13 @@ def _closed(
     sheet = imposition(frame, record.inks, beat, room_px=room)
     if sheet is None:
         return page
-    top = foot - note_foot - CHART_NOTE_AIR_PX - sheet.h_px
+    deepest = max(
+        (one.y_px + one.h_px for one in page.primitives if one.role not in ("folio", "masthead")),
+        default=frame.margin_top_px,
+    )
+    block = sheet.h_px + CHART_NOTE_AIR_PX + note_foot
+    free = max(0, foot - deepest - block)
+    top = deepest + free // 2
     marks = [
         sheet.model_copy(update={"y_px": top}),
         *(
@@ -155,9 +162,10 @@ def _closed(
             for one in note
         ),
     ]
+    field_px = max(COLOPHON_FOOT_AIR_PX, flow_foot(frame) - (top + block))
     fit = [
         *(
-            move.model_copy(update={"params": {**move.params, "field_px": COLOPHON_FOOT_AIR_PX}})
+            move.model_copy(update={"params": {**move.params, "field_px": field_px}})
             if move.code == "fit.colophon_page"
             else move
             for move in page.fit
@@ -172,7 +180,7 @@ def _closed(
         update={
             "primitives": [*page.primitives, *marks],
             "fit": fit,
-            "slack_px": COLOPHON_FOOT_AIR_PX,
+            "slack_px": field_px,
         }
     )
 

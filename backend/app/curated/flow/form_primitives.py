@@ -247,6 +247,11 @@ def _kicker(direction: FormDirection, style: Style, _rows: Sequence[Entry]) -> s
     return None
 
 
+def line_px_for(role: str, size: float) -> float:
+    """The line box a text primitive draws for this role, one owner for box and placement."""
+    return size + 4 if role in ("title", "masthead") else size + 2
+
+
 def _text(
     role: str,
     text: str,
@@ -276,7 +281,7 @@ def _text(
         h_px=max(1, int(h)),
         cut=cut,
         size_px=size,
-        line_px=size + 4 if role in ("title", "masthead") else size + 2,
+        line_px=line_px_for(role, size),
         caps=caps,
         lines=(
             lines

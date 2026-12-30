@@ -398,3 +398,20 @@ def test_the_phone_contents_head_sits_in_the_top_margin_and_clears_the_first_row
     assert not [
         one for one in page.primitives if one.type == "rule" and one.y_px < frame.margin_top_px + 40
     ]
+
+
+def test_a_settled_desk_row_reads_the_same_quarter_share_as_the_weight_chart() -> None:
+    """F-013: the desk row and the weights band read one displayed quarter share."""
+    plan = _plan()
+    numbers = dict(plan.ledger.numbers)
+    desk = next(one for one in plan.desks if one.empty is None)
+    for suffix, value in (("read", 12.5), ("printed", 12.75)):
+        key = f"desk.{desk.desk_id}.{suffix}"
+        numbers[key] = LedgerNumber(
+            key=key, value=value, unit="minutes", sitting_minutes=int(plan.ledger.sitting.value)
+        )
+    ledger = plan.ledger.model_copy(update={"numbers": numbers})
+    line = desk_flow.detail(STYLE, desk, len(desk.item_ids), ledger=ledger)
+    assert "12½ min" in line.text, line.text
+    assert "12¾ min" not in line.text, line.text
+    assert any(number.key.endswith(".read") for number in line.numbers)

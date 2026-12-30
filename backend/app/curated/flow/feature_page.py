@@ -27,7 +27,7 @@ from app.curated.typeset.lines import balance_lines, break_lines
 
 from .column_items import src_key
 from .film_words import fact_line_short
-from .form_primitives import _text
+from .form_primitives import _text, line_px_for
 from .furniture.head import folio_band, inset
 from .screen_picture import at as screen_at
 from .stills import still_of, survives
@@ -233,16 +233,24 @@ def feature_page(
         type_row = style.types.get("meta") or style.types["body"]
         deck_spec = frame.type_scale.spec("meta", type_row)
         deck_size = round(deck_spec.size_px or getattr(type_row, "size_px", 14) or 14)
-        deck_line_px = round(deck_spec.line_px or deck_size * 1.35)
+        deck_line_px = round(line_px_for("deck", deck_size))
         deck_cut = deck_spec.cut or getattr(type_row, "cut", "")
-        deck_lines = _fitted_lines(deck_text, width, deck_size, deck_cut, limit=2, balance=True)
+        deck_lines = _fitted_lines(deck_text, width, deck_size, deck_cut, limit=99, balance=True)
         if not deck_lines:
             deck_text = ""
-    deck_h = deck_line_px * len(deck_lines) + 8 if deck_lines else 0
+    deck_h = deck_line_px * len(deck_lines) if deck_lines else 0
     deck_space = deck_h + 8 if deck_lines else 0
 
     def band_of(size: int, count: int) -> int:
-        return KICKER_PX + 10 + int(size * 1.05) * max(1, count) + 8 + deck_space + OSD_PX + 20
+        return (
+            KICKER_PX
+            + 10
+            + round(line_px_for("title", size)) * max(1, count)
+            + 8
+            + deck_space
+            + OSD_PX
+            + 20
+        )
 
     def fit_title(room: int | None, *, below_floor: bool = False) -> tuple[int, list, bool]:
         """The largest title that holds its whole phrase and, when asked, a band of room."""
@@ -309,7 +317,7 @@ def feature_page(
                     params={"card_h_px": card_h, "room_px": room_left, "floor_px": floor},
                 )
             )
-    title_h = int(size * 1.05) * max(1, len(lines))
+    title_h = round(line_px_for("title", size)) * max(1, len(lines))
     band_h = band_of(size, len(lines))
     band_top = strip_top - band_h
     density = spec.density or _house_density(style)
@@ -334,12 +342,12 @@ def feature_page(
             if not ok or band_of(new_size, len(new_lines)) > room:
                 new_size, new_lines, _ = fit_title(room, below_floor=True)
         size, lines = new_size, new_lines
-        title_h = int(size * 1.05) * max(1, len(lines))
+        title_h = round(line_px_for("title", size)) * max(1, len(lines))
         band_h = band_of(size, len(lines))
 
     screen = None
     for _ in range(4):
-        title_h = int(size * 1.05) * max(1, len(lines))
+        title_h = round(line_px_for("title", size)) * max(1, len(lines))
         band_h = band_of(size, len(lines))
         band_top = strip_top - band_h
         if drawable_picture:

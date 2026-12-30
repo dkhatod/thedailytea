@@ -23,6 +23,7 @@ from ..measure.block_layout import height_of
 from ..page_primitives import head_primitives, rule_primitive
 from ..placement_errors import FlowError
 from ..section_types import Section
+from ..story_flow import story_continues
 from ..tempo import TEMPO_YIELD, held_over
 from .pour_membership import _rows_left, own_end
 from .pour_state import _PageState, _PourState, _Taken
@@ -536,14 +537,8 @@ def _page_has_content(page: _PageState) -> bool:
 
 
 def _is_continuation(previous: _PageState | None, item: Item) -> bool:
-    """Whether this item continues a story whose body already printed on the page before."""
-    key = (item.group_id or "").split(":")[0]
-    if key not in ("body", "tail") or not item.item_id or previous is None:
-        return False
-    return any(
-        one.item_id == item.item_id and (one.group_id or "").split(":")[0] in ("body", "tail")
-        for one in previous.primitives
-    )
+    """Whether this item continues a story the page before opened or carried."""
+    return previous is not None and story_continues(previous.primitives, item)
 
 
 def _continuation_advance(frame, style) -> int:

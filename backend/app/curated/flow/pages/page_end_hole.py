@@ -43,6 +43,8 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame
 
 from ..band_rows import plan_more_rows, printed_elsewhere
+from ..story_flow import continues as _continues
+from ..story_flow import run_ended as _run_ended
 
 #: The roles whose ink rides in the page's margin, never in its working area: a folio and the
 #: running masthead print past the foot and say nothing about the room a band has.
@@ -54,56 +56,14 @@ def _is_ground(one: Primitive) -> bool:
     return one.role == "ground" or group == "ground" or group.endswith(":ground")
 
 
-#: The group families a run's words flow in. A later page printing one of this page's own items
-#: in one of these families continues the run; every other family *re-uses* the item without
-#: continuing it — a breather's quote (`air:`), a rundown row (`rundown:`), More's row
-#: (`more:`), a preview cell, a plate's caption. 1 Dec a4 p28's story is quoted on p30's
-#: breather page, and the briefing run still ended on p28.
-FLOW = ("body", "tail")
-
-
-def _family(group_id: str | None) -> str:
-    """The group's family: its prefix. `body:24` and `body:3` flow in one family."""
-    return (group_id or "").split(":")[0]
-
-
 def continues(paper: PagePlan) -> dict[int, int]:
-    """The pages whose run goes on, and the nearest later page that carries it.
-
-    The pages are in reading order, so one backward pass answers it: a page's run goes on when a
-    later page flows one of the (item, family) pairs it flows, and the page a reader turns to is
-    the first of those in reading order. `run_ended` is this answer's complement, so the predicate
-    and the number a reader is given can never come from two different walks of the paper.
-    """
-    nearest: dict[tuple[str, str], int] = {}
-    found: dict[int, int] = {}
-    for page in reversed(paper.pages):
-        mine = _flowing(page)
-        later = [nearest[key] for key in mine if key in nearest]
-        if later:
-            found[page.n] = min(later)
-        for key in mine:
-            nearest[key] = page.n
-    return found
-
-
-def _flowing(page: Page) -> set[tuple[str, str]]:
-    """The (item, family) pairs this page's words flow in: the run as a reader meets it."""
-    return {
-        (one.item_id, _family(one.group_id))
-        for one in page.primitives
-        if one.item_id and _family(one.group_id) in FLOW
-    }
+    """The pages whose run goes on, and the nearest later page that carries it."""
+    return _continues(paper)
 
 
 def run_ended(paper: PagePlan) -> set[int]:
-    """The pages no later page continues: a run ends where its own flow stops.
-
-    The pages are in reading order, so one backward pass answers it: a page's run has ended when
-    none of the (item, family) pairs it flows has already printed on a later page.
-    """
-    carried = continues(paper)
-    return {page.n for page in paper.pages if page.n not in carried}
+    """The pages no later page continues: a run ends where its own flow stops."""
+    return _run_ended(paper)
 
 
 def printed_items(paper: PagePlan) -> set[str]:

@@ -115,12 +115,20 @@ def restated_details(
                 # The desk states the minutes its page prints by summing the printed items'
                 # own priced lengths. The ledger owns that number (the same one the byline
                 # over each story reads), so the line cannot disagree with its stories.
-                minutes = _printed_minutes(ledger, ids)
+                displayed = ledger.numbers.get(f"desk.{desk_id}.read")
+                minutes = (
+                    displayed.value
+                    if displayed is not None and displayed.value > 0
+                    else _printed_minutes(ledger, ids)
+                )
                 held = next(
                     (number for number in part.numbers if number.key == f"desk.{desk_id}.held"),
                     None,
                 )
                 before = next(
+                    (number for number in part.numbers if number.key == f"desk.{desk_id}.read"),
+                    None,
+                ) or next(
                     (number for number in part.numbers if number.key == f"desk.{desk_id}.printed"),
                     None,
                 )

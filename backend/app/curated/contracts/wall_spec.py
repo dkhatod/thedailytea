@@ -45,5 +45,6 @@ class WallSpec(CuratedModel):
         ),
     )
     strip_px: int = Field(default=44, ge=24, le=120)
+    label_gap_px: int = Field(default=8, ge=4, le=32)
     caption_px: int = Field(default=52, ge=24, le=160)
     caption_fit_share: float = Field(default=0.86, gt=0.4, le=1.0)
