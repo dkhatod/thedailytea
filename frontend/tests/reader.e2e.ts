@@ -986,8 +986,11 @@ test.describe('narrow screen', () => {
 			);
 		expect(smallArticle).toEqual([]);
 		const dismiss = page.locator('.article-tail .not-this-one');
-		await dismiss.scrollIntoViewIfNeeded();
+		await page.locator('.article-surface').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(dismiss).toBeInViewport();
+		const dismissBox = await dismiss.boundingBox();
+		expect(dismissBox!.width).toBeGreaterThanOrEqual(44);
+		expect(dismissBox!.height).toBeGreaterThanOrEqual(44);
 		expect(
 			await dismiss.evaluate((el) => {
 				const rect = el.getBoundingClientRect();
@@ -995,6 +998,10 @@ test.describe('narrow screen', () => {
 				return hit === el || el.contains(hit);
 			})
 		).toBe(true);
+		await dismiss.tap();
+		await expect(page.locator('.article-tail .not-this-one-note')).toHaveText(
+			'Noted. The paper will not offer this again.'
+		);
 		await trigger.click();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 		const smallPopover = await page.locator('.appearance button').evaluateAll((els) =>

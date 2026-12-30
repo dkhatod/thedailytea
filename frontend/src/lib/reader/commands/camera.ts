@@ -98,7 +98,8 @@ export function land(r: ReaderState, keepScale = false, factor = 1, instant = fa
 		return;
 	}
 	const base = r.frameCurrent();
-	const scale = keepScale ? Math.max(base.s, r.cam.s) : base.s * factor;
+	const keepZoom = keepScale && r.stop !== 'shelf';
+	const scale = keepZoom ? Math.max(base.s, r.cam.s) : base.s * factor;
 	apply(r.centreOn(r.currentBox(), scale));
 }
 

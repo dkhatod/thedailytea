@@ -732,14 +732,6 @@
 		text-underline-offset: 3px;
 		cursor: pointer;
 	}
-	.article-tail .not-this-one {
-		position: static;
-		right: auto;
-		bottom: auto;
-		z-index: auto;
-		opacity: 1;
-		pointer-events: auto;
-	}
 	.not-this-one:hover { color: var(--r-accent); }
 	.not-this-one-note { margin: 0; color: var(--r-muted); font-size: 13px; }
 	@media (max-width: 600px), (pointer: coarse) {
