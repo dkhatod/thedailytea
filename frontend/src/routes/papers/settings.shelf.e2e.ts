@@ -596,6 +596,56 @@ test('phone: kebab menu moves a source without drag', async ({ browser }) => {
 	await ctx.close();
 });
 
+test('phone: bottom Following/Settings tabs sit above panes and navigate by touch and pointer', async ({ browser }) => {
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	const page = await ctx.newPage();
+	await reset(page);
+	const tabBox = async (name: 'following' | 'settings') => {
+		const loc = page.locator(`.ps-root .tabs [role="tab"][data-tab="${name}"]`);
+		await expect(loc).toBeVisible();
+		const box = await loc.boundingBox();
+		expect(box, `${name} tab box`).not.toBeNull();
+		return { loc, box: box as { x: number; y: number; width: number; height: number } };
+	};
+	const expectTabOnTop = async (name: 'following' | 'settings') => {
+		const { box } = await tabBox(name);
+		const cx = box.x + box.width / 2;
+		const cy = box.y + box.height / 2;
+		const top = await page.evaluate(([x, y]) => {
+			const el = document.elementFromPoint(x as number, y as number);
+			const tab = el?.closest('[role="tab"][data-tab]') as HTMLElement | null;
+			return { tab: tab?.dataset.tab ?? null, tag: el?.tagName ?? null, cls: String(el?.className ?? '') };
+		}, [cx, cy]);
+		expect(top.tab, `${name} center hit ${top.tag}.${top.cls}`).toBe(name);
+		return { cx, cy };
+	};
+	for (const tab of ['following', 'settings'] as const) {
+		await goto(page, `hour=11&tab=${tab}`);
+		for (const name of ['following', 'settings'] as const) await expectTabOnTop(name);
+	}
+	await goto(page, 'hour=11&tab=following');
+	let p = await expectTabOnTop('settings');
+	await page.touchscreen.tap(p.cx, p.cy);
+	await expect(page.locator('#pane-settings')).toBeVisible();
+	await expect(page.locator('#pane-following')).toBeHidden();
+	await expect(page.locator('.ps-root .tabs [data-tab="settings"]')).toHaveAttribute('aria-selected', 'true');
+	p = await expectTabOnTop('following');
+	await page.touchscreen.tap(p.cx, p.cy);
+	await expect(page.locator('#pane-following')).toBeVisible();
+	await expect(page.locator('#pane-settings')).toBeHidden();
+	p = await expectTabOnTop('settings');
+	await page.mouse.click(p.cx, p.cy);
+	await expect(page.locator('#pane-settings')).toBeVisible();
+	p = await expectTabOnTop('following');
+	await page.mouse.click(p.cx, p.cy);
+	await expect(page.locator('#pane-following')).toBeVisible();
+	await ctx.close();
+});
+
 test('no horizontal overflow at 320/390/1440, every tab, text xl', async ({ page }) => {
 	await reset(page);
 	for (const w of [320, 390, 1440]) {

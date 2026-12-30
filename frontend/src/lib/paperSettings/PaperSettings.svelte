@@ -1109,31 +1109,32 @@
 						<svg class="i" viewBox="0 0 16 16" stroke-width="2"><path d="M8 3v10M3 8h10"/></svg>Add source
 					</button>
 				</div>
-				<div class="tabs" role="tablist" aria-label="Paper settings">
-					{#each (['following', 'settings'] as const) as t (t)}
-						<button
-							role="tab"
-							data-tab={t}
-							aria-selected={tab === t}
-							aria-current={tab === t ? 'page' : undefined}
-							tabindex={tab === t ? 0 : -1}
-							onclick={() => goTab(t)}
-							onkeydown={(e) => {
-								if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-								const order = ['following', 'settings'] as const;
-								const i = order.indexOf(tab);
-								const n = order[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 2];
-								goTab(n);
-								requestAnimationFrame(() => (rootEl?.querySelector(`[data-tab="${n}"]`) as HTMLElement | null)?.focus());
-							}}
-						>
-							{@html SEC_ICONS[t]}
-							<span class="tl">{t === 'following' ? 'Following' : 'Settings'}{#if t === 'settings' && deliveryDirty}<span class="sr"> (unsaved changes)</span><span class="dirtydot" aria-hidden="true"> •</span>{/if}</span>
-						</button>
-					{/each}
-					<i class="ink" style="left:{inkLeft}px;width:{inkW}px"></i>
-				</div>
 			</header>
+			<div class="tabs" role="tablist" aria-label="Paper settings">
+				{#each (['following', 'settings'] as const) as t (t)}
+					<button
+						role="tab"
+						data-tab={t}
+						aria-selected={tab === t}
+						aria-current={tab === t ? 'page' : undefined}
+						tabindex={tab === t ? 0 : -1}
+						onclick={() => goTab(t)}
+						onkeydown={(e) => {
+							if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+							const order = ['following', 'settings'] as const;
+							const i = order.indexOf(tab);
+							const n = order[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 2];
+							goTab(n);
+							requestAnimationFrame(() => (rootEl?.querySelector(`[data-tab="${n}"]`) as HTMLElement | null)?.focus());
+						}}
+					>
+						{@html SEC_ICONS[t]}
+						<span class="tl">{t === 'following' ? 'Following' : 'Settings'}{#if t === 'settings' && deliveryDirty}<span class="sr"> (unsaved changes)</span><span class="dirtydot" aria-hidden="true"> •</span>{/if}</span>
+					</button>
+				{/each}
+				<i class="ink" style="left:{inkLeft}px;width:{inkW}px"></i>
+			</div>
+
 
 			<div class="panes">
 				<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
