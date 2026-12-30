@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
+from app.curated.contracts.desk_records import RoomSpec
 from app.curated.contracts.editorial import DeskPlan
 
 from .deskflow import Built, _character, make_section
@@ -208,7 +209,9 @@ def _reason_sections(state: Built, desk: DeskPlan, reasons: list[Reason]) -> lis
     ]
 
 
-def form_capacity(state: Built, desk: DeskPlan, ids: list[str], spec: object, *, form: str) -> int:
+def form_capacity(
+    state: Built, desk: DeskPlan, ids: list[str], spec: RoomSpec, *, form: str
+) -> int:
     """How many of ids one page of this form seats, without placing it."""
     from .desk_forms import PROCEDURES, Slot, _PlateAsk
 
@@ -216,7 +219,7 @@ def form_capacity(state: Built, desk: DeskPlan, ids: list[str], spec: object, *,
     if procedure is None:
         return 0
     frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
-    slot = Slot(first=0, count=1, name=form, form=form, spec=spec)  # type: ignore[arg-type]
+    slot = Slot(first=0, count=1, name=form, form=form, spec=spec)
     drawn = procedure(
         slot,
         desk=desk.model_copy(update={"item_ids": list(ids)}),

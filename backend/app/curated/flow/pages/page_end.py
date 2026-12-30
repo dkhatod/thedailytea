@@ -365,7 +365,7 @@ def fill_last_page(
                     plan,
                     blocked,
                     max(shape.band_pool, shape.band_max * 4),
-                    facts,  # type: ignore[arg-type]
+                    facts,
                     min_blurb_chars=shape.blurb_min_chars,
                     words=words,
                     eligible_ids=None,
