@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.services.clock import resolve_now
+
 TOMBSTONE_VERSION = 1
 TOMBSTONE_KINDS = frozenset({"account"})
 TIMESTAMP_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
@@ -39,7 +41,7 @@ class TombstoneEntry:
 
 
 def _utc_iso(value: datetime | None) -> str:
-    moment = datetime.now(UTC) if value is None else value
+    moment = resolve_now(value)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
