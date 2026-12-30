@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Data model
@@ -94,7 +94,9 @@ no network.
   priority 1–5, muted, `section_key`, treatment, timestamps. Source and paper
   are both pinned with composite ownership FKs; deleting a source is
   `RESTRICT` while items or links exist, and deleting a paper cascades its
-  links and sections.
+  links and sections. A new follow seeds an empty `section_key` with the
+  source's declarative default section home (unknown falls to More); an
+  existing paper's NULL homes are not backfilled.
 - `paper_sections`: the per-paper section configuration under the same paper
   lock and composite FK. `room` is less/usual/more, with `hidden`, `position`,
   `name`, `parent_section_key`, optional `cloth`, `custom` (style choice vs
