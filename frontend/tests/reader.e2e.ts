@@ -966,6 +966,7 @@ test.describe('narrow screen', () => {
 
 		await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 		await expect(page.locator('.article-surface')).toBeVisible();
+		await expect(page.locator('.article-surface [data-block-index]').first()).toBeVisible();
 		const trigger = page.getByRole('button', { name: 'Reading appearance' });
 		const smallArticle = await page
 			.locator(
@@ -984,6 +985,16 @@ test.describe('narrow screen', () => {
 					.filter((box) => box.w < 44 || box.h < 44)
 			);
 		expect(smallArticle).toEqual([]);
+		const dismiss = page.locator('.article-tail .not-this-one');
+		await dismiss.scrollIntoViewIfNeeded();
+		await expect(dismiss).toBeInViewport();
+		expect(
+			await dismiss.evaluate((el) => {
+				const rect = el.getBoundingClientRect();
+				const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+				return hit === el || el.contains(hit);
+			})
+		).toBe(true);
 		await trigger.click();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 		const smallPopover = await page.locator('.appearance button').evaluateAll((els) =>
