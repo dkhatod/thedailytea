@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1564,
-  "inline": 1932,
+  "shared": 1563,
+  "inline": 1933,
   "total": 3496
  },
  "concepts": [
@@ -13825,7 +13825,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 2,
-   "lines": 1236
+   "lines": 1232
   },
   {
    "name": "AddSourceDialog",
@@ -14068,16 +14068,6 @@
    "lines": 47
   },
   {
-   "name": "SourceSetupCard",
-   "kind": "component",
-   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
-   "symbol": "SourceSetupCard",
-   "area": "frontend/settings",
-   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
-   "consumers": 3,
-   "lines": 238
-  },
-  {
    "name": "ConfigFieldRow",
    "kind": "component",
    "path": "frontend/src/lib/settings/ConfigFieldRow.svelte",
@@ -14088,16 +14078,6 @@
    "lines": 114
   },
   {
-   "name": "SettingsPopup",
-   "kind": "component",
-   "path": "frontend/src/lib/settings/SettingsPopup.svelte",
-   "symbol": "SettingsPopup",
-   "area": "frontend/settings",
-   "purpose": "A real element, not ::backdrop.",
-   "consumers": 2,
-   "lines": 28
-  },
-  {
    "name": "SourceSettingsCard",
    "kind": "component",
    "path": "frontend/src/lib/settings/SourceSettingsCard.svelte",
@@ -14106,6 +14086,16 @@
    "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
    "consumers": 2,
    "lines": 409
+  },
+  {
+   "name": "SourceSetupCard",
+   "kind": "component",
+   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
+   "symbol": "SourceSetupCard",
+   "area": "frontend/settings",
+   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
+   "consumers": 2,
+   "lines": 238
   },
   {
    "name": "CaptureCard",
