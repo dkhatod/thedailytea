@@ -186,6 +186,51 @@ def test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy()
     assert any("min read" in line.text for part in head for line in part.lines)
 
 
+def test_a_poster_suite_kicker_counts_printed_stories_when_a_sub_is_shed() -> None:
+    """blind F-004 poster path: a printed story count, not the suite size, labels the plate.
+
+    Three portrait stills are valid poster material, but the poster column under the headline
+    holds only one sub beside the lead plate. The kicker must count the stories the plate
+    drew (two), exactly as the lay arrangement does when it sheds a sub.
+    """
+    facts = dict(load_facts())
+    ids = [feature.item_id for feature in _plan("reading").features[:3]]
+    capacities = [(600, 800), (500, 900), (400, 800)]
+    for number, (item_id, (width, height)) in enumerate(zip(ids, capacities, strict=True)):
+        picture = _picture(number)
+        capacity = picture.facts.capacity.model_copy(update={"px_w": width, "px_h": height})
+        picture = picture.model_copy(
+            update={"facts": picture.facts.model_copy(update={"capacity": capacity})}
+        )
+        facts[item_id] = facts[item_id].model_copy(
+            update={
+                "picture": picture,
+                "creator": Creator(creator_id="one-maker", name="One Maker"),
+            }
+        )
+    exhibit = suite_exhibit(ids, facts)
+    assert exhibit is not None
+    head = suite_head(STYLE, cuts(), exhibit, facts, FRAME.content_px, desk_id="news")
+    pictures = [part for part in head if part.type == "picture"]
+    assert any("right" in part.bleed for part in pictures), "the portrait lead stands as poster"
+    printed = sorted({part.item_id for part in pictures if part.item_id})
+    assert printed == sorted(ids[:2])
+    words = " ".join(line.text for part in head for line in part.lines)
+    assert "2 from One Maker" in words, (
+        "blind F-004: poster kicker counts the cells it printed, not the suite it shed"
+    )
+    assert "3 from One Maker" not in words
+    # why: data alone (a wider poster plate) must seat the cast and keep the label honest · ADR-0121
+    wider = STYLE.model_copy(update={"labels": {**STYLE.labels, "suite.poster.share": "0.7"}})
+    full = suite_head(wider, cuts(), exhibit, facts, FRAME.content_px, desk_id="news")
+    full_pictures = [part for part in full if part.type == "picture"]
+    assert any("right" in part.bleed for part in full_pictures)
+    assert sorted({part.item_id for part in full_pictures if part.item_id}) == sorted(ids)
+    full_words = " ".join(line.text for part in full for line in part.lines)
+    assert "3 from One Maker" in full_words
+    assert "2 from One Maker" not in full_words
+
+
 @pytest.mark.parametrize("edition", ["quiet", "nopix"])
 def test_a_picture_poor_day_stages_no_exhibit(edition: str) -> None:
     """The refusal control: the Exhibit declines cleanly and the fallback forms print."""

@@ -356,6 +356,7 @@ def suite_head(
         the plate leaves. Every number is a style row (`suite.poster.*`). It stands only when
         the headline clears the plate and the cast fits its column.
         """
+        nonlocal kicker
         frame = _frame_of(style, width_px)
         room = _page_room(style, width_px)
         if narrow or frame is None or room is None:
@@ -366,7 +367,6 @@ def suite_head(
         if not wide or not tall or tall / wide < float(style.labels["suite.poster.min_aspect"]):
             return None
         plate_px = round(width_px * float(style.labels["suite.poster.share"]))
-        lead, group = build(lead_index, style.labels["suite.poster.block"], width_px, None)
         # The plate runs to the trim, so its drawn box is the measured one plus the margins it
         # claims. It is as tall as the type above it leaves, down to the video's own proportion:
         # a taller plate crops the sides, and it keeps at least `suite.poster.crop_keep` of the
@@ -374,31 +374,49 @@ def suite_head(
         drawn_w = plate_px + frame.margin_right_px
         natural_h = round(drawn_w * tall / wide)
         keep = float(style.labels["suite.poster.crop_keep"])
-        free_h = top_px + room + frame.margin_bottom_px - (top_px + lead.height_px + gutter)
-        drawn_h = min(round(natural_h / keep), free_h)
-        if drawn_h < natural_h:
-            return None
-        plate_h = drawn_h - frame.margin_bottom_px
-        plate_y = top_px + room - plate_h
         words_px = width_px - plate_px - gutter
-        out = put(lead, lead_index, group, 0, top_px)
-        y, foot = plate_y, top_px + room
         poster_sub_block = style.labels["suite.poster.sub.block"]
-        for index in order[1:]:
-            sub, sub_group = build(
+        sub_block_title_role = stated_title_role(poster_sub_block)
+        # why: poster kicker counts printed stories like lay when a sub sheds · ADR-0121
+        subs = [
+            (
                 index,
-                poster_sub_block,
-                words_px,
-                int(style.labels["suite.poster.sub.brief_lines"]),
+                *build(
+                    index,
+                    poster_sub_block,
+                    words_px,
+                    int(style.labels["suite.poster.sub.brief_lines"]),
+                ),
             )
-            if y + sub.height_px > foot:
+            for index in order[1:]
+        ]
+        foot = top_px + room
+        printed = len(ids)
+        while True:
+            kicker = kicker_for(printed)
+            lead, group = build(lead_index, style.labels["suite.poster.block"], width_px, None)
+            free_h = top_px + room + frame.margin_bottom_px - (top_px + lead.height_px + gutter)
+            drawn_h = min(round(natural_h / keep), free_h)
+            if drawn_h < natural_h:
+                return None
+            plate_h = drawn_h - frame.margin_bottom_px
+            plate_y = top_px + room - plate_h
+            y, kept = plate_y, 0
+            for _index, sub, _sub_group in subs:
+                if y + sub.height_px > foot:
+                    break
+                kept += 1
+                y += sub.height_px + gutter
+            if kept >= printed - 1:
                 break
-            out.extend(
-                put(sub, index, sub_group, 0, y, title_role=stated_title_role(poster_sub_block))
-            )
-            y += sub.height_px + gutter
-        if y == plate_y:
+            printed = kept + 1
+        if printed <= 1:
             return None
+        out = put(lead, lead_index, group, 0, top_px)
+        y = plate_y
+        for index, sub, sub_group in subs[: printed - 1]:
+            out.extend(put(sub, index, sub_group, 0, y, title_role=sub_block_title_role))
+            y += sub.height_px + gutter
         plate, plate_group = build(
             lead_index, style.labels["suite.poster.plate"], drawn_w, None, drawn_h
         )
