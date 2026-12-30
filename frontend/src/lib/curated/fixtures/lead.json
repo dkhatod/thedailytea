@@ -83,15 +83,15 @@
           "end_mark": null,
           "lines": [
             {
-              "text": "The tide mill that grinds on",
-              "width_px": 638,
+              "text": "The tide mill that",
+              "width_px": 404,
               "indent_px": 0,
               "tail": null,
               "tail_w_px": 0
             },
             {
-              "text": "the ebb",
-              "width_px": 173,
+              "text": "grinds on the ebb",
+              "width_px": 407,
               "indent_px": 0,
               "tail": null,
               "tail_w_px": 0

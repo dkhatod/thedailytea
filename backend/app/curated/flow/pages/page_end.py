@@ -289,7 +289,7 @@ def fill_last_page(
         available = more_pool(
             plan,
             blocked,
-            max(shape.band_pool, shape.band_max * 4),
+            shape.band_pool,
             facts,  # type: ignore[arg-type]
             min_blurb_chars=shape.blurb_min_chars,
             words=words,

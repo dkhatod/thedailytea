@@ -383,7 +383,7 @@
   "backend/app/services/paper_errors.py": "Stored section publication (S1a): typed section publish unavailable errors within the 700-line ceiling",
   "backend/app/services/supplied_cutout.py": "supplied-alpha followups: refuse conflicting duplicate asset claims by deterministic arbitration within the 700-line ceiling",
   "frontend/src/routes/papers/[slug]/editions/[number]/replay/+page.svelte": "Stored section publication (S1a): Replay Lab limits copy now names stored section recipe replay within the 1900 Svelte ceiling",
-  "backend/app/curated/flow/topic_room.py": "onboarding auto-sections: declarative source section taxonomy, followed-section style filter and regression tests within the 700-line ceiling",
+  "backend/app/curated/flow/topic_room.py": "onboarding auto-sections: declarative source section taxonomy, followed-section style filter and regression tests within the 700-line ceiling; fix-composer-layout-followup-2: short last ledger page shares spare height between rows within the 700-line ceiling",
   "backend/app/services/onboarding_setup.py": "onboarding auto-sections: declarative source section taxonomy, followed-section style filter and regression tests within the 700-line ceiling",
   "backend/app/services/paper_sections.py": "onboarding auto-sections: declarative source section taxonomy, followed-section style filter and regression tests within the 700-line ceiling",
   "backend/app/services/sources.py": "onboarding auto-sections: declarative source section taxonomy, followed-section style filter and regression tests within the 700-line ceiling",
@@ -482,7 +482,6 @@
   "backend/app/curated/flow/room_axis.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_monument.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_support.py": "fix-composer-layout-followup-1: frame-aware room type rows wrapped within the 700-line ceiling",
-  "backend/app/curated/flow/topic_room.py": "fix-composer-layout-followup-2: short last ledger page shares spare height between rows within the 700-line ceiling",
   "backend/tests/test_curated_contents_desks.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_pour.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: ground collision and hidden-word contract tests (F-005/F-006)",
@@ -516,5 +515,6 @@
   "backend/app/curated/flow/ledger_spill.py": "fix-composer-layout-followup-3: balanced ledger spill pagination split from deskflow within the 700-line ceiling",
   "backend/app/curated/flow/room_rows.py": "fix-composer-layout-followup-3: room ranked rows split from topic_room within the 700-line ceiling",
   "backend/app/curated/flow/desk_stage.py": "fix-composer-layout-followup-3: desk interior stage predicate split from deskflow",
-  "backend/app/curated/flow/pages/page_end_pool.py": "fix-composer-layout-followup-3: From More candidate pool split from page_end within the 700-line ceiling"
+  "backend/app/curated/flow/pages/page_end_pool.py": "fix-composer-layout-followup-3: From More candidate pool split from page_end within the 700-line ceiling",
+  "backend/tests/test_curated_band_pool.py": "fix-composer-layout-followup-4: band_pool shallow pool parameter plus spotlight claimed-rows duplicate witness within the 700-line ceiling"
 }

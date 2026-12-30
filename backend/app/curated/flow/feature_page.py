@@ -23,7 +23,7 @@ from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.title_key import display_title, title_key
 from app.curated.typeset import Cut
-from app.curated.typeset.lines import balance_lines
+from app.curated.typeset.lines import balance_lines, break_lines
 
 from .column_items import src_key
 from .film_words import fact_line_short
@@ -97,7 +97,9 @@ def _earns_bleed(item: ItemFacts) -> bool:
     return survives((0, 0, 794, 696), still, 2.2)
 
 
-def _fitted_lines(text: str, width: int, size: int, cut: str, *, limit: int) -> list:
+def _fitted_lines(
+    text: str, width: int, size: int, cut: str, *, limit: int, balance: bool = False
+) -> list:
     """A display title's lines, each with its TRUE drawn width, at most `limit` of them.
 
     `form_primitives._lines` clamps a line's recorded width to the measure, so a fit loop that
@@ -108,7 +110,11 @@ def _fitted_lines(text: str, width: int, size: int, cut: str, *, limit: int) -> 
 
     from .form_primitives import _cut
 
-    rows = balance_lines(text, _cut(cut), size, width)
+    rows = (
+        balance_lines(text, _cut(cut), size, width)
+        if balance
+        else break_lines(text, _cut(cut), size, width)
+    )
     if len(rows) > limit:
         rows = rows[:limit]
     return [TextLine(text=row.text, width_px=round(row.width_px)) for row in rows]
@@ -229,7 +235,7 @@ def feature_page(
         deck_size = round(deck_spec.size_px or getattr(type_row, "size_px", 14) or 14)
         deck_line_px = round(deck_spec.line_px or deck_size * 1.35)
         deck_cut = deck_spec.cut or getattr(type_row, "cut", "")
-        deck_lines = _fitted_lines(deck_text, width, deck_size, deck_cut, limit=2)
+        deck_lines = _fitted_lines(deck_text, width, deck_size, deck_cut, limit=2, balance=True)
         if not deck_lines:
             deck_text = ""
     deck_h = deck_line_px * len(deck_lines) + 8 if deck_lines else 0
@@ -243,7 +249,9 @@ def feature_page(
         size = TITLE_CEIL_PX
         low = 24 if below_floor else max(24, min(floor, TITLE_FLOOR_PX))
         while size >= low:
-            lines = _fitted_lines(title_text, usable, size, title_cut, limit=spec.title_max_lines)
+            lines = _fitted_lines(
+                title_text, usable, size, title_cut, limit=spec.title_max_lines, balance=True
+            )
             if (
                 lines
                 and all(one.width_px <= usable for one in lines)
@@ -256,7 +264,9 @@ def feature_page(
             return fit_title(room, below_floor=True)
         line_cap = spec.title_max_lines + 3
         for candidate in range(low, 23, -2):
-            rows = _fitted_lines(title_text, usable, candidate, title_cut, limit=line_cap)
+            rows = _fitted_lines(
+                title_text, usable, candidate, title_cut, limit=line_cap, balance=True
+            )
             if (
                 rows
                 and all(one.width_px <= usable for one in rows)
@@ -267,7 +277,7 @@ def feature_page(
                 return candidate, rows, False
         return (
             low,
-            _fitted_lines(title_text, usable, low, title_cut, limit=line_cap),
+            _fitted_lines(title_text, usable, low, title_cut, limit=line_cap, balance=True),
             False,
         )
 
@@ -497,7 +507,9 @@ def feature_page(
     # The on-screen display's box is its own word's width: a display that claimed the whole
     # measure printed over the channel line beside it (the critic's `overlap` row, 2 per page).
     clock = fact_line_short(chosen)
-    clock_lines = _fitted_lines(clock, width, OSD_PX, osd_cut, limit=1) if clock else []
+    clock_lines = (
+        _fitted_lines(clock, width, OSD_PX, osd_cut, limit=1, balance=True) if clock else []
+    )
     clock_w = max(1, clock_lines[0].width_px + 4) if clock_lines else 0
     if clock_lines:
         out.append(

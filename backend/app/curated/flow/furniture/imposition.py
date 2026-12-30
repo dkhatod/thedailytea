@@ -59,7 +59,7 @@ def imposition(
     content_h = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
     if not inks or room_px < content_h * beat.closing_plate_min_share:
         return None
-    ceiling = int(room_px * beat.closing_plate_share)
+    ceiling = min(int(room_px * beat.closing_plate_share), frame.content_px)
     laid = sheet_rows(len(inks), frame.content_px, frame.height_px / frame.width_px, ceiling)
     if laid is None:
         return None
