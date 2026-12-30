@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1563,
-  "inline": 1933,
-  "total": 3496
+  "shared": 1565,
+  "inline": 1932,
+  "total": 3497
  },
  "concepts": [
   {
@@ -10694,7 +10694,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 14
   },
   {
@@ -10714,7 +10714,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 452
   },
   {
@@ -11448,6 +11448,16 @@
    "lines": 19
   },
   {
+   "name": "ShippedAssets",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ShippedAssets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 48
+  },
+  {
    "name": "claim_batch",
    "kind": "function",
    "path": "backend/app/services/job_claims.py",
@@ -11638,16 +11648,6 @@
    "lines": 124
   },
   {
-   "name": "ShippedAssets",
-   "kind": "class",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "ShippedAssets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 21
-  },
-  {
    "name": "SubjectBudget",
    "kind": "class",
    "path": "backend/app/services/picture_budgets.py",
@@ -11755,7 +11755,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 5,
-   "lines": 43
+   "lines": 38
   },
   {
    "name": "ArtifactMissing",
@@ -13624,8 +13624,8 @@
    "symbol": "Page",
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
-   "consumers": 11,
-   "lines": 103
+   "consumers": 13,
+   "lines": 89
   },
   {
    "name": "Primitive",
@@ -13705,7 +13705,7 @@
    "area": "frontend/layout",
    "purpose": "\"Why here?\" (TASK-DK0095, design §10).",
    "consumers": 3,
-   "lines": 159
+   "lines": 173
   },
   {
    "name": "Colophon",
@@ -13825,7 +13825,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 2,
-   "lines": 1232
+   "lines": 1236
   },
   {
    "name": "AddSourceDialog",
@@ -13835,7 +13835,7 @@
    "area": "frontend/paperSettings",
    "purpose": "",
    "consumers": 2,
-   "lines": 534
+   "lines": 578
   },
   {
    "name": "AppearancePane",
@@ -13875,7 +13875,17 @@
    "area": "frontend/paperSettings",
    "purpose": "",
    "consumers": 2,
-   "lines": 671
+   "lines": 706
+  },
+  {
+   "name": "ShelfTree",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/ShelfTree.svelte",
+   "symbol": "ShelfTree",
+   "area": "frontend/paperSettings",
+   "purpose": "svelte-ignore a11y_click_events_have_key_events",
+   "consumers": 2,
+   "lines": 636
   },
   {
    "name": "Sheet",
@@ -13895,7 +13905,7 @@
    "area": "frontend/reader",
    "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
-   "lines": 755
+   "lines": 768
   },
   {
    "name": "ReaderChrome",
@@ -13955,7 +13965,7 @@
    "area": "frontend/reader",
    "purpose": "The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014).",
    "consumers": 2,
-   "lines": 404
+   "lines": 411
   },
   {
    "name": "ReaderBar",
@@ -13965,7 +13975,7 @@
    "area": "frontend/reader",
    "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
-   "lines": 551
+   "lines": 617
   },
   {
    "name": "ReaderComments",
@@ -14068,6 +14078,16 @@
    "lines": 47
   },
   {
+   "name": "SourceSetupCard",
+   "kind": "component",
+   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
+   "symbol": "SourceSetupCard",
+   "area": "frontend/settings",
+   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
+   "consumers": 3,
+   "lines": 238
+  },
+  {
    "name": "ConfigFieldRow",
    "kind": "component",
    "path": "frontend/src/lib/settings/ConfigFieldRow.svelte",
@@ -14078,6 +14098,16 @@
    "lines": 114
   },
   {
+   "name": "SettingsPopup",
+   "kind": "component",
+   "path": "frontend/src/lib/settings/SettingsPopup.svelte",
+   "symbol": "SettingsPopup",
+   "area": "frontend/settings",
+   "purpose": "A real element, not ::backdrop.",
+   "consumers": 2,
+   "lines": 28
+  },
+  {
    "name": "SourceSettingsCard",
    "kind": "component",
    "path": "frontend/src/lib/settings/SourceSettingsCard.svelte",
@@ -14086,16 +14116,6 @@
    "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
    "consumers": 2,
    "lines": 409
-  },
-  {
-   "name": "SourceSetupCard",
-   "kind": "component",
-   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
-   "symbol": "SourceSetupCard",
-   "area": "frontend/settings",
-   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
-   "consumers": 2,
-   "lines": 238
   },
   {
    "name": "CaptureCard",
@@ -14805,7 +14825,7 @@
    "area": "tools/test_visibility",
    "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
    "consumers": 5,
-   "lines": 34
+   "lines": 42
   },
   {
    "name": "safe_location",

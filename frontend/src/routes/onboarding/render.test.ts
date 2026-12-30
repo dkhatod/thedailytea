@@ -78,6 +78,23 @@ describe('setup, before the first edition', () => {
 		expect(body).toContain('Try again soon.');
 	});
 
+	it('renders the setup card inline for a platform link', () => {
+		const plugin = {
+			id: 'youtube',
+			name: 'YouTube',
+			version: '1.0.0',
+			config_schema: { type: 'object', properties: { url: { type: 'string', readOnly: true } } }
+		};
+		const body = html({
+			...welcome,
+			openSetup: plugin,
+			setupLink: 'https://www.youtube.com/@veritasium'
+		});
+		expect(body).toContain('Set up YouTube');
+		expect(body).toContain('https://www.youtube.com/@veritasium');
+		expect(body).toContain('action="?/setupSource"');
+	});
+
 	it('renders no progress card once the edition is being built', () => {
 		// The preparing scene lives in the root layout and polls on its own; the
 		// page used to paint a percent card here, and the reader saw that card for

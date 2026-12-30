@@ -29,6 +29,7 @@
 		headerTools?: Snippet<[close: () => void]>;
 		/** The back control, so the reader can take focus when it opens. */
 		backButton?: HTMLButtonElement | null;
+		appearanceButton?: HTMLButtonElement | null;
 		onBack: () => void;
 		onNotebook?: () => void;
 		onToggleNotes: () => void;
@@ -47,6 +48,7 @@
 		anchoredPresentation,
 		headerTools,
 		backButton = $bindable(null),
+		appearanceButton = $bindable(null),
 		onBack,
 		onNotebook,
 		onToggleNotes,
@@ -98,6 +100,7 @@
 		aria-expanded={appearanceOpen}
 		aria-label="Reading appearance"
 		title="Reading appearance"
+		bind:this={appearanceButton}
 		onclick={onToggleAppearance}
 	>
 		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -215,6 +218,19 @@
 		.back,
 		.bar-button {
 			padding: 0 9px;
+		}
+	}
+	@media (max-width: 600px), (pointer: coarse) {
+		.back,
+		.bar-button {
+			min-width: 44px;
+			height: 44px;
+		}
+		.notebook-link {
+			height: 44px;
+		}
+		.icon-only {
+			width: 44px;
 		}
 	}
 </style>

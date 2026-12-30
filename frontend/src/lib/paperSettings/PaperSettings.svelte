@@ -11,7 +11,7 @@
 	import { TERMS } from './terms';
 	import {
 		essentialsOf, KIND_LABELS,
-		type SectionRow, type SourceRow
+		type AddNewResult, type SectionRow, type SourceRow
 	} from './types';
 	import { conditionLine, sweepUnsorted, type RuleMatch, type ShelfRule } from './rules';
 	import Popover from './Popover.svelte';
@@ -26,7 +26,7 @@
 	import AppearancePane from './AppearancePane.svelte';
 	import RoutingPreviewPane from './RoutingPreviewPane.svelte';
 	import {
-		customSectionRow, draftConfig, receiptLines, savedDraftState,
+		customSectionRow, draftConfig, moveSectionAmongSiblings, orderSectionsForTree, receiptLines, reorderSectionAmongSiblings, savedDraftState,
 		type PaperSectionConfig, type PreviewResult, type RoutingPreview as RoutingPreviewData,
 		type SavedSections, type SectionGraph, type SourceRoute
 	} from './sections';
@@ -36,13 +36,18 @@
 		treatment?: 'always_feature' | 'list_only' | null;
 		muted?: boolean;
 	}
+	export interface RestoreSourceInput extends SourceChangeInput {
+		alias?: string | null;
+	}
+	export type RemoveSourceOutcome = 'removed' | 'gone' | 'failed';
 	export interface PaperSettingsCallbacks {
 		saveSourceChange: (id: string, change: SourceChangeInput) => Promise<boolean>;
-		removeSource: (id: string) => Promise<boolean>;
+		removeSource: (id: string) => Promise<RemoveSourceOutcome>;
+		restoreSource: (id: string, restore: RestoreSourceInput) => Promise<boolean>;
 		saveSections: (config: PaperSectionConfig) => Promise<SavedSections>;
 		previewSections: (config: PaperSectionConfig) => Promise<PreviewResult>;
 		saveSchedule: (days: number[], time: string) => Promise<boolean>;
-		addNew: (typed: string, deskId: string | null) => Promise<boolean>;
+		addNew: (typed: string, deskId: string | null) => Promise<AddNewResult>;
 		fetchNow: (id: string) => Promise<boolean>;
 		setTags?: (id: string, tags: string[]) => Promise<boolean>;
 	}
@@ -66,7 +71,7 @@
 
 	let {
 		slug, paperName, homeHref, timezone, initialSections, initialRoutes = [], initialGraph, initialSources,
-		initialDays, initialTime, initialTab = 'following', initialDesk = 'all',
+		initialDays, initialTime, initialTab = 'settings', initialDesk = 'all',
 		dataVersion = 0, callbacks
 	}: Props = $props();
 
@@ -132,7 +137,7 @@
 	let toasts = $state<ToastItem[]>([]);
 	let toastSeq = 0;
 	const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
-	interface UndoEntry { label: string; short: string; run: () => void | Promise<void> }
+	interface UndoEntry { label: string; short: string; run: () => void | boolean | Promise<void | boolean> }
 	let undoStack = $state<UndoEntry[]>([]);
 
 	const paperCloth = $derived(clothKeyFor(paperName));
@@ -357,8 +362,14 @@
 		const u = undoStack[undoStack.length - 1];
 		if (!u) return;
 		undoStack = undoStack.slice(0, -1);
-		await u.run();
-		toast(`Undid: ${u.label}`);
+		let ok = true;
+		try {
+			const result = await u.run();
+			ok = result !== false;
+		} catch {
+			ok = false;
+		}
+		toast(ok ? `Undid: ${u.label}` : `Couldn’t undo: ${u.label}.`);
 	}
 	const undoTop = $derived(undoStack[undoStack.length - 1]);
 
@@ -409,7 +420,13 @@
 		arriveIds = [...targets];
 		setTimeout(() => { arriveIds = arriveIds.filter((x) => !targets.includes(x)); }, 900);
 		pushUndo(`Moved ${targets.length === 1 ? sourceOf(targets[0])?.name ?? 'source' : `${targets.length} sources`} to ${sectionPath(deskId)}`, 'move', async () => {
-			for (const [id, prev] of prevs) { restoreDeskSnap(id, prev); await callbacks.saveSourceChange(id, { desk: prev.desk }); }
+			let ok = true;
+			for (const [id, prev] of prevs) {
+				const saved = await callbacks.saveSourceChange(id, { desk: prev.desk });
+				if (saved) restoreDeskSnap(id, prev);
+				else ok = false;
+			}
+			return ok;
 		});
 		void (async () => {
 			for (const [id, prev] of prevs) {
@@ -429,8 +446,9 @@
 		const prev = snapChange(s);
 		patchSource(id, { treatment });
 		pushUndo(`${treatment === 'always_feature' ? 'Made' : 'Took'} ${s.name} ${treatment ? (treatment === 'always_feature' ? 'Essential' : 'List only') : 'back to the usual'}`, treatment === 'always_feature' ? 'Essential' : 'treatment', async () => {
-			patchSource(id, prev as Partial<SourceRow>);
-			await callbacks.saveSourceChange(id, prev);
+			const ok = await callbacks.saveSourceChange(id, prev);
+			if (ok) patchSource(id, prev as Partial<SourceRow>);
+			return ok;
 		});
 		void persistSource(id, { treatment }, prev);
 		if (!quiet && treatment === 'always_feature') arriveIds = [id];
@@ -441,8 +459,9 @@
 		const prev = snapChange(s);
 		patchSource(id, { muted });
 		pushUndo(`${muted ? 'Muted' : 'Unmuted'} ${s.name}`, 'mute', async () => {
-			patchSource(id, prev as Partial<SourceRow>);
-			await callbacks.saveSourceChange(id, prev);
+			const ok = await callbacks.saveSourceChange(id, prev);
+			if (ok) patchSource(id, prev as Partial<SourceRow>);
+			return ok;
 		});
 		void persistSource(id, { muted }, prev);
 	}
@@ -463,23 +482,55 @@
 	function removeSources(ids: string[]) {
 		const snaps = ids.map((id) => sourceOf(id)).filter((s): s is SourceRow => !!s);
 		if (!snaps.length) return;
-		if (slipId && ids.includes(slipId)) slipId = null;
-		selIds = selIds.filter((x) => !ids.includes(x));
-		for (const id of ids) patchSource(id, { inPaper: false });
-		pushUndo(`Removed ${snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`}`, 'remove', async () => {
-			for (const s of snaps) {
-				patchSource(s.id, { inPaper: true, desk: s.desk, treatment: s.treatment, muted: s.muted });
-				await callbacks.saveSourceChange(s.id, snapChange(s));
-			}
-			arriveIds = snaps.map((s) => s.id);
-		});
+		const removed = snaps.map((s) => s.id);
+		if (slipId && removed.includes(slipId)) slipId = null;
+		selIds = selIds.filter((x) => !removed.includes(x));
+		for (const id of removed) patchSource(id, { inPaper: false });
+		const label = `Removed ${snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`}`;
 		void (async () => {
-			for (const id of ids) {
-				const ok = await callbacks.removeSource(id);
-				if (!ok && alive) { const s = snaps.find((x) => x.id === id); if (s) patchSource(id, { inPaper: true }); }
+			const failed: SourceRow[] = [];
+			const gone: SourceRow[] = [];
+			for (const s of snaps) {
+				const outcome = await callbacks.removeSource(s.id);
+				if (outcome === 'failed') {
+					failed.push(s);
+					if (alive) patchSource(s.id, { inPaper: true });
+				} else if (outcome === 'gone') {
+					gone.push(s);
+				}
 			}
+			if (!alive) return;
+			if (failed.length) {
+				toast(['Couldn’t remove ', { b: failed.length === 1 ? failed[0].name : `${failed.length} sources` }, '. Try again.']);
+				return;
+			}
+			pushUndo(label, 'remove', async () => {
+				let ok = true;
+				const restored: string[] = [];
+				for (const s of snaps) {
+					const accepted = await callbacks.restoreSource(s.id, {
+						alias: s.alias,
+						desk: s.desk,
+						treatment: s.treatment,
+						muted: s.muted
+					});
+					if (!accepted) {
+						ok = false;
+						continue;
+					}
+					patchSource(s.id, { inPaper: true, desk: s.desk, treatment: s.treatment, muted: s.muted });
+					restored.push(s.id);
+				}
+				if (restored.length) arriveIds = restored;
+				return ok;
+			});
+			const names = snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`;
+			const undo = [{ label: 'Undo', run: () => void doUndo() }];
+			if (gone.length === snaps.length) toast(['Already removed ', { b: names }, '.'], undo);
+			else if (gone.length) {
+				toast(['Removed ', { b: names }, `; ${gone.length} ${gone.length === 1 ? 'was' : 'were'} already removed.`], undo);
+			} else toast(['Removed ', { b: names }, '.'], undo);
 		})();
-		toast(['Removed ', { b: snaps.length === 1 ? snaps[0].name : `${snaps.length} sources` }, '.'], [{ label: 'Undo', run: () => void doUndo() }]);
 	}
 	async function retrySource(id: string) {
 		const s = sourceOf(id);
@@ -504,11 +555,26 @@
 		arriveIds = [id];
 		setTimeout(() => { arriveIds = arriveIds.filter((x) => x !== id); }, 900);
 		pushUndo(`Followed ${s.name} in ${paperName}`, 'follow', async () => {
-			if (wasIn) { patchSource(id, prev as Partial<SourceRow>); setOverlay(id, prevOverlay); await callbacks.saveSourceChange(id, prev); }
-			else { patchSource(id, { inPaper: false }); setOverlay(id, undefined); await callbacks.removeSource(id); }
+			if (wasIn) {
+				const ok = await callbacks.saveSourceChange(id, prev);
+				if (ok) { patchSource(id, prev as Partial<SourceRow>); setOverlay(id, prevOverlay); }
+				return ok;
+			}
+			const outcome = await callbacks.removeSource(id);
+			if (outcome === 'failed') return false;
+			patchSource(id, { inPaper: false });
+			setOverlay(id, undefined);
+			return true;
 		});
 		void (async () => {
-			const ok = await persistDesk(id, deskId);
+			const ok = wasIn
+				? await callbacks.saveSourceChange(id, { desk: serverDeskOf(deskId) })
+				: await callbacks.restoreSource(id, {
+						alias: s.alias,
+						desk: serverDeskOf(deskId),
+						treatment: s.treatment,
+						muted: s.muted
+					});
 			if (!ok && alive) { patchSource(id, { inPaper: wasIn, ...prev }); setOverlay(id, prevOverlay); }
 		})();
 		if (reason) {
@@ -521,14 +587,10 @@
 			]);
 		}
 	}
-	async function followNew(typed: string, deskId: string | null) {
-		const ok = await callbacks.addNew(typed, deskId);
-		if (ok) {
-			addOpen = false;
-			toast('Following in this paper.');
-		} else {
-			toast('Couldn’t add that. Check the link and try again — your text is still in the box.');
-		}
+	async function followNew(typed: string, deskId: string | null): Promise<AddNewResult> {
+		const result = await callbacks.addNew(typed, deskId);
+		if (result.ok) toast('Following in this paper.');
+		return result;
 	}
 
 	function setTagsLocal(id: string, tags: string[]) {
@@ -537,8 +599,10 @@
 		const prev = [...s.tags];
 		patchSource(id, { tags });
 		pushUndo(`Labels on ${s.name}`, 'label', async () => {
-			patchSource(id, { tags: prev });
-			await callbacks.setTags?.(id, prev);
+			if (!callbacks.setTags) { patchSource(id, { tags: prev }); return true; }
+			const ok = await callbacks.setTags(id, prev);
+			if (ok) patchSource(id, { tags: prev });
+			return ok;
 		});
 		if (callbacks.setTags) void callbacks.setTags(id, tags);
 	}
@@ -570,18 +634,26 @@
 		sources = next.sources;
 		configVersion += 1;
 	}
+	async function undoSections(prev: Snap): Promise<boolean> {
+		const before = snap();
+		restore(prev);
+		const saved = await persistSections(prev);
+		if (!saved) restore(before);
+		return saved;
+	}
 	async function persistSections(prev: Snap) {
 		const names = Object.fromEntries([...prev.sections, ...sections].map((s) => [s.id, s.name]));
 		const result = await callbacks.saveSections(draft());
 		if (!result.ok || !result.sections) {
 			restore(prev);
 			toast('Couldn’t save those section choices.');
-			return;
+			return false;
 		}
 		applySaved(result.sections);
 		const lines = receiptLines(result.receipt, names);
 		if (lines.length) toast([{ b: 'Saved' }, `: ${lines.join(' · ')}`], [{ label: 'Undo', run: () => void doUndo() }]);
 		else toast('Saved.');
+		return true;
 	}
 	async function runPreview() {
 		previewBusy = true;
@@ -595,18 +667,43 @@
 		preview = result.preview;
 		previewVersion = configVersion;
 	}
+	function moveSection(id: string, direction: -1 | 1) {
+		const sec = deskOf(id);
+		if (!sec || deviceById(id)) return;
+		const next = moveSectionAmongSiblings(sections, id, direction);
+		if (!next) return;
+		const prev = snap();
+		sections = next;
+		configVersion += 1;
+		const label = `Moved ${sec.name} ${direction < 0 ? 'up' : 'down'}`;
+		pushUndo(label, 'order', () => undoSections(prev));
+		toast([{ b: sec.name }, direction < 0 ? ' moved up.' : ' moved down.'], [{ label: 'Undo', run: () => void doUndo() }]);
+		void persistSections(prev);
+	}
+	function moveSectionTo(id: string, targetIndex: number) {
+		const sec = deskOf(id);
+		if (!sec || deviceById(id)) return;
+		const next = reorderSectionAmongSiblings(sections, id, targetIndex);
+		if (!next) return;
+		const prev = snap();
+		sections = next;
+		configVersion += 1;
+		pushUndo(`Moved ${sec.name}`, 'order', () => undoSections(prev));
+		toast([{ b: sec.name }, ' moved.'], [{ label: 'Undo', run: () => void doUndo() }]);
+		void persistSections(prev);
+	}
 	function setRoom(id: string, room: SectionRow['room']) {
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, room } : s));
 		configVersion += 1;
-		pushUndo(`Room for ${deskOf(id)?.name ?? 'section'}`, 'room', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Room for ${deskOf(id)?.name ?? 'section'}`, 'room', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function setHidden(id: string, hidden: boolean) {
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, hidden } : s));
 		configVersion += 1;
-		pushUndo(`${hidden ? 'Hid' : 'Showed'} ${deskOf(id)?.name ?? 'section'}`, 'hide', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`${hidden ? 'Hid' : 'Showed'} ${deskOf(id)?.name ?? 'section'}`, 'hide', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function setCloth(topId: string, key: string) {
@@ -644,7 +741,7 @@
 		sections = [...sections, customSectionRow(parentId, clean, sections)];
 		openList = [...new Set([...openList, parentId])];
 		configVersion += 1;
-		pushUndo(`Added sub-section ${clean}`, 'sub-section', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Added sub-section ${clean}`, 'sub-section', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function renameSubSection(id: string, name: string) {
@@ -658,7 +755,7 @@
 		const prev = snap();
 		sections = sections.map((s) => (s.id === id ? { ...s, name: clean } : s));
 		configVersion += 1;
-		pushUndo(`Renamed sub-section to ${clean}`, 'rename', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Renamed sub-section to ${clean}`, 'rename', () => undoSections(prev));
 		void persistSections(prev);
 	}
 	function deleteSubSection(id: string) {
@@ -684,7 +781,7 @@
 		sections = sections.filter((s) => s.id !== id);
 		if (deskSel === id) deskSel = parent;
 		configVersion += 1;
-		pushUndo(`Deleted sub-section ${sec.name}`, 'sub-section', async () => { restore(prev); await persistSections(prev); });
+		pushUndo(`Deleted sub-section ${sec.name}`, 'sub-section', () => undoSections(prev));
 		void persistSections(prev);
 	}
 
@@ -725,12 +822,21 @@
 		const d = deskOf(id);
 		if (d?.parent) openList = [...new Set([...openList, d.parent])];
 	}
+	function syncTabUrl(t: 'following' | 'settings') {
+		if (typeof window === 'undefined') return;
+		const url = new URL(window.location.href);
+		if (t === 'settings') url.searchParams.delete('tab');
+		else url.searchParams.set('tab', t);
+		history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+	}
 	function goTab(t: 'following' | 'settings') {
 		tab = t;
 		if (t === 'following') { deskSel = 'all'; selIds = []; q = ''; }
+		syncTabUrl(t);
 	}
 	function jumpTo(id: string) {
 		tab = 'following';
+		syncTabUrl('following');
 		const s = sourceOf(id);
 		deskSel = 'all';
 		q = ''; kindFilters = []; tagFilters = []; attentionOnly = false;
@@ -754,7 +860,13 @@
 	function openPicker(anchor: HTMLElement, ids: string[]) { pop = { kind: 'picker', anchor, ids }; }
 	function openMenuFor(id: string, anchor: HTMLElement) { pop = { kind: 'menu', anchor, id }; }
 	function openLabelFor(anchor: HTMLElement, ids: string[]) { pop = { kind: 'label', anchor, ids }; }
-	function closePop() { pop = null; }
+	function closePop() {
+		const anchor = pop?.anchor;
+		pop = null;
+		const focusable = anchor?.matches('a[href],button,input,select,textarea,[tabindex]') ?? false;
+		const target = focusable && anchor ? anchor : (rootEl?.querySelector('#list') as HTMLElement | null);
+		if (target && document.contains(target)) target.focus({ preventScroll: true });
+	}
 
 	let pickerQ = $state('');
 	let pickerAct = $state(0);
@@ -795,7 +907,17 @@
 			const prevs: [string, string[]][] = changed.map((id) => [id, [...sourceOf(id)!.tags]]);
 			for (const [id, prev] of prevs) patchSource(id, { tags: [...prev, tag.trim()] });
 			pushUndo(`Labelled ${changed.length} ${tag.trim()}`, 'label', async () => {
-				for (const [id, prev] of prevs) { patchSource(id, { tags: [...prev] }); await callbacks.setTags?.(id, [...prev]); }
+				if (!callbacks.setTags) {
+					for (const [id, prev] of prevs) patchSource(id, { tags: [...prev] });
+					return true;
+				}
+				let ok = true;
+				for (const [id, prev] of prevs) {
+					const saved = await callbacks.setTags(id, [...prev]);
+					if (saved) patchSource(id, { tags: [...prev] });
+					else ok = false;
+				}
+				return ok;
 			});
 			if (callbacks.setTags) void (async () => { for (const [id, prev] of prevs) await callbacks.setTags!(id, [...prev, tag.trim()]); })();
 		}
@@ -954,6 +1076,7 @@
 					onSelect={goDesk}
 					onToggleOpen={(id) => { openList = openList.includes(id) ? openList.filter((x) => x !== id) : [...openList, id]; }}
 					onDropSection={(id) => { const ids = dragIds ?? []; dragIds = null; if (ids.length) moveSources(ids, id); }}
+					onReorderSection={moveSectionTo}
 				/>
 			{/if}
 			<div class="side-bottom">
@@ -986,31 +1109,32 @@
 						<svg class="i" viewBox="0 0 16 16" stroke-width="2"><path d="M8 3v10M3 8h10"/></svg>Add source
 					</button>
 				</div>
-				<div class="tabs" role="tablist" aria-label="Paper settings">
-					{#each (['following', 'settings'] as const) as t (t)}
-						<button
-							role="tab"
-							data-tab={t}
-							aria-selected={tab === t}
-							aria-current={tab === t ? 'page' : undefined}
-							tabindex={tab === t ? 0 : -1}
-							onclick={() => goTab(t)}
-							onkeydown={(e) => {
-								if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-								const order = ['following', 'settings'] as const;
-								const i = order.indexOf(tab);
-								const n = order[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 2];
-								goTab(n);
-								requestAnimationFrame(() => (rootEl?.querySelector(`[data-tab="${n}"]`) as HTMLElement | null)?.focus());
-							}}
-						>
-							{@html SEC_ICONS[t]}
-							<span class="tl">{t === 'following' ? 'Following' : 'Settings'}{#if t === 'settings' && deliveryDirty}<span class="sr"> (unsaved changes)</span><span class="dirtydot" aria-hidden="true"> •</span>{/if}</span>
-						</button>
-					{/each}
-					<i class="ink" style="left:{inkLeft}px;width:{inkW}px"></i>
-				</div>
 			</header>
+			<div class="tabs" role="tablist" aria-label="Paper settings">
+				{#each (['following', 'settings'] as const) as t (t)}
+					<button
+						role="tab"
+						data-tab={t}
+						aria-selected={tab === t}
+						aria-current={tab === t ? 'page' : undefined}
+						tabindex={tab === t ? 0 : -1}
+						onclick={() => goTab(t)}
+						onkeydown={(e) => {
+							if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+							const order = ['following', 'settings'] as const;
+							const i = order.indexOf(tab);
+							const n = order[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 2];
+							goTab(n);
+							requestAnimationFrame(() => (rootEl?.querySelector(`[data-tab="${n}"]`) as HTMLElement | null)?.focus());
+						}}
+					>
+						{@html SEC_ICONS[t]}
+						<span class="tl">{t === 'following' ? 'Following' : 'Settings'}{#if t === 'settings' && deliveryDirty}<span class="sr"> (unsaved changes)</span><span class="dirtydot" aria-hidden="true"> •</span>{/if}</span>
+					</button>
+				{/each}
+				<i class="ink" style="left:{inkLeft}px;width:{inkW}px"></i>
+			</div>
+
 
 			<div class="panes">
 				<!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
@@ -1146,7 +1270,13 @@
 									const prevs = ids.map((id) => [id, snapChange(sourceOf(id)!)] as const).filter(([id]) => sourceOf(id));
 									for (const id of ids) patchSource(id, { treatment: on ? 'always_feature' : null });
 									pushUndo(`${on ? 'Made' : 'Took'} ${ids.length} Essential`, 'Essential', async () => {
-										for (const [id, prev] of prevs) { patchSource(id, prev as Partial<SourceRow>); await callbacks.saveSourceChange(id, prev); }
+										let ok = true;
+										for (const [id, prev] of prevs) {
+											const saved = await callbacks.saveSourceChange(id, prev);
+											if (saved) patchSource(id, prev as Partial<SourceRow>);
+											else ok = false;
+										}
+										return ok;
 									});
 									void (async () => { for (const id of ids) await callbacks.saveSourceChange(id, { treatment: on ? 'always_feature' : null }); })();
 									toast([`${on ? 'Made' : 'Took'} `, { b: String(ids.length) }, ' Essential.'], [{ label: 'Undo', run: () => void doUndo() }]);
@@ -1239,12 +1369,19 @@
 			onJump={(id) => { addOpen = false; jumpTo(id); }}
 			onJumpSection={(id) => { addOpen = false; goDesk(id); }}
 			onAddExisting={(id, deskId) => { addOpen = false; followExisting(id, deskId); }}
-			onAddNew={(typed, deskId) => void followNew(typed, deskId).then(() => { addOpen = false; })}
+			onAddNew={(typed, deskId) => followNew(typed, deskId)}
 			onAutoFile={(id, match) => { addOpen = false; followExisting(id, match.params.sectionId, match); }}
 		/>
 	{/if}
 
 	{#if settingsSection}
+		{@const settingsMove = (() => {
+			if (deviceById(settingsSection.id)) return { canMoveUp: false, canMoveDown: false };
+			const sec = deskOf(settingsSection.id);
+			const siblings = orderSectionsForTree(sections).filter((s) => s.parent === (sec?.parent ?? null));
+			const at = siblings.findIndex((s) => s.id === settingsSection.id);
+			return { canMoveUp: at > 0, canMoveDown: at >= 0 && at < siblings.length - 1 };
+		})()}
 		<ShelfSettingsPanel
 			open={!!settingsSection}
 			section={settingsSection}
@@ -1262,6 +1399,9 @@
 			onLiveCloth={(hex) => { clothPreview = hex; clothPreviewTop = settingsSection ? (topOf(settingsSection.id)?.id ?? null) : null; }}
 			onSetRoom={(room) => setRoom(settingsSection.id, room)}
 			onSetHidden={(hidden) => setHidden(settingsSection.id, hidden)}
+			onMove={deviceById(settingsSection.id) ? undefined : (direction) => moveSection(settingsSection.id, direction)}
+			canMoveUp={settingsMove.canMoveUp}
+			canMoveDown={settingsMove.canMoveDown}
 			isDevice={!!deviceById(settingsSection.id)}
 			isReader={!!settingsSection.isReader}
 			deviceParentName={deskOf(settingsSection.parent)?.name ?? ''}
@@ -1325,7 +1465,14 @@
 					]}
 					<div class="ptree" role="menu">
 						{#each menuItems as it (it.label)}
-							<button role="menuitem" onclick={() => { if (it.label === 'Move…') it.run(); else { closePop(); it.run(); } }}>{it.label}</button>
+							<button
+								role="menuitem"
+								onclick={() => {
+									if (it.label === 'Move…') { it.run(); return; }
+									it.run();
+									closePop();
+								}}
+							>{it.label}</button>
 						{/each}
 					</div>
 				{/if}

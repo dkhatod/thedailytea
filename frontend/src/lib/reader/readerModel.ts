@@ -4,7 +4,7 @@
  * no camera, no DOM. That keeps the reader component a thin orchestrator and
  * lets the book pagination and the framing be unit-tested on their own.
  */
-import type { Box, Camera, Viewport } from './camera';
+import type { Box, Camera, Pad, Viewport } from './camera';
 import { fit, topAligned } from './camera';
 import type { Desk } from './desk';
 import type { Axis, Direction } from './gestures';
@@ -43,8 +43,7 @@ export function pageIndexOf(pages: DrawnPage[], key: string): number {
 
 /** Which group a page number lives in, in reading order. */
 export function groupFor(geom: ReaderGeom, pageIndex: number): number {
-	if (geom.mode === 'single') return pageIndex;
-	if (geom.mode === 'magazine' && geom.narrow) return Math.max(0, pageIndex);
+	if (geom.mode === 'single' || geom.narrow) return pageIndex;
 	// The magazine puts page 1 on the right of the opening spread, so page n
 	// lives in spread ceil(n / 2).
 	if (geom.mode === 'magazine') return Math.max(0, Math.ceil(pageIndex / 2));
@@ -133,12 +132,13 @@ export function centreOn(box: Box, viewport: Viewport, scale: number): Camera {
 
 /** The camera that fits a spread on the reading desk. */
 export function frameGroup(geom: ReaderGeom, index: number): Camera {
-	return fit(geom.desk.groupBoxes[index] ?? geom.desk.bounds, geom.viewport, { x: 48, y: 52 }, 1.6);
+	const pad = geom.narrow ? { x: 12, y: 12 } : { x: 48, y: 52 };
+	return fit(geom.desk.groupBoxes[index] ?? geom.desk.bounds, geom.viewport, pad, 1.6);
 }
 
 /** The camera that fits the magazine's cover on the desk. */
 export function frameCover(geom: ReaderGeom): Camera {
-	return fit(coverBox(geom), geom.viewport, { x: 48, y: 48 }, 1);
+	return fit(coverBox(geom), geom.viewport, geom.narrow ? { x: 12, y: 12 } : { x: 48, y: 48 }, 1);
 }
 
 /** The cover-open hero: where the joined spread flies to, and how it starts. */
@@ -189,16 +189,21 @@ export function coverHero(geom: ReaderGeom, pageIndex: number, from: Box, landin
 	};
 }
 
+export function singlePad(narrow: boolean): Pad {
+	return narrow ? { x: 12, y: 12 } : { x: 24, y: 44 };
+}
+
 /**
  * The single-page reading scale. One whole page, never a column of one: fit
  * both directions and stop at 100%, so no page is ever cropped and nothing has
  * to be scrolled to be seen. Reading closer is a zoom, not the default.
  */
 export function singleScale(geom: ReaderGeom): number {
+	const pad = singlePad(geom.narrow);
 	return Math.min(
 		1,
-		(geom.viewport.w - 48) / Math.max(1, geom.pageSize.w),
-		(geom.viewport.h - 88) / Math.max(1, geom.pageSize.h)
+		(geom.viewport.w - 2 * pad.x) / Math.max(1, geom.pageSize.w),
+		(geom.viewport.h - 2 * pad.y) / Math.max(1, geom.pageSize.h)
 	);
 }
 
@@ -208,7 +213,7 @@ export function frameCurrent(geom: ReaderGeom, view: ReaderPos): Camera {
 	if (geom.mode === 'single') {
 		if (view.stop === 'shelf') return fit(geom.desk.bounds, geom.viewport, { x: 32, y: 64 }, 0.55);
 		const sheet = geom.desk.sheets[view.gi] ?? geom.desk.sheets[0] ?? geom.desk.bounds;
-		return topAligned(sheet, geom.viewport, singleScale(geom), { x: 24, y: 44 });
+		return topAligned(sheet, geom.viewport, singleScale(geom), singlePad(geom.narrow));
 	}
 	if (view.stop === 'shelf') return fit(geom.desk.bounds, geom.viewport, { x: 32, y: 48 }, 0.8);
 	return frameGroup(geom, view.gi);

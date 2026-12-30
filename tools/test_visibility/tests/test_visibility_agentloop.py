@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -84,7 +83,7 @@ def conn():
             file=A,
             line=1,
             outcome=outcome,
-            reason_code="x",
+            reason_code="assertion" if outcome == "failed" else "ok",
             signature=sig,
             setup_ms=1,
             call_ms=total - 2,
@@ -185,16 +184,285 @@ def test_friction_writer_is_frozen_and_caps_bytes(capsys):
     assert "would file: hello" in capsys.readouterr().out
 
 
-def test_pr_comment_body_marker_delta_env_and_regression(conn):
-    body = agentloop.pr_comment_body(conn=conn)
-    assert body.startswith(agentloop.START_MARKER)
-    assert agentloop.END_MARKER in body
-    assert "sig-new" in body  # new failure signature
-    assert "sig-gone" in body  # removed failure signature
-    assert "pillow" in body and "12.0" in body  # env delta
-    # Top regression names the slow nodeid (inline: +5000ms; reports.py,
-    # when present: a median-delta table row) -- it appears nowhere else.
-    assert SLOW in body
+D1 = "2026-12-29T00:00:00"
+D2 = "2026-12-30T00:00:00"
+D3 = "2026-12-31T00:00:00"
+N1 = "backend/tests/test_a.py::test_one"
+N2 = "backend/tests/test_a.py::test_two"
+CHANGED = ["backend/app/a.py", "backend/app/b.py"]
+CB = "ci-backend"
+CBS = "ci-backend-slow"
+
+
+def _run(c, rid, day, passed=2, failed=0, stage="verify-shard"):
+    c.execute(
+        "INSERT INTO runs (run_id, started_at, finished_at, stage, verdict, passed, failed)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [rid, day, day, stage, "green" if not failed else "red", passed, failed],
+    )
+
+
+def _res(c, rid, node, outcome="passed", sig=None, reason="assertion", ms=100):
+    c.execute(
+        "INSERT INTO test_results (run_id, nodeid, file, line, outcome, reason_code,"
+        " signature, setup_ms, call_ms, teardown_ms, total_ms, attempt)"
+        " VALUES (?, ?, ?, 1, ?, ?, ?, 1, ?, 1, ?, 1)",
+        [rid, node, node.split("::")[0], outcome, reason, sig, ms - 2, ms],
+    )
+
+
+def _git(c, rid, sha, dirty=False):
+    c.execute(
+        "INSERT INTO git_snapshots (run_id, sha, branch, dirty) VALUES (?, ?, 'feature', ?)",
+        [rid, sha, dirty],
+    )
+
+
+def _env(c, rid, py="3.13.15", pil="13.0.0", plat="Linux-x86_64", extra=None):
+    c.execute(
+        "INSERT INTO env_snapshots (run_id, python_version, pillow_version, platform,"
+        " corpus_present, model_files_present, parameters, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [rid, py, pil, plat, True, True, "{}", extra],
+    )
+
+
+def _sel(c, rid, base, head, selected, changed, mode="verify-changed:selected"):
+    c.execute(
+        "INSERT INTO selection_runs (run_id, pr, base_sha, head_sha, selected_nodeids,"
+        " reasons, changed_files, mode) VALUES (?, '445', ?, ?, ?, ?, ?, ?)",
+        [rid, base, head, selected, ["imports"] * len(selected), changed, mode],
+    )
+
+
+def _green():
+    c = seed_conn()
+    for rid, day, sha in (("r1", D1, "1" * 40), ("r2", D2, "2" * 40)):
+        _run(c, rid, day)
+        _res(c, rid, N1)
+        _res(c, rid, N2)
+        _git(c, rid, sha)
+        _env(c, rid)
+    _sel(c, "r2", "1" * 40, "2" * 40, ["backend/tests/test_a.py"], CHANGED)
+    return c
+
+
+def test_pr_comment_green_scope_selection_links_and_receipts(monkeypatch):
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
+    c = _green()
+    body = agentloop.pr_comment_body(conn=c)
+    assert body == (
+        f"{agentloop.START_MARKER}\n## Test visibility\n\n"
+        "**Scope:** 2 tests across 1 file in `verify-shard` · impact-selected: 1 test file"
+        " from 2 changed paths · base `111111111111` → head `222222222222`\n\n"
+        "No notable changes.\n\n"
+        f"{agentloop.END_MARKER}\n"
+    )
+    assert len(body.splitlines()) <= 10
+    c.execute("UPDATE selection_runs SET mode='verify-changed:fallback', selected_nodeids=[]")
+    assert "full suite (selection fell back; 2 changed paths)" in agentloop.pr_comment_body(conn=c)
+    c.execute("DELETE FROM selection_runs")
+    assert "selection not recorded for this run" in agentloop.pr_comment_body(conn=c)
+    _sel(c, "sel-1", "1" * 40, "2" * 40, [N1, N2], ["a.py"], "coverage")
+    assert "impact-selected: 2 tests from 1 changed path" in agentloop.pr_comment_body(conn=c)
+    _run(c, "receipt-newest", D3, stage="receipt")
+    assert "receipt" not in agentloop.pr_comment_body(conn=c)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "dkhatod/thedailytea")
+    monkeypatch.setenv("GITHUB_RUN_ID", "999")
+    c.execute("UPDATE git_snapshots SET dirty=true WHERE run_id='r2'")
+    linked = agentloop.pr_comment_body(conn=c)
+    assert "[workflow run](https://github.com/dkhatod/thedailytea/actions/runs/999)" in linked
+    assert f"/commit/{'2' * 40}" in linked and "uncommitted worktree snapshot" in linked
+    c.close()
+    empty = seed_conn()
+    assert "No test runs recorded" in agentloop.pr_comment_body(conn=empty)
+    empty.close()
+
+
+def test_pr_comment_failures_fixed_and_same_stage_pairing():
+    c = seed_conn()
+    _run(c, "r1", D1, passed=0, failed=3)
+    _run(c, "r2", D2, passed=2, failed=2)
+    _res(c, "r1", "backend/tests/test_a.py::test_fixed", "failed", "sig-fixed")
+    _res(c, "r1", "backend/tests/test_a.py::test_gone", "failed", "sig-gone", "timeout")
+    _res(c, "r1", "backend/tests/test_a.py::test_same", "failed", "sig-same")
+    _res(c, "r2", "backend/tests/test_a.py::test_new", "failed", "sig-new")
+    _res(c, "r2", "backend/tests/test_a.py::test_same", "failed", "sig-same")
+    _res(c, "r2", "backend/tests/test_a.py::test_fixed")
+    _res(c, "r2", "backend/tests/test_a.py::test_gone")
+    body = agentloop.pr_comment_body(conn=c)
+    assert "### Failures" in body and "No notable changes." not in body
+    assert "- `test_a.py::test_new` — assertion (new)" in body
+    assert "- `test_a.py::test_same` — assertion" in body
+    assert "test_same` — assertion (new)" not in body
+    assert "Fixed since the previous same-stage run:" in body
+    assert "`test_a.py::test_fixed`, `test_a.py::test_gone`" in body
+    c.execute("UPDATE test_results SET outcome='passed' WHERE run_id='r2' AND outcome='failed'")
+    fixed_body = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "### Fixed" in fixed_body and "- `test_a.py::test_fixed` — now passing" in fixed_body
+    paired = seed_conn()
+    for rid, day, stage in (("r1", D1, CB), ("r2", D2, CBS), ("r3", D3, CB)):
+        _run(paired, rid, day, stage=stage)
+    _res(paired, "r1", "backend/tests/test_a.py::test_same", "failed", "sig-same")
+    _res(paired, "r2", "backend/tests/test_a.py::test_other", "failed", "sig-other")
+    _res(paired, "r3", "backend/tests/test_a.py::test_same", "failed", "sig-same")
+    paired_body = agentloop.pr_comment_body(conn=paired)
+    paired.close()
+    assert "in `ci-backend`" in paired_body and "ci-backend-slow" not in paired_body
+    assert "(new)" not in paired_body and "Fixed since" not in paired_body
+    cross = seed_conn()
+    _run(cross, "r1", D1, stage=CB)
+    _run(cross, "r2", D2, stage=CBS)
+    cross_body = agentloop.pr_comment_body(conn=cross)
+    cross.close()
+    assert "run `ci-backend-slow`" in cross_body
+    assert "No earlier same-stage run found, so there is no baseline to compare." in cross_body
+    assert "compared across stages" not in cross_body
+
+
+def test_pr_comment_baseline_failure_needs_passing_result_for_fixed():
+    cases = (
+        ("absent", None, None, "not in latest run"),
+        ("skipped", "skipped", "skip", "skipped in latest run"),
+        ("xfail", "xfail", "xfail", "xfail in latest run"),
+    )
+    for label, outcome, reason, expected in cases:
+        c = seed_conn()
+        _run(c, "r1", D1, passed=0, failed=1)
+        _run(c, "r2", D2, passed=1)
+        _res(c, "r1", "backend/tests/test_a.py::test_gone", "failed", "sig-gone")
+        _res(c, "r2", "backend/tests/test_a.py::test_other")
+        if outcome is not None:
+            _res(c, "r2", "backend/tests/test_a.py::test_gone", outcome, None, reason)
+        body = agentloop.pr_comment_body(conn=c)
+        c.close()
+        assert "### Fixed" not in body, label
+        assert "now passing" not in body, label
+        assert "test_gone" in body and expected in body, label
+
+
+def test_pr_comment_xfail_is_not_a_failure():
+    for outcome in ("xfail", "xfailed"):
+        c = seed_conn()
+        _run(c, "r1", D1, passed=1)
+        _res(c, "r1", "backend/tests/test_a.py::test_expected", outcome, None, "xfail")
+        body = agentloop.pr_comment_body(conn=c)
+        c.close()
+        assert "### Failures" not in body and "test_expected" not in body, outcome
+        assert "No notable changes." in body, outcome
+
+
+def test_pr_comment_cross_stage_fallback_is_not_same_stage_baseline():
+    c = seed_conn()
+    _run(c, "r1", D1, passed=9, failed=1, stage=CB)
+    _res(c, "r1", "backend/tests/test_a.py::test_one", "failed", "sig-one")
+    _run(c, "r2", D2, passed=1, failed=1, stage=CBS)
+    _res(c, "r2", "backend/tests/test_a.py::test_two", "failed", "sig-two")
+    body = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "### Failures" in body and "test_two" in body
+    assert "No earlier same-stage run found, so there is no baseline to compare." in body
+    assert "previous same-stage run" not in body and "Fixed since" not in body
+    assert " (new)" not in body
+
+
+def test_pr_comment_regressions_are_scoped_to_latest_run():
+    c = seed_conn()
+    for i in range(1, 7):
+        rid = f"r{i}"
+        _run(c, rid, f"2026-12-{20 + i:02d}T00:00:00", passed=1)
+        _res(c, rid, "backend/tests/test_a.py::test_slow", ms=60000 if i == 6 else 1000)
+    _run(c, "r7", "2026-12-27T00:00:00", passed=1)
+    _res(c, "r7", "backend/tests/test_a.py::test_fast")
+    out_of_run = agentloop.pr_comment_body(conn=c)
+    assert "Slow regressions" not in out_of_run and "test_slow" not in out_of_run
+    _res(c, "r7", "backend/tests/test_a.py::test_slow", ms=60000)
+    in_run = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "### Slow regressions" in in_run
+    assert "- `test_a.py::test_slow` — 60s vs 1s (+59s, +5900%)" in in_run
+
+
+def test_pr_comment_head_fallback_selection_is_labeled_pr_selection():
+    c = _green()
+    c.execute("DELETE FROM selection_runs")
+    _sel(c, "sel-other-run", "1" * 40, "2" * 40, [], ["a.py"], mode="all")
+    body = agentloop.pr_comment_body(conn=c)
+    assert "PR selection: full suite" in body
+    assert "2 tests across 1 file in `verify-shard`" in body
+    c.execute("UPDATE selection_runs SET mode='verify-changed:fallback'")
+    fallback = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "PR selection: full suite (selection fell back; 1 changed path)" in fallback
+
+
+def test_pr_comment_first_run_env_changes_and_regressions():
+    first = seed_conn()
+    _run(first, "r1", D1, passed=1)
+    _res(first, "r1", N1)
+    _env(first, "r1", "3.13.18", extra='{"cwd": "/x", "hostname": "h"}')
+    first_body = agentloop.pr_comment_body(conn=first)
+    first.close()
+    assert "First recorded run for this stage, so there is no baseline to compare." in first_body
+    assert (
+        "selection not recorded for this run" in first_body and "commit not recorded" in first_body
+    )
+    assert "No notable changes." in first_body and "Environment" not in first_body
+    for banned in ("previous `none`", "None", "cwd", "hostname"):
+        assert banned not in first_body
+    changed = seed_conn()
+    _run(changed, "r1", D1, passed=1)
+    _run(changed, "r2", D2, passed=1)
+    _env(changed, "r1", "3.13.15", "13.0.0", "Linux-x86_64")
+    _env(changed, "r2", "3.13.18", "12.0.0", "Linux-7.0.0-azure", '{"cwd": "/x", "hostname": "h"}')
+    env_body = agentloop.pr_comment_body(conn=changed)
+    changed.close()
+    assert "### Environment changes" in env_body
+    assert "- Python: `3.13.15` → `3.13.18`" in env_body
+    assert "- Pillow: `13.0.0` → `12.0.0`" in env_body
+    assert "Linux-7.0.0-azure" in env_body and "hostname" not in env_body and "cwd" not in env_body
+    assert "corpus" not in env_body and "model_files" not in env_body
+    reg = seed_conn()
+    for i in range(1, 8):
+        _run(reg, f"r{i}", f"2026-12-{20 + i:02d}T00:00:00", passed=1)
+        _res(reg, f"r{i}", "backend/tests/test_a.py::test_slow", ms=60000 if i == 7 else 1000)
+    reg_body = agentloop.pr_comment_body(conn=reg)
+    assert "### Slow regressions" in reg_body
+    assert "- `test_a.py::test_slow` — 60s vs 1s (+59s, +5900%)" in reg_body
+    for banned in ("# Regressions", "Takeaway", "At most 200 rows", "caller-supplied"):
+        assert banned not in reg_body
+    reg.close()
+
+
+def test_pr_comment_has_no_raw_report_headings_or_internal_noise():
+    green = _green()
+    failing = _green()
+    _res(failing, "r2", "backend/tests/test_a.py::test_bad", "failed", "sig-bad")
+    bodies = [agentloop.pr_comment_body(conn=c) for c in (green, failing)]
+    for c in (green, failing):
+        c.close()
+    for body in bodies:
+        assert "\n\n\n" not in body and body.count("## Test visibility") == 1
+        assert not any(line.startswith("# ") for line in body.splitlines())
+        assert "# Regressions" not in body and "Takeaway" not in body
+        assert "At most 200 rows" not in body and "caller-supplied" not in body
+        assert "hostname" not in body and "cwd" not in body
+        assert "previous `none`" not in body and "run diff" not in body
+        assert "### Counts" not in body and "None →" not in body
+        assert "Touched seams" not in body
+
+
+def test_pr_comment_builder_registry_and_truncation(capsys):
+    names = [builder.__name__ for builder in agentloop_sections.SECTION_BUILDERS]
+    assert names == ["_section_failures", "_section_regressions", "_section_environment"]
+    marked = agentloop.START_MARKER + "\n## Test visibility\n\n" + "x" * 70000
+    marked += f"\n{agentloop.END_MARKER}\n"
+    assert agentloop.upsert_pr_comment(7, marked, dry_run=True) == 0
+    out = capsys.readouterr().out
+    assert len(out) <= 60001 and out.count(agentloop.START_MARKER) == 1
+    assert out.count(agentloop.END_MARKER) == 1 and out.rstrip().endswith(agentloop.END_MARKER)
+    assert "truncated" in out
 
 
 def test_post_pr_comment_dry_run_prints_body_rc0(conn, monkeypatch, capsys):
@@ -202,11 +470,6 @@ def test_post_pr_comment_dry_run_prints_body_rc0(conn, monkeypatch, capsys):
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     assert agentloop.post_pr_comment(dry_run=True, conn=conn) == 0
     assert agentloop.START_MARKER in capsys.readouterr().out
-
-
-def test_upsert_writer_dry_run_prints_and_caps(capsys):
-    assert agentloop.upsert_pr_comment(7, "x" * 70000, dry_run=True) == 0
-    assert len(capsys.readouterr().out) <= 60001
 
 
 def test_quarantine_header_and_candidate(conn):
@@ -225,8 +488,7 @@ def test_routes_registry_and_generic_dispatch(conn, capsys):
         "run-health",
         "digest",
     }
-    modes = {name: spec.write_mode for name, spec in agentloop.ROUTES.items()}
-    assert modes == {
+    assert {name: spec.write_mode for name, spec in agentloop.ROUTES.items()} == {
         "brief": "read",
         "pr-comment": "write",
         "friction": "write",
@@ -236,21 +498,10 @@ def test_routes_registry_and_generic_dispatch(conn, capsys):
     }
     with pytest.raises(ValueError):
         agentloop.RouteSpec("bad", lambda: None, "sideways")
-    brief_body = agentloop.ROUTES["brief"].handler(conn=conn, files=["test_a.py"])
-    assert "sig-new" in brief_body
+    assert "sig-new" in agentloop.ROUTES["brief"].handler(conn=conn, files=["test_a.py"])
     assert agentloop.ROUTES["friction"].handler(conn=conn, dry_run=True) == ["sig-new"]
     capsys.readouterr()
     assert "ci-backend" in agentloop.ROUTES["run-health"].handler(conn=conn)
-
-
-def test_section_builders_are_composable():
-    assert [
-        agentloop_sections._section_counts,
-        agentloop_sections._section_signatures,
-        agentloop_sections._section_regressions,
-        agentloop_sections._section_env_delta,
-        agentloop_sections._section_seams,
-    ] == agentloop.SECTION_BUILDERS
 
 
 def test_run_health(conn):
@@ -259,196 +510,73 @@ def test_run_health(conn):
 
 def test_verify_workflow_wiring():
     text = (ROOT / ".github/workflows/verify.yml").read_text()
-    # why: option A removes duplicate backend suites; verify-changed is the gate · r12-ci-time
-    assert "make land-check BASE=" in text
-    assert "make land-suite" in text
+    assert "make land-check BASE=" in text and "make land-suite" in text
     assert "observe run ci-backend" not in text
     assert "CI_BACKEND_FAST_RC" not in text and "CI_BACKEND_SLOW_RC" not in text
-    # Artifact upload runs even on failure, with retention.
-    assert "actions/upload-artifact@" in text
-    assert "retention-days: 14" in text
-    assert text.count("if: always()") >= 3
-    # Ingest + PR comment are non-masking; comment only on PR events.
-    assert "observe ingest" in text
-    assert "observe pr-comment --post" in text
-    assert "github.event_name == 'pull_request'" in text
-    assert "continue-on-error: true" in text
-    # why: only telemetry holds the scoped write token, so the PR comment can post · ci-slice1
+    assert (
+        "actions/upload-artifact@" in text
+        and "retention-days: 14" in text
+        and text.count("if: always()") >= 3
+    )
+    assert "observe ingest" in text and "observe pr-comment --post" in text
+    assert "github.event_name == 'pull_request'" in text and "continue-on-error: true" in text
     head, _, tail = text.partition("\njobs:")
     top_permissions = head.split("\npermissions:", 1)[1].split("\nenv:", 1)[0]
-    assert "pull-requests:" not in top_permissions  # top level stays read-only
+    assert "pull-requests:" not in top_permissions
     backend = tail.split("\n  frontend:", 1)[0]
-    assert "Test gate verdict (observed rc)" not in backend
-    assert "pull-requests:" not in backend
+    assert "Test gate verdict (observed rc)" not in backend and "pull-requests:" not in backend
     telemetry = tail.split("\n  telemetry:", 1)[1].split("\n  land-suite:", 1)[0]
-    assert "pull-requests: write" in telemetry
-    assert tail.count("pull-requests: write") == 1
+    assert "pull-requests: write" in telemetry and tail.count("pull-requests: write") == 1
     assert "pull-requests:" not in tail.split("\n  frontend:", 1)[1].split("pull-requests: read")[0]
-    # why: other jobs' gate commands untouched; no slow-suite command remains · r12-ci-time
-    assert "npm run test:e2e:smoke" in text
-    assert "pytest backend/tests harness/tests" not in backend
+    assert "npm run test:e2e:smoke" in text and "pytest backend/tests harness/tests" not in backend
 
 
 def test_verify_workflow_error_budget_warn_only_step():
     text = (ROOT / ".github/workflows/verify.yml").read_text()
     _, _, tail = text.partition("\njobs:")
     telemetry = tail.split("\n  telemetry:", 1)[1].split("\n  land-suite:", 1)[0]
-    # why: exactly one warn-only error-budget step, owned by the telemetry job · ci-slice1
     assert telemetry.count("- name: Error budget (warn-only)") == 1
     assert text.count("- name: Error budget (warn-only)") == 1
     eb_start = telemetry.index("- name: Error budget (warn-only)")
     eb_block = telemetry[eb_start:].split("\n      - ", 1)[0]
-    assert "if: always()" in eb_block
-    assert "continue-on-error: true" in eb_block
+    assert "if: always()" in eb_block and "continue-on-error: true" in eb_block
     assert (
         "run: uv run python tools/observe report error-budget --strict --runs-window 20" in eb_block
     )
-    # why: warn-only error budget writes no rc, so --strict cannot fail the job · r12-ci-time
-    assert "GITHUB_ENV" not in eb_block
-    assert "CI_BACKEND_FAST_RC" not in eb_block
-    assert "CI_BACKEND_SLOW_RC" not in eb_block
-    # Placement: after the explicit ingest (fresh lake), before the
-    # why: no deferred backend-suite gate remains to leak into · r12-ci-time
-    assert telemetry.index("observe ingest") < eb_start
-    assert eb_start < telemetry.index("observe pr-comment --post")
+    assert (
+        "GITHUB_ENV" not in eb_block
+        and "CI_BACKEND_FAST_RC" not in eb_block
+        and "CI_BACKEND_SLOW_RC" not in eb_block
+    )
+    assert (
+        telemetry.index("observe ingest") < eb_start < telemetry.index("observe pr-comment --post")
+    )
     assert "Test gate verdict (observed rc)" not in telemetry
 
 
 def test_digest_route_clusters_failures_by_signature(conn):
-    """The owner-facing digest: clusters, not dumps (first = fix first)."""
     body = agentloop.digest(conn=conn)
     assert "Failure digest" in body
-    # sig-gone and sig-flaky each failed 2 results; sig-new failed 1.
     assert body.index("sig-gone") < body.index("sig-new")
     assert GONE in body and FLAKY in body
     assert agentloop.ROUTES["digest"].write_mode == "read"
 
 
 def test_digest_names_truncated_clusters(conn):
-    """D5: a capped digest must say how many signatures it did not show."""
     for i in range(55):
         sig = f"sig-x{i:02d}"
-        conn.execute(
+        sql = (
             "INSERT INTO test_results (run_id,nodeid,file,line,outcome,reason_code,"
             "signature,setup_ms,call_ms,teardown_ms,total_ms,attempt)"
-            " VALUES ('r3',?, ?, 1, 'failed', 'assertion', ?, 1, 1, 1, 3, 1)",
-            [f"{A}::test_x{i}", A, sig],
+            " VALUES ('r3',?, ?, 1, 'failed', 'assertion', ?, 1, 1, 1, 3, 1)"
         )
+        conn.execute(sql, [f"{A}::test_x{i}", A, sig])
     body = agentloop.digest(conn=conn)
     shown = [ln for ln in body.splitlines() if ln.startswith("- `sig-")]
-    assert len(shown) == 50
-    assert "more signature" in body
-
-
-def _seam_ctx(conn):
-    latest = ("r2", None, None, "ci-backend", 0, "red", 8, 2, 0, 0, "ci")
-    previous = ("r1", None, None, "ci-backend", 0, "red", 9, 1, 0, 0, "ci")
-    return agentloop_sections._DiffContext(conn=conn, latest=latest, previous=previous, history=[])
-
-
-def test_section_seams_renders_touch_and_candidates(conn, monkeypatch):
-    seen: dict = {}
-
-    def fake_touched(paths):
-        seen["paths"] = list(paths)
-        return [
-            SimpleNamespace(
-                path="backend/app/services/x.py",
-                domain="services",
-                tier="spec",
-                tiers=("gated", "spec"),
-                seam_warn=True,
-                checks=[
-                    "uv run pytest backend/tests/test_x.py -q",
-                    "uv run ruff check backend/app/services/x.py",
-                ],
-            ),
-            SimpleNamespace(
-                path="notes/plain.txt",
-                domain=None,
-                tier=None,
-                tiers=(),
-                seam_warn=False,
-                checks=[],
-            ),
-        ]
-
-    monkeypatch.setattr(agentloop_sections, "_touched_seams", fake_touched)
-    monkeypatch.setattr(
-        agentloop_sections,
-        "_changed_files",
-        lambda ctx: ["backend/app/services/x.py", "notes/plain.txt"],
-    )
-    monkeypatch.setattr(
-        agentloop_sections,
-        "_candidate_tests",
-        lambda paths: {"backend/app/services/x.py": ["backend/tests/test_x.py"]},
-    )
-    out = agentloop_sections._section_seams(_seam_ctx(conn))
-    assert "### Touched seams" in out
-    assert "backend/app/services/x.py" in out
-    assert "services" in out and "gated/spec" in out
-    assert "uv run pytest backend/tests/test_x.py -q" in out
-    assert "+1 more" in out  # second configured check counted, not dumped
-    assert "backend/tests/test_x.py" in out  # candidate consuming test
-    assert "notes/plain.txt" not in out  # no seam_warn and no tiers: filtered
-    assert seen["paths"] == ["backend/app/services/x.py", "notes/plain.txt"]
-
-
-def test_section_seams_empty_diff_returns_empty(conn, monkeypatch):
-    def explode(paths, root=None):  # pragma: no cover - must not be reached
-        raise AssertionError("touched_seams called on empty diff")
-
-    monkeypatch.setattr(agentloop_sections, "_changed_files", lambda ctx: [])
-    monkeypatch.setattr(agentloop_sections, "_touched_seams", explode, raising=False)
-    assert agentloop_sections._section_seams(_seam_ctx(conn)) == ""
-
-
-def test_changed_files_git_diff_argv_and_failsoft(conn, monkeypatch):
-    conn.execute("INSERT INTO git_snapshots VALUES ('r1', 'aaa111', 'br', false, 's', NULL)")
-    conn.execute("INSERT INTO git_snapshots VALUES ('r2', 'bbb222', 'br', false, 's', NULL)")
-    calls: list[tuple] = []
-    proc = SimpleNamespace(
-        returncode=0, stdout="backend/app/x.py\n\nbackend/tests/test_x.py\n", stderr=""
-    )
-
-    def fake_run(args, **kwargs):
-        calls.append((args, kwargs))
-        return proc
-
-    monkeypatch.setattr(agentloop_sections.subprocess, "run", fake_run)
-    ctx = _seam_ctx(conn)
-    assert agentloop_sections._changed_files(ctx) == [
-        "backend/app/x.py",
-        "backend/tests/test_x.py",
-    ]
-    args, kwargs = calls[0]
-    assert args == ["git", "diff", "--name-only", "aaa111", "bbb222"]
-    assert kwargs["cwd"] == ROOT
-    assert kwargs["timeout"] == 10
-    proc.returncode = 128  # unresolvable sha / git failure: fail-soft
-    assert agentloop_sections._changed_files(ctx) == []
-    # Missing snapshot rows: no git call at all.
-    calls.clear()
-    ghost = agentloop_sections._DiffContext(conn=conn, latest=("rX",), previous=("rY",), history=[])
-    assert agentloop_sections._changed_files(ghost) == []
-    assert calls == []
-
-
-def test_section_seams_registered_last():
-    assert agentloop.SECTION_BUILDERS[-1] is agentloop_sections._section_seams
-
-
-def test_pr_comment_body_omits_empty_seams_section(conn):
-    # Fixture has no git_snapshots rows, so the seams builder returns ""
-    # and pr_comment_body must skip it without leaving blank-line runs.
-    body = agentloop.pr_comment_body(conn=conn)
-    assert "Touched seams" not in body
-    assert "\n\n\n" not in body
+    assert len(shown) == 50 and "more signature" in body
 
 
 def _stage_conn(run_rows):
-    """In-memory lake with (run_id, started, stage, passed, failed, skipped) runs."""
     c = seed_conn()
     for run_id, started, stage, passed, failed, skipped in run_rows:
         insert_run(
@@ -466,55 +594,3 @@ def _stage_conn(run_rows):
             host="ci",
         )
     return c
-
-
-def _header_line(body: str) -> str:
-    return next(line for line in body.splitlines() if line.startswith("Latest `"))
-
-
-def test_pr_comment_pairs_same_stage_not_interleaved_run():
-    # ci-backend r1, ci-backend-slow r2, ci-backend r3 (latest): the diff
-    # must pair r3 with r1, not with the interleaved slow run r2.
-    c = _stage_conn(
-        [
-            ("r1", "2026-01-01T00:00:00", "ci-backend", 9, 1, 1),
-            ("r2", "2026-01-02T00:00:00", "ci-backend-slow", 50, 0, 40),
-            ("r3", "2026-01-03T00:00:00", "ci-backend", 12, 1, 2),
-        ]
-    )
-    body = agentloop.pr_comment_body(conn=c)
-    c.close()
-    header = _header_line(body)
-    assert "`r3`" in header and "`r1`" in header and "`r2`" not in header
-    assert "(ci-backend: green)" in header
-    assert "- passed: 12 (+3)" in body  # vs r1's 9, not r2's 50
-    assert "no prior same-stage run" not in body
-
-
-def test_pr_comment_cross_stage_fallback_is_labeled():
-    # Latest is the first ci-backend-slow run in the lake: no same-stage
-    # predecessor exists, so the diff falls back to the ci-backend run --
-    # and must say so instead of presenting stage composition as change.
-    c = _stage_conn(
-        [
-            ("r1", "2026-01-01T00:00:00", "ci-backend", 9, 1, 1),
-            ("r2", "2026-01-02T00:00:00", "ci-backend-slow", 50, 0, 40),
-        ]
-    )
-    body = agentloop.pr_comment_body(conn=c)
-    c.close()
-    header = _header_line(body)
-    assert "`r2`" in header and "`r1`" in header
-    assert "(ci-backend-slow: green)" in header and "(ci-backend: green)" in header
-    assert "no prior same-stage run; compared across stages" in header
-    assert "- passed: 50 (+41)" in body  # fallback delta still renders
-
-
-def test_pr_comment_single_run_has_no_previous_or_fallback_label():
-    c = _stage_conn([("r1", "2026-01-01T00:00:00", "ci-backend", 9, 1, 1)])
-    body = agentloop.pr_comment_body(conn=c)
-    c.close()
-    header = _header_line(body)
-    assert "previous `none`" in header
-    assert "no prior same-stage run" not in body
-    assert "- passed: 9" in body

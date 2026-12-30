@@ -60,7 +60,7 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
         "flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
         f"""
         WITH win AS (
-            SELECT run_id FROM runs WHERE {TEST_RUNS}
+            SELECT run_id, started_at FROM runs WHERE {TEST_RUNS}
             ORDER BY started_at DESC, run_id LIMIT $runs_window),
         per_run AS (
             SELECT tr.nodeid, tr.run_id, r.started_at,
@@ -73,7 +73,15 @@ REPORTS_WINDOWS: dict[str, ReportSpec] = {
                    row_number() OVER (PARTITION BY nodeid
                                     ORDER BY started_at DESC, run_id DESC) AS seq
             FROM per_run),
-        cur AS (SELECT nodeid, med_ms AS current_ms FROM sequenced WHERE seq = 1),
+        latest AS (
+            SELECT run_id FROM win
+            ORDER BY started_at DESC, run_id DESC LIMIT 1),
+        cur AS (
+            SELECT tr.nodeid,
+                   median(coalesce(tr.total_us / 1000.0, tr.total_ms)) AS current_ms
+            FROM test_results tr JOIN latest USING (run_id)
+            WHERE coalesce(tr.total_us / 1000.0, tr.total_ms) IS NOT NULL
+            GROUP BY tr.nodeid),
         prior AS (
             SELECT nodeid, median(med_ms) AS prior_ms, count(*) AS prior_runs
             FROM sequenced WHERE seq BETWEEN 2 AND 6 GROUP BY nodeid)

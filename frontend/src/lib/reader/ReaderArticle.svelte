@@ -401,4 +401,11 @@
 			font-size: calc(var(--article-size, 19px) - 1px);
 		}
 	}
+	@media (max-width: 640px), (pointer: coarse) {
+		.meta a {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+		}
+	}
 </style>
