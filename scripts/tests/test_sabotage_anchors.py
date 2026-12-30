@@ -52,8 +52,8 @@ def anchor_problems(
     return found
 
 
-def entry(**overrides: object) -> sabotage.Entry:
-    fields: dict[str, object] = {
+def entry(**overrides: str) -> sabotage.Entry:
+    fields: dict[str, str] = {
         "name": "probe",
         "guard": "guards/test_guard.py::test_probe",
         "target": "guarded.py",
@@ -63,7 +63,7 @@ def entry(**overrides: object) -> sabotage.Entry:
         "expect": "red",
     }
     fields.update(overrides)
-    return sabotage.Entry(**fields)  # type: ignore[arg-type]
+    return sabotage.Entry(**fields)
 
 
 def write(root: Path, rel: str, text: str) -> None:
