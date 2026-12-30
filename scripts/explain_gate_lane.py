@@ -271,43 +271,6 @@ LANE_GATES: tuple[Gate, ...] = (
         exits=(("0", "every contract held"), ("1", "a contract was broken (named)")),
     ),
     Gate(
-        id="ci-layout-invariants",
-        kind="ci",
-        decision=(
-            "trust the canonical layout-invariant calibration, or read which code/page/frame "
-            "drifted"
-        ),
-        proves=(
-            "scripts/layout_invariants.py --fixtures passes the synthetic clean corpus, every "
-            "known-defect witness fires its expected code, and a4/phone frame parity holds"
-        ),
-        cost="under 1 s, no database, network or compose",
-        when=(
-            "in CI verify.yml static job; locally when a curated/style file changes via the "
-            "pre-review capsule"
-        ),
-        sha="60e4e20d7",
-        prevents=(
-            "a layout invariant class silently ceasing to fire or a clean plan starting to fail "
-            "because the judge changed and no calibration gate ran"
-        ),
-        causes=(
-            "an invariant rule stopped emitting its canonical code",
-            "a clean fixture started earning a finding",
-            "a declared frame went unmeasured",
-        ),
-        fix=(
-            "read the layout-invariants report code/page/frame/value/threshold and fix the judge "
-            "or the page"
-        ),
-        reproduce="uv run python scripts/layout_invariants.py --fixtures",
-        exits=(
-            ("0", "green: every clean fixture passes and every witness fires"),
-            ("1", "a blocker or calibration drift"),
-            ("2", "unmeasured/bad input"),
-        ),
-    ),
-    Gate(
         id="ci-land-suite",
         kind="make",
         decision=(

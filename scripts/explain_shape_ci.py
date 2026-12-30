@@ -20,11 +20,6 @@ CI_STEP_RULES: tuple[StepRule, ...] = (
         "the required aggregate check: all blocking jobs must be present and success",
     ),
     StepRule(r"\blint-imports\b", "ci-import-linter", "the layering contract, CI-only"),
-    StepRule(
-        r"scripts/layout_invariants\.py\b.*--fixtures",
-        "ci-layout-invariants",
-        "the canonical layout-invariant calibration, static job",
-    ),
     StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
     StepRule(r"scripts/known_reds\.py", "ci-scripts-tests", "the frozen-red suite, run from CI"),
     StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),

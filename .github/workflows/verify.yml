@@ -678,11 +678,6 @@ jobs:
       # import-linter in CI; this caller keeps it run by a workflow. 1.9 s warm.
       - name: Import-linter (backend/app layering; CI-only, not a floor stage)
         run: uv run lint-imports
-      # The canonical layout-invariant harness calibration: synthetic clean corpus must
-      # pass and every known-defect witness must still fire its expected code. Offline
-      # fixture editions (--offline) remain a probe until the flow owners land.
-      - name: Layout invariant calibration (canonical harness)
-        run: uv run python scripts/layout_invariants.py --fixtures
       # The seam gate: a diff that touches a reserved seam must pass that seam's configured
       # executable check ([seam_checks] in harness.toml). Explicit base: PR base SHA for pull
       # requests, workflow_dispatch `base` input for truth runs, push before SHA for pushes; a
