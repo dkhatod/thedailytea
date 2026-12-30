@@ -85,8 +85,7 @@ def deck_with_edits(
         return trimmed, (*label_edit, ("chrome", tail))
     # The deck says something the headline and the first paragraph do not (M2, 30 Nov): a
     # deck that repeats the title, or opens the body, is the same words twice on one page.
-    first = " ".join((blocks[0].text or "").split()[:8]) if blocks else ""
-    honest = honest_deck(text, title=title, first_paragraph=first)
+    honest = honest_deck(text, title=title, first_paragraph=_opening(blocks))
     if honest is None:
         # A summary refused as a standfirst was never printed, so nothing was removed from
         # the page: only a label the source wrapped it in is a removal (M2, 30 Nov 2026).
@@ -129,7 +128,16 @@ def dedeck_with_edits(
         if len(said) < len(wanted):
             return (without, ()) if said == wanted[: len(said)] else (blocks, ())
         if said[: len(wanted)] != wanted:
-            return blocks, ()
+            said_text, wanted_text = " ".join(said), " ".join(wanted)
+            if not wanted_text or not said_text.startswith(wanted_text) or said_text == wanted_text:
+                return blocks, ()
+            rest = _after_prefix(first.text, wanted_text)
+            if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
+                return without, ()
+            remainder = BodyBlock(
+                kind="paragraph", text=rest, words=block_words("paragraph", rest, [])
+            )
+            return [*blocks[:position], remainder, *blocks[position + 1 :]], ()
         rest = _after_words(first.text, len(wanted))
         if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
             # What is left after the deck is the page's own line ("… share it in our newsletter"):
@@ -156,6 +164,25 @@ def _first_text_index(blocks: list[BodyBlock]) -> int | None:
 def dedeck(blocks: list[BodyBlock], deck_text: str | None) -> list[BodyBlock]:
     """The body with the deck's opening words removed (the builder reads the edits)."""
     return dedeck_with_edits(blocks, deck_text)[0]
+
+
+def _after_prefix(text: str, wanted: str) -> str:
+    """The text after the words covering a comparable prefix.
+
+    A source summary clipped at a character limit can end mid-word ("platform, an") while
+    the copy carries the full word ("platform, and"). Comparing comparable words alone calls
+    those different; comparing the comparable text finds the copy opens the deck and skips
+    the whole word the clipped deck ended inside.
+    """
+    words = text.split()
+    seen = ""
+    consumed = len(words)
+    for index, word in enumerate(words):
+        seen = f"{seen} {comparable_words(word)}".strip()
+        if len(seen) >= len(wanted):
+            consumed = index + 1
+            break
+    return " ".join(words[consumed:]).lstrip(" \t,;:-\u2013\u2014|")
 
 
 def _after_words(text: str, count: int) -> str:

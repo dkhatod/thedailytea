@@ -145,6 +145,27 @@ def build_desks(state: Built) -> None:
                 ids = [one for one in ids if one not in seated]
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
+                ledger = (
+                    next(
+                        (
+                            one
+                            for one in (record.compositions or ())
+                            if one.form == "room"
+                            and getattr(one.spec(), "mode", None) == "ledger"
+                        ),
+                        None,
+                    )
+                    if record is not None
+                    else None
+                )
+                if ids and ledger is not None and ledger.spec() is not None:
+                    spec = ledger.spec()
+                    adapter = SECTION_PROCEDURES.get(ledger.form) or partial(
+                        form_section, form=ledger.form
+                    )
+                    taken = adapter(state, desk, ids, spec)
+                    seated = {taken} if isinstance(taken, str) else set(taken)
+                    ids = [one for one in ids if one not in seated]
                 if ids:
                     _append_rows(
                         state,
