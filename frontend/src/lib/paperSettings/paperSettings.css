@@ -991,3 +991,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-root .sec-grip, .ps-root .drop-slot, .ps-root .drag-ghost { transition: none !important; animation: none !important; }
 }
+
+@media (max-width: 720px) {
+  .ps-root .sheet { padding-bottom: calc(calc(3.75 * var(--ps-rem, 16px)) + env(safe-area-inset-bottom)); }
+  .ps-root .fol { overflow-y: auto; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .ps-root .ptree button { min-height: 44px; }
+}

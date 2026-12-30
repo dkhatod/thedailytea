@@ -194,6 +194,15 @@ describe('the sourceChange action', () => {
 		expect(fetchMock.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT')).toBe(true);
 	});
 
+	it('restores a source into a style desk the current derived sections omit', async () => {
+		answerSource();
+		const result = await actions.sourceChange(sourceEvent('practical') as never);
+		expect(result).toMatchObject({ ok: true, id: 'source-1' });
+		const puts = fetchMock.mock.calls.filter((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT');
+		expect(puts).toHaveLength(1);
+		expect(puts[0]?.[2]).toMatchObject({ body: { desk: 'practical' } });
+	});
+
 	it.each(['blockbusters-other-paper', 'reader_legacy', 'topic-local', 'not-a-section'])(
 		'refuses %s without writing the source',
 		async (desk) => {

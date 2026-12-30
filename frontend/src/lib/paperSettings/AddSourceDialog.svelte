@@ -262,7 +262,7 @@
 				aria-selected={destId === null}
 				onclick={() => (destId = null)}
 			>
-				<i class="dd off" aria-hidden="true"></i><span>Unsorted</span><small>decide later</small>
+				<i class="dd off" aria-hidden="true"></i><span>{newStep ? 'Usual section' : 'Unsorted'}</span><small>{newStep ? 'chosen when checked' : 'decide later'}</small>
 			</button>
 			{#each groups as g (g.top.section.id)}
 				<div class="dgrp">
@@ -430,7 +430,7 @@
 								{#if destId}
 									It goes to <b>{sectionPath(destId, sections)}</b> once the link checks out.
 								{:else}
-									It waits in <b>Unsorted</b> until you choose a section.
+									The paper files it under its usual section, chosen from its kind and tags when the link checks out; you can move it later.
 								{/if}
 							</div>
 							<div class="keep">Printed editions don't change.</div>
@@ -494,12 +494,12 @@
 				{:else}
 					<div class="cmd-hint">
 						<div>
-							<b>Paste a link</b> to follow it in {paperName}. You will see what it is and where
-							it goes before anything is added.
+							<b>Paste a link</b> to follow it in {paperName}. We check a new link before adding
+							it and file it under its usual section; you can choose another or move it later.
 						</div>
 						<div>
 							Type <kbd>@</kbd> for shortcuts, like <b>@substack velvetnoise</b>. Or type a name
-							to jump to a source or section.
+							to find a source you already know, or jump to a section.
 						</div>
 					</div>
 					{#if libMatches.length}

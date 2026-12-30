@@ -62,19 +62,19 @@
 </div>
 
 <style>
-	.archive { --ink: #3f2417; --sheet: #faf7f0; --line: #cbbda7; min-height: 100vh; background: #f2e7cf; color: var(--ink); font-family: Georgia, serif; }
+	.archive { --ink: #3f2417; --sheet: #faf7f0; --line: #cbbda7; --chrome-ink: var(--ink); --seg-bg: #ffffff88; --seg-ink: var(--ink); --seg-active-bg: var(--ink); --seg-active-ink: var(--sheet); min-height: 100vh; background: #f2e7cf; color: var(--chrome-ink); font-family: Georgia, serif; }
 	.page { max-width: 1120px; margin: auto; padding: 36px 32px 70px; }
 	h2, h3, p { margin: 0; }
 	nav { display: flex; flex-wrap: wrap; gap: 24px; }
 
 	nav a { font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
-	nav a:hover, nav a[aria-current] { border-color: var(--ink); }
+	nav a:hover, nav a[aria-current] { border-color: var(--chrome-ink); }
 	.hello { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 20px; margin: 28px 0 20px; }
 	.hello h2 { font: 600 38px 'TDT Playfair', Georgia, serif; margin-bottom: 6px; }
 	.hello p { font-style: italic; line-height: 1.5; }
-	.seg { gap: 4px; background: #ffffff88; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-	.seg a { padding: 9px 14px; border: 0; border-radius: 7px; }
-	.seg a[aria-current] { background: var(--ink); color: var(--sheet); }
+	.seg { gap: 4px; background: var(--seg-bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+	.seg a { padding: 9px 14px; border: 0; border-radius: 7px; color: var(--seg-ink); }
+	.seg a[aria-current] { background: var(--seg-active-bg); color: var(--seg-active-ink); }
 	.section-head { display: flex; align-items: center; gap: 14px; margin: 22px 0 18px; font: 600 11px system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
 	.section-head::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 	.rack { min-width: 0; }
@@ -82,7 +82,7 @@
 	.cover:nth-child(4n+2) { rotate: .9deg; }
 			.cover:nth-child(4n+3) { rotate: -.5deg; }
 			.cover:nth-child(4n+4) { rotate: 1.2deg; }
-	.cover { width: var(--cover-width); min-height: var(--cover-height); flex: none; transform-origin: 50% 100%; box-sizing: border-box; background: radial-gradient(#3f241709 1px, transparent 1px) 0 0/5px 5px, var(--sheet); border: 1px solid var(--line); border-radius: 3px; padding: 16px; display: flex; flex-direction: column; text-decoration: none; rotate: -1.2deg; box-shadow: 3px 3px 0 -.5px #f1ebdd, 3px 3px var(--line), 6px 6px 0 -.5px #ece4d2, 6px 6px var(--line), 0 20px 26px -12px #3f241780; }
+	.cover { color: var(--ink); width: var(--cover-width); min-height: var(--cover-height); flex: none; transform-origin: 50% 100%; box-sizing: border-box; background: radial-gradient(#3f241709 1px, transparent 1px) 0 0/5px 5px, var(--sheet); border: 1px solid var(--line); border-radius: 3px; padding: 16px; display: flex; flex-direction: column; text-decoration: none; rotate: -1.2deg; box-shadow: 3px 3px 0 -.5px #f1ebdd, 3px 3px var(--line), 6px 6px 0 -.5px #ece4d2, 6px 6px var(--line), 0 20px 26px -12px #3f241780; }
 	.cover:hover { translate: 0 -4px; }
 	.c-top, .c-foot { display: flex; justify-content: space-between; gap: 8px; font: 600 8px system-ui, sans-serif; text-transform: uppercase; }
 	.c-name { font: 800 26px/1.05 'TDT Playfair', Georgia, serif; text-align: center; margin: 12px 0 9px; overflow-wrap: anywhere; }
@@ -96,12 +96,12 @@
 	.c-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
 	.rail { position: relative; height: 15px; margin-top: -12px; border-radius: 3px; background: linear-gradient(#7a5039, #3f2417 70%); box-shadow: 0 12px 16px -6px #2a1a1070; }
 	.list { list-style: none; padding: 0; }
-	.row { display: grid; grid-template-columns: 52px 1fr auto; gap: 20px; align-items: center; padding: 18px; margin-bottom: 12px; border: 1px solid var(--line); background: var(--sheet); text-decoration: none; }
+	.row { display: grid; grid-template-columns: 52px 1fr auto; gap: 20px; align-items: center; padding: 18px; margin-bottom: 12px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); text-decoration: none; }
 	.row h3 { font: 600 22px 'TDT Playfair', Georgia, serif; overflow-wrap: anywhere; }
 	.sw { display: grid; place-content: center; height: 64px; background: #eee1d4; font-size: 30px; }
 	.r-tag { display: block; margin-top: 6px; font-size: 14px; }
 	.r-go { font: 600 11px system-ui, sans-serif; white-space: nowrap; }
-	.empty { max-width: 580px; margin: 30px auto; border: 2px dashed #a9825a; padding: 36px 24px; text-align: center; background: #fbf9f499; }
+	.empty { max-width: 580px; margin: 30px auto; border: 2px dashed #a9825a; padding: 36px 24px; text-align: center; background: #fbf9f499; color: var(--ink); }
 	.empty h3 { font: 600 28px 'TDT Playfair', Georgia, serif; }
 	.empty p { margin: 16px 0; line-height: 1.6; }
 	.pagination { justify-content: space-between; margin: 32px 0; }

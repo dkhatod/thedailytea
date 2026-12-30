@@ -16,6 +16,7 @@ from app.repositories.sources import SourceRepository
 from app.services.onboarding_starter_catalog import starter_catalog as starter_catalog
 from app.services.papers import list_paper_sources
 from app.services.plugin_schema import require_plugin_config_schema
+from app.services.source_sections import default_section
 from app.services.sources import _follow
 
 
@@ -50,9 +51,19 @@ async def follow_configured_defaults(
         row = existing.get((source.plugin_id, digest))
         if row is not None:
             if row["archived_at"] is None and not row["linked"]:
-                await repository.link(
+                _, added = await repository.link(
                     profile_id=profile_id, source_id=row["id"], alias=source.alias
                 )
+                if added:
+                    choice = default_section(
+                        plugin_id=source.plugin_id,
+                        tags=source.tags,
+                        genre=source.genre,
+                        config=source.config,
+                    )
+                    await repository.set_initial_home(
+                        profile_id=profile_id, source_id=row["id"], section=choice.section
+                    )
             continue
         await _follow(
             session,
@@ -66,6 +77,7 @@ async def follow_configured_defaults(
             alias=source.alias,
             tags=list(source.tags),
             feed_url=None,
+            genre=source.genre,
         )
 
 
