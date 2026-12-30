@@ -23,6 +23,7 @@ from collections.abc import Sequence
 import pytest
 
 from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.crown import CrownedFiller
@@ -30,6 +31,7 @@ from app.curated.flow.page_templates import TEMPLATES, Band, Frame, Spine, Templ
 from app.curated.flow.spine import SPINE_HOLE_PX, Measured
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts
+from tests.curated_picture_fixtures import recast
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -45,11 +47,7 @@ def _pool(count: int, *, picture: bool = True) -> dict[str, ItemFacts]:
         item = facts(f"i{index}", minutes=4, words=120, picture=picture and index % 3 == 0)
         if item.picture is not None:
             item = item.model_copy(
-                update={
-                    "picture": item.picture.model_copy(
-                        update={"url": f"https://example.test/p{index}.jpg"}
-                    )
-                }
+                update={"picture": recast(item.picture, url=f"https://example.test/p{index}.jpg")}
             )
         out[item.item_id] = item
     return out
@@ -315,13 +313,10 @@ def test_the_crown_prints_the_lead_still_at_its_native_aspect() -> None:
     assert lead.picture is not None
     lead = lead.model_copy(
         update={
-            "picture": lead.picture.model_copy(
-                update={
-                    "url": "https://example.test/portrait.jpg",
-                    "px_w": 800,
-                    "px_h": 1200,
-                    "aspect": "2:3",
-                }
+            "picture": recast(
+                lead.picture,
+                url="https://example.test/portrait.jpg",
+                capacity=PictureCapacity(px_w=800, px_h=1200, aspect_label="2:3"),
             )
         }
     )

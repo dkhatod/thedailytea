@@ -14,7 +14,7 @@ from datetime import datetime
 
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.picture_facts import PictureFacts
+from app.curated.contracts.picture_facts import PictureFacts, facts_for
 from app.curated.contracts.plugin_facts import (
     FACTS_CONTRACT_VERSION,
     validate_payload_facts,
@@ -144,7 +144,7 @@ def offer_from_declared(
             credit=picture_block.credit,
             caption=picture_block.caption,
             credit_label=picture_block.credit_label,
-            **({"facts": picture_facts} if picture_facts is not None else {}),
+            facts=picture_facts if picture_facts is not None else facts_for(url=picture_block.url),
         )
     title = (
         prose.title

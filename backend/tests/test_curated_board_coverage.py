@@ -20,6 +20,7 @@ from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.board_fixtures import story_board_style
 from tests.curated_editor_fixtures import edition, facts, with_a_stated_break
+from tests.curated_picture_fixtures import recast
 
 STYLE = load_style()
 
@@ -130,7 +131,8 @@ def test_five_methods_are_represented_exactly_once_across_board_pages() -> None:
 def test_a_negotiated_cell_that_emits_no_picture_abandons_the_whole_replacement() -> None:
     good = _method(2)
     assert good.picture is not None
-    broken = good.model_copy(update={"picture": good.picture.model_copy(update={"url": ""})})
+    assert good.picture is not None
+    broken = good.model_copy(update={"picture": recast(good.picture, url="")})
     _plan, _facts, result = _five_methods(mutate={2: broken})
     pages = _method_board_pages(result)
     assert not _shelf_cells(pages), "an incomplete cell cannot replace the desk"
