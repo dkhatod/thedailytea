@@ -70,11 +70,7 @@ def test_a_continuation_page_names_the_article_it_continues() -> None:
     assert len(body_pages) >= 2, [page.n for page in body_pages]
     first = body_pages[0].n
     later = body_pages[1]
-    mark = [
-        one
-        for one in later.primitives
-        if (one.group_id or "") == "continuation:mark"
-    ]
+    mark = [one for one in later.primitives if (one.group_id or "") == "continuation:mark"]
     assert len(mark) == 1, [one.group_id for one in later.primitives]
     said = " ".join(line.text for line in mark[0].lines)
     assert "The long vote on Big Tech" in said

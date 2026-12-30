@@ -527,15 +527,13 @@ def _continuation_mark(self, section: Section, *, from_page: int) -> int:
 
     base = self.style.types.get("head-label") or self.style.types["label"]
     spec = self.frame.type_scale.spec("head-label", base)
-    size = float(spec.size_px or 12)
+    size = round(spec.size_px or 12)
     cut = spec.cut
     tracking = float(spec.tracking_px or 0)
     phrase = self.style.labels.get("continue.from", "Continued from page {n}").format(n=from_page)
     record = self.style.desk_row(section.desk_id) if section.desk_id else None
     prefix = (
-        f"{record.name} · "
-        if record is not None and not head_fits(self.style, self.frame)
-        else ""
+        f"{record.name} · " if record is not None and not head_fits(self.style, self.frame) else ""
     )
     title = _section_headline(section.head)
     sep = " · "
@@ -547,7 +545,7 @@ def _continuation_mark(self, section: Section, *, from_page: int) -> int:
     shown = _lines(title, room, size, cut, tracking, limit=1, ellipsis=True) if title else []
     words = f"{prefix}{shown[0].text if shown else ''}{sep if shown else ''}{phrase}"
     lines = _lines(words, width, size, cut, tracking, limit=1, ellipsis=True)
-    height = max(int(round(size + 2)), 1)
+    height = max(size + 2, 1)
     self.page.primitives.append(
         _text(
             "label",

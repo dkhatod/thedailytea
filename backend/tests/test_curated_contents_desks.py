@@ -397,7 +397,5 @@ def test_the_phone_contents_head_sits_in_the_top_margin_and_clears_the_first_row
     )
     assert len(heading.lines) == 1
     assert not [
-        one
-        for one in page.primitives
-        if one.type == "rule" and one.y_px < frame.margin_top_px + 40
+        one for one in page.primitives if one.type == "rule" and one.y_px < frame.margin_top_px + 40
     ]

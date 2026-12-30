@@ -32,9 +32,11 @@ def _canonical_path(raw: str, path: str, host: str) -> str:
         return f"{host}/{path.strip('/')}"
     groups = match.groupdict()
     spans: list[tuple[int, int]] = []
-    if rule.kind == "forms" and "size" in groups and groups["size"] in {
-        one.size for one in rule.forms
-    }:
+    if (
+        rule.kind == "forms"
+        and "size" in groups
+        and groups["size"] in {one.size for one in rule.forms}
+    ):
         spans.append(match.span("size"))
     elif rule.kind == "width":
         if "width" in groups and groups["width"] is not None:

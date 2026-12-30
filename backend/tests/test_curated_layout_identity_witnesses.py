@@ -6,7 +6,7 @@ from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.picture_address import src_key
 from app.curated.contracts.plates import printed_picture
 from app.curated.facts.body import cleaned
-from app.curated.facts.body_summary import dedeck_with_edits, deck_with_edits
+from app.curated.facts.body_summary import deck_with_edits, dedeck_with_edits
 from app.curated.facts.pictures import same_photograph, sized
 
 PARAGRAPH = (

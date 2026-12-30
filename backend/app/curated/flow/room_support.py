@@ -33,7 +33,9 @@ def _row(
     if frame is not None and row is not base:
         size = float(row.size_px or size)
     line = int(getattr(row, "line_px", None) or round(size * 1.2))
-    cut = row.cut if frame is not None and row is not base else cut_of(style, name, fallback=fallback)
+    cut = (
+        row.cut if frame is not None and row is not base else cut_of(style, name, fallback=fallback)
+    )
     return size, line, cut
 
 

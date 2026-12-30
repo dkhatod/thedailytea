@@ -669,17 +669,11 @@ def test_the_phone_room_sets_its_headline_from_the_phone_cell_and_keeps_words_wh
         "room-headline-quiet", style.types["room-headline-quiet"]
     ).size_px
     assert headline.size_px == expected
-    chosen = next(
-        one for one in (lead, *pool) if one.item_id == headline.item_id
-    )
+    chosen = next(one for one in (lead, *pool) if one.item_id == headline.item_id)
     assert " ".join(line.text for line in headline.lines).split() == chosen.title.split()
     foot = phone.height_px - phone.margin_bottom_px
     assert headline.y_px + headline.h_px <= foot
-    assert not [
-        one
-        for one in page.primitives
-        if one.role == "label" and one.y_px >= foot
-    ]
+    assert not [one for one in page.primitives if one.role == "label" and one.y_px >= foot]
 
 
 def test_contents_refs_name_the_first_page_each_desk_owns() -> None:

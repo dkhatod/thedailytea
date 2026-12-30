@@ -150,8 +150,7 @@ def build_desks(state: Built) -> None:
                         (
                             one
                             for one in (record.compositions or ())
-                            if one.form == "room"
-                            and getattr(one.spec(), "mode", None) == "ledger"
+                            if one.form == "room" and getattr(one.spec(), "mode", None) == "ledger"
                         ),
                         None,
                     )
@@ -165,9 +164,10 @@ def build_desks(state: Built) -> None:
                     )
                     taken = adapter(state, desk, ids, spec)
                     seated = {taken} if isinstance(taken, str) else set(taken)
-                    if not seated:
+                    remaining = [one for one in ids if one not in seated]
+                    if not remaining or len(remaining) == len(ids):
                         break
-                    ids = [one for one in ids if one not in seated]
+                    ids = remaining
                 if ids:
                     _append_rows(
                         state,

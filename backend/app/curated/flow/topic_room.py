@@ -361,7 +361,9 @@ def _lead(
     outlets = lead.coverage.outlets if lead.coverage else ()
     monument = False
     if tier.numeral_type and len(outlets) >= 2:
-        spent, arranged = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y, frame=frame)
+        spent, arranged = _monument(
+            out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y, frame=frame
+        )
         monument = spent > 0
         y += spent
         if monument:
@@ -443,7 +445,9 @@ def _lead(
     return y - top
 
 
-def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int, *, frame: Frame) -> int:
+def _row_height(
+    style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int, *, frame: Frame
+) -> int:
     pad = 12
     t_size, t_line, t_cut = _row(style, tier.row_type, "row-title", frame=frame)
     gutter = 52
@@ -560,7 +564,10 @@ def _ledger(
         return Room(primitives=[], reasons=[])
     out: list[Primitive] = []
     count = _counted(style, "room.ledger.head", len(items), "{n} more stories")
-    y = _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count, frame=frame) + spec.gap_px
+    y = (
+        _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count, frame=frame)
+        + spec.gap_px
+    )
     room_px = h - y
     chosen, costs = spec.tiers[-1], []
     for tier in spec.tiers:
@@ -589,7 +596,9 @@ def _ledger(
             },
         )
     ]
-    y += _rows(out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first, frame=frame)
+    y += _rows(
+        out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first, frame=frame
+    )
     if left:
         l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)
         out.append(
