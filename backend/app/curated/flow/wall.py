@@ -584,14 +584,13 @@ def wall(
         share=share,
         reason=reasons,
     )
-    drawn = [*head, *primitives]
-    bottom = max((one.y_px + one.h_px for one in drawn), default=box[1])
+    bottom = max((one.y_px + one.h_px for one in [*head, *primitives]), default=box[1])
     spare = max(0, box[1] + box[3] - bottom)
     if spare >= 16:
         shift = spare // 2
-        drawn = [one.model_copy(update={"y_px": one.y_px + shift}) for one in drawn]
+        primitives = [one.model_copy(update={"y_px": one.y_px + shift}) for one in primitives]
     return Wall(
-        primitives=drawn,
+        primitives=[*head, *primitives],
         placed=placed,
         short=short,
         reasons=reasons,
