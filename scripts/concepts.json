@@ -11448,6 +11448,16 @@
    "lines": 19
   },
   {
+   "name": "ShippedAssets",
+   "kind": "class",
+   "path": "backend/app/services/artifact_contract.py",
+   "symbol": "ShippedAssets",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 48
+  },
+  {
    "name": "claim_batch",
    "kind": "function",
    "path": "backend/app/services/job_claims.py",
@@ -11638,16 +11648,6 @@
    "lines": 124
   },
   {
-   "name": "ShippedAssets",
-   "kind": "class",
-   "path": "backend/app/services/artifact_contract.py",
-   "symbol": "ShippedAssets",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 21
-  },
-  {
    "name": "SubjectBudget",
    "kind": "class",
    "path": "backend/app/services/picture_budgets.py",
@@ -11755,7 +11755,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 5,
-   "lines": 43
+   "lines": 38
   },
   {
    "name": "ArtifactMissing",
