@@ -14805,7 +14805,7 @@
    "area": "tools/test_visibility",
    "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
    "consumers": 5,
-   "lines": 34
+   "lines": 42
   },
   {
    "name": "safe_location",

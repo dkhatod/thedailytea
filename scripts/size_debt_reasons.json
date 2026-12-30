@@ -349,7 +349,7 @@
   "tools/test_visibility/tests/test_install_plan.py": "Shard workflow wiring final: ruff-format growth in merge_shards and shard_support within the 700-line ceiling; no ceiling raised",
   "tools/test_visibility/tests/test_merge_shards.py": "ci-test-speedup-3 integration: fold optimize-shard-floor-1 and fix-truth-suite-green-1 within existing 700/1900 ceilings",
   "tools/test_visibility/tests/test_observer.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
-  "tools/test_visibility/tests/test_visibility_agentloop.py": "CI Slice 1: write permission and error-budget assertions name the telemetry job",
+  "tools/test_visibility/tests/test_visibility_agentloop.py": "fix PR #449 blockers: regression contract tests for absent/skipped fixed, xfail, cross-stage baseline, regression scope and PR-selection fallback within the 700-line ceiling",
   "tools/test_visibility/tests/test_visibility_attribution.py": "E2 selection depth 3: measured narrowing, bounded drop list in receipt, depth-3 bound",
   "tools/test_visibility/tests/test_visibility_coverage.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "tools/test_visibility/tests/test_visibility_federation.py": "truth/escape join slice: base-forwarding, selection transport and workflow regression coverage within the 700-line ceiling",
@@ -391,5 +391,7 @@
   "backend/tests/test_credit_attribution.py": "S1a declared facts: read_raw credit witness stubs captured plugin declarations beside its plugin-session double within the 700-line ceiling",
   "backend/tests/test_curated_clean_names.py": "S1a declared facts: youtube channel-name witness declares own_channel on StoredVersion within the 700-line ceiling",
   "backend/tests/test_facts_capabilities_10.py": "S1a manifest behaviours: behaviour tests read closed manifest declarations and assert the boolean table is removed within the 700-line ceiling",
-  "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling"
+  "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling",
+  "tools/test_visibility/agentloop_sections.py": "fix PR #449 blockers: classify xfail separately, require passing row for fixed, PR-selection fallback label, same-stage baseline pairing within the 700-line ceiling",
+  "tools/test_visibility/reports_sql/windows.py": "fix PR #449 blocker: scope regressions current median to latest run within the 700-line ceiling"
 }
