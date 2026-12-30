@@ -1785,6 +1785,7 @@ const server = http.createServer(async (req, res) => {
 		const source = paper.sources.find((one) => one.id === v5Source[2]);
 		if (!source) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'PUT') {
+			if (!source.in_paper) return send(res, 404, { code: 'not_found' });
 			const body = await readJson(req);
 			if (!body || typeof body !== 'object' ||
 				('desk' in body && body.desk !== null && typeof body.desk !== 'string') ||
@@ -1792,6 +1793,25 @@ const server = http.createServer(async (req, res) => {
 				('muted' in body && typeof body.muted !== 'boolean')) {
 				return send(res, 422, { code: 'validation_error' });
 			}
+			for (const key of ['desk', 'treatment', 'muted']) if (key in body) source[key] = body[key];
+			source.changed = true;
+			return send(res, 200, {
+				source_id: source.id, paper_id: v5Source[1], alias: source.alias,
+				desk: source.desk, treatment: source.treatment, muted: source.muted
+			});
+		}
+		if (req.method === 'POST') {
+			const body = (await readJson(req)) ?? {};
+			const queryAlias = new URL(req.url ?? '/', 'http://localhost').searchParams.get('alias');
+			if (typeof body !== 'object' ||
+				('alias' in body && body.alias !== null && typeof body.alias !== 'string') ||
+				('desk' in body && body.desk !== null && typeof body.desk !== 'string') ||
+				('treatment' in body && !['always_feature', 'list_only', null].includes(body.treatment)) ||
+				('muted' in body && typeof body.muted !== 'boolean')) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			const alias = queryAlias || (typeof body.alias === 'string' ? body.alias : '');
+			if (alias) source.alias = alias;
 			for (const key of ['desk', 'treatment', 'muted']) if (key in body) source[key] = body[key];
 			source.in_paper = true;
 			source.changed = true;
@@ -1801,6 +1821,7 @@ const server = http.createServer(async (req, res) => {
 			});
 		}
 		if (req.method === 'DELETE') {
+			if (!source.in_paper) return send(res, 404, { code: 'not_found' });
 			// The account keeps the source; only this paper's link goes away.
 			source.in_paper = false;
 			source.changed = true;
