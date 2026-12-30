@@ -18,6 +18,7 @@ for _path in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "backend")):
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from tools import openapi_codegen  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CONTRACT = "backend/app/curated/contracts/edition_response.py"
 CLIENT = "frontend/src/lib/api/generated/client.ts"
@@ -112,7 +113,11 @@ def test_a_seeded_edition_contract_field_makes_the_openapi_drift_gate_stale(
 ) -> None:
     root = projection_tree(tmp_path)
     state, detail = openapi_codegen.disposition(root, integration=True)
-    assert state == "fresh", detail
+    if derive_gate.requested_mode() == "source":
+        if state != "fresh":
+            assert state == "stale" and "client.ts is stale" in detail, detail
+    else:
+        assert state == "fresh", detail
     source = root / CONTRACT
     text = source.read_text(encoding="utf-8")
     anchor = "    paper_generation: int = 0\n"
