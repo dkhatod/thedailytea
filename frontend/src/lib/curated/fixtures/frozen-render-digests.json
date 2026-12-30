@@ -3,7 +3,7 @@
     "pages": 3,
     "width": 794,
     "height": 1123,
-    "sha256": "231ff1e3f69b176e1d49f2ac638029d4736e29be6afcb97eee6ce0c058450d62"
+    "sha256": "8f4a38b630821d79648851761844a08fdb42e2d042bfc242e915340a94346c01"
   },
   "frontend/src/lib/curated/fixtures/parity-skeleton.json": {
     "pages": 2,
