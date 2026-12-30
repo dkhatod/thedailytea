@@ -13,7 +13,7 @@ from app.curated.contracts.absence import withdraw
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.page_plan import PagePlan, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -542,6 +542,37 @@ def _compose_at(
     if stamped is None and candidate is not None:
         drawn = apply_form_marks(drawn, display.art, facts, style)
     composed = with_continuation(drawn, display, facts, style, frame)
+    if prints_contents:
+        final_body = list(composed.pages[offset:])
+        final_pages = _page_of(final_body)
+        owned_desks: dict[str, int] = {}
+        for page in final_body:
+            if page.desk and page.desk not in owned_desks:
+                owned_desks[page.desk] = page.n
+        rebuilt = contents_pages(
+            style,
+            display,
+            facts,
+            tables,
+            frame,
+            n=2,
+            refs=final_pages,
+            rundown_page=final_pages.get(RUNDOWN, 0),
+            desk_pages=desk_pages(display, final_pages, owned=owned_desks),
+        )
+        rebuilt = furnish_run(style, display, facts, tables, frame, rebuilt)
+        if len(rebuilt) == offset - 1:
+            pages = [*composed.pages[:1], *rebuilt, *final_body]
+            composed = composed.model_copy(
+                update={
+                    "pages": pages,
+                    "reading_order": [
+                        PrimitiveRef(page_n=page.n, index=index)
+                        for page in pages
+                        for index in range(len(page.primitives))
+                    ],
+                }
+            )
     composed = accent_pages(
         composed, facts, base=composed.palette, parameters=accent_parameters(style)
     )

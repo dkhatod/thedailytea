@@ -9,7 +9,7 @@ its last page leaves.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from app.curated.contracts.common import Reason
 
@@ -156,8 +156,15 @@ class _PourSection(_PourState):
             and head_height + need((first,), 0) > self.bottom - self.top
         )
         self._begin(section, first.height_px if first is not None else 0)
+        section_start = self.page.n
         index = 0
         while index < len(items):
+            if (
+                self.page.n != section_start
+                and self.page.y == self.top
+                and not self.page.primitives
+            ):
+                self.page.y = _continuation_mark(self, section, from_page=section_start)
             while index < len(items) and items[index].kind == "gap":
                 index += 1
             if index >= len(items):
@@ -194,6 +201,8 @@ class _PourSection(_PourState):
             if filled is not None:
                 self._write(filled)
                 index = filled.end
+                while index < len(items) and items[index].kind == "gap":
+                    index += 1
                 if index < len(items):
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
@@ -501,3 +510,58 @@ FILL_ONLY_GROUPS = ("pull:", "tail")
 def _fills_never_starts(item: Item) -> bool:
     """Whether this item fills a page rather than making one."""
     return (item.group_id or "").startswith(FILL_ONLY_GROUPS)
+
+
+def _section_headline(head: Sequence[Part]) -> str:
+    """The title the section's head already measured, as one line of words."""
+    for part in head:
+        if part.role == "title" and part.lines:
+            return " ".join(" ".join(line.text for line in part.lines).split())
+    return ""
+
+
+def _continuation_mark(self, section: Section, *, from_page: int) -> int:
+    """Print the continued story and its first page at the top of its next page."""
+    from ..form_primitives import _lines, _text, _width
+    from ..furniture.head import head_fits
+
+    base = self.style.types.get("head-label") or self.style.types["label"]
+    spec = self.frame.type_scale.spec("head-label", base)
+    size = float(spec.size_px or 12)
+    cut = spec.cut
+    tracking = float(spec.tracking_px or 0)
+    phrase = self.style.labels.get("continue.from", "Continued from page {n}").format(n=from_page)
+    record = self.style.desk_row(section.desk_id) if section.desk_id else None
+    prefix = (
+        f"{record.name} · "
+        if record is not None and not head_fits(self.style, self.frame)
+        else ""
+    )
+    title = _section_headline(section.head)
+    sep = " · "
+    width = self.frame.content_px
+    fixed = _width(prefix + phrase, cut, size, tracking)
+    if title:
+        fixed += _width(sep, cut, size, tracking)
+    room = max(width - fixed, 20)
+    shown = _lines(title, room, size, cut, tracking, limit=1, ellipsis=True) if title else []
+    words = f"{prefix}{shown[0].text if shown else ''}{sep if shown else ''}{phrase}"
+    lines = _lines(words, width, size, cut, tracking, limit=1, ellipsis=True)
+    height = max(int(round(size + 2)), 1)
+    self.page.primitives.append(
+        _text(
+            "label",
+            words,
+            x=self.frame.margin_left_px,
+            y=self.page.y,
+            w=width,
+            h=height,
+            size=size,
+            cut=cut,
+            tone="soft",
+            group="continuation:mark",
+            lines=lines,
+            tracking=tracking or None,
+        )
+    )
+    return self.page.y + height + self.style.tokens.spacing_px[0]

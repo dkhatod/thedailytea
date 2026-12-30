@@ -218,10 +218,13 @@
 		left: 4px;
 		top: 2px;
 		max-width: 90%;
-		padding: 0;
+		padding: 0 4px;
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
+		border-radius: 2px;
+		background: rgba(6, 12, 30, 0.78);
+		box-shadow: 0 0 0 2px rgba(6, 12, 30, 0.78);
 		font-size: 9px;
 		line-height: 11px;
 	}

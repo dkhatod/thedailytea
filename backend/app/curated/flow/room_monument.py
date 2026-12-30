@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 from app.curated.contracts.desk_records import RoomSpec
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Frame, Style
 
 from .form_primitives import _text, _width
 from .room_support import _bars, _row, _shape
@@ -29,6 +29,7 @@ def _monument(
     x0: int,
     w: int,
     y: int,
+    frame: Frame,
 ) -> tuple[int, str]:
     """The breadth as the page's poster: the count at display scale, one tall tick per newsroom.
 
@@ -37,7 +38,7 @@ def _monument(
     is drawn and (0, "") is returned (the caller states why). Returns the height spent and the
     arrangement that fit (`beside`, or `stacked` when the frame is too narrow for it).
     """
-    size, _, cut = _row(style, numeral_type, "title")
+    size, _, cut = _row(style, numeral_type, "title", frame=frame)
     n, text = len(outlets), str(len(outlets))
     numeral_w = _width(text, cut, size)
     ink_top, ink_bottom = round(_DIGIT_TOP * size), round(_DIGIT_BOTTOM * size)

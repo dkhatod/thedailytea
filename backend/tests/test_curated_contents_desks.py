@@ -375,3 +375,29 @@ def test_final_overflow_makes_more_active_in_contents(frame_id: str) -> None:
         if part.group_id == "contents:list"
     ]
     assert any("More" in " ".join(line.text for line in part.lines) for part in rows)
+
+
+def test_the_phone_contents_head_sits_in_the_top_margin_and_clears_the_first_row() -> None:
+    """A phone contents heading is one compact line at the top, not two lines touching row one."""
+    pages = _pages(frame_id="phone")
+    page = pages[0]
+    frame = _frame("phone")
+    head = [
+        one
+        for one in page.primitives
+        if one.type == "text" and "In this edition" in " ".join(line.text for line in one.lines)
+    ]
+    assert len(head) == 1
+    heading = head[0]
+    assert heading.y_px >= 34, heading.y_px
+    assert heading.y_px + heading.h_px <= frame.margin_top_px, (
+        heading.y_px,
+        heading.h_px,
+        frame.margin_top_px,
+    )
+    assert len(heading.lines) == 1
+    assert not [
+        one
+        for one in page.primitives
+        if one.type == "rule" and one.y_px < frame.margin_top_px + 40
+    ]

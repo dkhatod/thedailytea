@@ -587,3 +587,31 @@ def test_a_hollow_section_merges_with_the_next_one() -> None:
     first = section(line(), name="lead")
     second = replace(section(line(), name="briefing"), starts_page=True)
     assert len(at(first, second).pages) == 1
+
+
+def test_a_stream_whose_tail_is_gaps_levels_its_last_page_columns() -> None:
+    """A read's last page balances its columns even when its stream ends on spacing gaps.
+
+    The tail's trailing gaps are spacing, not words: fill_column skips them, so the level
+    check that compared its end against the raw stream end fell back to the greedy fill and
+    left the second column a tenth full beside a full first (blind F-002).
+    """
+    items = [line(40, at_=n) for n in range(40)]
+    poured = at(section(*items, gap(12), gap(12)))
+    page = poured.pages[0]
+    left = [
+        text
+        for primitive in page.primitives
+        if primitive.x_px == column_x(page, 0)
+        for line_part in primitive.lines
+        if (text := line_part.text).startswith("line ")
+    ]
+    right = [
+        text
+        for primitive in page.primitives
+        if primitive.x_px == column_x(page, 1)
+        for line_part in primitive.lines
+        if (text := line_part.text).startswith("line ")
+    ]
+    assert len(left) + len(right) == 40
+    assert len(left) >= 16 and len(right) >= 16, (len(left), len(right))

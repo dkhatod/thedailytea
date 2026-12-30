@@ -12,7 +12,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import resolve_fact
 from app.curated.contracts.page_draw import ShapeGeometry
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Frame, Style
 
 from .screen_furniture import cut_of, size_of
 
@@ -23,12 +23,18 @@ def weight_of(item: ItemFacts, path: str) -> int:
     return int(value) if isinstance(value, int | float) else 0
 
 
-def _row(style: Style, name: str, fallback: str) -> tuple[float, int, str]:
-    """A type row's size, line and cut: the designer's row, never a number in code."""
-    row = style.types.get(name) or style.types[fallback]
+def _row(
+    style: Style, name: str, fallback: str, *, frame: Frame | None = None
+) -> tuple[float, int, str]:
+    """A type row's size, line and cut: the designer's row for this frame, never A4's alone."""
+    base = style.types.get(name) or style.types[fallback]
+    row = frame.type_scale.spec(name, base) if frame is not None else base
     size = float(size_of(style, name, fallback=fallback) or 14)
+    if frame is not None and row is not base:
+        size = float(row.size_px or size)
     line = int(getattr(row, "line_px", None) or round(size * 1.2))
-    return size, line, cut_of(style, name, fallback=fallback)
+    cut = row.cut if frame is not None and row is not base else cut_of(style, name, fallback=fallback)
+    return size, line, cut
 
 
 def _day(item: ItemFacts) -> str:

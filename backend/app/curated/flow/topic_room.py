@@ -82,7 +82,7 @@ def room(
     if spec.mode == "ledger":
         return _ledger(
             style, spec, [one for one in items if one.item_id not in set(seated)],
-            first=len(set(seated)) + 1, box=box, topic=topic,
+            first=len(set(seated)) + 1, box=box, topic=topic, frame=frame,
         )  # fmt: skip
     lead, rest = items[0], items[1:]
     tier = tier_of(spec, weight_of(lead, spec.weight))
@@ -100,17 +100,17 @@ def room(
     x0, top, w, h = box
     out: list[Primitive] = []
 
-    label_size, _, label_cut = _row(style, spec.label_type, "label")
+    label_size, _, label_cut = _row(style, spec.label_type, "label", frame=frame)
     y = 0
-    y += _head(out, style, spec, items, topic, x0=x0, w=w, y=y)
+    y += _head(out, style, spec, items, topic, x0=x0, w=w, y=y, frame=frame)
     y += spec.gap_px
-    y += _lead(out, style, spec, tier, lead, x0=x0, w=w, y=y, reasons=reasons)
+    y += _lead(out, style, spec, tier, lead, x0=x0, w=w, y=y, reasons=reasons, frame=frame)
     y += spec.gap_px
 
     # The lead leaves the rows (at least `min_rows`) first, then the dated axis; a drop says why.
     room_px = h - y
     axis_px = spec.axis_px + spec.gap_px
-    row_cost = [_row_height(style, spec, tier, one, w) for one in rest]
+    row_cost = [_row_height(style, spec, tier, one, w, frame=frame) for one in rest]
     floor = sum(row_cost[: spec.min_rows]) + (_MORE_PX if len(rest) > spec.min_rows else 0)
     use_axis = spec.axis and len(items) >= spec.axis_min_items
     if use_axis and room_px - axis_px < floor:
@@ -131,7 +131,7 @@ def room(
         shown.append(one)
         used += cost
     left = rest[len(shown) :]
-    y += _rows(out, style, spec, tier, shown, x0=x0, w=w, y=y, costs=row_cost)
+    y += _rows(out, style, spec, tier, shown, x0=x0, w=w, y=y, costs=row_cost, frame=frame)
     if left:
         out.append(
             _text(
@@ -157,7 +157,7 @@ def room(
             )
         )
     if use_axis:
-        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
+        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px, frame=frame)
     # The ground is set last, where blocks leave most air (GAP-58): the least covered band wins.
     photo, photo_reason = photo_ground(spec, items, palette, frame, out)
     ground, ground_params = (
@@ -293,8 +293,9 @@ def _head(
     w: int,
     y: int,
     counts: str = "",
+    frame: Frame,
 ) -> int:
-    size, _, cut = _row(style, spec.head_type, "label")
+    size, _, cut = _row(style, spec.head_type, "label", frame=frame)
     stories, reports = len(items), sum(weight_of(one, spec.weight) for one in items)
     counts = counts or style.labels.get("room.head", "{stories} · {reports}").format(
         stories=_counted(style, "room.stories", stories, "{n} stories"),
@@ -344,10 +345,11 @@ def _lead(
     w: int,
     y: int,
     reasons: list[Reason],
+    frame: Frame,
 ) -> int:
     """The headline, its summary, and the small gauge: one tick for every newsroom that filed."""
     top = y
-    k_size, _, k_cut = _row(style, spec.label_type, "label")
+    k_size, _, k_cut = _row(style, spec.label_type, "label", frame=frame)
     kicker = style.labels.get("room.kicker", "Lead · published {day}").format(day=_day(lead))
     out.append(
         _text(
@@ -359,7 +361,7 @@ def _lead(
     outlets = lead.coverage.outlets if lead.coverage else ()
     monument = False
     if tier.numeral_type and len(outlets) >= 2:
-        spent, arranged = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y)
+        spent, arranged = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y, frame=frame)
         monument = spent > 0
         y += spent
         if monument:
@@ -386,7 +388,7 @@ def _lead(
                     },
                 )
             )
-    h_size, h_line, h_cut = _row(style, tier.headline_type, "title")
+    h_size, h_line, h_cut = _row(style, tier.headline_type, "title", frame=frame)
     lines = _lines(lead.title, w, int(h_size), h_cut, limit=8)
     headline = _text(
         "title", lead.title, x=x0, y=y, w=w, h=h_line * len(lines), size=h_size, cut=h_cut,
@@ -399,7 +401,7 @@ def _lead(
             Reason(kind="layout", code="room.summary_dropped", params={"why": "restates_title"})
         )
     else:
-        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
+        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)
         sm = _lines((lead.brief or ""), int(w * 0.8), int(s_size), s_cut, limit=3, ellipsis=True)
         out.append(
             _text(
@@ -427,7 +429,7 @@ def _lead(
                 )
             )  # fmt: skip
             y += spec.gauge_px + 10
-        m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
+        m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta", frame=frame)
         names = _lines(
             " · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2, ellipsis=True
         )
@@ -441,15 +443,15 @@ def _lead(
     return y - top
 
 
-def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int) -> int:
+def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int, *, frame: Frame) -> int:
     pad = 12
-    t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
+    t_size, t_line, t_cut = _row(style, tier.row_type, "row-title", frame=frame)
     gutter = 52
     strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
     title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=8)
     h = pad * 2 + t_line * len(title)
     if tier.row_summary and not _restates(item):
-        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
+        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)
         h += 8 + s_line * len(
             _lines(item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2, ellipsis=True)
         )
@@ -470,11 +472,12 @@ def _rows(
     y: int,
     costs: Sequence[int],
     first: int = 2,
+    frame: Frame,
 ) -> int:
     pad, gutter = 12, 52
     strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
-    t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
-    l_size, _, l_cut = _row(style, spec.label_type, "label")
+    t_size, t_line, t_cut = _row(style, tier.row_type, "row-title", frame=frame)
+    l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)
     cursor = y
     for rank, item in enumerate(shown, start=first):
         cost = costs[rank - first]
@@ -499,7 +502,7 @@ def _rows(
         out.append(heading.model_copy(update={"item_id": item.item_id}))
         text_y += t_line * len(title)
         if tier.row_summary and not _restates(item):
-            s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
+            s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)
             sm = _lines(
                 item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2, ellipsis=True
             )
@@ -512,7 +515,7 @@ def _rows(
         outlets = item.coverage.outlets if item.coverage else ()
         if tier.row_meta and outlets:
             # The room reserved this line (`_row_height`): it names who filed, small.
-            m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
+            m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta", frame=frame)
             meta_y = cursor + cost - pad - m_line
             names = _lines(
                 " · ".join(outlets), w - gutter - strip, int(m_size), m_cut, limit=1, ellipsis=True
@@ -544,6 +547,7 @@ def _ledger(
     first: int,
     box: tuple[int, int, int, int],
     topic: str,
+    frame: Frame,
 ) -> Room:
     """The room's books: the stories it had no room for, ranked on, on the paper's daylight.
 
@@ -556,11 +560,11 @@ def _ledger(
         return Room(primitives=[], reasons=[])
     out: list[Primitive] = []
     count = _counted(style, "room.ledger.head", len(items), "{n} more stories")
-    y = _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count) + spec.gap_px
+    y = _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count, frame=frame) + spec.gap_px
     room_px = h - y
     chosen, costs = spec.tiers[-1], []
     for tier in spec.tiers:
-        costs = [_row_height(style, spec, tier, one, w) for one in items]
+        costs = [_row_height(style, spec, tier, one, w, frame=frame) for one in items]
         chosen = tier
         if sum(costs) <= room_px:
             break
@@ -585,9 +589,9 @@ def _ledger(
             },
         )
     ]
-    y += _rows(out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first)
+    y += _rows(out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first, frame=frame)
     if left:
-        l_size, _, l_cut = _row(style, spec.label_type, "label")
+        l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)
         out.append(
             _text(
                 "label", style.labels.get("room.more", "+ {n} more").format(n=len(left)),
@@ -606,7 +610,7 @@ def _ledger(
     # row asks and slack holds; the ground word follows the same measure as in the room.
     slack = h - (y + _MORE_PX if left else y)
     if spec.axis and len(items) >= spec.axis_min_items and slack >= spec.axis_px + spec.gap_px:
-        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
+        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px, frame=frame)
         reasons.append(
             Reason(
                 kind="layout",
