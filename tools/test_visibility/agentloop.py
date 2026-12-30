@@ -74,7 +74,7 @@ def _runs(conn) -> list[tuple]:
 
 
 def _history(conn, files: list[str] | None = None) -> list[tuple]:
-    """(run_id, nodeid, file, outcome, signature, total_ms) in run order."""
+    """(run_id, nodeid, file, outcome, signature, total_ms, started_at, reason_code)."""
     joined = _fetch(
         conn,
         "SELECT tr.run_id, tr.nodeid, tr.file, tr.outcome, tr.signature, tr.total_ms,"

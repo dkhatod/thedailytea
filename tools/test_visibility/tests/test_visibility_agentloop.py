@@ -317,7 +317,84 @@ def test_pr_comment_failures_fixed_and_same_stage_pairing():
     cross_body = agentloop.pr_comment_body(conn=cross)
     cross.close()
     assert "run `ci-backend-slow`" in cross_body
-    assert "No earlier same-stage run found; compared across stages." in cross_body
+    assert "No earlier same-stage run found, so there is no baseline to compare." in cross_body
+    assert "compared across stages" not in cross_body
+
+
+def test_pr_comment_baseline_failure_needs_passing_result_for_fixed():
+    cases = (
+        ("absent", None, None, "not in latest run"),
+        ("skipped", "skipped", "skip", "skipped in latest run"),
+        ("xfail", "xfail", "xfail", "xfail in latest run"),
+    )
+    for label, outcome, reason, expected in cases:
+        c = seed_conn()
+        _run(c, "r1", D1, passed=0, failed=1)
+        _run(c, "r2", D2, passed=1)
+        _res(c, "r1", "backend/tests/test_a.py::test_gone", "failed", "sig-gone")
+        _res(c, "r2", "backend/tests/test_a.py::test_other")
+        if outcome is not None:
+            _res(c, "r2", "backend/tests/test_a.py::test_gone", outcome, None, reason)
+        body = agentloop.pr_comment_body(conn=c)
+        c.close()
+        assert "### Fixed" not in body, label
+        assert "now passing" not in body, label
+        assert "test_gone" in body and expected in body, label
+
+
+def test_pr_comment_xfail_is_not_a_failure():
+    for outcome in ("xfail", "xfailed"):
+        c = seed_conn()
+        _run(c, "r1", D1, passed=1)
+        _res(c, "r1", "backend/tests/test_a.py::test_expected", outcome, None, "xfail")
+        body = agentloop.pr_comment_body(conn=c)
+        c.close()
+        assert "### Failures" not in body and "test_expected" not in body, outcome
+        assert "No notable changes." in body, outcome
+
+
+def test_pr_comment_cross_stage_fallback_is_not_same_stage_baseline():
+    c = seed_conn()
+    _run(c, "r1", D1, passed=9, failed=1, stage=CB)
+    _res(c, "r1", "backend/tests/test_a.py::test_one", "failed", "sig-one")
+    _run(c, "r2", D2, passed=1, failed=1, stage=CBS)
+    _res(c, "r2", "backend/tests/test_a.py::test_two", "failed", "sig-two")
+    body = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "### Failures" in body and "test_two" in body
+    assert "No earlier same-stage run found, so there is no baseline to compare." in body
+    assert "previous same-stage run" not in body and "Fixed since" not in body
+    assert " (new)" not in body
+
+
+def test_pr_comment_regressions_are_scoped_to_latest_run():
+    c = seed_conn()
+    for i in range(1, 7):
+        rid = f"r{i}"
+        _run(c, rid, f"2026-12-{20 + i:02d}T00:00:00", passed=1)
+        _res(c, rid, "backend/tests/test_a.py::test_slow", ms=60000 if i == 6 else 1000)
+    _run(c, "r7", "2026-12-27T00:00:00", passed=1)
+    _res(c, "r7", "backend/tests/test_a.py::test_fast")
+    out_of_run = agentloop.pr_comment_body(conn=c)
+    assert "Slow regressions" not in out_of_run and "test_slow" not in out_of_run
+    _res(c, "r7", "backend/tests/test_a.py::test_slow", ms=60000)
+    in_run = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "### Slow regressions" in in_run
+    assert "- `test_a.py::test_slow` — 60s vs 1s (+59s, +5900%)" in in_run
+
+
+def test_pr_comment_head_fallback_selection_is_labeled_pr_selection():
+    c = _green()
+    c.execute("DELETE FROM selection_runs")
+    _sel(c, "sel-other-run", "1" * 40, "2" * 40, [], ["a.py"], mode="all")
+    body = agentloop.pr_comment_body(conn=c)
+    assert "PR selection: full suite" in body
+    assert "2 tests across 1 file in `verify-shard`" in body
+    c.execute("UPDATE selection_runs SET mode='verify-changed:fallback'")
+    fallback = agentloop.pr_comment_body(conn=c)
+    c.close()
+    assert "PR selection: full suite (selection fell back; 1 changed path)" in fallback
 
 
 def test_pr_comment_first_run_env_changes_and_regressions():

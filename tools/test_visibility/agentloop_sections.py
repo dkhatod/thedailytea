@@ -20,6 +20,7 @@ END_MARKER = "<!-- tdt-visibility:end -->"
 
 _FAIL_WORDS = ("failed", "fail", "error")
 _PASS_WORDS = ("passed", "pass")
+_XFAIL_WORDS = ("xfail", "xfailed", "xpass", "xpassed")
 _SHOWN_FAILURES = 8
 _SHOWN_FIXED = 5
 
@@ -74,7 +75,7 @@ def _code(text: Any, limit: int = 80) -> str:
 
 def _is_fail(outcome: Any) -> bool:
     word = str(outcome or "").strip().lower()
-    return word in _FAIL_WORDS or "fail" in word
+    return word not in _XFAIL_WORDS and (word in _FAIL_WORDS or "fail" in word)
 
 
 def _is_pass(outcome: Any) -> bool:
@@ -122,7 +123,8 @@ def _failure_key(row: tuple) -> str:
 
 
 def _section_failures(ctx: _DiffContext) -> str:
-    current = [r for r in ctx.history if r[0] == ctx.latest[0] and _is_fail(r[3])]
+    latest_rows = [r for r in ctx.history if r[0] == ctx.latest[0]]
+    current = [r for r in latest_rows if _is_fail(r[3])]
     baseline = (
         [r for r in ctx.history if r[0] == ctx.previous[0] and _is_fail(r[3])]
         if ctx.previous
@@ -131,10 +133,32 @@ def _section_failures(ctx: _DiffContext) -> str:
     if not current and not baseline:
         return ""
     current_keys = {_failure_key(r) for r in current}
+    current_nodes = {str(r[1]) for r in current}
     baseline_keys = {_failure_key(r) for r in baseline}
-    fixed = sorted({_short_nodeid(r[1]) for r in baseline if _failure_key(r) not in current_keys})
-    more_fixed = len(fixed) - _SHOWN_FIXED
-    fixed_text = ", ".join(_code(name, 90) for name in fixed[:_SHOWN_FIXED])
+    latest_by_node = {str(r[1]): r for r in latest_rows}
+    fixed: set[str] = set()
+    unverified: dict[str, str] = {}
+    for row in baseline:
+        if _failure_key(row) in current_keys:
+            continue
+        node = str(row[1])
+        if node in current_nodes:
+            continue
+        name = _short_nodeid(node)
+        latest_row = latest_by_node.get(node)
+        if latest_row is not None and _is_pass(latest_row[3]):
+            fixed.add(name)
+        else:
+            state = (
+                "not in latest run"
+                if latest_row is None
+                else f"{_one_line(latest_row[3], 20).lower()} in latest run"
+            )
+            unverified.setdefault(name, state)
+    fixed_names = sorted(fixed)
+    unverified_names = sorted(unverified)
+    more_fixed = len(fixed_names) - _SHOWN_FIXED
+    fixed_text = ", ".join(_code(name, 90) for name in fixed_names[:_SHOWN_FIXED])
     if more_fixed > 0:
         fixed_text += f" (+{more_fixed} more)"
     lines: list[str] = []
@@ -145,14 +169,23 @@ def _section_failures(ctx: _DiffContext) -> str:
             lines.append(f"- {_code(_short_nodeid(row[1]), 90)} — {_reason(row)}{marker}")
         if len(current) > _SHOWN_FAILURES:
             lines.append(f"- +{len(current) - _SHOWN_FAILURES} more failing test(s) not shown")
-        if fixed:
+        if fixed_names:
             lines += ["", f"Fixed since the previous same-stage run: {fixed_text}"]
-    elif fixed:
+    elif fixed_names:
         lines += ["### Fixed", ""]
-        for name in fixed[:_SHOWN_FIXED]:
+        for name in fixed_names[:_SHOWN_FIXED]:
             lines.append(f"- {_code(name, 90)} — now passing")
         if more_fixed > 0:
             lines.append(f"- +{more_fixed} more fixed test(s) not shown")
+    if unverified_names:
+        if lines:
+            lines.append("")
+        lines += ["### Baseline failures without a passing result", ""]
+        for name in unverified_names[:_SHOWN_FIXED]:
+            lines.append(f"- {_code(name, 90)} — {unverified[name]}")
+        more_unverified = len(unverified_names) - _SHOWN_FIXED
+        if more_unverified > 0:
+            lines.append(f"- +{more_unverified} more baseline failure(s) not shown")
     return "\n".join(lines)
 
 
@@ -182,7 +215,7 @@ def _section_regressions(ctx: _DiffContext) -> str:
     rows = _regression_rows(ctx.conn)
     if not rows:
         return ""
-    lines = ["### Slow regressions", ""]
+    lines = ["### Slow regressions in this run", ""]
     for row in rows[:3]:
         nodeid = _short_nodeid(row[0])
         current_ms, prior_ms, delta_ms = row[1], row[2], row[3]
@@ -228,7 +261,7 @@ def _git_snapshot(conn, run_id: Any) -> tuple[str | None, bool]:
     return sha, bool(rows[0][1])
 
 
-def _selection_row(conn, run_id: Any, head_sha: str | None) -> tuple | None:
+def _selection_row(conn, run_id: Any, head_sha: str | None) -> tuple[tuple | None, str]:
     joined = _fetch(
         conn,
         "SELECT run_id, base_sha, head_sha, selected_nodeids, changed_files, mode,"
@@ -237,9 +270,9 @@ def _selection_row(conn, run_id: Any, head_sha: str | None) -> tuple | None:
         (run_id,),
     )
     if joined:
-        return joined[0]
+        return joined[0], "run"
     if not head_sha:
-        return None
+        return None, "none"
     matched = _fetch(
         conn,
         "SELECT run_id, base_sha, head_sha, selected_nodeids, changed_files, mode,"
@@ -248,10 +281,10 @@ def _selection_row(conn, run_id: Any, head_sha: str | None) -> tuple | None:
         " created_at DESC, run_id DESC LIMIT 1",
         (head_sha,),
     )
-    return matched[0] if matched else None
+    return (matched[0], "pr") if matched else (None, "none")
 
 
-def _selection_text(row: tuple | None) -> str:
+def _selection_text(row: tuple | None, source: str) -> str:
     if row is None:
         return "selection not recorded for this run"
     mode = str(row[5] or "")
@@ -259,18 +292,20 @@ def _selection_text(row: tuple | None) -> str:
     changed = list(row[4] or [])
     paths = f"{len(changed)} changed path{'s' if len(changed) != 1 else ''}"
     if mode.endswith(":fallback") or mode == "fallback":
-        return f"full suite (selection fell back; {paths})"
-    if mode == "all":
-        return f"full suite (selection too broad; {paths})"
-    if mode == "verify-changed:selected":
+        text = f"full suite (selection fell back; {paths})"
+    elif mode == "all":
+        text = f"full suite (safety valve; {paths})"
+    elif mode == "verify-changed:selected":
         count = len(selected)
-        return f"impact-selected: {count} test file{'s' if count != 1 else ''} from {paths}"
-    if mode == "coverage":
+        text = f"impact-selected: {count} test file{'s' if count != 1 else ''} from {paths}"
+    elif mode == "coverage":
         count = len(selected)
-        return f"impact-selected: {count} test{'s' if count != 1 else ''} from {paths}"
-    if not mode:
-        return f"selection recorded (unclassified; {paths})"
-    return f"selection {_code(mode, 40)}: {len(selected)} selected from {paths}"
+        text = f"impact-selected: {count} test{'s' if count != 1 else ''} from {paths}"
+    elif not mode:
+        text = f"selection recorded (unclassified; {paths})"
+    else:
+        text = f"selection {_code(mode, 40)}: {len(selected)} selected from {paths}"
+    return f"PR selection: {text}" if source == "pr" else text
 
 
 def _repo_link_base() -> str | None:
@@ -312,8 +347,8 @@ def _scope_line(ctx: _DiffContext) -> str:
     else:
         parts.append(f"run {_code(stage, 40)} (test results not recorded)")
     head_sha, dirty = _git_snapshot(ctx.conn, ctx.latest[0])
-    selection = _selection_row(ctx.conn, ctx.latest[0], head_sha)
-    parts.append(_selection_text(selection))
+    selection, selection_source = _selection_row(ctx.conn, ctx.latest[0], head_sha)
+    parts.append(_selection_text(selection, selection_source))
     base_sha = str(selection[1] or "").strip() if selection else ""
     selected_head = str(selection[2] or "").strip() if selection else ""
     if selected_head and not selected_head.startswith("-"):
@@ -344,13 +379,13 @@ def compose_pr_comment(conn, runs: list[tuple], history: list[tuple]) -> str:
         (r for r in runs[1:] if str(r[3] or "") == str(latest[3] or "") and r[0] != latest[0]),
         None,
     )
-    previous = same_stage or (runs[1] if len(runs) > 1 else None)
-    ctx = _DiffContext(conn=conn, latest=latest, previous=previous, history=history)
+    ctx = _DiffContext(conn=conn, latest=latest, previous=same_stage, history=history)
     lines.append(_scope_line(ctx))
-    if previous is None:
-        lines += ["", "First recorded run for this stage, so there is no baseline to compare."]
-    elif same_stage is None:
-        lines += ["", "No earlier same-stage run found; compared across stages."]
+    if same_stage is None:
+        if len(runs) > 1:
+            lines += ["", "No earlier same-stage run found, so there is no baseline to compare."]
+        else:
+            lines += ["", "First recorded run for this stage, so there is no baseline to compare."]
     sections = [section for build in SECTION_BUILDERS if (section := build(ctx))]
     for section in sections:
         lines += ["", section]
