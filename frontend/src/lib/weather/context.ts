@@ -13,7 +13,6 @@ export interface WeatherPanelProps {
 
 export interface HomeWeather {
 	theme: WeatherTheme;
-		delivering: boolean;
 	preferences?: WeatherPreferenceOwner;
 	suspendWeather?: () => void;
 	verifyWeatherIdentity?: (userId: string, writeToken: string) => void;
