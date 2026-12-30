@@ -184,7 +184,7 @@
   "backend/tests/test_reader_desks.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/tests/test_reader_desks_db.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/tests/test_reader_plan.py": "app-perf integration merged-tree raise: canonical proof path witness for mismatched wire slices beside landed correspondence tests within the 700-line ceiling (554 lines)",
-  "backend/tests/test_reason_coverage.py": "Paper sections routing classifies RelationCode/ChangeCode and adds asserting witnesses for routing and receipt codes within the 700-line ceiling (656 lines)",
+  "backend/tests/test_reason_coverage.py": "source quality slice: classify the new RuleCode literal alias in NOT_REASON_VOCABULARIES within the 700-line ceiling",
   "backend/tests/test_refresh_defer_window_db.py": "fix-truth-refresh-window-1: deterministic wait seam for completed and cut runs removes the wall-clock deadline race in the forgetting-feed witness (209 lines within the 700-line ceiling)",
   "backend/tests/test_retention_policy.py": "PR #264 edition picture renditions synced onto base ad07d4263: edition_pictures keepsake root retention witness within the 700-line ceiling (100 lines)",
   "backend/tests/test_scheduler_db.py": "app-perf integration merged-tree raise: scheduler statement-count and batch conflict witnesses within the 700-line ceiling (480 lines)",
@@ -472,5 +472,6 @@
   "scripts/db_backup.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests",
   "backend/app/api/v1/sources.py": "source quality slice: map settings.quality into the existing source settings response within the 700-line ceiling",
   "backend/app/services/source_settings.py": "source quality slice: attach the read-only SourceQuality view to settings read and update within the 700-line ceiling",
-  "frontend/src/lib/settings/SourceSettingsCard.svelte": "source quality slice: mount the 22-line read-only SourceQualityBand inside the existing settings card within the 1900-line ceiling"
+  "frontend/src/lib/settings/SourceSettingsCard.svelte": "source quality slice: mount the 22-line read-only SourceQualityBand inside the existing settings card within the 1900-line ceiling",
+  "scripts/tests/test_edition_projection.py": "source-only derived ownership: accept the deferred base client pair baseline in source mode while keeping the seeded openapi drift stale assertion within the 700-line ceiling"
 }
