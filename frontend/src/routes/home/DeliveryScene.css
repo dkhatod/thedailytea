@@ -152,7 +152,14 @@
 .delivery-scene .roll:nth-child(n+2) { display:none; }
 .delivery-scene .skip { top:auto; right:auto; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); padding:6px 12px; font-size:10px; cursor:pointer; }
 .delivery-scene .skip:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-@media (prefers-reduced-motion:reduce) { .delivery-scene { display:none; } }
+@media (prefers-reduced-motion:reduce) {
+	.delivery-scene,
+	.delivery-scene.play { display:none; }
+	.delivery-scene,
+	.delivery-scene *,
+	.delivery-scene *::before,
+	.delivery-scene *::after { animation:none !important; transition:none !important; }
+}
 
 /* The delivery scene keeps its own weather theme; time of day comes from the page. */
 .delivery-scene .night-stars,.delivery-scene .night-moon,.delivery-scene .streetlight{display:none;pointer-events:none}
