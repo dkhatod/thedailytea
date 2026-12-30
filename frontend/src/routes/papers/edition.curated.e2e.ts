@@ -154,6 +154,43 @@ test('print draws the plan, one sheet per page, in the print palette', async ({ 
 	expect(background).toBe('rgb(255, 255, 255)');
 });
 
+test('reader paper tone changes the composed page and its neighbor, and keeps print white', async ({ page }) => {
+	await openEdition(page, PROFILE, 3);
+	const first = page.locator('.reader-surface .curated-page').first();
+	const neighbor = page.locator('.reader-surface .curated-page[data-page="2"]');
+	await expect(first).toBeVisible();
+	await expect(neighbor).toBeVisible();
+	const background = (target: typeof first) =>
+		target.evaluate((el) => getComputedStyle(el).backgroundColor);
+	expect(await background(first)).toBe('rgb(242, 230, 198)');
+	expect(await background(neighbor)).toBe('rgb(250, 243, 224)');
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.book-page').first()).toHaveCSS('background-color', 'rgb(242, 230, 198)');
+	await page.getByRole('button', { name: 'Newspaper' }).click();
+	await expect(first).toBeVisible();
+	const newsprintPixels = await first.screenshot();
+	await page.getByRole('button', { name: 'Reader settings' }).click();
+	await page.getByRole('button', { name: 'Bright' }).click();
+	await expect(page.locator('.reader-surface')).toHaveAttribute('data-paper', 'bright');
+	await page.keyboard.press('Escape');
+	expect(await background(first)).toBe('rgb(250, 248, 241)');
+	expect(await background(neighbor)).toBe('rgb(255, 254, 251)');
+	expect(Buffer.compare(newsprintPixels, await first.screenshot())).not.toBe(0);
+	expect(
+		await page.locator('.reader-surface').evaluate((el) => getComputedStyle(el).getPropertyValue('--paper').trim())
+	).toBe('#faf8f1');
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.book-page').first()).toHaveCSS('background-color', 'rgb(250, 248, 241)');
+	await page.getByRole('button', { name: 'Newspaper' }).click();
+	const printed = page.locator('.print-edition .curated-print-sheet .curated-page').first();
+	expect(await background(printed)).toBe('rgb(255, 255, 255)');
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(page.locator('html[data-js]')).toHaveCount(1);
+	await page.waitForLoadState('networkidle');
+	await expect(page.locator('.reader-surface')).toHaveAttribute('data-paper', 'bright');
+	expect(await background(page.locator('.reader-surface .curated-page').first())).toBe('rgb(250, 248, 241)');
+});
+
 test.describe('static print without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
