@@ -206,4 +206,115 @@ describe('the sourceChange action', () => {
 			expect(fetchMock.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT')).toBe(false);
 		}
 	);
+
+	it('removes a source through the paper-scoped DELETE and reports its id', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: true, status: 204, data: null });
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({ ok: true, id: 'source-1' });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock).toHaveBeenCalledWith(
+			expect.anything(),
+			'/v1/papers/paper-b/sources/source-1',
+			{ method: 'DELETE' }
+		);
+	});
+
+	it('treats a stale DELETE 404 as already gone instead of a retryable failure', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: false, status: 404, code: 'not_found' });
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({ ok: true, id: 'source-1', outcome: 'gone' });
+	});
+
+	it('restores a removed link through the follow route with its saved choices', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({
+			ok: true,
+			data: { source_id: 'source-1', paper_id: 'paper-b', alias: 'alpha', desk: 'news', treatment: null, muted: true }
+		});
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('alias', 'alpha');
+		form.set('desk', 'news');
+		form.set('treatment', 'auto');
+		form.set('muted', '1');
+		expect(actions.restoreSource).toBeTypeOf('function');
+		const result = await actions.restoreSource(
+			eventFor('POST', '/papers/paper-b/settings?/restoreSource', form) as never
+		);
+		expect(result).toMatchObject({ ok: true, id: 'source-1' });
+		expect(fetchMock).toHaveBeenCalledWith(
+			expect.anything(),
+			'/v1/papers/paper-b/sources/source-1?alias=alpha',
+			{
+				method: 'POST',
+				body: { desk: 'news', treatment: null, muted: true }
+			}
+		);
+	});
+
+	it('reports a failed restore as a form failure without claiming success', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: false, status: 404, code: 'not_found' });
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('alias', 'alpha');
+		const result = await actions.restoreSource(
+			eventFor('POST', '/papers/paper-b/settings?/restoreSource', form) as never
+		);
+		expect(result).toMatchObject({ status: 404 });
+	});
+
+	it('refuses a remove without a source id before calling the API', async () => {
+		fetchMock.mockReset();
+		const form = new FormData();
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({
+			status: 400,
+			data: { message: 'No source was selected.' }
+		});
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('reconciles a DELETE 404 as already removed from this paper', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: false, status: 404, code: 'not_found' });
+		const form = new FormData();
+		form.set('id', 'foreign-source');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({ ok: true, id: 'foreign-source', outcome: 'gone' });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('reports a server failure without claiming the source was removed', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: false, status: 503, code: 'unavailable' });
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({
+			status: 502,
+			data: { message: expect.stringContaining('That change was not saved') }
+		});
+	});
 });
