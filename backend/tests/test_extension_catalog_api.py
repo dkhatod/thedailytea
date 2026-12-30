@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth.tokens import new_session_token
 from app.platform.errors import REGISTRY
 from app.plugins.host import LoadedPlugin
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow

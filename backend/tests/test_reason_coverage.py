@@ -72,6 +72,7 @@ NOT_REASON_VOCABULARIES: dict[str, str] = {
     ),
     "RelationCode": "how a routing graph relates two offers, not a stated refusal",
     "ChangeCode": "what a section save changed on its receipt, not a stated refusal",
+    "RuleCode": "which source-quality rule a tier states, not a stated refusal",
 }
 
 #: The aliases the vocabulary scan looks for, by suffix. A `Literal` whose name ends in one of
