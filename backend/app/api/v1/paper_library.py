@@ -25,6 +25,7 @@ from app.core.auth.service import AuthenticatedUser
 from app.services.paper_errors import InvalidSourceLinkError
 from app.services.paper_library import (
     change_source,
+    follow_source,
     forget,
     list_library,
     memory,
@@ -137,6 +138,43 @@ async def put_paper_source(
             user_id=user.id,
             profile_id=paper_id,
             source_id=source_id,
+            **changes,
+        )
+    except ValueError as exc:
+        raise InvalidSourceLinkError() from exc
+    await session.commit()
+    return PaperSourceOut(
+        source_id=link.source_id,
+        paper_id=link.paper_id,
+        alias=link.alias,
+        desk=link.desk,
+        treatment=link.treatment,
+        muted=link.muted,
+    )
+
+
+@router.post("/papers/{paper_id}/sources/{source_id}", response_model=PaperSourceOut)
+async def post_paper_source(
+    paper_id: uuid.UUID,
+    source_id: uuid.UUID,
+    body: PaperSourceChange,
+    alias: str | None = Query(default=None, max_length=32),
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PaperSourceOut:
+    """Follow or restore one live account source on this paper with its saved choices."""
+    changes: dict[str, object] = {
+        name: getattr(body, name)
+        for name in ("desk", "treatment", "muted")
+        if name in body.model_fields_set
+    }
+    try:
+        link = await follow_source(
+            session,
+            user_id=user.id,
+            profile_id=paper_id,
+            source_id=source_id,
+            alias=alias,
             **changes,
         )
     except ValueError as exc:
