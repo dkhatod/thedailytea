@@ -3,7 +3,7 @@ import { PLACED, PLACED_PLAN } from '../../server/fixtures';
 import { ReaderState } from '../state.svelte';
 import { cancelPreview, goShelf, onGallery, previewLeaf, returnFromGallery, zoomAround } from './navigate';
 import { cutScaledMotion } from './magazineScene';
-import { openAtDefault } from './camera';
+import { land, openAtDefault } from './camera';
 import type { EditionPageData } from '../../layout/types';
 
 const DATA: EditionPageData = {
@@ -117,6 +117,28 @@ describe('a pinch across the gallery rung', () => {
 		expect(r.gallery).toBe(false);
 		expect(r.animating).toBe(false);
 		expect(r.glide).toBe(false);
+	});
+});
+
+describe('the shelf fit when the plan grows under it', () => {
+	it('refits the open gallery as pages arrive', () => {
+		const r = new ReaderState(
+			{ ...DATA, edition: { ...PLACED, pagePlan: PLACED_PLAN } } as EditionPageData,
+			null
+		);
+		r.load({ matches: false }, 1440);
+		goShelf(r, true);
+		r.interacted = true;
+		r.stopMotion();
+		const before = r.cam.s;
+		const pages = Array.from({ length: 29 }, (_, i) => ({
+			...PLACED_PLAN.pages[i % PLACED_PLAN.pages.length],
+			n: i + 1
+		}));
+		r.source.edition.pagePlan = { ...PLACED_PLAN, page_count: 29, pages };
+		land(r, true, 1, true);
+		expect(r.frameCurrent().s).toBeLessThan(before);
+		expect(r.cam).toEqual(r.frameCurrent());
 	});
 });
 

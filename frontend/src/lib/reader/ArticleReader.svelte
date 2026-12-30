@@ -133,6 +133,7 @@
 
 	const inlineComments = $derived(anchoredPresentation && gutter.wide);
 	let appearanceOpen = $state(false);
+	let appearanceButton = $state<HTMLButtonElement | null>(null);
 	let pending = $state<(Pending & { x: number; y: number }) | null>(null);
 	let pendingNote = $state<Pending | null>(null);
 	const hasComments = $derived(commented.length > 0 || pendingNote !== null);
@@ -361,6 +362,11 @@
 		].filter((element) => element.offsetParent !== null);
 	}
 
+	function closeAppearance() {
+		appearanceOpen = false;
+		void tick().then(() => appearanceButton?.focus({ preventScroll: true }));
+	}
+
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Tab') {
 			const list = focusable();
@@ -387,7 +393,7 @@
 		if (event.key !== 'Escape') return;
 		if (popoverOwnsEscape()) return;
 		event.preventDefault();
-		if (appearanceOpen) appearanceOpen = false;
+		if (appearanceOpen) closeAppearance();
 		else if (notesOpen) {
 			notesOpen = false;
 			pendingNote = null;
@@ -498,6 +504,7 @@
 		{anchoredPresentation}
 		{headerTools}
 		bind:backButton
+		bind:appearanceButton
 		onBack={exit.closeAndPop}
 		onNotebook={onNotebook}
 		onToggleNotes={() => {
@@ -505,7 +512,10 @@
 			if (!notesOpen) pendingNote = null;
 			else setTimeout(() => noteField?.focus(), 0);
 		}}
-		onToggleAppearance={() => (appearanceOpen = !appearanceOpen)}
+		onToggleAppearance={() => {
+			if (appearanceOpen) closeAppearance();
+			else appearanceOpen = true;
+		}}
 	/>
 	{#if notice}<p class="return-notice" role="status">{notice}</p>{/if}
 
@@ -519,7 +529,7 @@
 		{onFont}
 		{onTextSize}
 		{onIntensity}
-		onClose={() => (appearanceOpen = false)}
+		onClose={closeAppearance}
 	/>
 
 
@@ -724,6 +734,9 @@
 	}
 	.not-this-one:hover { color: var(--r-accent); }
 	.not-this-one-note { margin: 0; color: var(--r-muted); font-size: 13px; }
+	@media (max-width: 600px), (pointer: coarse) {
+		.not-this-one { min-width: 44px; min-height: 44px; }
+	}
 	.article-layout.notes-open {
 		grid-template-columns: minmax(0, 1fr) 350px;
 	}

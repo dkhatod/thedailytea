@@ -18,7 +18,7 @@ import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
 import { sheetKeyOf } from './sheetKey';
 import { deskLayout, type Desk } from './desk';
-import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
+import { isMagnified, nearestTop, type Box, type Camera, type Pad, type Viewport } from './camera';
 import * as readerModel from './readerModel';
 import type { PageRef, ReaderGeom, ReaderPos } from './readerModel';
 import type { Flip } from './flip';
@@ -30,6 +30,7 @@ import {
 	fromPrefsPayload,
 	isDefaultSettings,
 	modeOf,
+	PAIR_MIN_WIDTH,
 	settingsForMode,
 	stepTextSize,
 	type ArticleFont,
@@ -178,8 +179,7 @@ export class ReaderState {
 	readonly reduced = $derived(prefersStill(this.settings.motion, { matches: this.systemStill }));
 	readonly paperSize = $derived(this.grid?.size_px ?? 17);
 	readonly paperLeading = $derived(this.grid ? this.gridBox.row_px / this.grid.size_px : 1.42);
-	/** A phone has no room for two columns of A4, so the book is one page wide. */
-	readonly narrow = $derived(this.viewport.w < 700);
+	readonly narrow = $derived(this.viewport.w < PAIR_MIN_WIDTH);
 	readonly style = $derived(
 		`--reader-size: ${this.paperSize}px; --reader-leading: ${this.paperLeading};` +
 			` --page-margin-x: ${this.marginX}px; --page-margin-y: ${this.marginY}px;` +
@@ -220,6 +220,12 @@ export class ReaderState {
 			return this.stop === 'shelf'
 				? deskLayout(keys, this.pageSize, 1, { columns: keys.length > 6 ? 3 : 2, gap: 56 })
 				: deskLayout(keys, this.pageSize, 1, { columns: 1, gap: 56 });
+		}
+		if (this.narrow) {
+			return deskLayout(keys, this.pageSize, 1, {
+				columns: this.stop === 'shelf' ? (keys.length > 6 ? 3 : 2) : 1,
+				gap: 56
+			});
 		}
 		// Reading keeps two pages side by side, so a spread is never a pair that
 		// straddles a row. The gallery re-flows the same sheets into a contact
@@ -265,7 +271,7 @@ export class ReaderState {
 				? 'Turn the cover, or tap a page.'
 				: 'Arrow keys turn. Esc steps out.'
 			: this.stop === 'shelf'
-				? 'Pick a page, or use the arrows.'
+				? 'Pick a page. Esc returns.'
 				: this.mode === 'single'
 					? 'Scroll the stack. ← → jump pages. Esc opens all pages.'
 					: 'Arrow keys move the way they point. Esc opens all pages.'
@@ -420,6 +426,10 @@ export class ReaderState {
 
 	singleScale(): number {
 		return readerModel.singleScale(this.geom);
+	}
+
+	singlePad(): Pad {
+		return readerModel.singlePad(this.narrow);
 	}
 
 	frameCurrent(): Camera {
@@ -597,9 +607,16 @@ export class ReaderState {
 		persistView(this.view);
 	}
 
-	/** The settings a mode implies: a phone pairs one page, never two. */
 	settingsForMode(next: ReaderMode): ReaderSettings {
 		return settingsForMode(this.settings, next);
+	}
+
+	closeSettings() {
+		this.settingsOpen = false;
+		if (typeof document === 'undefined') return;
+		requestAnimationFrame(() => {
+			document.querySelector<HTMLElement>('.reader-bar .settings')?.focus({ preventScroll: true });
+		});
 	}
 
 	setTextSize(direction: -1 | 1) {
