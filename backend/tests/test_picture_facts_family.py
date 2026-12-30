@@ -18,11 +18,11 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import refusal_of
 from app.curated.contracts.form_route import FORM_REASON_CODES
-from app.curated.contracts.picture_facts import PictureFacts
+from app.curated.contracts.picture_facts import PictureCapacity, PictureFacts
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.facts.chrome_pictures import classify, load_rules
 from app.services.picture_sizes import Decoded, record_quality
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_picture_fixtures import stated_picture
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -166,16 +166,23 @@ def test_chrome_rules_state_one_refusal_for_one_real_address() -> None:
 
     assert (
         classify(
-            legacy_picture(url=headshot),
+            stated_picture(url=headshot),
             alt="Jess Weatherbed",
             maker="Jess Weatherbed",
             rules=rules,
         ).refusal
         == "author_image"
     )
-    assert classify(legacy_picture(url=avatar, px_w=40, px_h=40), rules=rules).refusal == "beacon"
-    assert classify(legacy_picture(url=logo), rules=rules).refusal == "source_chrome"
-    still_facts = classify(legacy_picture(url=still, px_w=514, px_h=498), rules=rules)
+    assert (
+        classify(
+            stated_picture(url=avatar, capacity=PictureCapacity(px_w=40, px_h=40)), rules=rules
+        ).refusal
+        == "beacon"
+    )
+    assert classify(stated_picture(url=logo), rules=rules).refusal == "source_chrome"
+    still_facts = classify(
+        stated_picture(url=still, capacity=PictureCapacity(px_w=514, px_h=498)), rules=rules
+    )
     assert still_facts.refusal is None and still_facts.usable_work_art
     assert "theverge" not in json.dumps(rules.model_dump()).casefold()
     assert "youtube" not in json.dumps(rules.model_dump()).casefold()
@@ -196,14 +203,13 @@ def test_the_three_real_hero_chrome_families_are_refused() -> None:
         "STK069_APPLE_TV_C.jpg?quality=90&strip=all&w=2400",
     )
     for url in chrome:
-        result = classify(legacy_picture(url=url), rules=rules)
+        result = classify(stated_picture(url=url), rules=rules)
         assert result.refusal == "source_chrome", url
         assert result.usable_work_art is False
     work = classify(
-        legacy_picture(
+        stated_picture(
             url="https://cdn.arstechnica.net/wp-content/uploads/2026/09/epb.jpg",
-            px_w=514,
-            px_h=498,
+            capacity=PictureCapacity(px_w=514, px_h=498),
         ),
         rules=rules,
     )
@@ -248,7 +254,7 @@ def test_build_states_the_headshot_refusal_from_the_real_payload() -> None:
 
 def test_build_records_a_measured_refusal_from_one_classifier_call() -> None:
     """A kept void picture carries the refusal the classifier found, not a stale one."""
-    from app.curated.contracts.picture_facts import PictureCapacity, facts_for
+    from app.curated.contracts.picture_facts import facts_for
     from app.curated.facts.adapter_types import StoredVersion
     from app.curated.facts.build import build_facts
 
