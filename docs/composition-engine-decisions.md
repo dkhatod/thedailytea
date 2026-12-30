@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/editor/ backend/app/curated/contracts/breaks.py backend/app/curated/facts/body_text.py backend/app/services/curated_compose.py
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Composition decisions: inputs, stories, cuts and pictures
@@ -16,7 +16,7 @@ The production service supplies the default preset, no favourites, the paper's c
 ## Signals, stories, desks, pairing
 
 - **Seven bid measures** (`curated/styles/magazine/bid_terms.json`, `curated/editor/signals.py`): favourite, continuity, rarity, freshness, fit, art and breadth. Style rows price them; a signal without the fact needed for its reason cannot claim it. Lead rank is editorial weight alone (`curated/editor/lead.py`); a plate chooses a form and never admits or demotes a candidate. Source/kind penalties encourage variety, not guarantee it.
-- **Duplicate** (`curated/editor/dedup.py`): merge matching records under title/summary, catalogue or event rules.
+- **Duplicate** (`curated/editor/dedup.py`): merge matching records under title/summary, title/source wrapper, catalogue, event or address rules.
 - **Story** (`curated/editor/stories.py`, `story_assembly.py`): group cross-source coverage around a principal with lexical overlap and time/identity guards; each member keeps its own headline. It is not an embedding model and can miss paraphrases. No cross-source story synthesis: under the one-home rule (#129) a story is not a second home; continuations are typed labelled pointers.
 - **Desk** (`curated/editor/desks.py`): route material by source, shape and style claims. A shared desk does not establish a shared event.
 - **Pairing** (`curated/editor/order.py`): place eligible related items with a feature, preferring creator/series then same-kind/day. An exhibit (`curated/flow/section_exhibits.py`) stages a pictured suite and is not the story matcher.
