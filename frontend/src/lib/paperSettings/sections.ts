@@ -293,6 +293,8 @@ export function reasonLine(reason: Reason, names: Readonly<Record<string, string
 			return 'hidden section';
 		case 'routing.parent_hidden':
 			return `its parent ${name('parent')} is hidden`;
+		case 'routing.home_hidden_fallback':
+			return `${s('source')}’s home ${name('section')} is hidden; ${name('fallback')} takes it`;
 		case 'routing.fallback':
 			return 'fallback section takes it';
 		case 'routing.claim_matched':

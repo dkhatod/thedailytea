@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1577,
-  "inline": 1934,
-  "total": 3511
+  "shared": 1579,
+  "inline": 1936,
+  "total": 3515
  },
  "concepts": [
   {
@@ -1934,7 +1934,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 257,
+   "consumers": 258,
    "lines": 292
   },
   {
@@ -1954,7 +1954,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 252,
+   "consumers": 254,
    "lines": 9
   },
   {
@@ -5078,16 +5078,6 @@
    "lines": 35
   },
   {
-   "name": "style_for_followed_topics",
-   "kind": "function",
-   "path": "backend/app/curated/editor/topic_desks.py",
-   "symbol": "style_for_followed_topics",
-   "area": "backend/curated",
-   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
-   "consumers": 4,
-   "lines": 20
-  },
-  {
    "name": "trim_title",
    "kind": "function",
    "path": "backend/app/curated/facts/titles.py",
@@ -6606,6 +6596,16 @@
    "purpose": "The story's plate, when it has `frames` undrawn distinct pictures; else None.",
    "consumers": 3,
    "lines": 18
+  },
+  {
+   "name": "style_for_followed_topics",
+   "kind": "function",
+   "path": "backend/app/curated/editor/topic_desks.py",
+   "symbol": "style_for_followed_topics",
+   "area": "backend/curated",
+   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
+   "consumers": 3,
+   "lines": 20
   },
   {
    "name": "survives",
@@ -10715,7 +10715,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 16,
-   "lines": 452
+   "lines": 470
   },
   {
    "name": "EditionReadRepo",
@@ -10925,7 +10925,7 @@
    "area": "backend/repositories",
    "purpose": "A source as one paper sees it: with its alias, priority and mute flag.",
    "consumers": 3,
-   "lines": 17
+   "lines": 18
   },
   {
    "name": "PaperSourceLink",
@@ -11344,7 +11344,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 82
   },
   {
@@ -11448,6 +11448,16 @@
    "lines": 19
   },
   {
+   "name": "replay_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_replay.py",
+   "symbol": "replay_edition",
+   "area": "backend/services",
+   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
+   "consumers": 8,
+   "lines": 11
+  },
+  {
    "name": "ShippedAssets",
    "kind": "class",
    "path": "backend/app/services/artifact_contract.py",
@@ -11526,16 +11536,6 @@
    "purpose": "State one picture's facts, then keep the original bytes beside them.",
    "consumers": 7,
    "lines": 13
-  },
-  {
-   "name": "replay_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_replay.py",
-   "symbol": "replay_edition",
-   "area": "backend/services",
-   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
-   "consumers": 7,
-   "lines": 11
   },
   {
    "name": "shipped_assets",
@@ -11863,9 +11863,9 @@
    "path": "backend/app/services/paper_desks.py",
    "symbol": "followed_style",
    "area": "backend/services",
-   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "purpose": "The style a paper's followed sources ask for, before or after fetch.",
    "consumers": 4,
-   "lines": 13
+   "lines": 17
   },
   {
    "name": "from_settings",
@@ -11946,6 +11946,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 2
+  },
+  {
+   "name": "style_for_followed_sources",
+   "kind": "function",
+   "path": "backend/app/services/source_sections.py",
+   "symbol": "style_for_followed_sources",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 26
   },
   {
    "name": "utcnow",
@@ -12176,6 +12186,16 @@
    "purpose": "Effective fetch policy for a source row, using its owner's account choice.",
    "consumers": 3,
    "lines": 3
+  },
+  {
+   "name": "default_section",
+   "kind": "function",
+   "path": "backend/app/services/source_sections.py",
+   "symbol": "default_section",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 16
   },
   {
    "name": "discover_feeds",
@@ -12745,7 +12765,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 36
+   "lines": 38
   },
   {
    "name": "admit_peak",
@@ -12915,7 +12935,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 92
+   "lines": 96
   },
   {
    "name": "content_digest_of",
@@ -13518,16 +13538,6 @@
    "lines": 5
   },
   {
-   "name": "topic_from_feed",
-   "kind": "function",
-   "path": "backend/app/services/paper_desks.py",
-   "symbol": "topic_from_feed",
-   "area": "backend/services",
-   "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
-   "consumers": 2,
-   "lines": 8
-  },
-  {
    "name": "unavailable_receipt",
    "kind": "function",
    "path": "backend/app/services/replay_receipt.py",
@@ -13646,6 +13656,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 28
+  },
+  {
+   "name": "words_for_desks",
+   "kind": "function",
+   "path": "backend/app/services/source_sections.py",
+   "symbol": "words_for_desks",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "worker_is_alive",
@@ -13875,7 +13895,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 2,
-   "lines": 1236
+   "lines": 1296
   },
   {
    "name": "AddSourceDialog",
