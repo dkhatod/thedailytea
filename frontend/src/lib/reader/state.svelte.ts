@@ -13,6 +13,7 @@ import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 import { planFrame, planPages } from '../curated/reader';
 import type { ReaderPagePlan } from '../curated/page-plan';
 import type { PassageTarget, PrintedPassage } from './printedPassage';
+import { paperToneCss } from './paperTone';
 import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
 import { sheetKeyOf } from './sheetKey';
@@ -182,7 +183,7 @@ export class ReaderState {
 	readonly style = $derived(
 		`--reader-size: ${this.paperSize}px; --reader-leading: ${this.paperLeading};` +
 			` --page-margin-x: ${this.marginX}px; --page-margin-y: ${this.marginY}px;` +
-			` --bar-h: ${this.barHeight}px; ${motionCss()}`
+			` --bar-h: ${this.barHeight}px; ${paperToneCss(this.view.paper)} ${motionCss()}`
 	);
 
 	// ---- the rung ----------------------------------------------------------
