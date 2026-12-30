@@ -990,4 +990,3 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-root .sec-grip, .ps-root .drop-slot, .ps-root .drag-ghost { transition: none !important; animation: none !important; }
 }
-
