@@ -16,9 +16,9 @@ for _path in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "backend")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from tools import openapi_codegen  # noqa: E402  # pyrefly: ignore[missing-import]
-import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CONTRACT = "backend/app/curated/contracts/edition_response.py"
 CLIENT = "frontend/src/lib/api/generated/client.ts"
