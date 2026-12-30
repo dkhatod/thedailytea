@@ -13705,7 +13705,7 @@
    "area": "frontend/layout",
    "purpose": "\"Why here?\" (TASK-DK0095, design §10).",
    "consumers": 3,
-   "lines": 159
+   "lines": 173
   },
   {
    "name": "Colophon",
@@ -13905,7 +13905,7 @@
    "area": "frontend/reader",
    "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
-   "lines": 755
+   "lines": 768
   },
   {
    "name": "ReaderChrome",
@@ -13965,7 +13965,7 @@
    "area": "frontend/reader",
    "purpose": "The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014).",
    "consumers": 2,
-   "lines": 404
+   "lines": 411
   },
   {
    "name": "ReaderBar",
@@ -13975,7 +13975,7 @@
    "area": "frontend/reader",
    "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
-   "lines": 551
+   "lines": 617
   },
   {
    "name": "ReaderComments",
