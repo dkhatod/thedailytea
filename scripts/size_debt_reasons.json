@@ -473,5 +473,9 @@
   "backend/app/api/v1/sources.py": "source quality slice: map settings.quality into the existing source settings response within the 700-line ceiling",
   "backend/app/services/source_settings.py": "source quality slice: attach the read-only SourceQuality view to settings read and update within the 700-line ceiling",
   "frontend/src/lib/settings/SourceSettingsCard.svelte": "source quality slice: mount the 22-line read-only SourceQualityBand inside the existing settings card within the 1900-line ceiling",
-  "scripts/tests/test_edition_projection.py": "source-only derived ownership: accept the deferred base client pair baseline in source mode while keeping the seeded openapi drift stale assertion within the 700-line ceiling"
+  "scripts/tests/test_edition_projection.py": "source-only derived ownership: accept the deferred base client pair baseline in source mode while keeping the seeded openapi drift stale assertion within the 700-line ceiling",
+  "backend/app/db_targets.py": "reset manifest verification: typed backup_verifier seam refuses applied reset without a verified manifest within the 700-line ceiling (328 lines)",
+  "backend/tests/test_db_targets.py": "reset manifest verification: prove applied reset requires and calls a backup verifier within the 700-line ceiling (332 lines)",
+  "backend/tests/test_reset_dev_db.py": "reset manifest verification: CLI witnesses verify the backup manifest before preflight within the 700-line ceiling (98 lines)",
+  "scripts/reset_dev_db.py": "reset manifest verification: applied reset requires scripts.db_backup.verify_backup manifest and target identity before preflight/drop within the 700-line ceiling (148 lines)"
 }
