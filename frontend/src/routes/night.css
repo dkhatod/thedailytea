@@ -81,6 +81,7 @@ body[data-time='night'] .profile-desk main section > div > p {
 }
 body[data-time='night'] .newsstand .cover,
 body[data-time='night'] .newsstand .row,
+body[data-time='night'] .newsstand .paper-status,
 body[data-time='night'] .newsstand .empty {
 	--home-ink: #2a1a10;
 	--home-soft: #5c4a3d;

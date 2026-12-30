@@ -56,6 +56,7 @@ from app.db_targets import (  # noqa: E402
     require_restore_scratch_target,
     validate_reset_target,
 )
+from app.services.erasure_log import ErasureRefused  # noqa: E402
 from scripts.backup.assets import (  # noqa: E402
     asset_dir_path,
     materialize_assets,
@@ -63,6 +64,15 @@ from scripts.backup.assets import (  # noqa: E402
     verify_assets_on_disk,
 )
 from scripts.backup.edition import EditionReopen, load_edition_offline  # noqa: E402
+from scripts.backup.erase import (  # noqa: E402
+    assert_backup_source_clean,
+    assert_restored_database_clean,
+    reconcile_restored_database,
+)
+from scripts.backup.lifecycle import (  # noqa: E402
+    ensure_unexpired,
+    prune_expired_backups,
+)
 from scripts.backup.manifest import (  # noqa: E402
     CHECKSUM_RE,
     KEY_FINGERPRINT_MESSAGE,
@@ -77,7 +87,9 @@ from scripts.backup.manifest import (  # noqa: E402
     ChecksumMismatch,
     CodeShaMismatch,
     EditionReopenFailed,
+    ExpiredBackup,
     ManifestInvalid,
+    ResidualErasedData,
     RestoreFailed,
     ToolFailed,
     WrongSecretsKey,
@@ -104,7 +116,9 @@ __all__ = (
     "CodeState",
     "EditionReopen",
     "EditionReopenFailed",
+    "ExpiredBackup",
     "ManifestInvalid",
+    "ResidualErasedData",
     "RestoreFailed",
     "RestoreReadback",
     "RestoreResult",
@@ -148,6 +162,7 @@ class BackupResult:
     manifest_path: Path
     dump_path: Path
     manifest: BackupManifest
+    pruned: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -166,6 +181,8 @@ class RestoreResult:
     elapsed_seconds: float = 0.0
     assets_verified: int = 0
     restored_assets: Path | None = None
+    tombstones_applied: int = 0
+    erased_rows: int = 0
 
 
 Readback = Callable[[str, BackupManifest, Settings], RestoreReadback]
@@ -292,6 +309,7 @@ def backup_database(
         raise BackupRefused("DB_BACKUP_DIR must be a local filesystem path")
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     directory.chmod(0o700)
+    assert_backup_source_clean(url, settings)
     if code_sha is None or code_dirty is None:
         state = code_state()
         code_sha = code_sha if code_sha is not None else state.sha
@@ -353,8 +371,13 @@ def backup_database(
         shutil.rmtree(directory / asset_dir, ignore_errors=True)
         raise
     if settings.db_backup_verify_after_dump:
-        verify_backup(manifest_path, settings, expected_code_sha=code_sha, runner=runner)
-    return BackupResult(manifest_path=manifest_path, dump_path=dump_path, manifest=manifest)
+        verify_backup(
+            manifest_path, settings, expected_code_sha=code_sha, runner=runner, now=created
+        )
+    pruned = prune_expired_backups(directory, now=created)
+    return BackupResult(
+        manifest_path=manifest_path, dump_path=dump_path, manifest=manifest, pruned=pruned
+    )
 
 
 def _read_manifest(manifest_path: Path) -> tuple[Path, BackupManifest]:
@@ -374,8 +397,10 @@ def verify_backup(
     *,
     expected_code_sha: str | None = None,
     runner: ToolRunner | None = None,
+    now: datetime | None = None,
 ) -> BackupManifest:
     path, manifest = _read_manifest(manifest_path)
+    ensure_unexpired(manifest, now=now)
     dump_path = path.parent / manifest.dump_file
     if not dump_path.is_file():
         raise ManifestInvalid("backup dump file is missing")
@@ -453,6 +478,7 @@ def read_restored_database(
                                 "restored source secrets do not decrypt with this SECRETS_KEY"
                             ) from exc
                         secrets_checked += 1
+                assert_restored_database_clean(connection, settings)
                 assets = verify_assets_on_disk(assets_root if manifest.assets else None, manifest)
                 edition = load_edition_offline(connection, assets=assets)
                 return RestoreReadback(
@@ -475,6 +501,7 @@ def restore_drill(
     runner: ToolRunner | None = None,
     readback: Readback | None = None,
     asset_target: Path | None = None,
+    now: datetime | None = None,
 ) -> RestoreResult:
     _path, preview = _read_manifest(manifest_path)
     destination = require_restore_scratch_target(
@@ -487,6 +514,7 @@ def restore_drill(
         settings,
         expected_code_sha=expected_code_sha,
         runner=runner,
+        now=now,
     )
     backup_root = Path(manifest_path).parent
     restored_assets: Path | None = None
@@ -516,6 +544,7 @@ def restore_drill(
     result = _invoke(runner or _default_runner, argv, env)
     if result.returncode != 0:
         raise ToolFailed(f"{Path(tool).name} failed with exit code {result.returncode}")
+    tombstones_applied, erased_rows = reconcile_restored_database(scratch_url, settings)
     if readback is not None:
         restored = readback(scratch_url, manifest, settings)
     else:
@@ -533,6 +562,8 @@ def restore_drill(
         elapsed_seconds=elapsed_seconds,
         assets_verified=len(manifest.assets),
         restored_assets=restored_assets,
+        tombstones_applied=tombstones_applied,
+        erased_rows=erased_rows,
     )
 
 
@@ -550,6 +581,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("backup", help="write a pg_dump -Fc dump and JSON manifest")
     verify = sub.add_parser("verify", help="verify manifest, checksum, code SHA, key and archive")
     verify.add_argument("--manifest", type=Path, required=True)
+    sub.add_parser("prune", help="remove expired local backup bundles")
     restore = sub.add_parser(
         "restore", help="restore a verified dump into a tdt_restore_ scratch database"
     )
@@ -574,7 +606,7 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
             print(f"manifest: {result.manifest_path}")
             print(
                 f"backup: {result.dump_path.name} bytes={manifest.dump_bytes}"
-                f" sha256={manifest.dump_sha256}"
+                f" sha256={manifest.dump_sha256} pruned={len(result.pruned)}"
             )
             print(
                 f"database: {manifest.database.label()}"
@@ -587,6 +619,10 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
                 f"verified: {args.manifest} database={manifest.database.label()}"
                 f" code_sha={manifest.code_sha} dump_sha256={manifest.dump_sha256}"
             )
+            return 0
+        if args.command == "prune":
+            removed = prune_expired_backups(Path(current.db_backup_dir))
+            print(f"pruned: {len(removed)}")
             return 0
         if args.command == "check-reset":
             target = validate_reset_target(
@@ -637,11 +673,13 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
             f"restored: {args.manifest} into scratch {restored.destination.database}"
             f" tables={restored.readback.table_count}"
             f" secrets_checked={restored.readback.secrets_checked}"
-            f" assets={restored.assets_verified} {reopened}"
+            f" assets={restored.assets_verified}"
+            f" tombstones={restored.tombstones_applied}"
+            f" erased_rows={restored.erased_rows} {reopened}"
             f" elapsed_ms={round(restored.elapsed_seconds * 1000)}"
         )
         return 0
-    except (BackupRefused, TargetRefused) as exc:
+    except (BackupRefused, TargetRefused, ErasureRefused) as exc:
         print(f"backup refused: {exc}", file=sys.stderr)
         return 2
 

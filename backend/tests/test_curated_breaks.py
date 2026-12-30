@@ -22,9 +22,10 @@ from app.curated.contracts.breaks import (
     Break,
     state_breaks,
 )
-from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.words import MAX_READING_MINUTES, READING_WORDS_PER_MINUTE, reading_minutes
+from tests.curated_picture_fixtures import stated_picture
 
 WPM = READING_WORDS_PER_MINUTE
 
@@ -87,7 +88,7 @@ def test_a_cut_never_falls_after_a_list_a_code_block_or_a_quotation() -> None:
 def test_a_cut_never_falls_after_an_image_or_a_heading() -> None:
     blocks = body(
         para(80),
-        BodyBlock(kind="image", picture=Picture(url="https://example.test/a.jpg")),
+        BodyBlock(kind="image", picture=stated_picture(url="https://example.test/a.jpg")),
         BodyBlock(kind="heading", text="Subhead", level=2),
         para(80),
         para(200),
@@ -139,7 +140,7 @@ def test_a_body_with_no_legal_break_returns_nothing() -> None:
 
 def test_a_break_needs_words_after_it_not_just_blocks() -> None:
     blocks = body(
-        para(80), BodyBlock(kind="image", picture=Picture(url="https://example.test/a.jpg"))
+        para(80), BodyBlock(kind="image", picture=stated_picture(url="https://example.test/a.jpg"))
     )
     assert factual(*blocks) == ()
 
@@ -217,7 +218,7 @@ def test_a_break_before_a_subhead_scores_more() -> None:
 def test_a_picture_between_the_paragraph_and_the_subhead_keeps_the_preference() -> None:
     blocks = body(
         para(80),
-        BodyBlock(kind="image", picture=Picture(url="https://example.test/a.jpg")),
+        BodyBlock(kind="image", picture=stated_picture(url="https://example.test/a.jpg")),
         BodyBlock(kind="heading", text="N", level=2),
         para(200),
     )

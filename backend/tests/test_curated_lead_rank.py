@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.contracts.score import art_capacity
 from app.curated.editor.lead import eligible_leads
 from app.curated.editor.types import Placement
@@ -21,6 +22,7 @@ from app.curated.flow.book import cuts_for
 from app.curated.probes.review import compose, rhythm_score
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts, picture_of
+from tests.curated_picture_fixtures import recast
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -37,7 +39,10 @@ def _placement(
 ) -> Placement:
     item = facts(item_id, minutes=8, picture=picture)
     if picture:
-        plate = picture_of(item).model_copy(update={"px_w": px_w, "px_h": px_h})
+        plate = recast(
+            picture_of(item),
+            capacity=PictureCapacity(px_w=px_w, px_h=px_h),
+        )
         item = item.model_copy(update={"picture": plate})
     return Placement(item=item, mode=mode, weight=weight, reasons=(), net_weight=weight)  # type: ignore[arg-type]
 

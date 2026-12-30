@@ -7,7 +7,6 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from app.curated.contracts.blocks import Picture
 from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.picture_facts import PictureRendition
@@ -27,7 +26,7 @@ from app.curated.styles import load_style
 from app.services import reader_plan
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edit, edition, facts
-from tests.curated_picture_fixtures import drawn_picture
+from tests.curated_picture_fixtures import drawn_picture, stated_picture
 
 URL = "https://example.test/p.jpg"
 DIGEST = "a" * 64
@@ -327,13 +326,11 @@ def test_style_data_changes_a_source_picture_treatment_without_code() -> None:
 
 def test_a_missing_bound_picture_uses_the_slots_placeholder_policy() -> None:
     style = load_style()
-    missing = Picture.model_validate(
-        {
-            "url": "https://example.test/gone.jpg",
-            "label": "Sleeve unavailable",
-            "credit": "Photo Co",
-            "missing": True,
-        }
+    missing = stated_picture(
+        url="https://example.test/gone.jpg",
+        label="Sleeve unavailable",
+        credit="Photo Co",
+        missing=True,
     )
     item = facts("i1", picture=True).model_copy(update={"picture": missing})
     omit = StylePrimitive(type="picture", min_px=100, ideal_px=306, max_px=306)
