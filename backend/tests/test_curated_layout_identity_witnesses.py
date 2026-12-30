@@ -21,20 +21,24 @@ def _picture(url: str, width: int, height: int):
     return picture
 
 
-def test_summary_after_a_leading_image_is_not_printed_as_a_deck() -> None:
+def test_summary_after_a_leading_image_prints_once_beside_the_picture() -> None:
     image = BodyBlock(kind="image", picture=_picture("https://example.test/other.jpg", 800, 500))
     paragraph = BodyBlock(kind="paragraph", text=PARAGRAPH, words=len(PARAGRAPH.split()))
-    assert deck_with_edits(PARAGRAPH, [image, paragraph]) == (None, ())
+    deck, _ = deck_with_edits(PARAGRAPH, [image, paragraph])
+    assert deck == PARAGRAPH
+    kept, _ = dedeck_with_edits([image, paragraph], deck)
+    assert [block.kind for block in kept] == ["image"]
 
 
-def test_a_summary_cut_mid_word_is_refused_after_an_image_and_never_repeated() -> None:
+def test_a_summary_cut_mid_word_after_an_image_is_never_repeated() -> None:
     image = BodyBlock(kind="image", picture=_picture("https://example.test/other.jpg", 800, 500))
     paragraph = BodyBlock(kind="paragraph", text=PARAGRAPH, words=len(PARAGRAPH.split()))
     clipped = PARAGRAPH[:45]
-    assert deck_with_edits(clipped, [image, paragraph]) == (None, ())
-    kept, _ = dedeck_with_edits([paragraph], clipped)
-    assert len(kept) == 1
-    assert not kept[0].text.startswith(clipped[:30])
+    deck, _ = deck_with_edits(clipped, [image, paragraph])
+    assert deck == clipped
+    kept, _ = dedeck_with_edits([image, paragraph], deck)
+    assert [block.kind for block in kept] == ["image", "paragraph"]
+    assert not kept[1].text.startswith(clipped[:30])
 
 
 def test_published_form_ladder_addresses_are_one_picture_identity() -> None:

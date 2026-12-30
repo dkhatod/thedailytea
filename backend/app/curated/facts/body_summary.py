@@ -85,7 +85,8 @@ def deck_with_edits(
         return trimmed, (*label_edit, ("chrome", tail))
     # The deck says something the headline and the first paragraph do not (M2, 30 Nov): a
     # deck that repeats the title, or opens the body, is the same words twice on one page.
-    honest = honest_deck(text, title=title, first_paragraph=_opening(blocks))
+    first = " ".join((blocks[0].text or "").split()[:8]) if blocks else ""
+    honest = honest_deck(text, title=title, first_paragraph=first)
     if honest is None:
         # A summary refused as a standfirst was never printed, so nothing was removed from
         # the page: only a label the source wrapped it in is a removal (M2, 30 Nov 2026).
@@ -309,13 +310,3 @@ def summary_of(payload: Any) -> str:
     """`payload.summary` as a string: the source's own card copy, or nothing."""
     value = payload.get("summary") if isinstance(payload, dict) else None
     return value if isinstance(value, str) else ""
-
-
-def _opening(blocks: list[BodyBlock]) -> str:
-    """The first words the body prints, normalised the way a deck is."""
-    for block in blocks:
-        if block.kind in _PROSE and block.text.strip():
-            return " ".join(block.text.split())
-        if block.kind == "list" and block.items:
-            return " ".join(" ".join(block.items).split())
-    return ""

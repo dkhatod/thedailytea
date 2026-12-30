@@ -545,6 +545,8 @@ def _compose_at(
     if prints_contents:
         final_body = list(composed.pages[offset:])
         final_pages = _page_of(final_body)
+        if on_the_cover:
+            final_pages[str(plan.lead)] = 1
         owned_desks: dict[str, int] = {}
         for page in final_body:
             if page.desk and page.desk not in owned_desks:
