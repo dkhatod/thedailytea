@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Emit the reader's `@font-face` blocks and face variables from the style's own rows.
+"""Emit the reader's `@font-face` blocks, face variables and shipped-asset pin record.
 
-    uv run python scripts/export_faces.py           # write the file
-    uv run python scripts/export_faces.py --check   # fail when it is stale
+    uv run python scripts/export_faces.py           # write the generated files
+    uv run python scripts/export_faces.py --check   # fail when either is stale
 
 The faces used to be hand-written in `frontend/src/lib/curated/curated-fonts.css`, which
 meant a new face was a component edit (`docs/art-direction.md` §8: every face is a style
@@ -23,17 +23,23 @@ Two shapes are emitted, and nothing else:
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "frontend" / "src" / "lib" / "curated" / "curated-fonts.css"
-
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app.curated.contracts.canonical import sha256_digest  # noqa: E402
 from app.curated.contracts.faces import FACE_ROLES, HOUSE_SCOPE, Font  # noqa: E402
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
+from app.services.artifact_contract import ShippedAssets  # noqa: E402
+
+ASSETS = ShippedAssets(ROOT)
+TARGET = ASSETS.font_css
+PINS = ASSETS.pins
 
 #: The family name the reader draws a cut under (the page plan carries the cut id alone).
 FAMILY_PREFIX = "curated-"
@@ -127,17 +133,83 @@ def export(style: Style) -> str:
     return "\n\n".join(parts[:-1]) + "\n" + parts[-1] + "\n"
 
 
-def main(argv: list[str]) -> int:
-    text = export(load_style())
+def _digest_record(body: bytes) -> dict[str, object]:
+    return {"digest": sha256_digest(body), "size": len(body)}
+
+
+def _add_asset(records: dict[str, dict[str, object]], name: str, body: bytes) -> None:
+    record = _digest_record(body)
+    existing = records.get(name)
+    if existing is not None and existing != record:
+        raise ValueError(f"two curated assets share the name {name!r} with different bytes")
+    records[name] = record
+
+
+def pin_assets(style: Style, assets: ShippedAssets) -> dict[str, dict[str, object]]:
+    """Every curated font, every face's licence and the CSS, keyed and digest from the bytes."""
+    records: dict[str, dict[str, object]] = {}
+    css = export(style).encode("utf-8")
+    _add_asset(records, assets.font_css.relative_to(assets.root).as_posix(), css)
+    licences: set[str] = set()
+    for cut in sorted(style.fonts):
+        font: Font = style.fonts[cut]
+        if Path(font.file).name != font.file:
+            raise ValueError(f"cut {cut!r} names a file outside the curated font directory")
+        path = assets.font_path(font.file)
+        try:
+            body = path.read_bytes()
+        except OSError as error:
+            raise ValueError(
+                f"cut {cut!r} names {font.file}, which does not ship: {error}"
+            ) from error
+        digest = hashlib.sha256(body).hexdigest()
+        if font.bytes != len(body) or font.sha256 != digest:
+            raise ValueError(
+                f"cut {cut!r} row states {font.bytes} bytes and sha256 {font.sha256[:12]}, "
+                f"but {font.file} has {len(body)} bytes and sha256 {digest[:12]}; "
+                "update the row in faces.json or re-instance the font"
+            )
+        _add_asset(records, path.name, body)
+        licence_path, licence_name = assets.licence_path(font.typeface)
+        if licence_name not in licences:
+            _add_asset(records, licence_name, licence_path.read_bytes())
+            licences.add(licence_name)
+    return {name: records[name] for name in sorted(records)}
+
+
+def export_pins(style: Style, assets: ShippedAssets = ASSETS) -> str:
+    """The generated shipped-asset pin record, sorted and timestamp-free."""
+    return json.dumps({"assets": pin_assets(style, assets)}, indent=2, sort_keys=True) + chr(10)
+
+
+def main(argv: list[str], *, root: Path = ROOT, style: Style | None = None) -> int:
+    assets = ShippedAssets(root)
+    target = assets.font_css
+    pins_path = assets.pins
+    resolved = style or load_style()
+    text = export(resolved)
+    try:
+        pins = export_pins(resolved, assets)
+    except (OSError, ValueError) as error:
+        print(f"{pins_path.relative_to(root).as_posix()} cannot be derived: {error}")
+        return 1
     if "--check" in argv:
-        committed = TARGET.read_text() if TARGET.exists() else ""
-        if committed != text:
-            print(f"{TARGET.relative_to(ROOT)} is stale — run scripts/export_faces.py")
+        stale: list[str] = []
+        if (target.read_text() if target.exists() else "") != text:
+            stale.append(target.relative_to(root).as_posix())
+        if (pins_path.read_text() if pins_path.exists() else "") != pins:
+            stale.append(pins_path.relative_to(root).as_posix())
+        if stale:
+            print(f"{', '.join(stale)} is stale — run scripts/export_faces.py")
             return 1
-        print(f"{TARGET.relative_to(ROOT)} is current")
+        print(f"{target.relative_to(root)} and {pins_path.relative_to(root)} are current")
         return 0
-    TARGET.write_text(text)
-    print(f"wrote {TARGET.relative_to(ROOT)} ({len(text.splitlines())} lines)")
+    target.write_text(text)
+    pins_path.write_text(pins)
+    print(
+        f"wrote {target.relative_to(root)} ({len(text.splitlines())} lines) and "
+        f"{pins_path.relative_to(root)} ({len(pins.splitlines())} lines)"
+    )
     return 0
 
 

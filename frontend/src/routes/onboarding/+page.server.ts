@@ -34,7 +34,9 @@ const NO_PAPER = {
 	sources: [] as Source[],
 	catalog: [] as StarterSource[],
 	plugins: [] as PluginOut[],
-	paper: null
+	paper: null,
+	openSetup: null as PluginOut | null,
+	setupLink: null as string | null
 };
 
 export const load: PageServerLoad = async (event) => {
@@ -57,6 +59,9 @@ export const load: PageServerLoad = async (event) => {
 			if (sources.status === 401) redirect(303, '/login');
 			return { stage: 'error' as const, message: messageFor(sources.code), ...NO_PAPER };
 		}
+		const loadedPlugins = plugins.ok ? plugins.data : [];
+		const setupId = event.url.searchParams.get('setup');
+		const setupPlugin = setupId ? loadedPlugins.find((entry) => entry.id === setupId) : undefined;
 		return {
 			stage: 'welcome' as const,
 			paper: { id: paper.data.paper_id, name: paper.data.name },
@@ -64,7 +69,9 @@ export const load: PageServerLoad = async (event) => {
 			// Suggestions are a convenience: without them the field still takes a link.
 			catalog: catalog.ok ? catalog.data : [],
 			// The configured-plugin cards; without them the field still works.
-			plugins: plugins.ok ? plugins.data : []
+			plugins: loadedPlugins,
+			openSetup: setupPlugin ?? null,
+			setupLink: setupPlugin ? (event.url.searchParams.get('link') ?? '') : null
 		};
 	}
 	if (!profileId || !PROFILE_ID.test(profileId) || !jobId || !/^\d{1,12}$/.test(jobId)) {
@@ -100,6 +107,8 @@ export const load: PageServerLoad = async (event) => {
 			return {
 				stage: 'ready' as const,
 				sources: [],
+				openSetup: null,
+				setupLink: null,
 				profileId,
 				jobId,
 				job: job.data,
