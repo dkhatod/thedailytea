@@ -21,10 +21,12 @@ from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.title_key import title_key
 from app.curated.typeset import Cut
 
 from .film_words import fact_line_short
 from .form_primitives import _text
+from .furniture.head import folio_band
 from .screen_picture import at as screen_at
 from .stills import still_of, survives
 
@@ -200,9 +202,27 @@ def feature_page(
     usable = max(1, int(width * spec.title_fit_share))
     wanted = " ".join((chosen.title or "").split())
     floor = spec.title_floor_px
+    deck_text = " ".join((chosen.deck or chosen.brief or "").split())
+    if deck_text and title_key(deck_text) == title_key(chosen.title):
+        deck_text = ""
+    deck_lines: list[TextLine] = []
+    deck_size = 0
+    deck_cut = ""
+    deck_line_px = 0
+    if deck_text:
+        type_row = style.types.get("meta") or style.types["body"]
+        deck_spec = frame.type_scale.spec("meta", type_row)
+        deck_size = round(deck_spec.size_px or getattr(type_row, "size_px", 14) or 14)
+        deck_line_px = round(deck_spec.line_px or deck_size * 1.35)
+        deck_cut = deck_spec.cut or getattr(type_row, "cut", "")
+        deck_lines = _fitted_lines(deck_text, width, deck_size, deck_cut, limit=2)
+        if not deck_lines:
+            deck_text = ""
+    deck_h = deck_line_px * len(deck_lines) + 8 if deck_lines else 0
+    deck_space = deck_h + 8 if deck_lines else 0
 
     def band_of(size: int, count: int) -> int:
-        return KICKER_PX + 10 + int(size * 1.05) * max(1, count) + 8 + OSD_PX + 20
+        return KICKER_PX + 10 + int(size * 1.05) * max(1, count) + 8 + deck_space + OSD_PX + 20
 
     def fit_title(room: int | None) -> tuple[int, list]:
         """The largest title that holds its whole phrase and, when asked, a band of `room`."""
@@ -327,6 +347,11 @@ def feature_page(
             picture_focal=screen.focal,
         )
     )
+    if not tape:
+        picture_bottom = still_y + still_h
+        folio_top = frame.height_px - folio_band(style, frame)
+        spare = max(0, folio_top - picture_bottom - band_h)
+        band_top = picture_bottom + spare // 2
     # The band: the dark the title card stands on, and the words it carries.
     out.append(
         Primitive(
@@ -381,6 +406,25 @@ def feature_page(
             y=cursor,
         )
     )
+    if deck_lines:
+        out.append(
+            _place(
+                _text(
+                    "deck",
+                    deck_text,
+                    x=0,
+                    y=0,
+                    w=width,
+                    h=deck_line_px * len(deck_lines),
+                    size=deck_size,
+                    cut=deck_cut,
+                    lines=list(deck_lines),
+                    tone="chalk",
+                ),
+                x=box_left,
+                y=band_top + 18 + KICKER_PX + title_h + 4,
+            )
+        )
     cursor = band_top + band_h - OSD_PX - 12
     # The on-screen display and the channel: in the band, under the title, never over the art.
     # The on-screen display's box is its own word's width: a display that claimed the whole

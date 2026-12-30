@@ -511,6 +511,7 @@ def _rows(
     costs: Sequence[int],
     first: int = 2,
     frame: Frame,
+    after_px: int = 0,
 ) -> int:
     pad, gutter = 12, 52
     strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
@@ -573,7 +574,7 @@ def _rows(
                 group="room:strip",
             )
         )  # fmt: skip
-        cursor += cost
+        cursor += cost + (after_px if rank - first + 1 < len(shown) else 0)
     return cursor - y
 
 
@@ -617,6 +618,14 @@ def _ledger(
         shown.append(one)
         used += cost
     left = items[len(shown) :]
+    spare = room_px - used
+    axis_will_fill = bool(
+        spec.axis and len(items) >= spec.axis_min_items and spare >= spec.axis_px + spec.gap_px
+    )
+    share_px = 0
+    if not left and shown and not axis_will_fill and spare > spec.gap_px * 4:
+        share_px = max(0, spare // (len(shown) + 1))
+        y += share_px
     reasons = [
         Reason(
             kind="layout",
@@ -631,7 +640,18 @@ def _ledger(
         )
     ]
     y += _rows(
-        out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first, frame=frame
+        out,
+        style,
+        spec,
+        chosen,
+        shown,
+        x0=x0,
+        w=w,
+        y=y,
+        costs=costs,
+        first=first,
+        frame=frame,
+        after_px=share_px,
     )
     if left:
         l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)

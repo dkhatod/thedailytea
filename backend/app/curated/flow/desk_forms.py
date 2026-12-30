@@ -45,6 +45,7 @@ from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.wall_spec import WallSpec
 
+from .column_items import src_key
 from .compile_form_marks import compile_form_marks
 from .desk_compositions import CHOSEN, candidates, chosen_compositions, page_budget
 from .desk_direction import direction_of as _direction_of
@@ -495,7 +496,8 @@ def _draw(
     taken = ""
     seated: list[str] = []
     drop: set[int] = set()
-    cover_items = {one for page in pages if page.role == "cover" for one in page.feats}
+    slot_pages = {slot.first + offset for slot in slots for offset in range(slot.count)}
+    cover_ids, cover_keys = _cover_drawn(pages, slot_pages)
     has_wall = any(slot.form == "wall" for slot in slots)
     for slot in slots:
         active_desk = desk.model_copy(
@@ -503,7 +505,7 @@ def _draw(
                 "item_ids": [
                     one
                     for one in desk.item_ids
-                    if one not in set(seated) and one not in cover_items
+                    if one not in set(seated) and not _on_cover(facts, one, cover_ids, cover_keys)
                 ]
             }
         )
@@ -595,6 +597,37 @@ def _draw(
                 }
             )
     return [page for index, page in enumerate(out) if index not in drop]
+
+
+def _cover_drawn(pages: Sequence[Page], slot_pages: set[int]) -> tuple[set[str], set[str]]:
+    """The stories and picture keys already printed outside the desk's own form pages."""
+    stories: set[str] = set()
+    keys: set[str] = set()
+    for index, page in enumerate(pages):
+        if index in slot_pages or page.role != "cover":
+            continue
+        for one in page.primitives:
+            if one.type == "picture" and one.src:
+                keys.add(src_key(one.src))
+            for value in (one.item_id, one.picture_item_id):
+                if value:
+                    stories.add(value)
+            group = str(one.group_id or "")
+            if group.startswith("pairing:"):
+                stories.add(group.split(":", 1)[1])
+        stories.update(page.feats)
+    return stories, keys
+
+
+def _on_cover(
+    facts: Mapping[str, ItemFacts], item_id: str, cover_ids: set[str], cover_keys: set[str]
+) -> bool:
+    """Whether this item's picture is the one already drawn on a page outside the form."""
+    if item_id not in cover_ids:
+        return False
+    item = facts.get(item_id)
+    picture = item.picture if item is not None else None
+    return picture is not None and bool(picture.url) and src_key(picture.url) in cover_keys
 
 
 def _look_palette(style: Style, desk_id: str) -> Palette | None:

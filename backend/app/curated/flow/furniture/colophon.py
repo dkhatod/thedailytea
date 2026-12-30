@@ -482,7 +482,8 @@ def _desk_chart(
     top = 28
     height = top + row * len(bars) + 8
     widest = max(one.pages for one in bars) or 1
-    name_width = int(width * 0.24)
+    name_width = max(int(width * 0.24), max(len(one.name) for one in bars) * 8 + 6)
+    name_width = min(name_width, int(width * 0.45))
     # Room for the number beside the longest bar: a figure clipped by the chart's own edge is a
     # defect, not a scale (first render, D138).
     room = width - name_width - 34

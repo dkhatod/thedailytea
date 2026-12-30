@@ -114,15 +114,20 @@ def collect_more(
     ]
     if not present:
         return MoreEntries(reasons=tuple(missing))
-    printed_stories: set[tuple[object, ...]] = set()
+    printed_stories: dict[tuple[object, ...], set[str]] = {}
     for item_id in printed:
         item = facts.get(item_id)
-        if item is not None:
-            printed_stories.update(_story_keys(item))
+        if item is None:
+            continue
+        for key in _story_keys(item):
+            printed_stories.setdefault(key, set()).add(item_id)
     present = [
         candidate
         for candidate in present
-        if not (_story_keys(facts[candidate.item_id]) & printed_stories)
+        if not any(
+            printed_stories.get(key, set()) - {candidate.item_id}
+            for key in _story_keys(facts[candidate.item_id])
+        )
     ]
     if not present:
         return MoreEntries(reasons=tuple(missing))

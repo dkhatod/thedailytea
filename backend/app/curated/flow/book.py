@@ -551,6 +551,8 @@ def _compose_at(
         for page in final_body:
             if page.desk and page.desk not in owned_desks:
                 owned_desks[page.desk] = page.n
+        if getattr(display, "rundown_more", ()) and "more" not in owned_desks:
+            owned_desks["more"] = max((page.n for page in composed.pages), default=0) + 1
         rebuilt = contents_pages(
             style,
             display,

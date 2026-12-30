@@ -10,6 +10,7 @@ from collections.abc import Mapping
 
 from app.curated.contracts.editorial import EditorialPlan, format_minutes
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import MIN_PRINTED_MINUTES
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -63,6 +64,8 @@ def extras(
         top = max(value for _desk, value in weights)
         for desk, value in weights:
             shown = format_minutes(value)
+            if not shown:
+                shown = format_minutes(MIN_PRINTED_MINUTES)
             shown = shown if "min" in shown else f"{shown} min"
             # The row states the desk's printed minutes, so it carries the ledger key it
             # read (amendment 10 §1: a printed minute with no key is a refusal waiting).

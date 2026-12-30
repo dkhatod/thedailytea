@@ -354,7 +354,6 @@ def test_a_live_desks_contents_prints_every_desk_once(frame_id: str) -> None:
                 assert format_name(STYLE, desk) in text, (name, desk.desk_id)
 
 
-@pytest.mark.xfail(strict=True, reason="ADR-0141: contents still reads pre-overflow desk state")
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
 def test_final_overflow_makes_more_active_in_contents(frame_id: str) -> None:
     """A final More count must take part in measured contents, not leave a quiet line."""

@@ -74,6 +74,18 @@ def quiet(desk: DeskPlan) -> bool:
     return desk.empty == "no_new_items"
 
 
+def more_active(plan: EditorialPlan, pages: Mapping[str, int] | None = None) -> bool:
+    """Whether the edition prints More: its remainders or its final more.items ledger say so."""
+    del pages
+    if getattr(plan, "rundown_more", ()) or ():
+        return True
+    ledger = getattr(plan, "ledger", None)
+    if ledger is None:
+        return False
+    number = ledger.numbers.get("more.items")
+    return number is not None and number.value > 0
+
+
 def why_lines(plan: EditorialPlan) -> int:
     """How many why lines the tail prints: one for each desk that has a minutes row.
 
@@ -125,8 +137,10 @@ def desk_rows(
     """
     out: list[Row] = []
     number = 0
+    live_more = more_active(plan, pages)
     for desk in plan.desks:
-        if quiet(desk):
+        more_row = desk.desk_id == "more" and live_more
+        if quiet(desk) and not more_row:
             continue
         # The rows are numbered 1..N: a quiet desk keeps no row, so it keeps no number. A
         # reader who sees 1, 3, 5 asks where 2 went (§8: the contents number only the desks
@@ -140,7 +154,9 @@ def desk_rows(
             "desk.page": "" if resolved is None else str(resolved),
             # §14.7's row: the format, then one line of what the desk holds. Both come from
             # the plan; the format's name is the style's word for it.
-            "desk.detail": joined(
+            "desk.detail": ""
+            if more_row
+            else joined(
                 one
                 for one in (
                     desk_format.format_name(style, desk),
@@ -157,7 +173,9 @@ def desk_rows(
             ),
             "desk.empty": empty_line(style, desk),
         }
-        block = "contents-desk-empty" if desk.empty is not None else "contents-desk"
+        block = (
+            "contents-desk-empty" if desk.empty is not None and not more_row else "contents-desk"
+        )
         parts = render(style, block, values, width, cuts, type_scale=type_scale)
         out.append((f"_desk:{desk.desk_id}", parts))
     return out
@@ -170,6 +188,7 @@ def desk_tail(
     cuts: Mapping[str, Cut],
     *,
     condensed: bool = False,
+    pages: Mapping[str, int] | None = None,
 ) -> list[Tail]:
     """Below the desk list: the quiet line, each active desk's minutes and why, the order note.
 
@@ -183,7 +202,7 @@ def desk_tail(
     width = frame.content_px
     scale = frame.type_scale
     out: list[Tail] = []
-    folded = quiet_line(style, plan, width, cuts, scale)
+    folded = quiet_line(style, plan, width, cuts, scale, pages=pages)
     if folded is not None:
         out.append((QUIET, folded))
     # Amendment 27: each desk row already states its minutes. A second minutes band
@@ -219,7 +238,9 @@ def shape(style: Style, plan: EditorialPlan) -> Keyed:
     return Keyed(text, tuple(one for one in (count, read) if one is not None))
 
 
-def quiet_sentence(style: Style, plan: EditorialPlan) -> str:
+def quiet_sentence(
+    style: Style, plan: EditorialPlan, pages: Mapping[str, int] | None = None
+) -> str:
     """The quiet desks as one sentence, or nothing when every desk has material (§14.7).
 
     One desk reads `Listening is quiet today`; several read `Local, Listening and More are
@@ -232,7 +253,12 @@ def quiet_sentence(style: Style, plan: EditorialPlan) -> str:
     # nowhere on p02 (both frames). OakNova restored main's line on 24 Nov; a truthful
     # More row is Craft2's work, not a number invented here.
     muted = {row.id for row in style.desks if row.mute_when_quiet}
-    names = [desk.name for desk in plan.desks if quiet(desk) and desk.desk_id not in muted]
+    live_more = more_active(plan, pages)
+    names = [
+        desk.name
+        for desk in plan.desks
+        if quiet(desk) and desk.desk_id not in muted and not (desk.desk_id == "more" and live_more)
+    ]
     if not names:
         return ""
     if len(names) == 1:
@@ -247,9 +273,10 @@ def quiet_line(
     width: int,
     cuts: Mapping[str, Cut],
     type_scale: TypeScale,
+    pages: Mapping[str, int] | None = None,
 ) -> list[Part] | None:
     """The quiet desks' one discreet line, rendered from their `no_new_items` reasons (§14.7)."""
-    sentence = quiet_sentence(style, plan)
+    sentence = quiet_sentence(style, plan, pages)
     if not sentence:
         return None
     return render(

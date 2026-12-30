@@ -28,6 +28,7 @@ from app.curated.contracts.style import Style
 from ..band_pool import desk_offer_ids
 from ..band_rows import more_offers, printed_elsewhere
 from ..page_end_band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from .page_end_column import column_holes
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -338,6 +339,9 @@ def fill_last_page(
     by_number = {one.n: one for one in paper.pages}
     for number, hole in page_hole_entries(paper, plan, frame, shape.band_min_share, foot).items():
         holes.setdefault(number, hole)
+    for number, (hole, column) in column_holes(paper, plan, frame, foot, set(holes), shape).items():
+        holes[number] = hole
+        room[number] = column
     # 4. The ration: every hole that can take a band is measured first, and the offers that
     #    make their page legal are spent before the ones that only shrink a hole; then the
     #    edition cap and the spread gap decide. The largest hole is not automatically first:
@@ -365,6 +369,7 @@ def fill_last_page(
             words=words,
             eligible_ids=holes[number]["offers"],
         )
+        eligible = holes[number]["offers"]
         if len(available) < shape.band_pool:
             extra = more_offers(
                 plan,
@@ -372,12 +377,35 @@ def fill_last_page(
                 blocked,
                 facts,
                 owner,
-                holes[number]["offers"],
+                eligible,
                 avoid,
                 shape.band_pool - len(available),
                 set(available),
             )
             available = [*available, *extra]
+        if not available and eligible is not None:
+            available = more_pool(
+                plan,
+                blocked,
+                shape.band_pool,
+                facts,  # type: ignore[arg-type]
+                min_blurb_chars=shape.blurb_min_chars,
+                words=words,
+                eligible_ids=None,
+            )
+            if len(available) < shape.band_pool:
+                extra = more_offers(
+                    plan,
+                    paper.pages,
+                    blocked,
+                    facts,
+                    owner,
+                    None,
+                    avoid,
+                    shape.band_pool - len(available),
+                    set(available),
+                )
+                available = [*available, *extra]
         pool = [item_id for item_id in available if item_id in facts and item_id not in avoid]
         has_picture = column is not None or holes[number]["picture"]
         return choose_band(

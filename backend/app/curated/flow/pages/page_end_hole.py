@@ -204,10 +204,11 @@ def page_hole_entries(
         offers = desk_items(plan.desks, page.desk) | {
             item for desk, item in plan_more_rows(plan) if desk == page.desk
         }
+        left = offers - already
         found[number] = {
             "story": "",
             "owner": f"desk:{page.desk}",
-            "offers": offers - already,
+            "offers": left or None,
             "picture": any(one.type == "picture" for one in page.primitives),
             "top": top,
             "share": max(0, foot - top) / max(1, foot),

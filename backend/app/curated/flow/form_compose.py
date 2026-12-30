@@ -435,7 +435,7 @@ def stamp_recipe(
     stamped: list[Page] = []
     for page in plan.pages:
         primitives = list(page.primitives)
-        if page.n not in owned:
+        if page.n not in owned or (page.desk and page.desk != route.desk_id):
             stamped.append(page)
             continue
         kicked = False

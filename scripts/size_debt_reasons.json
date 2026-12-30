@@ -39,7 +39,7 @@
   "backend/app/curated/flow/compose_page.py": "pack row/module blocks: PageFiller template slots read the format's declared blocks, load/check/preview validate block names and type roles, and preview refuses oversized blocks with a fix",
   "backend/app/curated/flow/deskflow.py": "fix-composer-layout-followup-1: guard ledger spill progress so repeated forms always terminate within the 700-line ceiling",
   "backend/app/curated/flow/draw.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
-  "backend/app/curated/flow/fill_ladder.py": "why: stops later fill rungs once one exceeds the desk page cap \u00b7 D128/D32",
+  "backend/app/curated/flow/fill_ladder.py": "why: stops later fill rungs once one exceeds the desk page cap · D128/D32",
   "backend/app/curated/flow/furniture/more.py": "request-scoped bounded More page cache key and wrapper preserve the exact plan",
   "backend/app/curated/flow/furniture/more_paging.py": "balanced-span summary and fill-floor fast skip cut More pagination DP measurement",
   "backend/app/curated/flow/notices.py": "base sync 852d565: merged base changes to files recorded in this branch at the old base size; record merged size within the ceiling",
@@ -473,7 +473,7 @@
   "backend/app/curated/flow/room_axis.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_monument.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_support.py": "fix-composer-layout-followup-1: frame-aware room type rows wrapped within the 700-line ceiling",
-  "backend/app/curated/flow/topic_room.py": "fix-composer-layout-followup-1: room lead title fits type without dropping words, room items are named groups, and ground words avoid small-text/rule collisions (F-001/F-005/F-006)",
+  "backend/app/curated/flow/topic_room.py": "fix-composer-layout-followup-2: short last ledger page shares spare height between rows within the 700-line ceiling",
   "backend/tests/test_curated_contents_desks.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_pour.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: ground collision and hidden-word contract tests (F-005/F-006)",
@@ -486,5 +486,13 @@
   "backend/tests/test_curated_editor_dedup.py": "fix-composer-layout-followup-1: wrapper-summary dedup regression (F-003)",
   "backend/tests/test_curated_picture_identity.py": "fix-composer-layout-followup-1: YouTube rendition identity regression (F-004)",
   "backend/tests/test_curated_room_identity.py": "fix-composer-layout-followup-1: room printed-id and full-headline regression (F-001/F-002)",
-  "backend/tests/test_curated_desk_forms.py": "fix-composer-layout-followup-1: desk forms share no picture content regression (F-004)"
+  "backend/tests/test_curated_desk_forms.py": "fix-composer-layout-followup-1: desk forms share no picture content regression (F-004)",
+  "backend/app/curated/flow/book_furniture.py": "fix-composer-layout-followup-2: cover claim follows the admitted cast lead within the 700-line ceiling",
+  "backend/app/curated/flow/furniture/colophon.py": "fix-composer-layout-followup-2: desk chart reserves the longest desk name width on phone within the 700-line ceiling",
+  "backend/app/curated/flow/furniture/contents_extras.py": "fix-composer-layout-followup-2: weights row prints a quarter minute instead of a bare min within the 700-line ceiling",
+  "backend/app/curated/flow/furniture/cover.py": "fix-composer-layout-followup-2: cover line uses the lead brief when the story also prints inside within the 700-line ceiling",
+  "backend/app/curated/flow/furniture/desk_contents.py": "fix-composer-layout-followup-2: contents More row and quiet line follow printed More pages within the 700-line ceiling",
+  "backend/app/curated/flow/pages/page_end.py": "fix-composer-layout-followup-2: band fallback for desks with no unprinted story and column-hole offers within the 700-line ceiling",
+  "backend/app/curated/flow/pages/page_end_hole.py": "fix-composer-layout-followup-2: empty desk offers fall back to More material within the 700-line ceiling",
+  "backend/app/curated/flow/pages/page_end_column.py": "fix-composer-layout-followup-2: column-bottom hole measurement and column band offer within the 700-line ceiling"
 }

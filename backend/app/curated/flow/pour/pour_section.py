@@ -63,7 +63,7 @@ class _PourSection(_PourState):
             return self._place(section, last=last, yields=yields)
         finally:
             if section.desk_id and self.page.primitives:
-                self.page.desk_id = section.desk_id
+                self.page.desk_id = section.desk_id or ""
             self.column_widths = widths
 
     def _state_crowns(self, filler: object) -> None:
@@ -130,7 +130,7 @@ class _PourSection(_PourState):
             # unless the room it would leave is a gap the reader sees, in which case the head
             # stands in it and the lines run on (`_fills_large_room`, the parameter).
             self.close_page()
-            self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+            self.page = self._continued_page(section)
         fresh = self.page.y == self.top
         if self.page.y <= self.top:
             # **A pull quote is a fill, never a page.** The owner's rule (§13) is that a
@@ -169,6 +169,7 @@ class _PourSection(_PourState):
                 and not self.page.primitives
                 and items[index].height_px
                 <= self.bottom - self.top - _continuation_advance(self.frame, self.style)
+                and _is_continuation(self.pages[-1] if self.pages else None, items[index])
             ):
                 self.page.y = _continuation_mark(self, section, from_page=section_start)
             if spans_columns(items[index], self.column_widths):
@@ -183,7 +184,7 @@ class _PourSection(_PourState):
                     and _page_has_content(self.page)
                 ):
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     fresh = True
                     mark = self._mark()
                     continue
@@ -211,7 +212,7 @@ class _PourSection(_PourState):
                     index += 1
                 if index < len(items):
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     fresh = True
                     mark = self._mark()
                     continue
@@ -227,7 +228,7 @@ class _PourSection(_PourState):
             if taken.items_placed == 0:
                 if continued_head:
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     continued_head = False
                     fresh = True
                     mark = self._mark()
@@ -243,7 +244,7 @@ class _PourSection(_PourState):
                     continue
                 if self.page.y > self.top and (not fresh or _page_has_content(self.page)):
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     if not fresh:
                         self._begin(section, first.height_px if first is not None else 0)
                     fresh = True
@@ -294,7 +295,7 @@ class _PourSection(_PourState):
                 # on to the next page and the room the label took goes back to it.
                 from_page = len(self.pages) + self.offset + 1
                 self.close_page()
-                self.page = _PageState(n=from_page + 1, y=self.top)
+                self.page = self._continued_page(section, n=from_page + 1)
                 fresh = True
                 mark = self._mark()
         self._reach(section, reserve)
@@ -302,6 +303,16 @@ class _PourSection(_PourState):
         # `flow.js` closes a page only for a head that must move, an item taller than the
         # page, a continuation and the end panel.
         return None
+
+    def _continued_page(self, section: Section, *, n: int | None = None) -> _PageState:
+        """A page the section runs onto: it states the same section, desk and label."""
+        return _PageState(
+            n=len(self.pages) + self.offset + 1 if n is None else n,
+            y=self.top,
+            section=section.section_id,
+            desk_id=section.desk_id or "",
+            label=section.label,
+        )
 
     def _reach(self, section: Section, reserve: int) -> None:
         """A listing asks the material for whole days, into the room its last page leaves.
@@ -471,6 +482,7 @@ class _PourSection(_PourState):
                     below = min(below, max(0, self.bottom - self.page.y - first_px))
                 self.page.y += below
         self.page.section = self.page.section or section.section_id
+        self.page.desk_id = self.page.desk_id or (section.desk_id or "")
         # A feature a section's *head* prints is counted here, because a head is not a column
         # item and the collector never sees it. A section with no head stamps nothing: its
         # items carry their own feature, and a mixed stream's later features belong on the
@@ -497,8 +509,9 @@ class _PourSection(_PourState):
                     self.close_page()
                 finally:
                     self.run = run
-                self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                self.page = self._continued_page(section)
             self.page.section = section.section_id
+            self.page.desk_id = section.desk_id or ""
             self.page.label = section.label
             if index == 0:
                 self.page.feats.extend(
@@ -520,6 +533,17 @@ def _fills_never_starts(item: Item) -> bool:
 
 def _page_has_content(page: _PageState) -> bool:
     return any((one.group_id or "") != "continuation:mark" for one in page.primitives)
+
+
+def _is_continuation(previous: _PageState | None, item: Item) -> bool:
+    """Whether this item continues a story whose body already printed on the page before."""
+    key = (item.group_id or "").split(":")[0]
+    if key not in ("body", "tail") or not item.item_id or previous is None:
+        return False
+    return any(
+        one.item_id == item.item_id and (one.group_id or "").split(":")[0] in ("body", "tail")
+        for one in previous.primitives
+    )
 
 
 def _continuation_advance(frame, style) -> int:

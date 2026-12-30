@@ -39,7 +39,10 @@ def _cover_claim(
     claims nothing. Otherwise it claims the lead's still, which is what `cover_page` draws: the
     body is built against this set, so the one file appears once and it appears on page one.
     """
-    if plan.lead is None:
+    from .furniture.cover_cast import cast as cover_cast
+
+    lead = cover_cast(style, plan, facts).lead
+    if lead is None:
         return set()
     choices = covers_for(plan, facts, lead_family(style), style)
     layout = (
@@ -47,7 +50,7 @@ def _cover_claim(
         if choices
         else floor_family(style)
     )
-    item = facts.get(plan.lead)
+    item = facts.get(lead)
     picture = item.picture if item is not None else None
     if not layout.picture or picture is None:
         return set()
