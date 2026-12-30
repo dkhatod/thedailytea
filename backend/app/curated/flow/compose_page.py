@@ -31,7 +31,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from . import spine
+from . import column_fill, spine
 from .block_parts import Part
 from .cell_parts import already_on_a_page, render_block, shift
 from .column_items import box_of, item_words, picture_aspect, quote_of, src_key
@@ -42,7 +42,7 @@ from .makeup_row import _sentences as sentences_of
 from .measure.block_layout import height_of
 from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 from .placement_errors import FlowError
-from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved, without_tail_rule
+from .spine import FOOT_RULE_PX, Measured, foot_rule, moved, without_tail_rule
 
 #: A page is full when both its columns reach this share of the body box, and an empty band
 #: taller than this many body lines is a defect (`critic.rhythm`, the owner's numbers).
@@ -207,13 +207,13 @@ class PageFiller:
                 continue
             if measured.height_px > room_left:
                 break
-            if self._leaves_a_column_short(measured, out, y + lead):
+            if column_fill.leaves_column_short(self, measured, out, y + lead):
                 # A spine whose day ran out prints one column alone. Under a band that
                 # already raised both, that is a page-level hole the band's own foot rule
                 # cannot see: the eye reads the two columns of the page together. Set the
                 # same rows across the measure instead of closing on long standfirsts,
                 # which would spend pages the desk did not have (the heft law).
-                spanned = self._span_short_column(measured, band, y + lead, room_left)
+                spanned = column_fill.span_short_column(self, measured, band, y + lead, room_left)
                 if spanned is not None:
                     rows, row_items, row_height = spanned
                     out.extend(rows)
@@ -266,85 +266,6 @@ class PageFiller:
             f"desk {self.desk_id!r}: {named}{needed} cannot fit the {room_px}px page box; "
             "Fix: shorten the block's glue, picture floor or type roles, or correct the format row."
         )
-
-    def _leaves_a_column_short(self, measured: Measured, out: Sequence[Part], top: int) -> bool:
-        """Whether one spine band would leave the page's other column high and dry.
-
-        A one-column spine is a rest when the page has one column of ink: that is how a quiet
-        day ends. It is a hole when both columns have already printed and this band carries
-        one of them past the other by more than the reader's allowance. Rules are furniture;
-        the measure runs to the last word of ink, as `spine.hole_px` does.
-        """
-        if self.content_px <= self.column_px or len(measured.cells) != 1:
-            return False
-        ink = [part for part in measured.parts if part.type != "rule" and part.item_id]
-        if not ink:
-            return False
-        band_left = max(part.x_px for part in ink) < self.column_px
-        prior = [
-            part.y_px + part.height_px
-            for part in out
-            if part.type != "rule" and part.item_id and (part.x_px < self.column_px) != band_left
-        ]
-        if not prior:
-            # A lone cell on a fresh two-column page is already half a page of air beside it.
-            return True
-        return top + max(part.y_px + part.height_px for part in ink) - max(prior) > SPINE_HOLE_PX
-
-    def _span_short_column(
-        self, measured: Measured, frame: Frame, top: int, room: int
-    ) -> tuple[list[Part], list[str], int] | None:
-        """A one-column brief band's rows, set at the page measure so both columns end.
-
-        The band's own rows are already copyfitted to a column; their words are re-set at
-        the page measure with the same line counts, so the page spends no extra words and
-        no extra pages. Only a brief column may do this: a picture or digest column never
-        changes kind to reach a datum (the Law of Modular Purity, r10).
-        """
-        if not isinstance(frame, Spine) or not measured.taken:
-            return None
-        ink = [part for part in measured.parts if part.type != "rule" and part.item_id]
-        if not ink:
-            return None
-        column = frame.left if max(part.x_px for part in ink) < self.column_px else frame.right
-        if not column:
-            return None
-        zone = column[-1]
-        item_id = measured.taken[0] if measured.taken else ""
-        if (
-            item_id
-            and zone.needs == "picture"
-            and not self._fits(zone, self.facts[item_id])
-        ):
-            row_block = self.format.row_block if self.format is not None else BRIEF_BLOCK
-            zone = replace(
-                zone,
-                block=row_block,
-                needs="text",
-                slot="row" if self.format is not None else None,
-            )
-        if not (
-            zone.fit == "brief"
-            or zone.block == BRIEF_BLOCK
-            or (self.format is not None and zone.block == self.format.row_block)
-        ):
-            return None
-        span = replace(zone, span=2)
-        rows: list[Part] = []
-        y = 0
-        for item_id in measured.taken:
-            rendered = self.block_parts(
-                span, item_id, self.content_px, lines=self.fill_lines.get(item_id)
-            )
-            if not rendered:
-                return None
-            height = height_of(rendered)
-            rows.extend(moved(rendered, 0, top + y, item_id, self.group_of(item_id)))
-            y += height
-        if not y or y > room:
-            return None
-        self.note_drawn(rows)
-        return rows, list(measured.taken), y
 
     def _close_foot(
         self, out: list[Part], taken: list[str], y: int, room_px: int

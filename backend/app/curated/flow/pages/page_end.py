@@ -596,8 +596,6 @@ def fill_last_page(
             if anchor == "foot":
                 bottom = max(part.y_px + part.h_px for part in parts)
                 free = max(0, (foot - FOOT_AIR_PX) - bottom)
-                # Balance the hole: a foot-anchored list that would leave more air above than
-                # below centres in the room it was offered instead of stranding a top hole.
                 slide = free // 2
                 parts = [part.model_copy(update={"y_px": part.y_px + slide}) for part in parts]
             primitives.extend(parts)

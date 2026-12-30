@@ -14,9 +14,9 @@ from .desk_format import format_spec
 from .exhibit import Exhibit, suite_exhibit
 from .exhibit_guard import prints_as_feature as _prints_as_feature
 from .furniture.head import inset
-from .makeup_row import preview_grid
 from .measure.block_layout import height_of
 from .more_entries import _pool
+from .preview_grid import exhibit_preview_grid, preview_grid
 from .printed import PrintedIds
 from .section_types import Built, Section, make_section, record_drawn
 from .suite_row import suite_head, suite_printed_ids
@@ -103,18 +103,11 @@ def stage_exhibits(state: Built) -> None:
             continue
         # A suite's stories leave early; the next few stories print once in one clean
         # preview grid instead of a hole at the foot (the owner's cut-truth ruling).
-        preview = state.style.body_cut.preview
         preview_ids: list[str] = []
         grid: Any = None
-        if state.frame_id == "a4" and state.frame_id in preview.frames:
+        if state.frame_id == "a4":
             # A preview never takes a story the paper already prints: the lead's body was
             # replaced by three cells of its own title, which is how a4 lost every main.
-            #
-            # **This desk's own sections are not "already printed"**: the plate takes its
-            # stories out of them a few lines below (`_without`), so asking them first answered
-            # "printed" for every item and the foot never got its grid (the art paper's p5, 45 %
-            # air, edition 21). A story another desk prints is a different question, and that is
-            # the one this asks.
             printed = PrintedIds.of_sections(
                 [section for section in state.sections if section.desk_id != desk.desk_id],
                 state.plan,
@@ -126,79 +119,25 @@ def stage_exhibits(state: Built) -> None:
                 and item_id in state.facts
                 and not printed.includes(item_id)
             ]
-            preview_ids = pool[: preview.columns * preview.rows]
-            # **The grid asks the room**: a foot with two rows of room takes two rows of
-            # stories, not the one row the style's floor states. Each candidate is measured at
-            # the foot's own height, so the page closes on a grid that fits rather than on the
-            # air a fixed row count left.
-            top = height_of(head) + state.style.tokens.spacing_px[3]
-            room = _page_room(state) - top - state.style.tokens.spacing_px[2]
-            best: tuple[list[str], Any, int] | None = None
-            for rows in range(preview.rows, preview.rows + 2):
-                ids = pool[: preview.columns * rows]
-                if not ids:
-                    break
-                candidate = preview_grid(
-                    state.style,
-                    state.cuts,
-                    state.facts,
-                    ids,
-                    [state.frame_width],
-                    grid=preview.model_copy(update={"rows": rows}),
-                    principal=exhibit.item_ids[0],
-                    type_scale=state.type_scale,
-                )
-                if candidate.height_px <= room:
-                    best = (ids, candidate, rows)
-                    continue
-                break
-            if best is not None:
-                preview_ids, grid, chosen_rows = best
+            frame = next(one for one in state.style.frames if one.frame_id == state.frame_id)
+            preview_ids, grid = exhibit_preview_grid(
+                state.style,
+                state.cuts,
+                state.facts,
+                pool,
+                state.frame_width,
+                state.frame_id,
+                principal=exhibit.item_ids[0],
+                type_scale=state.type_scale,
+                base_px=height_of(head),
+                limit_px=_page_room(state) - state.style.tokens.spacing_px[2],
+                body_room=frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
+            )
         spare_ids: set[str] = set()
         if preview_ids and grid is not None:
-            # The grid closes the foot only when it fits the page's own box: a head that
-            # already reaches the foot leaves the stories to the desk flow, which pours
-            # them on the next page (no ink past the folio, A1's own boundary).
             top = height_of(head) + state.style.tokens.spacing_px[3]
-            limit = _page_room(state) - state.style.tokens.spacing_px[2]
-            frame = next(
-                one for one in state.style.frames if one.frame_id == state.frame_id
-            )
-            body_room = (
-                frame.height_px - frame.margin_top_px - frame.margin_bottom_px
-            )
-            available = body_room - top
-            if available > 0 and top + grid.height_px <= limit:
-                filled = preview_grid(
-                    state.style,
-                    state.cuts,
-                    state.facts,
-                    preview_ids,
-                    [state.frame_width],
-                    grid=preview.model_copy(update={"rows": chosen_rows}),
-                    principal=exhibit.item_ids[0],
-                    type_scale=state.type_scale,
-                    fill_px=available,
-                )
-                over = top + filled.height_px - limit
-                if over > 0:
-                    filled = preview_grid(
-                        state.style,
-                        state.cuts,
-                        state.facts,
-                        preview_ids,
-                        [state.frame_width],
-                        grid=preview.model_copy(update={"rows": chosen_rows}),
-                        principal=exhibit.item_ids[0],
-                        type_scale=state.type_scale,
-                        fill_px=available - over,
-                    )
-                if top + filled.height_px <= limit:
-                    grid = filled
-                head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
-                spare_ids = set(preview_ids)
-            else:
-                spare_ids = set()
+            head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
+            spare_ids = set(preview_ids)
         record_drawn(state, head)
         # Only the stories the plate's cells can hold leave the desk: a suite the measure
         # refuses to print whole keeps the extra stories in the desk's own sections, where they

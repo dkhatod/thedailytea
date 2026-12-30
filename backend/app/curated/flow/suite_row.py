@@ -354,9 +354,7 @@ def suite_head(
         out: list[Part] = []
         for parts, height, _position in cells:
             shift = (tallest - height) // 2
-            out.extend(
-                replace(part, y_px=part.y_px + shift) if shift else part for part in parts
-            )
+            out.extend(replace(part, y_px=part.y_px + shift) if shift else part for part in parts)
         return out
 
     def poster() -> list[Part] | None:

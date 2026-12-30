@@ -321,8 +321,7 @@ def _strip(
                         cut=title_cut,
                         tone="paper",
                         lines=[
-                            TextLine(text=line.text, width_px=line.width_px)
-                            for line in title_lines
+                            TextLine(text=line.text, width_px=line.width_px) for line in title_lines
                         ],
                         group=f"wall.strip:{item.item_id}",
                     ),

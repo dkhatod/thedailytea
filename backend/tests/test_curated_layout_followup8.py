@@ -91,7 +91,7 @@ def test_every_wall_gallery_tile_prints_title_and_kicker_including_the_strip() -
             and " ".join(line.text for line in one.lines or ()).strip()
             for one in parts
         ), gid
-    long_gid = next(one.group_id for one in pictures if one.item_id == tape[5].item_id)
+    long_gid = next((str(one.group_id) for one in pictures if one.item_id == tape[5].item_id), "")
     printed = " ".join(line.text for one in titles[long_gid] for line in one.lines or ())
     assert printed.strip()
     if long_title not in printed:
@@ -239,6 +239,7 @@ def test_a_suite_s_short_catalog_column_is_centered_against_the_tall_lead() -> N
             "brief": "A short standfirst.",
         }
     )
+    assert lead.picture is not None and sub.picture is not None
     exhibit = Exhibit("creator", (lead.item_id, sub.item_id), (lead.picture, sub.picture))
     parts = suite_head(
         STYLE,
@@ -260,4 +261,3 @@ def test_a_suite_s_short_catalog_column_is_centered_against_the_tall_lead() -> N
         f"the short sidebar is not balanced: lead {lead_top}-{lead_bottom}, "
         f"sub {sub_top}-{sub_bottom}"
     )
-
