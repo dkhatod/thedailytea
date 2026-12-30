@@ -38,6 +38,7 @@
 		event.preventDefault();
 		mode = next;
 		history.replaceState(history.state, '', next === 'register' ? '/register' : '/login');
+		document.title = next === 'register' ? 'Register · The Daily Tea' : 'Sign in · The Daily Tea';
 	}
 	const message = $derived(form.message ?? '');
 	const field = $derived(form.field ?? '');

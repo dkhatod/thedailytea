@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1563,
-  "inline": 1933,
+  "shared": 1564,
+  "inline": 1932,
   "total": 3496
  },
  "concepts": [
@@ -13624,8 +13624,8 @@
    "symbol": "Page",
    "area": "frontend/curated",
    "purpose": "One page of a page plan: the frozen frame, its stock or paper, and its primitives in document order (plan §2.9).",
-   "consumers": 11,
-   "lines": 103
+   "consumers": 13,
+   "lines": 89
   },
   {
    "name": "Primitive",
@@ -13705,7 +13705,7 @@
    "area": "frontend/layout",
    "purpose": "\"Why here?\" (TASK-DK0095, design §10).",
    "consumers": 3,
-   "lines": 159
+   "lines": 173
   },
   {
    "name": "Colophon",
@@ -13835,7 +13835,7 @@
    "area": "frontend/paperSettings",
    "purpose": "",
    "consumers": 2,
-   "lines": 534
+   "lines": 578
   },
   {
    "name": "AppearancePane",
@@ -13875,7 +13875,17 @@
    "area": "frontend/paperSettings",
    "purpose": "",
    "consumers": 2,
-   "lines": 671
+   "lines": 706
+  },
+  {
+   "name": "ShelfTree",
+   "kind": "component",
+   "path": "frontend/src/lib/paperSettings/ShelfTree.svelte",
+   "symbol": "ShelfTree",
+   "area": "frontend/paperSettings",
+   "purpose": "svelte-ignore a11y_click_events_have_key_events",
+   "consumers": 2,
+   "lines": 636
   },
   {
    "name": "Sheet",
@@ -13895,7 +13905,7 @@
    "area": "frontend/reader",
    "purpose": "The article reader (docs/reader.md (Stories and annotations)).",
    "consumers": 4,
-   "lines": 755
+   "lines": 768
   },
   {
    "name": "ReaderChrome",
@@ -13955,7 +13965,7 @@
    "area": "frontend/reader",
    "purpose": "The reading column: the kicker, the headline, the provenance line, and the article's own blocks, each one carrying the stored index a mark anchors to (ADR-0014).",
    "consumers": 2,
-   "lines": 404
+   "lines": 411
   },
   {
    "name": "ReaderBar",
@@ -13965,7 +13975,7 @@
    "area": "frontend/reader",
    "purpose": "The reader's only chrome (docs/reader.md (Orientation and chrome)).",
    "consumers": 2,
-   "lines": 551
+   "lines": 617
   },
   {
    "name": "ReaderComments",
@@ -14805,7 +14815,7 @@
    "area": "tools/test_visibility",
    "purpose": "Latest run's median total_ms vs median of the previous 5 runs per test; flagged at >+20% and >+250 ms (needs >=2 prior runs), worst delta first.",
    "consumers": 5,
-   "lines": 34
+   "lines": 42
   },
   {
    "name": "safe_location",

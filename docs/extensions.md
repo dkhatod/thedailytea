@@ -1,6 +1,6 @@
 ---
 governs: backend/app/services/extension_catalog.py backend/app/api/v1/plugins.py frontend/src/routes/extensions/
-verified: 2026-12-26
+verified: 2026-12-30
 ---
 
 # Extensions: packages and capability contracts
@@ -45,7 +45,7 @@ bounded timeouts and no database handle.
 
 ## UI proof
 
-`/extensions` is the single Extensions page. It has two job filters, **Sources** and
+`/extensions` is the single Extensions page and the primary navigation links to it. It has two job filters, **Sources** and
 **Looks & Layouts** (links with `?job=sources` and `?job=looks`, readable without JavaScript),
 and cards show package identity, compatibility, each capability's job, permissions in plain
 language, trust tier, status and the user's paper usage. `?paper=<id>` adds that owned paper's

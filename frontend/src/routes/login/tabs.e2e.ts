@@ -44,6 +44,7 @@ test('sign-up tab swaps the form in place on /login @smoke', async ({ page }) =>
 	await page.click('a[href="/register"]');
 
 	await expect(page).toHaveURL(/\/register$/);
+	await expect(page).toHaveTitle('Register · The Daily Tea');
 	await expect(page.getByText('New Reader')).toBeVisible();
 	await expect(page.locator('select[name="timezone"]')).toBeVisible();
 	expect(await page.evaluate(() => document.querySelector<HTMLElement>('.auth-sheet')?.dataset.marked)).toBe('1');
@@ -56,6 +57,7 @@ test('sign-in tab swaps the form back on /register', async ({ page }) => {
 	await page.click('a[href="/login"]');
 
 	await expect(page).toHaveURL(/\/login$/);
+	await expect(page).toHaveTitle('Sign in · The Daily Tea');
 	await expect(page.getByText('Log In')).toBeVisible();
 	await expect(page.locator('select[name="timezone"]')).toHaveCount(0);
 });

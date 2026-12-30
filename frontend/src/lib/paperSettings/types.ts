@@ -6,6 +6,11 @@ type Schemas = components['schemas'];
 
 export type { LibrarySource, Room };
 
+export interface AddNewResult {
+	ok: boolean;
+	message?: string;
+}
+
 export interface SectionRow {
 	id: string;
 	name: string;

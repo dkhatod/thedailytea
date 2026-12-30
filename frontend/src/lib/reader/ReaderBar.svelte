@@ -137,20 +137,6 @@
 		</button>
 	{/if}
 
-	<div class="strip" bind:this={strip} aria-label="Edition pages" role="group">
-		{#each pageKeys as key (key)}
-			<button
-				type="button"
-				class="tab"
-				aria-current={activeKeys.includes(key) ? 'page' : undefined}
-				aria-label={activeKeys.includes(key) ? `${key}, current page` : key}
-				onclick={() => onJump(key)}
-			>
-				{key}
-			</button>
-		{/each}
-	</div>
-
 	<div class="tools">
 		<span class="range" aria-live="polite">{rangeLabel}</span>
 
@@ -208,7 +194,7 @@
 		<span class="hair" aria-hidden="true"></span>
 
 		{#if notebookHref}
-			<a class="notebook" href={notebookHref} data-sveltekit-preload-code="eager" onclick={onNotebook} title="Open the notebook">
+			<a class="notebook" href={notebookHref} data-sveltekit-preload-code="eager" onclick={onNotebook} aria-label="Open the notebook" title="Open the notebook">
 				{@render notebookIcon()}
 				<span>Notebook</span>
 			</a>
@@ -224,6 +210,20 @@
 		>
 			{@render gearIcon()}
 		</button>
+	</div>
+
+	<div class="strip" bind:this={strip} aria-label="Edition pages" role="group">
+		{#each pageKeys as key (key)}
+			<button
+				type="button"
+				class="tab"
+				aria-current={activeKeys.includes(key) ? 'page' : undefined}
+				aria-label={activeKeys.includes(key) ? `${key}, current page` : key}
+				onclick={() => onJump(key)}
+			>
+				{key}
+			</button>
+		{/each}
 	</div>
 </header>
 
@@ -250,6 +250,7 @@
 		-webkit-backdrop-filter: blur(20px) saturate(1.35);
 	}
 	.brand {
+		order: 1;
 		color: var(--bar-ink);
 		text-decoration: none;
 		font-size: 11px;
@@ -264,6 +265,7 @@
 		color: #fff8e9;
 	}
 	.strip {
+		order: 3;
 		display: flex;
 		align-items: center;
 		gap: 4px;
@@ -312,6 +314,7 @@
 			inset 0 1px 0 rgb(255 255 255 / 0.6);
 	}
 	.tools {
+		order: 4;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -437,6 +440,7 @@
 	}
 
 	.return {
+		order: 2;
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
@@ -499,44 +503,106 @@
 	}
 	@media (max-width: 600px) {
 		.reader-bar {
-			gap: 4px 6px;
-			padding: 5px 8px 0;
+			gap: 0 6px;
+			padding: 0 8px;
+			align-content: center;
 		}
 		.brand {
+			order: 1;
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
 			font-size: 9px;
 			letter-spacing: 0.1em;
+		}
+		.return {
+			order: 2;
+			height: 44px;
 		}
 		.hair {
 			display: none;
 		}
 		.tools {
-			gap: 4px;
-			flex-wrap: wrap;
-			justify-content: flex-end;
-			max-width: 100%;
+			display: contents;
+		}
+		.tools > .segmented:not(.scale) {
+			order: 3;
+		}
+		.tools > .notebook {
+			order: 4;
+		}
+		.tools > .settings {
+			order: 5;
+		}
+		.tools > .scale {
+			order: 6;
+		}
+		.strip {
+			order: 7;
+			flex: 1 1 120px;
+			padding: 0;
+		}
+		.range {
+			display: none;
 		}
 		.scale .readout {
 			min-width: 36px;
 		}
 		.mode,
 		.icon {
-			width: 30px;
-			height: 28px;
+			width: 44px;
+			height: 44px;
 		}
 		.mode svg,
 		.icon svg {
-			width: 16px;
-			height: 16px;
+			width: 17px;
+			height: 17px;
 		}
 		.scale .icon {
-			width: 26px;
+			width: 44px;
 		}
 		.settings {
-			width: 28px;
+			width: 44px;
+			height: 44px;
+		}
+		.notebook {
+			justify-content: center;
+			min-width: 44px;
+			height: 44px;
+			padding: 0 8px;
+		}
+		.notebook span {
+			display: none;
 		}
 		.tab {
-			height: 32px;
+			min-width: 44px;
+			height: 44px;
 			padding: 0 12px;
+		}
+	}
+	@media (pointer: coarse) {
+		.mode,
+		.icon {
+			width: 44px;
+			height: 44px;
+		}
+		.scale .icon {
+			width: 44px;
+		}
+		.settings {
+			width: 44px;
+			height: 44px;
+		}
+		.notebook {
+			min-width: 44px;
+			height: 44px;
+		}
+		.tab {
+			min-width: 44px;
+			height: 44px;
+		}
+		.return {
+			height: 44px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

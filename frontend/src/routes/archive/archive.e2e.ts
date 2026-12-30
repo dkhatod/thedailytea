@@ -190,6 +190,7 @@ test.describe("archive without JavaScript", () => {
 			"Home",
 			"My Sources",
 			"Archive",
+			"Extensions",
 			"Profile",
 		]);
 		await expect(
