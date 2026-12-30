@@ -67,6 +67,7 @@ class _PlateAsk:
     direction: FormDirection | None = None
     #: The stories the desk's earlier pages seated: a ledger takes what is left.
     seated: tuple[str, ...] = ()
+    ledger_total: int | None = None
     tape: bool = True
     drawn_keys: frozenset[str] = frozenset()
 
@@ -460,6 +461,7 @@ def _room_page(
         desk_id=desk.desk_id,
         seated=plate.seated,
         palette=_look_palette(style, desk.desk_id),
+        ledger_total=plate.ledger_total,
     )
     return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 

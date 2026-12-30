@@ -199,6 +199,20 @@ def _ledger_page(paper):
     )
 
 
+def test_a_spilled_ledger_head_counts_the_stories_still_remaining() -> None:
+    """issue-01: every continuation ledger page names how many stories remain, not its chunk."""
+    style = load_style()
+    paper = _paper(style, [8 if index == 0 else 2 for index in range(34)])
+    labels = [
+        " ".join(line.text for line in primitive.lines)
+        for page in _room_pages(paper)
+        for primitive in page.primitives
+        if primitive.type == "text"
+        and "more stor" in " ".join(line.text for line in primitive.lines)
+    ]
+    assert labels == ["28 more stories", "16 more stories", "8 more stories"]
+
+
 def test_the_ledger_is_a_room_read_closely_in_daylight() -> None:
     """The stories the room cut print once, ranked on, on the paper, at a size that fills."""
     paper = _paper(load_style(), BREADTHS)

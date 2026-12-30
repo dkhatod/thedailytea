@@ -187,6 +187,32 @@ def test_a_source_row_prints_no_name_when_the_facts_state_none() -> None:
     assert "src1" not in names
 
 
+def test_a_cover_only_item_is_not_a_front_source() -> None:
+    """issue-04: the front source list agrees with the desk pages, not a cover-only lead."""
+    from app.curated.flow.colophon_facts import colophon_facts
+
+    plan, by_id = _plan()
+    named = {
+        "r1": by_id["r1"].model_copy(
+            update={"source_name": "Harbour Notes", "source_name_kind": "stated"}
+        ),
+        "v1": by_id["v1"].model_copy(
+            update={"source_name": "Video Desk", "source_name_kind": "stated"}
+        ),
+    }
+    record = colophon_facts(
+        STYLE,
+        plan,
+        {**by_id, **named},
+        printed=frozenset({"v1", "r1"}),
+        source_printed=frozenset({"r1"}),
+        page_count=9,
+    )
+    rows = " ".join(f"{row.label} {row.value}" for row in record.sources)
+    assert "Harbour Notes 1 item" in rows
+    assert "Video Desk" not in rows
+
+
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
 def test_no_two_colophon_text_boxes_share_a_pixel(frame_id: str) -> None:
     """A last page a reader can read: the measured boxes cannot collide or cross the folio."""

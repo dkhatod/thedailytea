@@ -49,8 +49,9 @@ def _pages_by_desk(pages: Sequence[Page], ledger: Ledger) -> dict[str, set[int]]
                 by_desk[group.split(":", 2)[1]].add(page.n)
             elif group.startswith("rundown:desk:"):
                 by_desk[group.split(":", 3)[2]].add(page.n)
-            if primitive.item_id and primitive.item_id in held_by_item:
-                by_desk[held_by_item[primitive.item_id]].add(page.n)
+            for found in (primitive.item_id, primitive.open_item_id):
+                if found and found in held_by_item:
+                    by_desk[held_by_item[found]].add(page.n)
     return by_desk
 
 
@@ -59,11 +60,14 @@ def _printed_items(page: Page, desk_id: str, pages_by_desk: Mapping[str, set[int
     if page.n not in pages_by_desk.get(desk_id, set()):
         return set()
     return {
-        primitive.item_id
+        found
         for primitive in page.primitives
-        if primitive.item_id
-        and primitive.type != "picture"
-        and not (primitive.group_id or "").startswith(("more:", "note:", "desk:"))
+        if primitive.type != "picture"
+        and not (primitive.group_id or "").startswith(
+            ("more:", "note:", "desk:", "preview:band", "band:")
+        )
+        for found in (primitive.item_id, primitive.open_item_id)
+        if found
     }
 
 
@@ -89,11 +93,15 @@ def restated_details(
     for page in pages:
         parts: list[Primitive] = []
         for part in page.primitives:
-            desks = [
-                number.key[len("desk.") : -len(".left")]
-                for number in part.numbers
-                if number.key.startswith("desk.") and number.key.endswith(".left")
-            ]
+            desks = list(
+                dict.fromkeys(
+                    number.key[len("desk.") : -len(suffix)]
+                    for number in part.numbers
+                    if number.key.startswith("desk.")
+                    for suffix in (".left", ".held")
+                    if number.key.endswith(suffix)
+                )
+            )
             if not desks or part.type != "text" or not part.size_px or not part.line_px:
                 parts.append(part)
                 continue
@@ -132,7 +140,7 @@ def restated_details(
                     (number for number in part.numbers if number.key == f"desk.{desk_id}.printed"),
                     None,
                 )
-                if held is None or (before is None and not _states_a_listing(style, desk_id)):
+                if held is None:
                     continue
                 # A listing prices no minutes, so it has no `printed` number to read the first
                 # pass's minutes from; its line states a count, and the count is what the pages
@@ -200,10 +208,3 @@ def restated_details(
             )
         out.append(page.model_copy(update={"primitives": parts}))
     return out
-
-
-def _states_a_listing(style: Style, desk_id: str) -> bool:
-    """Whether the desk's format prints a listing: dated item rows, one per line."""
-    row = style.desk_row(desk_id)
-    spec = style.formats.get(row.format) if row is not None else None
-    return spec is not None and spec.listing_days is not None

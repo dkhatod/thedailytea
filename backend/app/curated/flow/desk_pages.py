@@ -112,7 +112,13 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
 
 
 def form_section(
-    state: Built, desk: DeskPlan, ids: list[str], spec: object, *, form: str
+    state: Built,
+    desk: DeskPlan,
+    ids: list[str],
+    spec: object,
+    *,
+    form: str,
+    ledger_total: int | None = None,
 ) -> list[str]:
     """The sheet a page form reserves in the pour, drawn by the form's own procedure (GAP-50).
 
@@ -133,7 +139,10 @@ def form_section(
         style=state.style,
         frame=frame,
         cuts=state.cuts,
-        plate=_PlateAsk(seated=tuple(one for one in desk.item_ids if one not in ids)),
+        plate=_PlateAsk(
+            seated=tuple(one for one in desk.item_ids if one not in ids),
+            ledger_total=ledger_total,
+        ),
     )
     if not drawn.primitives:
         return []

@@ -163,6 +163,7 @@ def colophon_facts(
     ink: str = "",
     paper_ink: str = "",
     printed: frozenset[str] | set[str],
+    source_printed: frozenset[str] | set[str] | None = None,
     page_count: int,
     more_page: int = 0,
 ) -> ColophonFacts:
@@ -177,7 +178,9 @@ def colophon_facts(
         if glyphs
         else (label["colophon.reading.under_minute"] if ledger is not None else "—")
     )
-    source_rows, source_count = _sources(plan, facts, printed)
+    source_rows, source_count = _sources(
+        plan, facts, printed if source_printed is None else source_printed
+    )
     desk_count = plan.ledger.numbers.get("edition.desks") if plan.ledger is not None else None
     desks_alive = (
         int(desk_count.value)

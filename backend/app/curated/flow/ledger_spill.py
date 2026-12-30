@@ -50,7 +50,14 @@ def seat_ledger_spill(
             chunk = ordered[:size]
         seated_before = [one for one in desk.item_ids if one not in ordered]
         desk_for_chunk = desk.model_copy(update={"item_ids": [*seated_before, *chunk]})
-        taken = adapter(state, desk_for_chunk, chunk, spec)
+        if ledger.form == "room":
+            from .desk_pages import form_section
+
+            taken = form_section(
+                state, desk_for_chunk, chunk, spec, form=ledger.form, ledger_total=len(ordered)
+            )
+        else:
+            taken = adapter(state, desk_for_chunk, chunk, spec)
         seated = {taken} if isinstance(taken, str) else set(taken)
         remaining = [one for one in ids if one not in seated]
         if len(remaining) == len(ids):

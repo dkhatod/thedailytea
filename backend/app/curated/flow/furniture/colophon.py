@@ -60,6 +60,7 @@ def colophon_pages(
     ink: str = "",
     paper_ink: str = "",
     printed: frozenset[str] | set[str],
+    source_printed: frozenset[str] | set[str] | None = None,
     more_page: int,
     first: int,
 ) -> tuple[list[Page], tuple[LedgerNumber, ...]]:
@@ -79,6 +80,7 @@ def colophon_pages(
             plan,
             facts,
             printed=printed,
+            source_printed=source_printed,
             findings=findings,
             accents=accents,
             inks=inks,

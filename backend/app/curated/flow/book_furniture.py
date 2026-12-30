@@ -115,6 +115,7 @@ def _with_colophon(
         ink=str(composed.palette.ink) if composed.palette is not None else "",
         paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
         printed=printed_ids(*composed.pages),
+        source_printed=printed_ids(*[page for page in composed.pages if page.role != "cover"]),
         more_page=last,
         first=first_colophon,
     )

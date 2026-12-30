@@ -26,7 +26,6 @@ from .form_primitives import _lines, _text, line_px_for
 PAD_PX = 7
 CHANNEL_PX = 8
 TIMECODE_PX = 11
-TITLE_GAP_PX = 3
 MIN_TITLE_PX = 11
 MAX_TITLE_PX = 22
 #: The most lines a screen's lower-third sets: a chyron names the clip, it does not print it.
@@ -34,13 +33,20 @@ _LINE_LIMIT = 3
 
 
 def cell_caption(
-    style: Style, item: ItemFacts, width: int, height: int, spec: WallSpec
-) -> tuple[int, list[str], str]:
-    """The largest title a screen's caption strip can set: its size, its lines, its cut.
+    style: Style,
+    item: ItemFacts,
+    width: int,
+    height: int,
+    spec: WallSpec,
+    *,
+    channel_px: int = CHANNEL_PX,
+) -> tuple[int, list[str], str, str]:
+    """The largest title a screen's caption strip can set: size, lines, cut, mode.
 
-    The words never shave: the title drops a size at one step and one line at the next, and a
-    screen keeps its channel and its timecode alone only when no readable size fits
-    (`wall.caption_fit`).
+    The words never shave: the title drops a size at one step, then a line, and the lower-third
+    drops to the title alone before it keeps only its channel/timecode (`wall.caption_fit`).
+    The mode is `channel` when the channel line and title fit together, `title` when only the
+    title fits (the wall law's title-alone fallback), and `none` when no readable title fits.
     """
     cut = cut_of(style, spec.title_type, fallback="cell-title")
     ceiling = size_of(style, spec.title_type, fallback="cell-title") or MAX_TITLE_PX
@@ -51,18 +57,18 @@ def cell_caption(
     # to a stated share of it.
     measure = max(1, int((width - 2 * PAD_PX) * spec.caption_fit_share))
     while size >= floor:
-        lines = _lines(item.title or "", measure, size, cut, 0.0, limit=_LINE_LIMIT)
-        band = (
-            round(line_px_for("title", size)) * len(lines)
-            + TITLE_GAP_PX
-            + CHANNEL_PX
-            + 4
-            + 2 * PAD_PX
-        )
-        if lines and band <= height:
-            return size, [one.text for one in lines], cut
+        line_h = round(line_px_for("title", size))
+        for limit in range(_LINE_LIMIT, 0, -1):
+            lines = _lines(item.title or "", measure, size, cut, 0.0, limit=limit, ellipsis=True)
+            if not lines:
+                continue
+            title_h = line_h * len(lines)
+            if 3 + channel_px + 2 + title_h <= height:
+                return size, [one.text for one in lines], cut, "channel"
+            if 3 + title_h <= height:
+                return size, [one.text for one in lines], cut, "title"
         size -= 2
-    return 0, [], cut
+    return 0, [], cut, "none"
 
 
 def furniture(
@@ -121,7 +127,7 @@ def furniture(
             group_id=f"wall:{item.item_id}",
         )
     )
-    size, lines, cut = cell_caption(style, item, cw, ch, spec)
+    size, lines, cut, mode = cell_caption(style, item, cw, ch, spec, channel_px=channel_px)
     if not lines:
         reason.append(
             Reason(
@@ -150,22 +156,31 @@ def furniture(
         return out
     cursor = cy + 3
     name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
-    out.append(
-        _text(
-            "label",
-            spec.channel_word.format(number=channel, name=name),
-            x=cx + PAD_PX,
-            y=cursor,
-            w=cw - 2 * PAD_PX,
-            h=channel_px + 2,
-            size=channel_px,
-            cut=cut_of(style, spec.meta_type, fallback="row-meta"),
-            tone="accent",
-            caps=True,
-            group=f"wall:{item.item_id}",
-        ).model_copy(update={"item_id": item.item_id})
-    )
-    cursor += channel_px + 2
+    if mode == "channel":
+        out.append(
+            _text(
+                "label",
+                spec.channel_word.format(number=channel, name=name),
+                x=cx + PAD_PX,
+                y=cursor,
+                w=cw - 2 * PAD_PX,
+                h=channel_px + 2,
+                size=channel_px,
+                cut=cut_of(style, spec.meta_type, fallback="row-meta"),
+                tone="accent",
+                caps=True,
+                group=f"wall:{item.item_id}",
+            ).model_copy(update={"item_id": item.item_id})
+        )
+        cursor += channel_px + 2
+    else:
+        reason.append(
+            Reason(
+                kind="layout",
+                code="wall.caption_fit",
+                params={"item": item.item_id, "mode": "title", "px": cw},
+            )
+        )
     out.append(
         _text(
             "title",

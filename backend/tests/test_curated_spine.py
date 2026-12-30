@@ -302,6 +302,28 @@ def test_a_pictureless_page_opens_on_a_poster_of_source_words() -> None:
     assert deck > 0, "no quote, but a two-sentence deck is still a poster"
 
 
+def test_an_unattributed_promo_quote_never_opens_a_poster() -> None:
+    """issue-02: an unattributed quote is not a poster; the page prints its story row."""
+    promo = facts("q0", minutes=6, words=120).model_copy(
+        update={
+            "title": "Zara Larsson on Sweden musical light and dark",
+            "body": [BodyBlock(kind="quote", text="Listen anywhere you get podcasts")],
+        }
+    )
+    pool = {"q0": promo, "p0": facts("p0", minutes=4, words=120)}
+    filler = _filler(["q0", "p0"], "display_page", pool=pool)
+    assert filler.opening_px(_template("display_page")) == 0, (
+        "an unattributed promo quote is not the page's poster anchor"
+    )
+    page = filler.next(ROOM_PX)
+    assert page is not None
+    words = [
+        " ".join(line.text for line in part.lines) for part in page.parts if part.type == "text"
+    ]
+    assert any("Zara Larsson" in text for text in words)
+    assert not any("Listen anywhere you get podcasts" in text for text in words)
+
+
 def test_the_crown_prints_the_lead_still_at_its_native_aspect() -> None:
     """The r9 p9 decapitation: the old `crown-cell` drew a 646 px still half-cropped.
 

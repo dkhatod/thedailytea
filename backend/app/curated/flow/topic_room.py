@@ -66,6 +66,7 @@ def room(
     desk_id: str = "",
     seated: Sequence[str] = (),
     palette: Palette | None = None,
+    ledger_total: int | None = None,
 ) -> Room:
     """The room: stories ranked by the spec's weight, at the tier the lead's breadth earns.
 
@@ -82,6 +83,7 @@ def room(
         return _ledger(
             style, spec, [one for one in items if one.item_id not in set(seated)],
             first=len(set(seated)) + 1, box=box, topic=topic, frame=frame,
+            total=ledger_total,
         )  # fmt: skip
     lead, rest = items[0], items[1:]
     tier = tier_of(spec, weight_of(lead, spec.weight))
@@ -506,6 +508,7 @@ def _ledger(
     box: tuple[int, int, int, int],
     topic: str,
     frame: Frame,
+    total: int | None = None,
 ) -> Room:
     """The room's books: the stories it had no room for, ranked on, on the paper's daylight.
 
@@ -517,7 +520,8 @@ def _ledger(
     if not items:
         return Room(primitives=[], reasons=[])
     out: list[Primitive] = []
-    count = _counted(style, "room.ledger.head", len(items), "{n} more stories")
+    remaining = len(items) if total is None else total
+    count = _counted(style, "room.ledger.head", remaining, "{n} more stories")
     y = (
         _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count, frame=frame)
         + spec.gap_px
