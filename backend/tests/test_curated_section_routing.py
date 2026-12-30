@@ -494,6 +494,45 @@ def test_style_claim_predicates_state_matched_unmatched_and_facts_missing() -> N
     assert "routing.claim_unmatched" in codes(placement_of(unmatched, "story")[1])
 
 
+def test_source_home_and_also_override_a_style_claim_but_never_and_hidden_still_gate() -> None:
+    sections = (
+        spec("news", allowed=("body",), priority=9, position=0),
+        spec("practical", allowed=("body",), position=1),
+        spec("closed", allowed=("body",), hidden=True, position=2),
+    )
+    claims = {"practical": (FormPredicate(path="facts.shape", op="eq", value="procedure"),)}
+    offers = (
+        offer("home-article", "home-src", ("body",)),
+        offer("also-article", "also-src", ("body",)),
+        offer("never-article", "never-src", ("body",)),
+        offer("hidden-home-article", "hidden-src", ("body",)),
+    )
+    routes = (
+        SourceRoute(source="home-src", section="practical", relation="home"),
+        SourceRoute(source="also-src", section="practical", relation="also"),
+        SourceRoute(source="never-src", section="practical", relation="never"),
+        SourceRoute(source="hidden-src", section="closed", relation="home"),
+    )
+    forecast = route_materials(
+        sections=sections,
+        routes=routes,
+        offers=offers,
+        style_claims=claims,
+    )
+    home_section, home_placement = placement_of(forecast, "home-article")
+    assert home_section == "practical"
+    assert "routing.source_home" in codes(home_placement)
+    also_section, also_placement = placement_of(forecast, "also-article")
+    assert also_section == "practical"
+    assert "routing.source_also" in codes(also_placement)
+    never_section, never_placement = placement_of(forecast, "never-article")
+    assert never_section != "practical"
+    assert "routing.source_never" in codes(never_placement)
+    hidden_section, hidden_placement = placement_of(forecast, "hidden-home-article")
+    assert hidden_section != "closed"
+    assert "routing.home_ineligible" in codes(hidden_placement)
+
+
 def test_receipt_states_section_updated_route_removed_graph_updated_and_section_hidden() -> None:
     from app.services.paper_sections import _receipt
 

@@ -62,6 +62,7 @@ body[data-time='night'] .newsstand {
 body[data-time='night'] .sources-desk .head h1,
 body[data-time='night'] .sources-desk .latest h2,
 body[data-time='night'] .sources-desk .sm-head h2,
+body[data-time='night'] .paper-screen .sm-head h2,
 body[data-time='night'] .archive .hello h2,
 body[data-time='night'] .archive .section-head,
 body[data-time='night'] .profile-desk main h1,
@@ -72,6 +73,11 @@ body[data-time='night'] .sources-desk .head .eyebrow,
 body[data-time='night'] .sources-desk .head .recipe-link,
 body[data-time='night'] .sources-desk .latest p .link,
 body[data-time='night'] .sources-desk .sm-head .sm-count,
+body[data-time='night'] .paper-screen .sm-head .sm-count,
+body[data-time='night'] .sources-desk .where,
+body[data-time='night'] .sources-desk .where a,
+body[data-time='night'] .sources-desk .generate,
+body[data-time='night'] .sources-desk .logout .link,
 body[data-time='night'] .sources-desk .sm > .empty,
 body[data-time='night'] .sources-desk .latest p,
 body[data-time='night'] .archive .hello p,
@@ -93,3 +99,11 @@ body[data-time='night'] .newsstand .seg { background: rgb(255 255 255 / 7%); }
 body[data-time='night'] .newsstand .seg button { color: #cdbba0; }
 body[data-time='night'] .newsstand .seg button[aria-pressed='true'] { background: #e8c48d; color: #2a1a10; }
 body[data-time='night'] .profile-desk input { color: var(--ink); background: #150f0b; }
+body[data-time='night'] .sources-desk .btn.ghost {
+	color: var(--night-heading);
+	border-color: var(--night-heading);
+}
+body[data-time='night'] .sources-desk .btn.ghost:hover {
+	background: var(--night-heading);
+	color: var(--desk);
+}

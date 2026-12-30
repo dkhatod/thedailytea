@@ -121,6 +121,7 @@
 	let deliveryDirty = $state(false);
 
 	let addOpen = $state(false);
+	let addReturnFocus: HTMLElement | null = null;
 	let settingsSectionId = $state<string | null>(null);
 	type Pop =
 		| { kind: 'picker'; anchor: HTMLElement; ids: string[] }
@@ -358,10 +359,18 @@
 	function pushUndo(label: string, short: string, run: UndoEntry['run']) {
 		undoStack = [...undoStack, { label, short, run }];
 	}
+	function dismissUndoToast() {
+		const hit = [...toasts].reverse().find((t) => t.actions?.some((a) => a.label === 'Undo'));
+		if (!hit) return;
+		clearTimeout(toastTimers.get(hit.id));
+		toastTimers.delete(hit.id);
+		toasts = toasts.filter((t) => t.id !== hit.id);
+	}
 	async function doUndo() {
 		const u = undoStack[undoStack.length - 1];
 		if (!u) return;
 		undoStack = undoStack.slice(0, -1);
+		dismissUndoToast();
 		let ok = true;
 		try {
 			const result = await u.run();
@@ -591,6 +600,32 @@
 		const result = await callbacks.addNew(typed, deskId);
 		if (result.ok) toast('Following in this paper.');
 		return result;
+	}
+	function visibleAddTrigger(): HTMLElement | null {
+		return (
+			Array.from(rootEl?.querySelectorAll<HTMLElement>('.addtop, .fab') ?? []).find(
+				(el) => el.getClientRects().length > 0
+			) ?? null
+		);
+	}
+	function openAdd(trigger?: HTMLElement | null) {
+		const active =
+			document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+				? document.activeElement
+				: null;
+		addReturnFocus = trigger ?? active;
+		addOpen = true;
+	}
+	function closeAdd() {
+		addOpen = false;
+		const target =
+			addReturnFocus && document.contains(addReturnFocus) ? addReturnFocus : visibleAddTrigger();
+		addReturnFocus = null;
+		if (target) {
+			requestAnimationFrame(() => {
+				if (document.contains(target)) target.focus({ preventScroll: true });
+			});
+		}
 	}
 
 	function setTagsLocal(id: string, tags: string[]) {
@@ -867,6 +902,27 @@
 		const target = focusable && anchor ? anchor : (rootEl?.querySelector('#list') as HTMLElement | null);
 		if (target && document.contains(target)) target.focus({ preventScroll: true });
 	}
+	function menuKeys(e: KeyboardEvent) {
+		if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+		const menu = e.currentTarget as HTMLElement;
+		const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'));
+		if (!items.length) return;
+		e.preventDefault();
+		const at = items.indexOf(document.activeElement as HTMLElement);
+		const next =
+			e.key === 'ArrowDown'
+				? at < 0
+					? 0
+					: (at + 1) % items.length
+				: e.key === 'ArrowUp'
+					? at <= 0
+						? items.length - 1
+						: at - 1
+					: e.key === 'Home'
+						? 0
+						: items.length - 1;
+		items[next]?.focus();
+	}
 
 	let pickerQ = $state('');
 	let pickerAct = $state(0);
@@ -931,11 +987,11 @@
 			const layerOpen = !!pop || addOpen || !!settingsSectionId;
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 				e.preventDefault();
-				if (!layerOpen) addOpen = true;
+				if (!layerOpen) openAdd();
 				return;
 			}
 			if (e.key === 'Escape') {
-				if (addOpen) { addOpen = false; e.preventDefault(); }
+				if (addOpen) { closeAdd(); e.preventDefault(); }
 				else if (settingsSectionId) { settingsSectionId = null; clothPreview = null; clothPreviewTop = null; e.preventDefault(); }
 				else if (pop) { closePop(); e.preventDefault(); }
 				else if (selIds.length && !typing) { selIds = []; }
@@ -1105,7 +1161,7 @@
 							<button onclick={() => goTab('settings')}>No delivery days chosen</button>
 						{/if}
 					</div>
-					<button class="btn primary addtop" title="Add source  (Ctrl or ⌘ K)" onclick={() => { addOpen = true; }}>
+					<button class="btn primary addtop" title="Add source  (Ctrl or ⌘ K)" onclick={(e) => { openAdd(e.currentTarget); }}>
 						<svg class="i" viewBox="0 0 16 16" stroke-width="2"><path d="M8 3v10M3 8h10"/></svg>Add source
 					</button>
 				</div>
@@ -1254,7 +1310,7 @@
 								onMoveRequest={(ids, anchor) => openPicker(anchor, ids)}
 								onToggleEssential={(id) => { const s = sourceOf(id); if (s) setTreatment(id, essentialsOf(s) ? null : 'always_feature'); }}
 								onDragStart={(ids) => { dragIds = ids; }}
-								onAdd={() => { addOpen = true; }}
+								onAdd={() => { openAdd(); }}
 								onClearFilters={() => { q = ''; kindFilters = []; tagFilters = []; attentionOnly = false; }}
 								onListScroll={onListScroll}
 							/>
@@ -1352,9 +1408,11 @@
 			</div>
 		</main>
 
-		<button class="fab" aria-label="Add source" onclick={() => { addOpen = true; }}>
-			<svg class="i" viewBox="0 0 16 16" stroke-width="2"><path d="M8 3v10M3 8h10"/></svg>
-		</button>
+		{#if tab === 'following'}
+			<button class="fab" aria-label="Add source" onclick={(e) => { openAdd(e.currentTarget); }}>
+				<svg class="i" viewBox="0 0 16 16" stroke-width="2"><path d="M8 3v10M3 8h10"/></svg>
+			</button>
+		{/if}
 	</div>
 
 	{#if addOpen}
@@ -1365,7 +1423,7 @@
 			sections={allSections}
 			rules={extras.rules}
 			currentSectionId={PSEUDO.includes(deskSel) ? null : deskSel}
-			onClose={() => { addOpen = false; }}
+			onClose={closeAdd}
 			onJump={(id) => { addOpen = false; jumpTo(id); }}
 			onJumpSection={(id) => { addOpen = false; goDesk(id); }}
 			onAddExisting={(id, deskId) => { addOpen = false; followExisting(id, deskId); }}
@@ -1463,7 +1521,7 @@
 						{ label: selIds.includes(s.id) ? 'Deselect' : 'Select', run: () => toggleSel(s.id) },
 						{ label: 'Stop following', run: () => removeSources([s.id]) }
 					]}
-					<div class="ptree" role="menu">
+					<div class="ptree" role="menu" onkeydown={menuKeys}>
 						{#each menuItems as it (it.label)}
 							<button
 								role="menuitem"
@@ -1477,7 +1535,7 @@
 					</div>
 				{/if}
 			{:else if pop.kind === 'sort'}
-				<div class="ptree" role="menu">
+				<div class="ptree" role="menu" onkeydown={menuKeys}>
 					{#each Object.entries(SORTS) as [k, v] (k)}
 						<button role="menuitem" onclick={() => { sort = k as typeof sort; closePop(); }}>{v}<span class="cur">{sort === k ? '✓' : ''}</span></button>
 					{/each}

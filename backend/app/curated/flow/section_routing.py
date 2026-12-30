@@ -1,10 +1,11 @@
 """Deterministic material routing for a paper's sections (smart sorting rung 1).
 
 Given the paper's sections, source routes and material offers, assign each material to one
-section or to Unfiled. The ladder is fixed: material capabilities and section eligibility,
-then source Home/Also/Never, then section priority and caps, then recency. Every decision
-emits structured {kind, code, params} reasons with scalar params. User overrides (Home, Never,
-Also) win among eligible sections; a deleted or hidden section never receives material.
+section or to Unfiled. The ladder is fixed: material capabilities and hidden state gate a
+section, an explicit source Home/Also wins over a style claim (the stated desk the edition
+respects), Never excludes, then priority and caps, then recency. Every decision emits
+structured {kind, code, params} reasons with scalar params. A deleted or hidden section never
+receives material.
 """
 
 from __future__ import annotations
@@ -198,11 +199,23 @@ class _Router:
                 hidden,
                 *_self_relation_reason(self.routes, offer, spec.id, reject_only=True),
             ]
+        relation = _route_relation(self.routes, offer.source, spec.id)
         ok, _chosen, cap_reasons = _capability_gate(spec, offer)
         reasons.extend(cap_reasons)
         if not ok:
             reasons.extend(_self_relation_reason(self.routes, offer, spec.id, reject_only=True))
             return False, reasons
+        if not relation[1]:
+            if relation[2] is not None:
+                reasons.append(relation[2])
+            return False, reasons
+        if relation[0] <= 1:
+            reasons.append(
+                relation[2]
+                if relation[2] is not None
+                else _reason("routing.section_eligible", section=spec.id, source=offer.source)
+            )
+            return True, reasons
         claims = self.style_claims.get(spec.id, ())
         if claims:
             claim_ok, claim_reasons = _claim_gate(spec, offer, claims, self.facts.get(offer.id))
@@ -215,16 +228,7 @@ class _Router:
         if not hardened and not claims:
             _ok, reason = _style_accept(spec, offer)
             reasons.append(reason)
-        relation = _route_relation(self.routes, offer.source, spec.id)
-        if not relation[1]:
-            if relation[2] is not None:
-                reasons.append(relation[2])
-            return False, reasons
-        reasons.append(
-            relation[2]
-            if relation[2] is not None
-            else _reason("routing.section_eligible", section=spec.id, source=offer.source)
-        )
+        reasons.append(_reason("routing.section_eligible", section=spec.id, source=offer.source))
         return True, reasons
 
     def _bump(self, section_id: str, delta: int) -> None:
