@@ -26,6 +26,7 @@
 	import { loadSource } from '../api/itemVersions';
 	import { planKeyOfPage } from '../curated/reader';
 	import { PRINTED_PASSAGE_CONTEXT, resolvePrintedPassage, type PassageTarget } from './printedPassage';
+	import { PAPER_TONE_CONTEXT } from './paperTone';
 	import MagazineBook from './MagazineBook.svelte';
 	import SheetGallery from './SheetGallery.svelte';
 	import ReaderBar from './ReaderBar.svelte';
@@ -58,6 +59,7 @@
 
 	const reader = untrack(() => new ReaderState(data, prefs));
 	setContext(PRINTED_PASSAGE_CONTEXT, () => reader.printedPassage);
+	setContext(PAPER_TONE_CONTEXT, () => reader.view.paper);
 	let measureHost = $state<HTMLDivElement | null>(null);
 	const readyKeys = $derived(
 		reader.mode === 'newspaper' && reader.stop === 'group'

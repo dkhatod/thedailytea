@@ -4,7 +4,7 @@ How a reader draws and moves through a composed edition. The composer supplies i
 
 ## Paper and ink
 
-The paper is generated, not photographed: an SVG fractal-noise tile multiplied under the page and wide radial gradients for pulp cloudiness; type sinks into the sheet with a restrained shadow/halo; solids use the token rule colour. Two token-driven paper presets (`newsprint` default, `bright`) change paper, ink, rules, art and grain together; a free tint slider is refused. The article overlay is not paper and keeps its own reading surface palette.
+The paper is generated, not photographed: an SVG fractal-noise tile multiplied under the page and wide radial gradients for pulp cloudiness; type sinks into the sheet with a restrained shadow/halo; solids use the token rule colour. Two token-driven paper presets (`newsprint` default, `bright`, owned by `frontend/src/lib/reader/paperTone.ts`) change paper, ink, rules, art and grain together across the reader chrome and composed pages: a light stock page takes `--paper`, an inner sheet `--paper-hi`, and the style palette keeps its accents and dark-stock grounds while its contrast is not reduced. A free tint slider is refused. Print and the article overlay are not paper and keep their own palettes.
 
 ## Modes and opening
 
