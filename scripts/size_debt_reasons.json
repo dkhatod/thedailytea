@@ -456,6 +456,9 @@
   "backend/tests/test_picture_treatments.py": "Picture flat-key legacy cull: canonical PictureFacts/PictureCapacity/facts_for fixtures replace flat-key construction and model_copy remapping",
   "backend/tests/test_schema_erase_invariants.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests",
   "backend/tests/wall_fixtures.py": "Picture flat-key legacy cull: canonical PictureFacts/PictureCapacity/facts_for fixtures replace flat-key construction and model_copy remapping",
+  "frontend/src/lib/atlas/AtlasChart.svelte": "Atlas ISSUES 04/05: explicit empty-state copy with before-first/empty variants and steam suppression beside the existing chart overlay, within the 1900-line ceiling",
+  "frontend/src/lib/atlas/AtlasControls.svelte": "Atlas ISSUE 04: mobile control row wrap and full-width lens tabs keep 320px inside the viewport, within the 1900-line ceiling",
+  "frontend/src/routes/papers/[slug]/atlas/+page.svelte": "Atlas ISSUE 04: mobile limits stack below measured cartouche height and camera inset tracks side height, within the 1900-line ceiling",
   "scripts/backup/manifest.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests",
   "scripts/db_backup.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests"
 }
