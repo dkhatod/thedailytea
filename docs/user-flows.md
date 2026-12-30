@@ -17,7 +17,7 @@ Adding a source writes configuration only through one of the per-type add routes
 
 ## Read an edition
 
-The reader route `/papers/{slug}/editions/{number}` loads the edition and its projected plan. `GET /v1/editions/{id}/plan?frame=a4[&page=n]` and `/plan/wire` serve the reader projection from the stored manifest-bound wire slice for both gzip and identity, and the frontend streams those bytes with ETag/304. The stored plan row is the judge's record; the reader never draws judge fields.
+The reader route `/papers/{slug}/editions/{number}` loads the edition and its projected plan. `GET /v1/editions/{id}/plan?frame=a4[&page=n]` and `/plan/wire` serve the reader projection from the stored manifest-bound wire slice for both gzip and identity, and the frontend proxy buffers that representation and answers it with its strong ETag and 304 only after the complete non-empty bytes match the declared encoding and ETag; an empty, aborted or mismatched upstream body is a non-cacheable 502, never an immutable 200. The stored plan row is the judge's record; the reader never draws judge fields.
 
 ## Scope and errors
 
