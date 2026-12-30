@@ -70,7 +70,31 @@ const data: Omit<PaperSettingsData, 'next_name' | 'next_id'> & { next_name: null
 const page = (over: Partial<typeof data> = {}) =>
 	render(Page, { props: { data: { ...data, ...over, sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).body;
 
+const pageHead = (over: Partial<typeof data> = {}) =>
+	render(Page, { props: { data: { ...data, ...over, sourceWorkspace: null }, form: null, params: { slug: 'paper' } } }).head;
+
 describe('the paper settings page (reading-nook surface)', () => {
+	it('names the paper in the document title with a description', () => {
+		const head = pageHead();
+		expect(head).toContain('<title>After Hours · Settings · The Daily Tea</title>');
+		expect(head).toMatch(/<meta name="description" content="[^"]+"/);
+	});
+
+	it('opens the Settings pane when the route names no other tab', () => {
+		const html = page({ tab: 'settings' });
+		expect(html).toMatch(/<button[^>]*data-tab="settings"[^>]*aria-selected="true"/);
+		expect(html).toMatch(/<button[^>]*data-tab="following"[^>]*aria-selected="false"/);
+		expect(html).not.toMatch(/<section id="pane-settings"[^>]*hidden/);
+		expect(html).toContain('Where stories would print');
+	});
+
+	it('keeps the Following list selected when the tab asks for it', () => {
+		const html = page({ tab: 'following' });
+		expect(html).toMatch(/<button[^>]*data-tab="following"[^>]*aria-selected="true"/);
+		expect(html).toMatch(/<section id="pane-following"[^>]*>/);
+		expect(html).not.toMatch(/<section id="pane-following"[^>]*hidden/);
+	});
+
 	it('shows the shelf tree, masthead and Following list on first paint', () => {
 		const html = page();
 		expect(html).toContain('After Hours');

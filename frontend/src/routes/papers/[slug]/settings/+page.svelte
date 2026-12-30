@@ -51,20 +51,24 @@
 				['time', time]
 			]),
 		addNew: async (typed, deskId) => {
-			const ok = await postAction('addSource', [
+			const result = await postData<{ action: 'addSource' }>('addSource', [
 				['source', typed],
 				...(deskId ? ([['section', deskId]] as [string, string][]) : [])
 			]);
-			if (ok) {
-				await invalidateAll();
-				version += 1;
-			}
-			return ok;
+			if (!result.ok) return { ok: false, message: result.message };
+			await invalidateAll();
+			version += 1;
+			return { ok: true };
 		},
 		fetchNow: (id) => postAction('fetchNow', [['id', id]]),
 		setTags: (id, tags) => postAction('tags', [['id', id], ['tags', JSON.stringify(tags)]])
 	};
 </script>
+
+<svelte:head>
+	<title>{data.paperName} · Settings · The Daily Tea</title>
+	<meta name="description" content={`Follow sources, choose sections and set delivery for ${data.paperName}.`} />
+</svelte:head>
 
 <PaperSettings
 	slug={data.slug}

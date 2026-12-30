@@ -88,7 +88,7 @@ test('a source tag appears in paper settings and survives reload', async ({ page
 		headers: { cookie: 'tdt_session=e2e' },
 		data: { tags: ['Tech'] }
 	});
-	await page.goto(`/papers/${PROFILE}/settings`);
+	await page.goto(`/papers/${PROFILE}/settings?tab=following`);
 
 	const row = page.locator('.row', { hasText: 'Field Notes Weekly' }).first();
 	await expect(row.locator('.chip').first()).toHaveText('Tech');

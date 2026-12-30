@@ -392,6 +392,13 @@
   "backend/tests/test_curated_clean_names.py": "S1a declared facts: youtube channel-name witness declares own_channel on StoredVersion within the 700-line ceiling",
   "backend/tests/test_facts_capabilities_10.py": "S1a manifest behaviours: behaviour tests read closed manifest declarations and assert the boolean table is removed within the 700-line ceiling",
   "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling",
+  "frontend/src/lib/auth/AuthScene.svelte": "blind cohesion fix: in-place Sign in/Register tab swap updates document.title",
+  "frontend/src/lib/paperSettings/AddSourceDialog.svelte": "blind cohesion fix: failed follow keeps dialog, typed link and focus with honest server error, Change link and retry",
+  "frontend/src/lib/paperSettings/PaperSettings.svelte": "blind cohesion fix: section Move up/down with Undo plus URL-synced tab state",
+  "frontend/src/lib/paperSettings/ShelfSettingsPanel.svelte": "blind cohesion fix: accessible Move up/down section order controls with edge-disabled states",
+  "frontend/src/lib/paperSettings/ShelfTree.svelte": "section drag/drop reorder: pointer-capture drag handle, lifted ghost, drop placeholder, edge auto-scroll, Escape cancel, focus restore, live announcements and keyboard drag within the 1900 Svelte ceiling",
+  "frontend/src/routes/extensions/+page.svelte": "blind cohesion fix: Extensions document title and description metadata",
+  "frontend/src/routes/papers/[slug]/settings/+page.svelte": "blind cohesion fix: Settings document title/description and add-source failure result",
   "tools/test_visibility/agentloop_sections.py": "fix PR #449 blockers: classify xfail separately, require passing row for fixed, PR-selection fallback label, same-stage baseline pairing within the 700-line ceiling",
   "tools/test_visibility/reports_sql/windows.py": "fix PR #449 blocker: scope regressions current median to latest run within the 700-line ceiling"
 }
