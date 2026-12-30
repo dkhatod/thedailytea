@@ -10,6 +10,8 @@
 # modules here, which would hide genuinely unused code in them
 # (vulture's own whitelist docs warn against exactly that).
 #
+post_paper_source = None
+_ = post_paper_source  # why: FastAPI route handler decorator · vulture
 # `signum` — worker_cli._handle_signal is registered with
 # signal.signal(signal.SIGTERM, _handle_signal) and
 # signal.signal(signal.SIGINT, _handle_signal); CPython invokes signal

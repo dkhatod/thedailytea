@@ -1,7 +1,7 @@
 """The Library listing, one source link, and Memory.
 
 `GET /v1/papers/{id}/library/sources` (choices, summary, keyset walk),
-`PUT|DELETE /v1/papers/{id}/sources/{source_id}` (desk, treatment, mute) and
+`PUT|DELETE|POST /v1/papers/{id}/sources/{source_id}` (desk, treatment, mute, follow/restore) and
 `GET|DELETE /v1/papers/{id}/memory`.
 
 **Written before the implementation** (TDD). Real Postgres, real routes, real
@@ -272,6 +272,98 @@ async def test_removing_a_link_leaves_the_source_and_the_other_paper(
         "treatment": None,
         "muted": False,
     }
+
+
+async def test_a_removed_link_is_restored_only_through_the_follow_route(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await reader(client, session)
+    paper_id = await make_paper(session, user_id)
+    source_id = await make_source(session, user_id=user_id, papers=(paper_id,), alias="alpha")
+    await session.commit()
+    path = f"/v1/papers/{paper_id}/sources/{source_id}"
+    chosen = await client.put(
+        path, json={"desk": "Culture", "treatment": "list_only", "muted": True}
+    )
+    assert chosen.status_code == 200, chosen.text
+
+    assert (await client.delete(path)).status_code == 204
+    assert await read_link(session, user_id, paper_id, source_id) is None
+    stale_put = await client.put(path, json={"desk": "Culture"})
+    assert stale_put.status_code == 404, stale_put.text
+
+    restored = await client.post(
+        path,
+        params={"alias": "alpha"},
+        json={"desk": "Culture", "treatment": "list_only", "muted": True},
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json() == {
+        "source_id": str(source_id),
+        "paper_id": str(paper_id),
+        "alias": "alpha",
+        "desk": "Culture",
+        "treatment": "list_only",
+        "muted": True,
+    }
+    assert await read_link(session, user_id, paper_id, source_id) == {
+        "desk": "Culture",
+        "treatment": "list_only",
+        "muted": True,
+    }
+    listed = await client.get(f"/v1/papers/{paper_id}/library/sources", params={"q": "alpha"})
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"][0]["in_paper"] is True
+    assert listed.json()["items"][0]["desk"] == "Culture"
+    assert listed.json()["items"][0]["treatment"] == "list_only"
+    assert listed.json()["items"][0]["muted"] is True
+
+
+async def test_restoring_a_link_is_scoped_and_refuses_archived_sources(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    first = await reader(client, session)
+    first_paper = await make_paper(session, first)
+    first_source = await make_source(session, user_id=first, papers=(first_paper,), alias="alpha")
+    await session.commit()
+
+    client.cookies.clear()
+    other = await reader(client, session)
+    own_paper = await make_paper(session, other)
+    own_source = await make_source(session, user_id=other, papers=(own_paper,), alias="beta")
+    await session.commit()
+
+    foreign_paper = await client.post(f"/v1/papers/{first_paper}/sources/{first_source}", json={})
+    assert foreign_paper.status_code == 404, foreign_paper.text
+    foreign_source = await client.post(f"/v1/papers/{own_paper}/sources/{first_source}", json={})
+    assert foreign_source.status_code == 404, foreign_source.text
+    assert await read_link(session, first, first_paper, first_source) is not None
+    assert await read_link(session, other, own_paper, first_source) is None
+
+    own_path = f"/v1/papers/{own_paper}/sources/{own_source}"
+    assert (await client.delete(own_path)).status_code == 204
+    invalid = await client.post(own_path, json={"treatment": "featured"})
+    assert invalid.status_code == 400, invalid.text
+    assert await read_link(session, other, own_paper, own_source) is None
+    assert (
+        await client.post(f"/v1/papers/{own_paper}/sources/{first_source}", json={})
+    ).status_code == 404
+
+
+async def test_restoring_refuses_an_archived_account_source(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await reader(client, session)
+    paper_id = await make_paper(session, user_id)
+    source_id = await make_source(session, user_id=user_id, papers=(paper_id,), alias="alpha")
+    await session.commit()
+    path = f"/v1/papers/{paper_id}/sources/{source_id}"
+    assert (await client.delete(path)).status_code == 204
+    assert (await client.delete(f"/v1/sources/{source_id}")).status_code == 204
+
+    refused = await client.post(path, params={"alias": "alpha"}, json={})
+    assert refused.status_code == 404, refused.text
+    assert await read_link(session, user_id, paper_id, source_id) is None
 
 
 async def test_forget_keeps_dismissals_and_counts_only_opens(

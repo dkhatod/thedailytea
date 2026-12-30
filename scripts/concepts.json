@@ -2,21 +2,11 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1576,
-  "inline": 1934,
-  "total": 3510
+  "shared": 1565,
+  "inline": 1932,
+  "total": 3497
  },
  "concepts": [
-  {
-   "name": "Settings",
-   "kind": "class",
-   "path": "backend/app/config.py",
-   "symbol": "Settings",
-   "area": "backend",
-   "purpose": "Resolved instance configuration.",
-   "consumers": 63,
-   "lines": 196
-  },
   {
    "name": "Database",
    "kind": "class",
@@ -26,6 +16,16 @@
    "purpose": "Holds the engines and session factories for one process.",
    "consumers": 61,
    "lines": 31
+  },
+  {
+   "name": "Settings",
+   "kind": "class",
+   "path": "backend/app/config.py",
+   "symbol": "Settings",
+   "area": "backend",
+   "purpose": "Resolved instance configuration.",
+   "consumers": 60,
+   "lines": 196
   },
   {
    "name": "create_app",
@@ -68,16 +68,6 @@
    "lines": 288
   },
   {
-   "name": "to_sync_url",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "to_sync_url",
-   "area": "backend",
-   "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 11,
-   "lines": 6
-  },
-  {
    "name": "_run_compose",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -86,6 +76,16 @@
    "purpose": "",
    "consumers": 9,
    "lines": 148
+  },
+  {
+   "name": "to_sync_url",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "to_sync_url",
+   "area": "backend",
+   "purpose": "Return `url` with the sync psycopg driver explicit.",
+   "consumers": 9,
+   "lines": 6
   },
   {
    "name": "build_spec",
@@ -10694,7 +10694,7 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 14
   },
   {
@@ -10714,7 +10714,7 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 452
   },
   {
@@ -11388,16 +11388,6 @@
    "lines": 21
   },
   {
-   "name": "build_artifact_manifest",
-   "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
-   "area": "backend/services",
-   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
-   "consumers": 11,
-   "lines": 93
-  },
-  {
    "name": "record_loaded_plugins",
    "kind": "function",
    "path": "backend/app/services/plugins.py",
@@ -11406,6 +11396,16 @@
    "purpose": "Write each loaded plugin's manifest to the catalog.",
    "consumers": 11,
    "lines": 9
+  },
+  {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "consumers": 10,
+   "lines": 93
   },
   {
    "name": "CutoutStore",
@@ -11845,7 +11845,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 4,
-   "lines": 13
+   "lines": 10
   },
   {
    "name": "failure_error",
@@ -12366,16 +12366,6 @@
    "purpose": "This user's job state and typed error, or `None` for a foreign/absent job.",
    "consumers": 3,
    "lines": 12
-  },
-  {
-   "name": "record_tombstone",
-   "kind": "function",
-   "path": "backend/app/services/erasure_log.py",
-   "symbol": "record_tombstone",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 35
   },
   {
    "name": "renditions_from_rows",
@@ -12968,16 +12958,6 @@
    "lines": 13
   },
   {
-   "name": "erase_disclosure",
-   "kind": "function",
-   "path": "backend/app/services/account_erase.py",
-   "symbol": "erase_disclosure",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 9
-  },
-  {
    "name": "etag_for",
    "kind": "function",
    "path": "backend/app/services/reader_plan.py",
@@ -13358,16 +13338,6 @@
    "lines": 81
   },
   {
-   "name": "read_tombstones",
-   "kind": "function",
-   "path": "backend/app/services/erasure_log.py",
-   "symbol": "read_tombstones",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 32
-  },
-  {
    "name": "recipe_finish",
    "kind": "function",
    "path": "backend/app/services/replay_finish.py",
@@ -13508,16 +13478,6 @@
    "lines": 11
   },
   {
-   "name": "tombstoned_user_ids",
-   "kind": "function",
-   "path": "backend/app/services/erasure_log.py",
-   "symbol": "tombstoned_user_ids",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "topic_from_feed",
    "kind": "function",
    "path": "backend/app/services/paper_desks.py",
@@ -13536,16 +13496,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 22
-  },
-  {
-   "name": "validate_tombstone_path",
-   "kind": "function",
-   "path": "backend/app/services/erasure_log.py",
-   "symbol": "validate_tombstone_path",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 12
   },
   {
    "name": "verify_edition_artifacts",
@@ -13875,7 +13825,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 2,
-   "lines": 1232
+   "lines": 1236
   },
   {
    "name": "AddSourceDialog",
@@ -14128,6 +14078,16 @@
    "lines": 47
   },
   {
+   "name": "SourceSetupCard",
+   "kind": "component",
+   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
+   "symbol": "SourceSetupCard",
+   "area": "frontend/settings",
+   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
+   "consumers": 3,
+   "lines": 238
+  },
+  {
    "name": "ConfigFieldRow",
    "kind": "component",
    "path": "frontend/src/lib/settings/ConfigFieldRow.svelte",
@@ -14138,6 +14098,16 @@
    "lines": 114
   },
   {
+   "name": "SettingsPopup",
+   "kind": "component",
+   "path": "frontend/src/lib/settings/SettingsPopup.svelte",
+   "symbol": "SettingsPopup",
+   "area": "frontend/settings",
+   "purpose": "A real element, not ::backdrop.",
+   "consumers": 2,
+   "lines": 28
+  },
+  {
    "name": "SourceSettingsCard",
    "kind": "component",
    "path": "frontend/src/lib/settings/SourceSettingsCard.svelte",
@@ -14146,16 +14116,6 @@
    "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
    "consumers": 2,
    "lines": 409
-  },
-  {
-   "name": "SourceSetupCard",
-   "kind": "component",
-   "path": "frontend/src/lib/settings/SourceSetupCard.svelte",
-   "symbol": "SourceSetupCard",
-   "area": "frontend/settings",
-   "purpose": "The one thing the reader must fill in, set apart from the options: a full-width box with its own label and help, not one more row.",
-   "consumers": 2,
-   "lines": 238
   },
   {
    "name": "CaptureCard",
@@ -14288,26 +14248,6 @@
    "lines": 6
   },
   {
-   "name": "backup_database",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "backup_database",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 90
-  },
-  {
-   "name": "restore_drill",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "restore_drill",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 73
-  },
-  {
    "name": "Found",
    "kind": "class",
    "path": "scripts/verdict_answer.py",
@@ -14348,16 +14288,6 @@
    "lines": 8
   },
   {
-   "name": "verify_backup",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "verify_backup",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 36
-  },
-  {
    "name": "Name",
    "kind": "class",
    "path": "scripts/reachable_graph.py",
@@ -14378,6 +14308,16 @@
    "lines": 10
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 84
+  },
+  {
    "name": "corpus_present",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -14386,6 +14326,16 @@
    "purpose": "Whether this tree carries the private corpus the corpus-quality stage needs.",
    "consumers": 3,
    "lines": 3
+  },
+  {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 68
   },
   {
    "name": "Escalated",
@@ -14428,16 +14378,6 @@
    "lines": 17
   },
   {
-   "name": "RestoreReadback",
-   "kind": "class",
-   "path": "scripts/db_backup.py",
-   "symbol": "RestoreReadback",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 4
-  },
-  {
    "name": "Row",
    "kind": "class",
    "path": "scripts/report_facts.py",
@@ -14446,16 +14386,6 @@
    "purpose": "A fact, its cells, and the one place its rules live.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "ToolResult",
-   "kind": "class",
-   "path": "scripts/db_backup.py",
-   "symbol": "ToolResult",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 4
   },
   {
    "name": "as_utc",
@@ -14525,7 +14455,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 86
+   "lines": 80
   },
   {
    "name": "modules",
@@ -14588,16 +14518,6 @@
    "lines": 34
   },
   {
-   "name": "read_restored_database",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "read_restored_database",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 61
-  },
-  {
    "name": "read_runs",
    "kind": "function",
    "path": "scripts/life_sources.py",
@@ -14648,6 +14568,16 @@
    "lines": 11
   },
   {
+   "name": "verify_backup",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "verify_backup",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 34
+  },
+  {
    "name": "wall_paths",
    "kind": "function",
    "path": "scripts/tip_audit.py",
@@ -14675,36 +14605,6 @@
    "area": "scripts/backup",
    "purpose": "A restored owned edition could not be reopened from its stored artifacts.",
    "consumers": 4,
-   "lines": 2
-  },
-  {
-   "name": "BackupManifest",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "BackupManifest",
-   "area": "scripts/backup",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 106
-  },
-  {
-   "name": "BackupRefused",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "BackupRefused",
-   "area": "scripts/backup",
-   "purpose": "A backup, verification or restore drill was refused safely.",
-   "consumers": 3,
-   "lines": 2
-  },
-  {
-   "name": "ManifestInvalid",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "ManifestInvalid",
-   "area": "scripts/backup",
-   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
-   "consumers": 3,
    "lines": 2
   },
   {
@@ -14738,44 +14638,34 @@
    "lines": 2
   },
   {
-   "name": "ExpiredBackup",
+   "name": "BackupManifest",
    "kind": "class",
    "path": "scripts/backup/manifest.py",
-   "symbol": "ExpiredBackup",
-   "area": "scripts/backup",
-   "purpose": "The backup manifest retention expiry has passed.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "ResidualErasedData",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "ResidualErasedData",
-   "area": "scripts/backup",
-   "purpose": "The live database still holds rows for an erased tombstoned account.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "RestoreFailed",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "RestoreFailed",
-   "area": "scripts/backup",
-   "purpose": "The restored scratch database did not match the manifest.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "safe_plain_name",
-   "kind": "function",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "safe_plain_name",
+   "symbol": "BackupManifest",
    "area": "scripts/backup",
    "purpose": "",
    "consumers": 2,
-   "lines": 6
+   "lines": 102
+  },
+  {
+   "name": "BackupRefused",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupRefused",
+   "area": "scripts/backup",
+   "purpose": "A backup, verification or restore drill was refused safely.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ManifestInvalid",
+   "area": "scripts/backup",
+   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "slow",

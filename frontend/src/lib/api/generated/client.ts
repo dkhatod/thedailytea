@@ -436,7 +436,11 @@ export interface paths {
          *     paper and source are scoped by the caller's user id.
          */
         put: operations["put_paper_source_v1_papers__paper_id__sources__source_id__put"];
-        post?: never;
+        /**
+         * Post Paper Source
+         * @description Follow or restore one live account source on this paper with its saved choices.
+         */
+        post: operations["post_paper_source_v1_papers__paper_id__sources__source_id__post"];
         /**
          * Delete Paper Source
          * @description Remove this paper's link. The account keeps the source.
@@ -6585,6 +6589,63 @@ export interface operations {
     put_paper_source_v1_papers__paper_id__sources__source_id__put: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperSourceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_paper_source_v1_papers__paper_id__sources__source_id__post: {
+        parameters: {
+            query?: {
+                alias?: string | null;
+            };
             header?: never;
             path: {
                 paper_id: string;
