@@ -16,7 +16,7 @@
 	import RevealCurtain from '../lib/onboarding/RevealCurtain.svelte';
 
 	provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
-	const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
+	const weather = $state<HomeWeather>({ theme: 'neutral' });
 	provideHomeWeather(weather);
 
 	const reveal = createRevealLifecycle();
@@ -53,7 +53,7 @@
 
 <AppearanceProvider>
 {#if !desk && !settingsWorkspace && !editionReader && !authRoute && page.url.pathname !== '/onboarding'}
-<Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
+<Mastbar inert={phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if weatherPage}
 			<WeatherControl />

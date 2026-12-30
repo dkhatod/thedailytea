@@ -1,7 +1,7 @@
 <script lang="ts">
 
 	import { afterNavigate } from '$app/navigation';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { greeting } from './summary';
 	import { readEditionView, VIEW_STORAGE_PREFIX } from '../../lib/paper/editionViews';
 	import { homeWeather } from '../../lib/weather/context';
@@ -38,8 +38,6 @@
 	const totals = $derived(data.counts);
 	const weather = homeWeather();
 	const theme = $derived(weather?.theme ?? 'neutral');
-	const delivering = $derived(weather?.delivering ?? false);
-		onDestroy(() => { if (weather) weather.delivering = false; });
 	let heading: HTMLHeadingElement;
 	let readStatus = $state<'pending' | 'read' | 'unread' | 'unavailable'>('pending');
 	const readLabel = $derived(readStatus === 'read' ? 'Read' : readStatus === 'unread' ? 'New today' : readStatus === 'pending' ? '…' : 'Status unavailable');
@@ -54,7 +52,6 @@
 	}
 	async function finishDelivery() {
 		const restoreFocus = document.activeElement?.closest('.delivery-scene');
-		if (weather) weather.delivering = false;
 		await tick();
 		if (restoreFocus) heading?.focus({ preventScroll: true });
 	}
@@ -85,10 +82,10 @@
 <!-- Keep the fullscreen overlay outside the isolated paper surface so its existing
      fade reveals the root masthead and Home together. -->
 {#if showDelivery}
-	<DeliveryScene {theme} {date} onstart={() => { if (weather) weather.delivering = true; }} oncomplete={finishDelivery} />
+	<DeliveryScene {theme} {date} oncomplete={finishDelivery} />
 {/if}
 <div class="newsstand" data-weather={theme} data-delivery-pending={!deliveryReady}>
-	<div class="homepage-content" inert={delivering}>
+	<div class="homepage-content">
 
 	<div class="page">
 		<main>
@@ -142,7 +139,6 @@
 <style>
 	.newsstand { --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; }
 	.page { position: relative; z-index: 2; max-width: 1180px; margin: auto; padding: 8px 24px 80px; }
-	:global(html:has(.delivery-scene.play)) { overflow: hidden; }
 	h1, h3, p { margin: 0; }
 
 	.editions-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 18px; }

@@ -55,18 +55,16 @@ for (const weather of backdropCases.filter(({ theme }) =>
   });
 }
 
-test("fullscreen delivery covers the viewport with bottom skip and an inert homepage", async ({
+test("fullscreen delivery covers the viewport with bottom skip while the homepage stays reachable", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await queueDelivery(page);
   await page.goto("/home");
   await expect(delivery(page)).toBeVisible();
-  await expect(delivery(page)).toHaveAttribute("aria-modal", "true");
-  await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
-  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
-  await page.locator('.mastbar summary.wxchip').evaluate(el => (el as HTMLElement).focus());
-  expect(await page.locator('.mastbar').evaluate(el => el.contains(document.activeElement))).toBe(false);
+  expect(await delivery(page).getAttribute("aria-modal")).toBeNull();
+  await expect(page.locator(".homepage-content")).not.toHaveAttribute("inert", "");
+  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
   const bounds = await delivery(page).boundingBox();
   expect(bounds).toEqual({ x: 0, y: 0, width: 1280, height: 800 });
   await expect(delivery(page)).toHaveCSS("position", "fixed");
@@ -74,16 +72,13 @@ test("fullscreen delivery covers the viewport with bottom skip and an inert home
   expect(skip).not.toBeNull();
   expect(skip!.y).toBeGreaterThan(700);
   expect(skip!.y + skip!.height).toBeLessThanOrEqual(800);
-  // inert must prevent programmatic focus as well as pointer/keyboard access.
-  await page
-    .locator('.homepage-content a[href="/sources"]')
-    .first()
-    .evaluate((element) => (element as HTMLElement).focus());
-  expect(
-    await page
-      .locator(".homepage-content")
-      .evaluate((element) => element.contains(document.activeElement)),
-  ).toBe(false);
+  const cover = page.getByRole("link", { name: "Read Popup test paper, edition 3", exact: true });
+  await expect(page.locator(".newsstand")).toHaveAttribute("data-delivery-pending", "false");
+  await cover.focus();
+  expect(await cover.evaluate((element) => element === document.activeElement)).toBe(true);
+  const box = await cover.boundingBox();
+  const atPoint = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href") ?? null, { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 });
+  expect(atPoint).toBe(LATEST);
   await skipEntrance(page);
   await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
   await expect(
@@ -100,7 +95,7 @@ test('leaving during delivery does not leave the masthead or returning Home iner
   await queueDelivery(page);
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home', exact: true }).click();
   await expect(delivery(page)).toBeVisible();
-  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
+  await expect(page.locator('.mastbar')).toBeHidden();
   await page.goBack();
   await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
@@ -152,7 +147,7 @@ test("delivery preserves original rider, throw and unfold keyframe timing", asyn
 test('delivery reveals the masthead as the skip fade starts', async ({ page }) => {
   await page.goto('/home');
   await expect(delivery(page)).toBeVisible();
-  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
+  await expect(page.locator('.mastbar')).toBeHidden();
   await expect(page.locator('.delivery-scene')).toHaveCSS('opacity', '1');
   await expect(page.locator('.mastbar')).toBeHidden();
   await page.keyboard.press('Tab');
@@ -242,18 +237,15 @@ test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", asy
     scene.evaluate((element) => element.classList.contains("done")),
   );
   expect(Math.abs(untilDone - 4700)).toBeLessThanOrEqual(32);
-  // The scene was painted through the whole entrance, and the page was inert.
   expect(await page.evaluate(() => Date.now()) - entered).toBeGreaterThan(4000);
-  await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
-  await expect(page.locator(".mastbar")).toHaveAttribute("inert", "");
+  await expect(page.locator(".homepage-content")).not.toHaveAttribute("inert", "");
+  await expect(page.locator(".mastbar")).not.toHaveAttribute("inert", "");
   await expect(page.locator(".mastbar")).toHaveCSS('visibility', 'visible');
   await expect(page.locator(".mastbar")).toHaveCSS('transition-duration', '0.7s');
 
-  // The fade is 0.7 s of transition on both layers, and the page stays inert for
-  // all of it, then the paper is released.
   await expect(scene).toHaveCSS("transition-duration", "0.7s, 0.7s");
   const untilReleased = await advanceUntil(page, async () =>
-    (await page.locator(".homepage-content").getAttribute("inert")) === null,
+    !(await scene.evaluate((element) => element.classList.contains("play"))),
   );
   expect(Math.abs(untilReleased - 700)).toBeLessThanOrEqual(32);
   await expect(delivery(page)).toBeHidden();
@@ -335,7 +327,7 @@ test('reduced-motion first entry is consumed, not deferred until motion returns'
   await expect(page.locator('.delivery-scene')).toHaveCount(0);
 });
 
-test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage", async ({
+test("Tab reaches skip then the page; Escape and keyboard skip restore focus", async ({
   page,
 }) => {
   await queueDelivery(page);
@@ -344,7 +336,7 @@ test("Tab stays on skip, Escape and keyboard skip restore focus to the homepage"
   await page.keyboard.press("Tab");
   await expect(skipButton(page)).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(skipButton(page)).toBeFocused();
+  await expect(page.getByRole("button", { name: "Covers", exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(skipButton(page)).toBeFocused();
   await page.keyboard.press("Escape");
@@ -383,6 +375,47 @@ test("reduced motion bypasses the entrance entirely", async ({ page }) => {
   ).toHaveCount(0);
   await openWeather(page);
   await expect(page.getByLabel("City name")).toBeVisible();
+});
+
+test("the paper card opens the edition on a tap while the delivery is still playing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await queueDelivery(page);
+  await page.goto("/home");
+  await expect(delivery(page)).toBeVisible();
+  const cover = page.getByRole("link", { name: "Read Popup test paper, edition 3", exact: true });
+  await expect(page.locator(".newsstand")).toHaveAttribute("data-delivery-pending", "false");
+  const box = await cover.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page).toHaveURL(LATEST, { timeout: 2000 });
+});
+
+test("the delivery ignores pointer events except its skip button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await queueDelivery(page);
+  await page.goto("/home");
+  const scene = page.locator(".delivery-scene");
+  await expect(delivery(page)).toBeVisible();
+  expect(await scene.evaluate((element) => element.classList.contains("play") && !element.classList.contains("done"))).toBe(true);
+  expect(await scene.evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("none");
+  expect(await skipButton(page).evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("auto");
+  const cover = page.getByRole("link", { name: "Read Popup test paper, edition 3", exact: true });
+  await expect(page.locator(".newsstand")).toHaveAttribute("data-delivery-pending", "false");
+  const box = await cover.boundingBox();
+  const top = await page.evaluate(({ x, y }) => {
+    const element = document.elementFromPoint(x, y);
+    return element?.closest("a")?.getAttribute("href") ?? element?.className ?? null;
+  }, { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 });
+  expect(top).toBe(LATEST);
+});
+
+test("a tap outside the skip control dismisses the delivery once", async ({ page }) => {
+  await queueDelivery(page);
+  await page.goto("/home");
+  await expect(delivery(page)).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(delivery(page)).toBeHidden();
+  await expect(page.locator(".homepage-content")).not.toHaveAttribute("inert", "");
 });
 
 test.describe("homepage without JavaScript", () => {
