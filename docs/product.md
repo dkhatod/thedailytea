@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/papers.py backend/app/api/v1/sources.py backend/app/api/v1/plugins.py frontend/src/routes/papers/[slug]/settings/ frontend/src/routes/extensions/ backend/app/services/extension_catalog.py
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Product
