@@ -25,13 +25,19 @@ from app.curated.flow.furniture.end import goodbye_words
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
+from app.plugins.manifest import PluginDeclarations
 from app.repositories.compose_scope import source_configs
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
 from app.repositories.plugins import credits_for_sources
 from app.repositories.profile_desks import DeskChoice
 from app.services.artifact_manifest import font_records
-from app.services.curated_facts import _left_out, _stored, facts_with_memo
+from app.services.curated_facts import (
+    _left_out,
+    _stored,
+    facts_with_memo,
+    load_plugin_declarations,
+)
 from app.services.curated_frozen import frozen_style
 from app.services.edition_header import edition_header
 from app.services.paper_desks import topic_from_feed
@@ -58,6 +64,7 @@ class RawInputs:
     plugin_ids: Mapping[uuid.UUID, str]
     configs: Mapping[uuid.UUID, Mapping[str, object]]
     credits: Mapping[uuid.UUID, Mapping[str, object]]
+    declarations: Mapping[str, PluginDeclarations]
 
 
 @dataclass(frozen=True)
@@ -69,6 +76,7 @@ class CuratedInputs:
     desks: tuple[DeskChoice, ...]
     plugin_ids: Mapping[uuid.UUID, str]
     configs: Mapping[uuid.UUID, Mapping[str, object]]
+    declarations: Mapping[str, PluginDeclarations]
     number: int
     local_date: date
     frozen_sources: dict[str, dict[str, object]]
@@ -177,6 +185,7 @@ async def read_raw(service: CuratedComposeService, *, profile: Profile, now: dat
     desks = tuple(await service._desks.list(profile.id))
     source_ids = [source.source_id for source in sources]
     plugin_ids = dict(await service._plugins.plugins(source_ids))
+    declarations = await load_plugin_declarations(service._session)
     configs = await source_configs(service._session, user_id=profile.user_id, source_ids=source_ids)
     by_plugin = await credits_for_sources(service._session, plugin_ids=plugin_ids)
     credits = {
@@ -193,6 +202,7 @@ async def read_raw(service: CuratedComposeService, *, profile: Profile, now: dat
         plugin_ids=plugin_ids,
         configs=configs,
         credits=credits,
+        declarations=declarations,
     )
 
 
@@ -236,6 +246,7 @@ async def capture_inputs(
         desks=raw.desks,
         plugin_ids=raw.plugin_ids,
         configs=raw.configs,
+        declarations=raw.declarations,
         number=number,
         local_date=day,
         frozen_sources=frozen,
@@ -301,6 +312,7 @@ async def build_facts(
     sources: Sequence[Source],
     *,
     plugin_ids: Mapping[uuid.UUID, str] | None = None,
+    declarations: Mapping[str, PluginDeclarations] | None = None,
 ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
     outlets = {source.source_id: source.name for source in sources}
     stated_names = {source.source_id: source.stated_name for source in sources}
@@ -309,6 +321,7 @@ async def build_facts(
         if plugin_ids is not None
         else await service._plugins.plugins([source.source_id for source in sources])
     )
+    declared_plugins = declarations or {}
     built: dict[str, ItemFacts] = {}
     left_out: list[dict[str, object]] = []
     versions = [
@@ -317,6 +330,7 @@ async def build_facts(
             outlet=outlets.get(candidate.source_id),
             plugin_id=plugins[candidate.source_id],
             stated_name=stated_names.get(candidate.source_id),
+            declarations=declared_plugins.get(plugins[candidate.source_id], PluginDeclarations()),
         )
         for candidate in candidates
     ]
@@ -356,7 +370,12 @@ async def compose_run(
             sources = list(inputs.sources)
             candidates, capped = cap_source_pool(list(inputs.loaded.candidates), sources)
         with timed(sink, "compose.facts"):
-            facts, left_out = await service.facts(candidates, sources, plugin_ids=inputs.plugin_ids)
+            facts, left_out = await service.facts(
+                candidates,
+                sources,
+                plugin_ids=inputs.plugin_ids,
+                declarations=inputs.declarations,
+            )
         left_out.extend(capped)
         with timed(sink, "compose.setup"):
             base_style = load_style(service._style_name)

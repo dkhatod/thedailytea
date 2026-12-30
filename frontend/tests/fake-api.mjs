@@ -1886,7 +1886,7 @@ const server = http.createServer(async (req, res) => {
 				encoding === 'gzip' ? gzipSync(Buffer.from(JSON.stringify(document))) : Buffer.from(JSON.stringify(document));
 			const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`;
 			const headers = {
-				'content-type': encoding === 'gzip' ? 'application/octet-stream' : 'application/json; charset=utf-8',
+				'content-type': encoding === 'gzip' ? 'application/gzip' : 'application/json; charset=utf-8',
 				'cache-control': 'private, max-age=31536000, immutable',
 				'x-plan-encoding': encoding,
 				etag

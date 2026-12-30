@@ -25,6 +25,7 @@ def version(
     *,
     url: str | None = URL,
     plugin: str = "rss",
+    behaviours: frozenset[str] = frozenset(),
 ) -> StoredVersion:
     body: dict[str, object] = {
         "title": "A harbour repair",
@@ -44,6 +45,7 @@ def version(
         url=url,
         published_at=AT,
         outlet=label,
+        behaviours=behaviours,
     )
 
 
@@ -79,6 +81,7 @@ def test_a_youtube_channel_name_states_the_publisher() -> None:
             "Video HarbourNews",
             {"video": {"id": "abc123", "channel_title": "Harbour News"}},
             plugin="youtube",
+            behaviours=frozenset({"own_channel"}),
         )
     )
     assert facts.source_name == "Harbour News"
