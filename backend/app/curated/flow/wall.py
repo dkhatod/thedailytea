@@ -40,7 +40,7 @@ from app.curated.contracts.wall_spec import WallSpec
 
 from .contact_sheet import _board
 from .film_words import weight_word
-from .form_primitives import _lines, _text
+from .form_primitives import _lines, _text, line_px_for
 from .pick_and_crop import whole_fit
 from .screen_furniture import CHANNEL_PX, cut_of, furniture, size_of
 from .screen_furniture import at as place_at
@@ -194,6 +194,9 @@ def _strip(
     label_size = foot_px
     label_cut = cut_of(style, spec.meta_type, fallback="row-meta")
     max_lines = max(1, spec.strip_label_lines)
+    title_size = max(11, min(12, size_of(style, spec.meta_type, fallback="row-meta") or 11))
+    title_cut = cut_of(style, spec.title_type, fallback="cell-title")
+    title_line_h = max(1, round(line_px_for("title", title_size)))
 
     def min_cell(word: str, frame_w: int) -> int:
         """The narrowest cell holding the frame and wrapping the label in max_lines lines."""
@@ -207,7 +210,7 @@ def _strip(
         return max(frame_w, full)
 
     chosen = None
-    max_size = height_px - 2 - (label_size + 2)
+    max_size = height_px - (label_size + 2) - title_line_h
     for size in range(max_size, spec.strip_px - 1, -1):
         frame_ws = [max(1, round(size * aspect)) for aspect in aspects]
         cell_ws_min = [
@@ -230,17 +233,35 @@ def _strip(
         if any(len(lines) > max_lines for lines in line_lists):
             continue
         label_h = max((len(lines) for lines in line_lists), default=1) * (label_size + 2)
-        if size + 2 + label_h > height_px:
+        room = height_px - size - label_h
+        title_rows = min(3, room // title_line_h)
+        if title_rows < 1:
             continue
-        chosen = (size, frame_ws, cell_ws, line_lists, label_h)
+        titles = [
+            _lines(
+                item.title or "",
+                max(1, cell_w),
+                title_size,
+                title_cut,
+                0.0,
+                limit=title_rows,
+                ellipsis=True,
+            )
+            for item, cell_w in zip(items, cell_ws, strict=True)
+        ]
+        if any(not lines for item, lines in zip(items, titles, strict=True) if item.title or ""):
+            continue
+        chosen = (size, frame_ws, cell_ws, line_lists, label_h, titles)
         break
     if chosen is None:
         return out, 0, 0.0
-    size, frame_ws, cell_ws, line_lists, label_h = chosen
+    size, frame_ws, cell_ws, line_lists, label_h, titles = chosen
     cursor = x
     shown = 0
     minutes = 0.0
-    for item, frame_w, cell_w, lines in zip(items, frame_ws, cell_ws, line_lists, strict=True):
+    for item, frame_w, cell_w, lines, title_lines in zip(
+        items, frame_ws, cell_ws, line_lists, titles, strict=True
+    ):
         frame_x = cursor + (cell_w - frame_w) // 2
         drawn = _picture(style, item, (frame_x, top, frame_w, size), spec=spec, reason=reason)
         out.extend(
@@ -283,9 +304,32 @@ def _strip(
                     group=f"wall.strip:{item.item_id}",
                 ),
                 x=cursor,
-                y=top + size + 2,
+                y=top + size,
             ).model_copy(update={"item_id": item.item_id})
         )
+        if title_lines:
+            out.append(
+                place_at(
+                    _text(
+                        "title",
+                        " ".join(line.text for line in title_lines),
+                        x=0,
+                        y=0,
+                        w=cell_w,
+                        h=title_line_h * len(title_lines),
+                        size=title_size,
+                        cut=title_cut,
+                        tone="paper",
+                        lines=[
+                            TextLine(text=line.text, width_px=line.width_px)
+                            for line in title_lines
+                        ],
+                        group=f"wall.strip:{item.item_id}",
+                    ),
+                    x=cursor,
+                    y=top + size + label_h,
+                ).model_copy(update={"item_id": item.item_id})
+            )
         cursor += cell_w + gap
         shown += 1
         minutes += weight_of(item, spec.weight)

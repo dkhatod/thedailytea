@@ -11,7 +11,7 @@ from .film_words import total_word
 from .form_primitives import _text
 from .screen_furniture import cut_of, size_of
 
-HAIRLINE_GAP_PX = 12
+HAIRLINE_GAP_PX = 8
 
 
 def _head(

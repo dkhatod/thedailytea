@@ -316,13 +316,17 @@ def suite_head(
         ]
 
     def lay(over: bool) -> list[Part]:
-        """The row in one arrangement: the lead beside the others, or the others under it."""
+        """The row in one arrangement: the lead beside the others, or the others under it.
+
+        Across columns stand on a balanced vertical centre: a short cast column is centred
+        against the tall lead instead of being top-heavy with its air below (blind F-007).
+        """
         nonlocal kicker
         kept, widths = _cells(
             style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter, over=over
         )
         kicker = kicker_for(kept)
-        out: list[Part] = []
+        cells: list[tuple[list[Part], int, int]] = []
         x, y = 0, top_px
         for position, index in enumerate(order[:kept]):
             if position == 0:
@@ -331,20 +335,28 @@ def suite_head(
                 lines = int(style.labels[f"{brief_key}.over" if over else brief_key])
             block_name = lead_block if position == 0 else sub_block
             unit, group = build(index, block_name, widths[position], lines)
-            out.extend(
-                put(
-                    unit,
-                    index,
-                    group,
-                    x,
-                    y,
-                    title_role=stated_title_role(block_name) if position else None,
-                )
+            parts = put(
+                unit,
+                index,
+                group,
+                x,
+                y,
+                title_role=stated_title_role(block_name) if position else None,
             )
+            cells.append((parts, unit.height_px, position))
             if narrow or (over and position == 0):
                 x, y = 0, y + unit.height_px + gutter
             else:
                 x += widths[position] + gutter
+        if narrow or over:
+            return [part for parts, _height, _position in cells for part in parts]
+        tallest = max((height for _parts, height, _position in cells), default=0)
+        out: list[Part] = []
+        for parts, height, _position in cells:
+            shift = (tallest - height) // 2
+            out.extend(
+                replace(part, y_px=part.y_px + shift) if shift else part for part in parts
+            )
         return out
 
     def poster() -> list[Part] | None:

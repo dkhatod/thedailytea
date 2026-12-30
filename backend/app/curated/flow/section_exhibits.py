@@ -133,7 +133,7 @@ def stage_exhibits(state: Built) -> None:
             # air a fixed row count left.
             top = height_of(head) + state.style.tokens.spacing_px[3]
             room = _page_room(state) - top - state.style.tokens.spacing_px[2]
-            best: tuple[list[str], Any] | None = None
+            best: tuple[list[str], Any, int] | None = None
             for rows in range(preview.rows, preview.rows + 2):
                 ids = pool[: preview.columns * rows]
                 if not ids:
@@ -149,18 +149,52 @@ def stage_exhibits(state: Built) -> None:
                     type_scale=state.type_scale,
                 )
                 if candidate.height_px <= room:
-                    best = (ids, candidate)
+                    best = (ids, candidate, rows)
                     continue
                 break
             if best is not None:
-                preview_ids, grid = best
+                preview_ids, grid, chosen_rows = best
         spare_ids: set[str] = set()
         if preview_ids and grid is not None:
             # The grid closes the foot only when it fits the page's own box: a head that
             # already reaches the foot leaves the stories to the desk flow, which pours
             # them on the next page (no ink past the folio, A1's own boundary).
             top = height_of(head) + state.style.tokens.spacing_px[3]
-            if top + grid.height_px <= _page_room(state) - state.style.tokens.spacing_px[2]:
+            limit = _page_room(state) - state.style.tokens.spacing_px[2]
+            frame = next(
+                one for one in state.style.frames if one.frame_id == state.frame_id
+            )
+            body_room = (
+                frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+            )
+            available = body_room - top
+            if available > 0 and top + grid.height_px <= limit:
+                filled = preview_grid(
+                    state.style,
+                    state.cuts,
+                    state.facts,
+                    preview_ids,
+                    [state.frame_width],
+                    grid=preview.model_copy(update={"rows": chosen_rows}),
+                    principal=exhibit.item_ids[0],
+                    type_scale=state.type_scale,
+                    fill_px=available,
+                )
+                over = top + filled.height_px - limit
+                if over > 0:
+                    filled = preview_grid(
+                        state.style,
+                        state.cuts,
+                        state.facts,
+                        preview_ids,
+                        [state.frame_width],
+                        grid=preview.model_copy(update={"rows": chosen_rows}),
+                        principal=exhibit.item_ids[0],
+                        type_scale=state.type_scale,
+                        fill_px=available - over,
+                    )
+                if top + filled.height_px <= limit:
+                    grid = filled
                 head.extend(replace(part, y_px=part.y_px + top) for part in grid.parts)
                 spare_ids = set(preview_ids)
             else:

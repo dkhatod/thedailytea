@@ -6,9 +6,10 @@ type rows** (`WallSpec.meta_type`, `title_type`, `timecode_type`), never numbers
 keeps. This module is that furniture for the wall; the band at the page's foot and the head above
 it read the same two helpers, so no page sets a word at a size the designer did not state.
 
-The words never shave: a title drops a size at one step and a line at the next, and a screen keeps
-its channel and its timecode alone only when no readable size fits (`wall.caption_fit`). Nothing
-here knows where a screen sits: the caller passes the boxes.
+The words never shave: the caption steps the title down to the readable floor and cuts with an
+explicit ellipsis when the whole title cannot fit beside its channel kicker; the kicker and the
+title are never silently dropped for one another. Nothing here knows where a screen sits: the
+caller passes the boxes.
 """
 
 from __future__ import annotations
@@ -41,34 +42,39 @@ def cell_caption(
     *,
     channel_px: int = CHANNEL_PX,
 ) -> tuple[int, list[str], str, str]:
-    """The largest title a screen's caption strip can set: size, lines, cut, mode.
+    """The largest title a screen's caption can set beside its channel: size, lines, cut, mode.
 
-    The words never shave: the title drops a size at one step, then a line, and the lower-third
-    drops to the title alone before it keeps only its channel/timecode (`wall.caption_fit`).
-    The mode is `channel` when the channel line and title fit together, `title` when only the
-    title fits (the wall law's title-alone fallback), and `none` when no readable title fits.
+    Every tile keeps both its channel kicker and its title (blind F-001/F-002): the caption
+    fits the largest title at the readable floor in the room the kicker leaves, and cuts only
+    with an explicit ellipsis when the whole title cannot fit. The mode is channel when the
+    whole title fits and channel-cut when the last line carries the ellipsis; a title is
+    never silently dropped for its kicker.
     """
     cut = cut_of(style, spec.title_type, fallback="cell-title")
     ceiling = size_of(style, spec.title_type, fallback="cell-title") or MAX_TITLE_PX
     floor = size_of(style, "label", fallback="row-meta") or MIN_TITLE_PX
     size = max(floor, min(ceiling, height // 9))
-    # The reader's face draws wider than the committed metrics (the same gap the film title
-    # hits), so a line fitted to the full measure still runs past its box: the caption fits
-    # to a stated share of it.
     measure = max(1, int((width - 2 * PAD_PX) * spec.caption_fit_share))
+    title = item.title or ""
+    if not title.strip():
+        return 0, [], cut, "none"
     while size >= floor:
         line_h = round(line_px_for("title", size))
-        for limit in range(_LINE_LIMIT, 0, -1):
-            lines = _lines(item.title or "", measure, size, cut, 0.0, limit=limit, ellipsis=True)
-            if not lines:
-                continue
-            title_h = line_h * len(lines)
-            if 3 + channel_px + 2 + title_h <= height:
-                return size, [one.text for one in lines], cut, "channel"
-            if 3 + title_h <= height:
-                return size, [one.text for one in lines], cut, "title"
-        size -= 2
-    return 0, [], cut, "none"
+        room = height - (3 + channel_px + 2)
+        limit = min(_LINE_LIMIT, room // line_h)
+        if limit < 1:
+            size -= 2
+            continue
+        full = _lines(title, measure, size, cut, 0.0, limit=None)
+        lines = _lines(title, measure, size, cut, 0.0, limit=limit, ellipsis=True)
+        if not lines:
+            return 0, [], cut, "none"
+        mode = "channel-cut" if len(full) > limit else "channel"
+        return size, [one.text for one in lines], cut, mode
+    lines = _lines(title, measure, floor, cut, 0.0, limit=1, ellipsis=True)
+    if not lines:
+        return 0, [], cut, "none"
+    return floor, [one.text for one in lines], cut, "channel-cut"
 
 
 def furniture(
@@ -128,6 +134,7 @@ def furniture(
         )
     )
     size, lines, cut, mode = cell_caption(style, item, cw, ch, spec, channel_px=channel_px)
+    name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
     if not lines:
         reason.append(
             Reason(
@@ -139,9 +146,7 @@ def furniture(
         out.append(
             _text(
                 "label",
-                spec.channel_word.format(
-                    number=channel, name=(getattr(item.creator, "name", "") or "").upper()
-                ),
+                spec.channel_word.format(number=channel, name=name),
                 x=cx + PAD_PX,
                 y=cy + 3,
                 w=cw - 2 * PAD_PX,
@@ -155,30 +160,28 @@ def furniture(
         )
         return out
     cursor = cy + 3
-    name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
-    if mode == "channel":
-        out.append(
-            _text(
-                "label",
-                spec.channel_word.format(number=channel, name=name),
-                x=cx + PAD_PX,
-                y=cursor,
-                w=cw - 2 * PAD_PX,
-                h=channel_px + 2,
-                size=channel_px,
-                cut=cut_of(style, spec.meta_type, fallback="row-meta"),
-                tone="accent",
-                caps=True,
-                group=f"wall:{item.item_id}",
-            ).model_copy(update={"item_id": item.item_id})
-        )
-        cursor += channel_px + 2
-    else:
+    out.append(
+        _text(
+            "label",
+            spec.channel_word.format(number=channel, name=name),
+            x=cx + PAD_PX,
+            y=cursor,
+            w=cw - 2 * PAD_PX,
+            h=channel_px + 2,
+            size=channel_px,
+            cut=cut_of(style, spec.meta_type, fallback="row-meta"),
+            tone="accent",
+            caps=True,
+            group=f"wall:{item.item_id}",
+        ).model_copy(update={"item_id": item.item_id})
+    )
+    cursor += channel_px + 2
+    if mode == "channel-cut":
         reason.append(
             Reason(
                 kind="layout",
                 code="wall.caption_fit",
-                params={"item": item.item_id, "mode": "title", "px": cw},
+                params={"item": item.item_id, "mode": "ellipsis", "px": cw},
             )
         )
     out.append(

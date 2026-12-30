@@ -287,7 +287,8 @@ class PageFiller:
             if part.type != "rule" and part.item_id and (part.x_px < self.column_px) != band_left
         ]
         if not prior:
-            return False
+            # A lone cell on a fresh two-column page is already half a page of air beside it.
+            return True
         return top + max(part.y_px + part.height_px for part in ink) - max(prior) > SPINE_HOLE_PX
 
     def _span_short_column(
@@ -309,7 +310,24 @@ class PageFiller:
         if not column:
             return None
         zone = column[-1]
-        if not (zone.fit == "brief" or zone.block == BRIEF_BLOCK):
+        item_id = measured.taken[0] if measured.taken else ""
+        if (
+            item_id
+            and zone.needs == "picture"
+            and not self._fits(zone, self.facts[item_id])
+        ):
+            row_block = self.format.row_block if self.format is not None else BRIEF_BLOCK
+            zone = replace(
+                zone,
+                block=row_block,
+                needs="text",
+                slot="row" if self.format is not None else None,
+            )
+        if not (
+            zone.fit == "brief"
+            or zone.block == BRIEF_BLOCK
+            or (self.format is not None and zone.block == self.format.row_block)
+        ):
             return None
         span = replace(zone, span=2)
         rows: list[Part] = []
