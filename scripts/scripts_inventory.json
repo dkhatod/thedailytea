@@ -150,7 +150,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 387,
+      "lines": 353,
       "callers": {
         "make": [
           "verify-docs",
