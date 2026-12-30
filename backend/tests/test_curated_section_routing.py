@@ -533,6 +533,68 @@ def test_source_home_and_also_override_a_style_claim_but_never_and_hidden_still_
     assert "routing.home_ineligible" in codes(hidden_placement)
 
 
+def test_hidden_home_routes_to_open_fallback_before_a_style_claim_while_also_still_wins() -> None:
+    sections = (
+        spec("news", allowed=("body",), priority=9, position=0),
+        spec("long_reads", allowed=("body",), hidden=True, position=1),
+        spec("practical", allowed=("body",), position=2),
+        spec("closed", allowed=("body",), hidden=True, position=3),
+        spec("closed_child", allowed=("body",), parent="closed", position=0),
+        spec("more", fallback=True, position=4),
+    )
+    claims = {"news": (FormPredicate(path="facts.kind", op="eq", value="article"),)}
+    offers = (
+        offer("hidden-home", "velvet", ("body",)),
+        offer("hidden-home-also", "velvet-also", ("body",)),
+        offer("hidden-child-home", "child", ("body",)),
+    )
+    routes = (
+        SourceRoute(source="velvet", section="long_reads", relation="home"),
+        SourceRoute(source="velvet-also", section="long_reads", relation="home"),
+        SourceRoute(source="velvet-also", section="practical", relation="also"),
+        SourceRoute(source="child", section="closed_child", relation="home"),
+    )
+    facts = build_facts(
+        StoredVersion(
+            item_id="i-velvet",
+            version_id="v-velvet",
+            source_id="velvet",
+            plugin_id="rss",
+            type="article",
+            payload={
+                "title": "Notes on catch-up conversations",
+                "url": "https://example.test/velvet",
+                "summary": "A style claim should not beat a hidden home.",
+            },
+            title="Notes on catch-up conversations",
+            url="https://example.test/velvet",
+            outlet="Velvet Noise",
+        )
+    )
+    forecast = route_materials(
+        sections=sections,
+        routes=routes,
+        offers=offers,
+        style_claims=claims,
+        facts={one.id: facts for one in offers},
+    )
+    hidden_section, hidden_placement = placement_of(forecast, "hidden-home")
+    assert hidden_section == "more"
+    assert "routing.home_hidden_fallback" in codes(hidden_placement)
+    assert "routing.section_hidden" in codes(hidden_placement)
+    assert "routing.home_ineligible" in codes(hidden_placement)
+    assert "routing.fallback" in codes(hidden_placement)
+    also_section, also_placement = placement_of(forecast, "hidden-home-also")
+    assert also_section == "practical"
+    assert "routing.source_also" in codes(also_placement)
+    child_section, child_placement = placement_of(forecast, "hidden-child-home")
+    assert child_section == "more"
+    assert "routing.home_hidden_fallback" in codes(child_placement)
+    assert "routing.parent_hidden" in codes(child_placement)
+    assert "routing.home_ineligible" in codes(child_placement)
+    assert_scalar_reasons(hidden_placement)
+
+
 def test_receipt_states_section_updated_route_removed_graph_updated_and_section_hidden() -> None:
     from app.services.paper_sections import _receipt
 

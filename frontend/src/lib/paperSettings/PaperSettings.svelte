@@ -1177,11 +1177,12 @@
 						onclick={() => goTab(t)}
 						onkeydown={(e) => {
 							if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+							e.preventDefault();
 							const order = ['following', 'settings'] as const;
 							const i = order.indexOf(tab);
-							const n = order[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 2];
+							const n = order[(i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
 							goTab(n);
-							requestAnimationFrame(() => (rootEl?.querySelector(`[data-tab="${n}"]`) as HTMLElement | null)?.focus());
+							requestAnimationFrame(() => (rootEl?.querySelector(`.tabs [data-tab="${n}"]`) as HTMLElement | null)?.focus());
 						}}
 					>
 						{@html SEC_ICONS[t]}
@@ -1474,6 +1475,7 @@
 	{/if}
 
 	{#if pop}
+		{#key pop.kind}
 		<Popover
 			open={true}
 			anchorEl={pop.anchor}
@@ -1583,6 +1585,7 @@
 				</div>
 			{/if}
 		</Popover>
+		{/key}
 	{/if}
 
 	<div class="toasts" aria-live="polite">

@@ -231,6 +231,17 @@ class _Router:
         reasons.append(_reason("routing.section_eligible", section=spec.id, source=offer.source))
         return True, reasons
 
+    def _hidden_home(self, offer: SectionOffer) -> PaperSectionSpec | None:
+        """The source's stored Home section when that section is hidden from routing."""
+        for (source, section), relation in self.routes.items():
+            if source != offer.source or relation != "home":
+                continue
+            spec = self.specs.get(section)
+            if spec is not None and self._hidden(spec) is not None:
+                return spec
+            return None
+        return None
+
     def _bump(self, section_id: str, delta: int) -> None:
         self.counts[section_id] += delta
         spec = self.specs.get(section_id)
@@ -272,6 +283,21 @@ class _Router:
             )
             candidates.append((key, spec, relation_rank, reasons))
         candidates.sort(key=lambda row: row[0])
+        hidden_home = self._hidden_home(offer)
+        hidden_fallback: Reason | None = None
+        if hidden_home is not None:
+            explicit = [row for row in candidates if row[2] <= 1]
+            fallback = [row for row in candidates if row[1].fallback]
+            if explicit:
+                candidates = explicit
+            elif fallback:
+                candidates = fallback[:1]
+                hidden_fallback = _reason(
+                    "routing.home_hidden_fallback",
+                    source=offer.source,
+                    section=hidden_home.id,
+                    fallback=fallback[0][1].id,
+                )
         ladder: list[Reason] = [
             _reason(
                 "routing.material",
@@ -282,6 +308,8 @@ class _Router:
             )
         ]
         ladder.extend(rejected_reasons)
+        if hidden_fallback is not None:
+            ladder.append(hidden_fallback)
         while candidates:
             key, spec, _rank, reasons = candidates.pop(0)
             cap_reason = self._capacity(spec)

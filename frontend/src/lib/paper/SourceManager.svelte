@@ -1040,6 +1040,11 @@
 	.row:focus-within {
 		z-index: 10;
 	}
+	/* why: an open remove confirmation can cross into the next source container · docs/user-flows.md */
+	.container:has(.remove[open]) {
+		position: relative;
+		z-index: 15;
+	}
 	.row:hover {
 		background: #fff8;
 	}

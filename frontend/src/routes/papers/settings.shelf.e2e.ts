@@ -655,6 +655,68 @@ test('phone: bottom Following/Settings tabs sit above panes and navigate by touc
 	await ctx.close();
 });
 
+test('phone: tablist arrow keys move selection and focus between the bottom tabs', async ({ browser }) => {
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page, 'hour=11&tab=settings');
+	const following = page.locator('.ps-root .tabs [role="tab"][data-tab="following"]');
+	const settings = page.locator('.ps-root .tabs [role="tab"][data-tab="settings"]');
+	await expect(settings).toHaveAttribute('aria-selected', 'true');
+	await settings.focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(following).toHaveAttribute('aria-selected', 'true');
+	await expect(following).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(settings).toHaveAttribute('aria-selected', 'true');
+	await expect(settings).toBeFocused();
+	await ctx.close();
+});
+
+test('move picker stays inside the viewport when opened from a lower source row', async ({ page }) => {
+	await reset(page);
+	const seeded = await page.request.post(`${FAKE_API}/__seed-scale?count=30`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	expect(seeded.ok()).toBeTruthy();
+	const sections = [
+		{
+			id: 'news', name: 'News', parent: null, position: 0, hidden: false, room: 'usual',
+			origin: 'style' as const, intent: { emphasis: 'image_first' }, mode: 'derived' as const,
+			constraints: freshConstraints(), priority: 0, cap: null, fallback: false
+		},
+		...Array.from({ length: 16 }, (_, index) => ({
+			id: `extra-${index}`, name: `Extra section ${index}`, parent: null, position: index + 1,
+			hidden: false, room: 'usual', origin: 'custom' as const,
+			intent: { emphasis: 'image_first' }, mode: 'derived' as const,
+			constraints: freshConstraints(), priority: 0, cap: null, fallback: false
+		}))
+	];
+	mockState.set(PROFILE, { config: { sections, routes: [], graph: { groups: [], relations: [] } } });
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await goto(page, 'hour=11');
+	await page.locator('#list').evaluate((el) => {
+		el.scrollTop = el.scrollHeight;
+		el.dispatchEvent(new Event('scroll'));
+	});
+	await expect(page.locator('.row', { hasText: 'Scale Source 0029' })).toBeVisible();
+	await page.getByLabel('Actions for Scale Source 0029').click();
+	await page.getByRole('menuitem', { name: 'Move…' }).click();
+	const picker = page.getByRole('dialog', { name: 'Move to…' });
+	await expect(picker).toBeVisible();
+	const box = await picker.boundingBox();
+	expect(box).not.toBeNull();
+	expect(box!.y).toBeGreaterThanOrEqual(8);
+	expect(box!.y + box!.height).toBeLessThanOrEqual(992);
+	await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+});
+
 test('no horizontal overflow at 320/390/1440, every tab, text xl', async ({ page }) => {
 	await reset(page);
 	for (const w of [320, 390, 1440]) {

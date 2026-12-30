@@ -192,6 +192,8 @@ describe('reasonLine', () => {
 		expect(reasonLine({ kind: 'desk', code: 'routing.section_hidden', params: {} })).toBe('hidden section');
 		expect(reasonLine({ kind: 'desk', code: 'routing.parent_hidden', params: { parent: 'news' } }, names))
 			.toBe('its parent News is hidden');
+		expect(reasonLine({ kind: 'desk', code: 'routing.home_hidden_fallback', params: { source: 'velvet', section: 'long_reads', fallback: 'more' } }, { ...names, long_reads: 'Long reads', more: 'More' }))
+			.toBe('velvet’s home Long reads is hidden; More takes it');
 		expect(reasonLine({ kind: 'desk', code: 'routing.unfiled', params: {} })).toBe('no section claims it');
 		expect(reasonLine({ kind: 'desk', code: 'routing.assigned', params: { section: 'pulp', priority: 2 } }, names))
 			.toBe('placed in Pulp (priority 2)');
