@@ -70,6 +70,13 @@ test('newspaper: fits the first spread, opens the gallery and steps in reading o
 	await expect(page.locator('.range')).toHaveText('P1–P2');
 });
 
+test('the reader toolbar precedes the page strip in keyboard order', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.locator('.reader-bar .brand').focus();
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('button', { name: 'Newspaper' })).toBeFocused();
+});
+
 test('a headline opens the full article, and Escape returns to the exact paper view', async ({
 	page,
 	baseURL
@@ -875,6 +882,145 @@ test.describe('narrow screen', () => {
 		await expect(page.locator('.magazine-book.is-single')).toHaveCount(1);
 		await page.keyboard.press('ArrowRight');
 		await expect(page.locator('.range')).toHaveText('P2', { timeout: 2500 });
+	});
+
+	test('newspaper is one readable page per turn, and every bar target is 44 px', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		await page.getByRole('button', { name: 'Newspaper' }).click();
+		await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'newspaper');
+		await expect(page.locator('.range')).toHaveText('P1');
+		await expect(page.locator('.tab[aria-current="page"]')).toHaveCount(1);
+		const sheet = await page.locator('.curated-sheet[data-sheet="P1"]').boundingBox();
+		expect(sheet!.width).toBeGreaterThanOrEqual(330);
+		const targets = await page.locator('.reader-bar button, .reader-bar a').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return {
+						label: el.getAttribute('aria-label') ?? el.textContent?.trim(),
+						w: rect.width,
+						h: rect.height
+					};
+				})
+		);
+		expect(targets.filter((target) => target.w < 44 || target.h < 44)).toEqual([]);
+		await page.keyboard.press('ArrowRight');
+		await expect(page.locator('.range')).toHaveText('P2');
+	});
+
+	test('the all-pages overview is a scrollable grid of 44 px page buttons', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		await page.getByRole('button', { name: 'See all pages' }).click();
+		await expect(page.locator('.range')).toHaveText('All pages');
+		const buttons = page.locator('.narrow-overview button');
+		await expect(buttons).toHaveCount(5);
+		const boxes = await buttons.evaluateAll((els) =>
+			els.map((el) => {
+				const rect = el.getBoundingClientRect();
+				return { w: rect.width, h: rect.height };
+			})
+		);
+		expect(boxes.filter((box) => box.w < 44 || box.h < 44)).toEqual([]);
+		await buttons.filter({ hasText: 'P3' }).click();
+		await expect(page.locator('.range')).toHaveText('P3');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.range')).toHaveText('All pages');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.range')).toHaveText('P3');
+	});
+
+	test('phone settings and article controls meet 44 px, and Escape returns focus to the trigger', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		const settings = page.getByRole('button', { name: 'Reader settings' });
+		await settings.click();
+		await expect(page.getByRole('dialog', { name: 'Reading preferences' })).toBeVisible();
+		const smallSettings = await page.locator('.sheet button, .sheet input').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return { label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: rect.width, h: rect.height };
+				})
+				.filter((box) => box.w < 44 || box.h < 44)
+		);
+		expect(smallSettings).toEqual([]);
+		await page.getByRole('button', { name: 'Bright' }).focus();
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeFocused();
+
+		await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
+		await expect(page.locator('.article-surface')).toBeVisible();
+		await expect(page.locator('.article-surface [data-block-index]').first()).toBeVisible();
+		const trigger = page.getByRole('button', { name: 'Reading appearance' });
+		const smallArticle = await page
+			.locator(
+				'.article-bar button, .article-bar a, .article-surface .meta button, .article-surface .meta a, .article-tail button'
+			)
+			.evaluateAll((els) =>
+				els
+					.filter((el) => {
+						const rect = el.getBoundingClientRect();
+						return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+					})
+					.map((el) => {
+						const rect = el.getBoundingClientRect();
+						return { label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: rect.width, h: rect.height };
+					})
+					.filter((box) => box.w < 44 || box.h < 44)
+			);
+		expect(smallArticle).toEqual([]);
+		const dismiss = page.locator('.article-tail .not-this-one');
+		await page.locator('.article-surface').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+		await expect(dismiss).toBeInViewport();
+		const dismissBox = await dismiss.boundingBox();
+		expect(dismissBox!.width).toBeGreaterThanOrEqual(44);
+		expect(dismissBox!.height).toBeGreaterThanOrEqual(44);
+		expect(
+			await dismiss.evaluate((el) => {
+				const rect = el.getBoundingClientRect();
+				const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+				return hit === el || el.contains(hit);
+			})
+		).toBe(true);
+		await dismiss.tap();
+		await expect(page.locator('.article-tail .not-this-one-note')).toHaveText(
+			'Noted. The paper will not offer this again.'
+		);
+		await trigger.click();
+		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		const smallPopover = await page.locator('.appearance button').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return { label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: rect.width, h: rect.height };
+				})
+				.filter((box) => box.w < 44 || box.h < 44)
+		);
+		expect(smallPopover).toEqual([]);
+		await page.getByRole('button', { name: 'Larger article text' }).click();
+		await page.keyboard.press('Escape');
+		await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+		await expect(trigger).toBeFocused();
 	});
 
 	test('a double tap toggles the zoom, and the zoom has a ceiling', async ({ page, baseURL }) => {

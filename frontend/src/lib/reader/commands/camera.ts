@@ -90,7 +90,7 @@ export function land(r: ReaderState, keepScale = false, factor = 1, instant = fa
 	if (r.mode === 'single' && r.stop === 'group') {
 		const sheet = r.desk.sheets[r.gi] ?? r.desk.sheets[0] ?? r.desk.bounds;
 		const scale = keepScale ? Math.max(r.singleScale(), r.cam.s) : r.singleScale() * factor;
-		apply(topAligned(sheet, r.viewport, scale, { x: 24, y: 44 }));
+		apply(topAligned(sheet, r.viewport, scale, r.singlePad()));
 		return;
 	}
 	if (r.mode === 'magazine' && r.cover) {
@@ -98,7 +98,8 @@ export function land(r: ReaderState, keepScale = false, factor = 1, instant = fa
 		return;
 	}
 	const base = r.frameCurrent();
-	const scale = keepScale ? Math.max(base.s, r.cam.s) : base.s * factor;
+	const keepZoom = keepScale && r.stop !== 'shelf';
+	const scale = keepZoom ? Math.max(base.s, r.cam.s) : base.s * factor;
 	apply(r.centreOn(r.currentBox(), scale));
 }
 
@@ -108,7 +109,7 @@ export function openAtDefault(r: ReaderState) {
 	const scale = base.s * r.view.defaultZoom;
 	if (r.mode === 'single' && r.stop === 'group') {
 		const sheet = r.desk.sheets[r.gi] ?? r.desk.sheets[0] ?? r.desk.bounds;
-		moveTo(r, topAligned(sheet, r.viewport, scale, { x: 24, y: 44 }));
+		moveTo(r, topAligned(sheet, r.viewport, scale, r.singlePad()));
 		return;
 	}
 	moveTo(r, r.centreOn(r.currentBox(), scale));
