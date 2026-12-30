@@ -9,7 +9,14 @@ from collections import defaultdict
 from app.curated.contracts.page_geometry import FOLIO_ROLE
 from app.curated.contracts.page_plan import Primitive
 
-from .invariant_model import InvariantFinding, _finding, _map_rows, _minutes, _text_of
+from .invariant_model import (
+    MORE_SECTION,
+    InvariantFinding,
+    _finding,
+    _map_rows,
+    _minutes,
+    _text_of,
+)
 from .reading import printed
 from .rules.rule_finding import Context
 
@@ -147,7 +154,7 @@ def _contents(ctx: Context, findings: list[InvariantFinding]) -> None:
         if page.role == "body" and page.desk and page.desk not in first_desk:
             first_desk[page.desk] = page.n
     more_prints = any(
-        page.section == "more"
+        page.section == MORE_SECTION
         and any(one.item_id or _text_of(one).strip() for one in page.primitives)
         for page in ctx.plan.pages
     )
