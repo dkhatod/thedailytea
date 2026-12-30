@@ -121,6 +121,8 @@
 <style>
 	.extensions-desk {
 		min-height: 100vh;
+		background-color: var(--paper-ground);
+		color: var(--paper-ink);
 	}
 	.wrap {
 		max-width: 960px;
