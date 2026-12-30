@@ -105,7 +105,7 @@ const dialogProps = {
 	onClose: noop,
 	onJump: noop,
 	onAddExisting: noop,
-	onAddNew: noop,
+	onAddNew: async () => ({ ok: true }),
 	onAutoFile: noop
 };
 
@@ -186,6 +186,21 @@ describe('ShelfSettingsPanel (first paint)', () => {
 			props: { ...panelProps, open: false }
 		}).body;
 		expect(html).not.toContain('Smart rules');
+	});
+
+	it('offers Move up and Move down with the section name and edge states', () => {
+		const html = render(ShelfSettingsPanel, {
+			props: {
+				...panelProps,
+				canMoveUp: false,
+				canMoveDown: true,
+				onMove: noop
+			}
+		}).body;
+		expect(html).toContain('aria-label="Move Watching up"');
+		expect(html).toContain('aria-label="Move Watching down"');
+		expect(html).toMatch(/aria-label="Move Watching up"[^>]*disabled/);
+		expect(html).not.toMatch(/aria-label="Move Watching down"[^>]*disabled/);
 	});
 });
 

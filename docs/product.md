@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/papers.py backend/app/api/v1/sources.py backend/app/api/v1/plugins.py frontend/src/routes/papers/[slug]/settings/ frontend/src/routes/extensions/ backend/app/services/extension_catalog.py
-verified: 2026-12-28
+verified: 2026-12-30
 ---
 
 # Product
@@ -9,14 +9,14 @@ The Daily Tea is a self-hosted, ad-free personal newspaper: a reader follows sou
 
 ## What is built
 
-- **Account and papers:** own auth (Argon2id, Postgres sessions), per-user sources and papers (API wire `/v1/papers/{id}` with `paper_id`; `/profile` is the account settings page), roles `user` and `admin`. Admin-only Spotify instance credentials are the only admin content route.
-- **Sources:** operator-installed plugins share one SDK ([plugins](plugins.md)); first-party plugins cover RSS, Substack, YouTube, Google News, AniList, Taizen art, Spotify, All Events and declarative web recipes. Source health and fetch runs are recorded per source.
+- **Account and papers:** own auth (Argon2id, Postgres sessions), per-user sources and papers (API wire `/v1/papers/{id}` with `paper_id`; `/profile` is the account settings page), roles `user` and `admin`. Admin-only Spotify instance credentials are the only admin content route. Every main surface sets a document title, including Settings, Extensions and the error page; the Sign in/Register tab swap updates the title in place.
+- **Sources:** operator-installed plugins share one SDK ([plugins](plugins.md)); first-party plugins cover RSS, Substack, YouTube, Google News, AniList, Taizen art, Spotify, All Events and declarative web recipes. Source health and fetch runs are recorded per source. Paper Settings' Add source dialog keeps its preview, typed link and focus on a failed follow, states the server's reason and offers Change link or retry.
 - **Composition:** the curated engine is the only composer. It produces one `PagePlan` per frame from a stored plan; the reader draws a projected, split, precompressed `ReaderPagePlan` wire ([composition-engine](composition-engine.md)).
 - **Reading:** Newspaper, Magazine and Single-page modes; article overlay; highlights and comments; browser-local vs server preferences are in [the reader](reader.md).
 - **Notebook:** signed-in `/notes` surface with notes, kept highlights/sources, set-aside comments, kept-reading search and notebook appearance prefs ([notebook](notebook.md)).
 - **Home:** shows the reader's papers and opens editions; one entrance scene after login or completed setup, never replayed on ordinary navigation, with Skip/Escape and a reduced-motion bypass. Manage follows in the chosen paper; `/sources` forwards to it.
-- **Paper Settings:** `/papers/[slug]/settings` is one paper's settings page: its sources from the source library, the paper's sections and their source routing with a preview of where stories would print, delivery schedule and appearance, with the paper's memory view.
-- **Extensions:** `/extensions` is the single Extensions catalog page: source and look/layout capability packages with permissions, trust tier, status and which papers use them; `GET /v1/extensions` is its read model ([extensions](extensions.md)).
+- **Paper Settings:** `/papers/[slug]/settings` is one paper's settings page: its sources from the source library, the paper's sections and their source routing with a preview of where stories would print, delivery schedule and appearance, with the paper's memory view. A direct load opens the Settings pane; `?tab=following` opens the Following list, and section settings offer Move up/Move down (saved sibling positions with Undo).
+- **Extensions:** `/extensions` is the single Extensions catalog page, linked from the primary navigation: source and look/layout capability packages with permissions, trust tier, status and which papers use them; `GET /v1/extensions` is its read model ([extensions](extensions.md)).
 - **Atlas and archive:** one Atlas per paper from printed appearances; `/archive` lists editions. Weather is an optional account preference; see `frontend/src/lib/weather/README.md`.
 
 ## Product model

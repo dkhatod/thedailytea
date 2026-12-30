@@ -33,6 +33,60 @@ export const ROOMS: readonly Room[] = ['less', 'usual', 'more'];
 
 const asRoom = (room: string): Room => (ROOMS.includes(room as Room) ? (room as Room) : 'usual');
 
+const positionOf = (row: SectionRow, fallback: number): number => row.position ?? fallback;
+
+export function orderSectionsForTree(sections: readonly SectionRow[]): SectionRow[] {
+	const ids = new Set(sections.map((row) => row.id));
+	const byPosition = (a: SectionRow, b: SectionRow): number =>
+		positionOf(a, 0) - positionOf(b, 0) || a.id.localeCompare(b.id);
+	const tops = sections
+		.filter((row) => !row.parent || !ids.has(row.parent))
+		.sort(byPosition);
+	const children = new Map<string, SectionRow[]>();
+	for (const row of sections) {
+		if (!row.parent || !ids.has(row.parent)) continue;
+		children.set(row.parent, [...(children.get(row.parent) ?? []), row]);
+	}
+	const ordered: SectionRow[] = [];
+	for (const top of tops) {
+		ordered.push(top);
+		ordered.push(...(children.get(top.id) ?? []).sort(byPosition));
+	}
+	return ordered;
+}
+
+export function moveSectionAmongSiblings(
+	sections: readonly SectionRow[],
+	id: string,
+	direction: -1 | 1
+): SectionRow[] | null {
+	const moving = sections.find((row) => row.id === id);
+	if (!moving) return null;
+	const siblings = sections.filter((row) => row.parent === moving.parent);
+	const at = siblings.findIndex((row) => row.id === id);
+	const target = at + direction;
+	if (at < 0 || target < 0 || target >= siblings.length) return null;
+	const other = siblings[target]!;
+	const movingPosition = positionOf(moving, at);
+	const otherPosition = positionOf(other, target);
+	const swapped = new Map<string, number>([
+		[moving.id, otherPosition],
+		[other.id, movingPosition]
+	]);
+	const probe = siblings.map((row) => swapped.get(row.id) ?? positionOf(row, 0));
+	const collide = new Set(probe).size !== probe.length;
+	if (collide) {
+		const order = siblings.map((row) => row.id);
+		[order[at], order[target]] = [order[target]!, order[at]!];
+		order.forEach((sectionId, index) => swapped.set(sectionId, index));
+	}
+	const next = sections.map((row) => {
+		const position = swapped.get(row.id);
+		return position === undefined ? row : { ...row, position };
+	});
+	return orderSectionsForTree(next);
+}
+
 export function customSectionRow(parentId: string, name: string, existing: readonly SectionRow[]): SectionRow {
 	const siblings = existing.filter((row) => row.parent === parentId);
 	const position = siblings.reduce((max, row) => Math.max(max, row.position ?? 0), -1) + 1;

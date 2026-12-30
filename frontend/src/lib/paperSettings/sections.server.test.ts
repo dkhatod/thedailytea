@@ -59,6 +59,13 @@ const answerLoad = (overrides: Record<string, unknown> = {}) =>
 	});
 
 describe('the settings load', () => {
+	it('lands on the Settings pane unless the Following tab is named', async () => {
+		answerLoad();
+		expect(await load(eventFor('GET', '/papers/paper-b/settings') as never)).toMatchObject({ tab: 'settings' });
+		expect(await load(eventFor('GET', '/papers/paper-b/settings?tab=following') as never)).toMatchObject({ tab: 'following' });
+		expect(await load(eventFor('GET', '/papers/paper-b/settings?tab=settings') as never)).toMatchObject({ tab: 'settings' });
+	});
+
 	it('reads the paper’s sections from the sections contract, never the legacy desks list', async () => {
 		answerLoad();
 		const result = await load(eventFor('GET', '/papers/paper-b/settings') as never);
