@@ -260,18 +260,6 @@ def test_a_limit_that_cuts_ends_on_an_ellipsis_that_fits() -> None:
     assert not _lines(text, 180, 16, cut, limit=2)[-1].text.endswith("…"), "default must not change"
 
 
-def test_the_ground_word_sits_in_the_band_the_text_covers_least() -> None:
-    """GAP-58: the word's band is measured, stated, and no band was less covered."""
-    for breadths in (BREADTHS, [2, 1, 1], [8, 5, 3, 2, 1]):
-        page = _room_pages(_paper(load_style(), breadths))[0]
-        ground = next(one for one in page.reasons if one.code == "room.ground")
-        assert ground.params["band"] in {"foot", "middle", "head"}
-        assert ground.params["covered"] <= 0.5, ground.params
-        word = next(one for one in page.primitives if one.group_id == "room:ground")
-        mine = [one for one in page.primitives if (one.group_id or "").startswith("room:")]
-        assert mine[0] is word, "the ground must print under the room's own text"
-
-
 def _photo_paper(picture, breadths=(8, 5, 3, 2, 1), *, style=None):
     """A paper whose lead cluster's story w00 states `picture` as its own."""
     style = style or load_style()

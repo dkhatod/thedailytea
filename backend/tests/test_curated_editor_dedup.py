@@ -173,3 +173,13 @@ def test_the_reason_is_a_structured_editor_reason_with_the_rule_and_the_kept_ite
     assert len(stated) == 1
     assert stated[0].kind == "editor"
     assert stated[0].params == {"count": 1, "rule": REPEAT_RULE, "kept": "a"}
+
+def test_a_wrapped_syndication_summary_with_one_headline_merges() -> None:
+    """A wire wrapper ('From The Globe and Mail.') carries no story detail beyond the title."""
+    plan = _paper(
+        _story("a", summary="From The Globe and Mail."),
+        _story("b", summary="From The Motley Fool."),
+    )
+    assert _printed(plan) == ["a"]
+    assert _duplicates(plan) == [1]
+

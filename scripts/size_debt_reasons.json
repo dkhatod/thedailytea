@@ -473,9 +473,18 @@
   "backend/app/curated/flow/room_axis.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_monument.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/app/curated/flow/room_support.py": "fix-composer-layout-followup-1: frame-aware room type rows wrapped within the 700-line ceiling",
-  "backend/app/curated/flow/topic_room.py": "fix-composer-layout-followup-1: frame-aware room composition and wrapped calls within the 700-line ceiling",
+  "backend/app/curated/flow/topic_room.py": "fix-composer-layout-followup-1: room lead title fits type without dropping words, room items are named groups, and ground words avoid small-text/rule collisions (F-001/F-005/F-006)",
   "backend/tests/test_curated_contents_desks.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
   "backend/tests/test_curated_pour.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
-  "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: composer layout fill, column leveling, contents refs, continuation attribution, phone room and footer fixes within the 700-line ceiling",
-  "backend/tests/test_curated_placement_conservation.py": "fix-composer-layout-followup-1: pin band target page 3 after levelled last-page balance; refs equality kept within the 700-line ceiling"
+  "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: ground collision and hidden-word contract tests (F-005/F-006)",
+  "backend/tests/test_curated_placement_conservation.py": "fix-composer-layout-followup-1: pin band target page 3 after levelled last-page balance; refs equality kept within the 700-line ceiling",
+  "backend/app/curated/editor/dedup.py": "fix-composer-layout-followup-1: wrapper-summary title+source identity rule; prevents duplicate syndicated stories (F-003)",
+  "backend/app/curated/flow/desk_forms.py": "fix-composer-layout-followup-1: cover lead excluded from interior forms and feature tape suppressed when a wall form prints the rest; prevents duplicate pictures (F-004)",
+  "backend/app/curated/flow/feature_page.py": "fix-composer-layout-followup-1: optional tape toggle so a feature page does not repeat a sibling wall form pictures (F-004)",
+  "backend/app/curated/flow/more_entries.py": "fix-composer-layout-followup-1: More filters candidates whose canonical story identity is already printed; prevents duplicate stories (F-002/F-003)",
+  "backend/app/curated/flow/placements.py": "fix-composer-layout-followup-1: resolves desk-prefixed room groups so room items count as printed and never repeat in More (F-002)",
+  "backend/tests/test_curated_editor_dedup.py": "fix-composer-layout-followup-1: wrapper-summary dedup regression (F-003)",
+  "backend/tests/test_curated_picture_identity.py": "fix-composer-layout-followup-1: YouTube rendition identity regression (F-004)",
+  "backend/tests/test_curated_room_identity.py": "fix-composer-layout-followup-1: room printed-id and full-headline regression (F-001/F-002)",
+  "backend/tests/test_curated_desk_forms.py": "fix-composer-layout-followup-1: desk forms share no picture content regression (F-004)"
 }

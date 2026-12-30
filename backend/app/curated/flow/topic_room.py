@@ -171,7 +171,16 @@ def room(
         # One reason states the ground: the word, where it sits, and why no photograph took it.
         key = "why" if ground is not None else "photo"
         why = {key: photo_reason.params["why"]} if photo_reason is not None else {}
-        reasons.append(Reason(kind="layout", code="room.ground", params={**ground_params, **why}))
+        params = {**ground_params, **why}
+        if ground is None and photo_reason is not None and ground_params.get("why") == "covered":
+            params.update(
+                {
+                    "ground": "word",
+                    "why": photo_reason.params["why"],
+                    "word": "none",
+                }
+            )
+        reasons.append(Reason(kind="layout", code="room.ground", params=params))
     if top:
         out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
     if photo:
@@ -212,7 +221,11 @@ def _ground(
     word = topic.upper()
     unit = max(1, _width(word, cut, 100))
     full = min(w * 1.0 / unit * 100, h * 0.5)
+    pad = 4
     texts = [one for one in placed if one.type == "text"]
+    blocked = [
+        one for one in placed if one.type == "rule" or (one.type == "text" and one.size_px <= 14)
+    ]
     best: tuple[float, str, float, float] | None = None
     for step in spec.ground_steps:
         size = full * step
@@ -228,12 +241,24 @@ def _ground(
                     area += dy * dx
             return area / (ink_h * w)
 
+        def collides(y: float, size: float = size) -> bool:
+            top, bottom = y + size * _INK_TOP, y + size * _INK_BOTTOM
+            return any(
+                min(bottom, one.y_px + one.h_px + pad) - max(top, one.y_px - pad) > 0
+                and min(x0 + w, one.x_px + one.w_px + pad) - max(x0, one.x_px - pad) > 0
+                for one in blocked
+            )
+
         bands = {
             "foot": h - size * _INK_BOTTOM,
             "middle": (h - size) * 0.5,
             "head": 0.0,
         }
-        name = min(bands, key=lambda key: covered(bands[key]))
+        ranked = sorted(bands, key=lambda key: covered(bands[key]))
+        name = next((key for key in ranked if not collides(bands[key])), ranked[0])
+        if collides(bands[name]):
+            best = (size, name, 1.0, bands[name])
+            continue
         share = covered(bands[name])
         best = (size, name, share, bands[name])
         if share <= spec.ground_max_cover:
@@ -391,12 +416,19 @@ def _lead(
                 )
             )
     h_size, h_line, h_cut = _row(style, tier.headline_type, "title", frame=frame)
-    lines = _lines(lead.title, w, int(h_size), h_cut, limit=8)
+    base_size, base_line = int(h_size), h_line
+    fit_size = base_size
+    lines = _lines(lead.title, w, fit_size, h_cut)
+    while len(lines) > 8 and fit_size > max(24, int(base_size * 0.55)):
+        fit_size -= 2
+        lines = _lines(lead.title, w, fit_size, h_cut)
+    h_size = fit_size
+    h_line = max(1, round(base_line * fit_size / base_size))
     headline = _text(
         "title", lead.title, x=x0, y=y, w=w, h=h_line * len(lines), size=h_size, cut=h_cut,
         tone="chalk", lines=lines, slot="lead",
     )  # fmt: skip
-    out.append(headline.model_copy(update={"item_id": lead.item_id}))
+    out.append(headline.model_copy(update={"item_id": lead.item_id, "group_id": "room:item"}))
     y += h_line * len(lines) + 14
     if _restates(lead):
         reasons.append(
@@ -503,7 +535,7 @@ def _rows(
             "heading", item.title, x=x0 + gutter, y=text_y, w=w - gutter - strip,
             h=t_line * len(title), size=t_size, cut=t_cut, tone="chalk", lines=title,
         )  # fmt: skip
-        out.append(heading.model_copy(update={"item_id": item.item_id}))
+        out.append(heading.model_copy(update={"item_id": item.item_id, "group_id": "room:item"}))
         text_y += t_line * len(title)
         if tier.row_summary and not _restates(item):
             s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)

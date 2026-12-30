@@ -64,6 +64,9 @@ def src_key(src: str | None) -> str:
     if not host:
         return url.partition("?")[0].partition("#")[0]
     path = unquote(parts.path)
+    match = re.match(r"^/vi/([^/]+)/", path)
+    if match and ("ytimg.com" in host or host.endswith("youtube.com")):
+        return f"youtube.com/vi/{match.group(1)}"
     stem, dot, suffix = path.rpartition(".")
     if dot:
         path = f"{_SIZE_TOKEN.sub('', stem)}.{suffix}"

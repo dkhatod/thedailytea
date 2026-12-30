@@ -66,6 +66,8 @@ class _PlateAsk:
     direction: FormDirection | None = None
     #: The stories the desk's earlier pages seated: a ledger takes what is left.
     seated: tuple[str, ...] = ()
+    #: Whether this feature page may repeat other items in its tape strip.
+    tape: bool = True
 
 
 @dataclass(frozen=True)
@@ -353,8 +355,14 @@ def _feature_page(
         spec=slot.spec,
         cuts=cuts,  # type: ignore[arg-type]
         desk_id=desk.desk_id,
+        tape=plate.tape,
     )
-    return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
+    return Drawn(
+        drawn.primitives,
+        list(drawn.reasons),
+        drawn.chosen,
+        placed=(drawn.chosen,) if drawn.chosen else (),
+    )
 
 
 def _wall_page(
@@ -384,7 +392,7 @@ def _wall_page(
         desk_id=desk.desk_id,
         share=(slot.count, plate.offset + 1),
     )
-    return Drawn(drawn.primitives, list(drawn.reasons))
+    return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 
 
 def _plate_page(
@@ -412,7 +420,12 @@ def _plate_page(
         desk_id=desk.desk_id,
         direction=plate.direction,
     )
-    return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
+    return Drawn(
+        drawn.primitives,
+        list(drawn.reasons),
+        drawn.chosen,
+        placed=(drawn.chosen,) if drawn.chosen else (),
+    )
 
 
 def _room_page(
@@ -483,7 +496,18 @@ def _draw(
     taken = ""
     seated: list[str] = []
     drop: set[int] = set()
+    cover_items = {one for page in pages if page.role == "cover" for one in page.feats}
+    has_wall = any(slot.form == "wall" for slot in slots)
     for slot in slots:
+        active_desk = desk.model_copy(
+            update={
+                "item_ids": [
+                    one
+                    for one in desk.item_ids
+                    if one not in set(seated) and one not in cover_items
+                ]
+            }
+        )
         for offset in range(slot.count):
             index = slot.first + offset
             page = out[index]
@@ -506,17 +530,22 @@ def _draw(
                 continue
             drawn = procedure(
                 slot,
-                desk=desk,
+                desk=active_desk,
                 facts=facts,
                 style=style,
                 frame=frame,
                 cuts=cuts,
                 plate=_PlateAsk(
-                    offset=offset, taken=taken, direction=direction, seated=tuple(seated)
+                    offset=offset,
+                    taken=taken,
+                    direction=direction,
+                    seated=tuple(seated),
+                    tape=not (slot.form == "feature" and has_wall),
                 ),
             )
             taken = drawn.chosen or taken
-            seated.extend(drawn.placed)
+            found = drawn.placed or ((drawn.chosen,) if drawn.chosen else ())
+            seated.extend(one for one in found if one not in seated)
             printed = drawn.primitives
             if not printed:
                 findings.extend(drawn.reasons)

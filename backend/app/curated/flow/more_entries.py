@@ -17,6 +17,7 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Style
+from app.curated.contracts.title_key import title_key
 
 from .band_rows import unprinted_pool as unprinted_pool
 from .keyed import Keyed
@@ -110,6 +111,18 @@ def collect_more(
         Reason(kind="editor", code="more.fact_missing", params={"item": candidate.item_id})
         for candidate in held
         if candidate.item_id not in facts
+    ]
+    if not present:
+        return MoreEntries(reasons=tuple(missing))
+    printed_stories: set[tuple[object, ...]] = set()
+    for item_id in printed:
+        item = facts.get(item_id)
+        if item is not None:
+            printed_stories.update(_story_keys(item))
+    present = [
+        candidate
+        for candidate in present
+        if not (_story_keys(facts[candidate.item_id]) & printed_stories)
     ]
     if not present:
         return MoreEntries(reasons=tuple(missing))
@@ -236,6 +249,17 @@ def spilled_from(sections: Sequence[object]) -> Mapping[str, LedgerNumber]:
         if callable(read):
             out.update(read())
     return MappingProxyType(out)
+
+
+def _story_keys(item: ItemFacts) -> set[tuple[object, ...]]:
+    """Canonical identities that make two items one story, never item id alone."""
+    title = title_key(item.title, byline=item.creator.name)
+    keys: set[tuple[object, ...]] = set()
+    if title:
+        keys.add(("title", item.source_id, title))
+        if item.url:
+            keys.add(("url", item.url, title))
+    return keys
 
 
 def _by_source(facts: Mapping[str, ItemFacts], held: Sequence[_Held]) -> dict[str, list[_Held]]:

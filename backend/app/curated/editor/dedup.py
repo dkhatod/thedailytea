@@ -43,6 +43,8 @@ from app.curated.facts.franchise import canonical_id
 #: title in its comparable form, and the summary the row prints. A reader who disagrees can
 #: see both in the reason and widen or narrow the rule without touching the facts.
 REPEAT_RULE = "title_key+summary"
+#: One source states one headline twice under two addresses and summaries.
+TITLE_RULE = "title_key+source"
 #: Two sources can state the same story address and comparable title.
 ADDRESS_RULE = "url+title_key"
 #: An AniList catalogue record is named by its series id and episode, whatever account
@@ -117,6 +119,19 @@ def catalog_key(item: ItemFacts) -> tuple[str, int | None, int | None] | None:
     return key, item.episode, item.of
 
 
+def title_of(item: ItemFacts) -> tuple[str, str] | None:
+    """A source's own headline identifies one story across its wrapper summaries.
+
+    Only a feed wrapper ("From The Globe and Mail.") is a summary that carries no story
+    detail; two stated summaries that differ still name two stories (design §5.1).
+    """
+    summary = summary_of(item)
+    if summary is None or not summary.startswith("From "):
+        return None
+    title = title_key(item.title, byline=item.creator.name)
+    return (item.source_id, title) if title else None
+
+
 def address_of(item: ItemFacts) -> tuple[str, str] | None:
     """A stated web address and title identify a story across source accounts."""
     if not item.url:
@@ -136,6 +151,7 @@ def merge_rule(item: ItemFacts, witnesses: Sequence[ItemFacts]) -> str:
     for rule, fact in (
         (CATALOG_RULE, catalog_key),
         (REPEAT_RULE, story_of),
+        (TITLE_RULE, title_of),
         (EVENT_RULE, event_of),
         (ADDRESS_RULE, address_of),
     ):
@@ -205,6 +221,7 @@ def without_repeats(pool: Sequence[ItemFacts]) -> tuple[list[ItemFacts], dict[st
         for name, fact in (
             ("catalog", catalog_key),
             ("repeat", story_of),
+            ("title", title_of),
             ("event", event_of),
             ("address", address_of),
         ):

@@ -120,6 +120,7 @@ def feature_page(
     spec: FeatureSpec,
     cuts: Mapping[str, Cut],
     desk_id: str = "",
+    tape: bool = True,
 ) -> Feature:
     """The desk's page: the strongest frame full bleed, its title, and the tape as a strip."""
     items = [facts[one] for one in ids if one in facts and facts[one].picture is not None]
@@ -429,7 +430,7 @@ def feature_page(
     )
     # The tape: one strip at the page's foot, its frames fitted to the measure, each label on
     # its own frame's foot inside the measure.
-    if frames:
+    if frames and tape:
         frame_w = (width - (frames - 1) * 6) // frames
         for index, item in enumerate(rests[:frames]):
             out.extend(
