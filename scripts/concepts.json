@@ -2,11 +2,21 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1565,
-  "inline": 1932,
-  "total": 3497
+  "shared": 1579,
+  "inline": 1936,
+  "total": 3515
  },
  "concepts": [
+  {
+   "name": "Settings",
+   "kind": "class",
+   "path": "backend/app/config.py",
+   "symbol": "Settings",
+   "area": "backend",
+   "purpose": "Resolved instance configuration.",
+   "consumers": 63,
+   "lines": 196
+  },
   {
    "name": "Database",
    "kind": "class",
@@ -16,16 +26,6 @@
    "purpose": "Holds the engines and session factories for one process.",
    "consumers": 61,
    "lines": 31
-  },
-  {
-   "name": "Settings",
-   "kind": "class",
-   "path": "backend/app/config.py",
-   "symbol": "Settings",
-   "area": "backend",
-   "purpose": "Resolved instance configuration.",
-   "consumers": 60,
-   "lines": 196
   },
   {
    "name": "create_app",
@@ -68,6 +68,16 @@
    "lines": 288
   },
   {
+   "name": "to_sync_url",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "to_sync_url",
+   "area": "backend",
+   "purpose": "Return `url` with the sync psycopg driver explicit.",
+   "consumers": 11,
+   "lines": 6
+  },
+  {
    "name": "_run_compose",
    "kind": "function",
    "path": "backend/app/worker.py",
@@ -76,16 +86,6 @@
    "purpose": "",
    "consumers": 9,
    "lines": 148
-  },
-  {
-   "name": "to_sync_url",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "to_sync_url",
-   "area": "backend",
-   "purpose": "Return `url` with the sync psycopg driver explicit.",
-   "consumers": 9,
-   "lines": 6
   },
   {
    "name": "build_spec",
@@ -1934,7 +1934,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 257,
+   "consumers": 258,
    "lines": 292
   },
   {
@@ -1954,7 +1954,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 252,
+   "consumers": 254,
    "lines": 9
   },
   {
@@ -2048,6 +2048,16 @@
    "lines": 52
   },
   {
+   "name": "PictureCapacity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureCapacity",
+   "area": "backend/curated",
+   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
+   "consumers": 51,
+   "lines": 90
+  },
+  {
    "name": "FlowError",
    "kind": "class",
    "path": "backend/app/curated/flow/placement_errors.py",
@@ -2104,8 +2114,8 @@
    "symbol": "Picture",
    "area": "backend/curated",
    "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 35,
-   "lines": 174
+   "consumers": 34,
+   "lines": 85
   },
   {
    "name": "DeskPlan",
@@ -2198,6 +2208,16 @@
    "lines": 8
   },
   {
+   "name": "facts_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "facts_for",
+   "area": "backend/curated",
+   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
+   "consumers": 25,
+   "lines": 51
+  },
+  {
    "name": "FormDirection",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_grammar.py",
@@ -2226,16 +2246,6 @@
    "purpose": "The resolved colours of the edition.",
    "consumers": 23,
    "lines": 52
-  },
-  {
-   "name": "PictureCapacity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureCapacity",
-   "area": "backend/curated",
-   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
-   "consumers": 23,
-   "lines": 90
   },
   {
    "name": "StoredVersion",
@@ -2276,16 +2286,6 @@
    "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
    "consumers": 21,
    "lines": 8
-  },
-  {
-   "name": "facts_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "facts_for",
-   "area": "backend/curated",
-   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
-   "consumers": 21,
-   "lines": 51
   },
   {
    "name": "score",
@@ -2506,6 +2506,16 @@
    "purpose": "One move the composer made to close a short page.",
    "consumers": 13,
    "lines": 10
+  },
+  {
+   "name": "PicturePalette",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PicturePalette",
+   "area": "backend/curated",
+   "purpose": "The picture's own tones: the four printed colours unchanged, plus measured clusters.",
+   "consumers": 13,
+   "lines": 27
   },
   {
    "name": "ReplayReceipt",
@@ -2756,16 +2766,6 @@
    "purpose": "One primitive's share of the form: a layer, a fill, a scale, a colour, a word.",
    "consumers": 10,
    "lines": 40
-  },
-  {
-   "name": "PicturePalette",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PicturePalette",
-   "area": "backend/curated",
-   "purpose": "The picture's own tones: the four printed colours unchanged, plus measured clusters.",
-   "consumers": 10,
-   "lines": 27
   },
   {
    "name": "PictureScale",
@@ -3848,6 +3848,16 @@
    "lines": 62
   },
   {
+   "name": "PictureShape",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_shape.py",
+   "symbol": "PictureShape",
+   "area": "backend/curated",
+   "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
+   "consumers": 5,
+   "lines": 27
+  },
+  {
    "name": "ReplayScope",
    "kind": "class",
    "path": "backend/app/curated/contracts/composition_identity.py",
@@ -4426,16 +4436,6 @@
    "purpose": "A pack row or manifest the loader cannot honour, with a code and a fix.",
    "consumers": 4,
    "lines": 8
-  },
-  {
-   "name": "PictureShape",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_shape.py",
-   "symbol": "PictureShape",
-   "area": "backend/curated",
-   "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
-   "consumers": 4,
-   "lines": 27
   },
   {
    "name": "PlanVariant",
@@ -5076,16 +5076,6 @@
    "purpose": "The furniture counts: source id to picture key to distinct posts that carry it.",
    "consumers": 4,
    "lines": 35
-  },
-  {
-   "name": "style_for_followed_topics",
-   "kind": "function",
-   "path": "backend/app/curated/editor/topic_desks.py",
-   "symbol": "style_for_followed_topics",
-   "area": "backend/curated",
-   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
-   "consumers": 4,
-   "lines": 20
   },
   {
    "name": "trim_title",
@@ -6606,6 +6596,16 @@
    "purpose": "The story's plate, when it has `frames` undrawn distinct pictures; else None.",
    "consumers": 3,
    "lines": 18
+  },
+  {
+   "name": "style_for_followed_topics",
+   "kind": "function",
+   "path": "backend/app/curated/editor/topic_desks.py",
+   "symbol": "style_for_followed_topics",
+   "area": "backend/curated",
+   "purpose": "Only followed topics appear as News sub-sections; the style supplies their forms.",
+   "consumers": 3,
+   "lines": 20
   },
   {
    "name": "survives",
@@ -10715,7 +10715,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 16,
-   "lines": 452
+   "lines": 470
   },
   {
    "name": "EditionReadRepo",
@@ -10925,7 +10925,7 @@
    "area": "backend/repositories",
    "purpose": "A source as one paper sees it: with its alias, priority and mute flag.",
    "consumers": 3,
-   "lines": 17
+   "lines": 18
   },
   {
    "name": "PaperSourceLink",
@@ -11344,7 +11344,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 27,
+   "consumers": 28,
    "lines": 82
   },
   {
@@ -11388,6 +11388,16 @@
    "lines": 21
   },
   {
+   "name": "build_artifact_manifest",
+   "kind": "function",
+   "path": "backend/app/services/artifact_manifest.py",
+   "symbol": "build_artifact_manifest",
+   "area": "backend/services",
+   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "consumers": 11,
+   "lines": 93
+  },
+  {
    "name": "record_loaded_plugins",
    "kind": "function",
    "path": "backend/app/services/plugins.py",
@@ -11398,14 +11408,14 @@
    "lines": 9
   },
   {
-   "name": "build_artifact_manifest",
+   "name": "resolve_now",
    "kind": "function",
-   "path": "backend/app/services/artifact_manifest.py",
-   "symbol": "build_artifact_manifest",
+   "path": "backend/app/services/clock.py",
+   "symbol": "resolve_now",
    "area": "backend/services",
-   "purpose": "Build a strict v1 manifest and its digest; fail closed on missing shipped bytes.",
+   "purpose": "The caller's captured instant, or the system clock when none was passed.",
    "consumers": 10,
-   "lines": 93
+   "lines": 3
   },
   {
    "name": "CutoutStore",
@@ -11416,16 +11426,6 @@
    "purpose": "A directory of cut-out plates and their facts, keyed by digest, with no database.",
    "consumers": 9,
    "lines": 54
-  },
-  {
-   "name": "resolve_now",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "resolve_now",
-   "area": "backend/services",
-   "purpose": "The caller's captured instant, or the system clock when none was passed.",
-   "consumers": 9,
-   "lines": 3
   },
   {
    "name": "Composed",
@@ -11446,6 +11446,16 @@
    "purpose": "The manifest fails its v1 shape or digest contract.",
    "consumers": 8,
    "lines": 19
+  },
+  {
+   "name": "replay_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_replay.py",
+   "symbol": "replay_edition",
+   "area": "backend/services",
+   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
+   "consumers": 8,
+   "lines": 11
   },
   {
    "name": "ShippedAssets",
@@ -11526,16 +11536,6 @@
    "purpose": "State one picture's facts, then keep the original bytes beside them.",
    "consumers": 7,
    "lines": 13
-  },
-  {
-   "name": "replay_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_replay.py",
-   "symbol": "replay_edition",
-   "area": "backend/services",
-   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
-   "consumers": 7,
-   "lines": 11
   },
   {
    "name": "shipped_assets",
@@ -11845,7 +11845,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 4,
-   "lines": 10
+   "lines": 13
   },
   {
    "name": "failure_error",
@@ -11863,9 +11863,9 @@
    "path": "backend/app/services/paper_desks.py",
    "symbol": "followed_style",
    "area": "backend/services",
-   "purpose": "Give this paper only its followed Google News topics, before or after fetch.",
+   "purpose": "The style a paper's followed sources ask for, before or after fetch.",
    "consumers": 4,
-   "lines": 13
+   "lines": 17
   },
   {
    "name": "from_settings",
@@ -11946,6 +11946,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 2
+  },
+  {
+   "name": "style_for_followed_sources",
+   "kind": "function",
+   "path": "backend/app/services/source_sections.py",
+   "symbol": "style_for_followed_sources",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 26
   },
   {
    "name": "utcnow",
@@ -12178,6 +12188,16 @@
    "lines": 3
   },
   {
+   "name": "default_section",
+   "kind": "function",
+   "path": "backend/app/services/source_sections.py",
+   "symbol": "default_section",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 16
+  },
+  {
    "name": "discover_feeds",
    "kind": "function",
    "path": "backend/app/services/feed_discovery.py",
@@ -12366,6 +12386,16 @@
    "purpose": "This user's job state and typed error, or `None` for a foreign/absent job.",
    "consumers": 3,
    "lines": 12
+  },
+  {
+   "name": "record_tombstone",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "record_tombstone",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 35
   },
   {
    "name": "renditions_from_rows",
@@ -12735,7 +12765,7 @@
    "area": "backend/services",
    "purpose": "Follow a Substack in a paper (the default paper when none is given).",
    "consumers": 2,
-   "lines": 36
+   "lines": 38
   },
   {
    "name": "admit_peak",
@@ -12905,7 +12935,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 92
+   "lines": 96
   },
   {
    "name": "content_digest_of",
@@ -12956,6 +12986,16 @@
    "purpose": "Enqueue a manual compose job, or return the active one for this key.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "erase_disclosure",
+   "kind": "function",
+   "path": "backend/app/services/account_erase.py",
+   "symbol": "erase_disclosure",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "etag_for",
@@ -13338,6 +13378,16 @@
    "lines": 81
   },
   {
+   "name": "read_tombstones",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "read_tombstones",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 32
+  },
+  {
    "name": "recipe_finish",
    "kind": "function",
    "path": "backend/app/services/replay_finish.py",
@@ -13478,14 +13528,14 @@
    "lines": 11
   },
   {
-   "name": "topic_from_feed",
+   "name": "tombstoned_user_ids",
    "kind": "function",
-   "path": "backend/app/services/paper_desks.py",
-   "symbol": "topic_from_feed",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "tombstoned_user_ids",
    "area": "backend/services",
-   "purpose": "A named topic or search says what its reader follows; opaque IDs say no name.",
+   "purpose": "",
    "consumers": 2,
-   "lines": 8
+   "lines": 5
   },
   {
    "name": "unavailable_receipt",
@@ -13496,6 +13546,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 22
+  },
+  {
+   "name": "validate_tombstone_path",
+   "kind": "function",
+   "path": "backend/app/services/erasure_log.py",
+   "symbol": "validate_tombstone_path",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "verify_edition_artifacts",
@@ -13598,6 +13658,16 @@
    "lines": 28
   },
   {
+   "name": "words_for_desks",
+   "kind": "function",
+   "path": "backend/app/services/source_sections.py",
+   "symbol": "words_for_desks",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "worker_is_alive",
    "kind": "function",
    "path": "backend/app/services/worker_health.py",
@@ -13615,7 +13685,7 @@
    "area": "frontend/atlas",
    "purpose": "The chart itself: a painted ground (WebGL) under a layer of ink (SVG).",
    "consumers": 2,
-   "lines": 428
+   "lines": 444
   },
   {
    "name": "Page",
@@ -13825,7 +13895,7 @@
    "area": "frontend/paper",
    "purpose": "The settings-only prefetch owns this link; do not preload the whole route.",
    "consumers": 2,
-   "lines": 1236
+   "lines": 1296
   },
   {
    "name": "AddSourceDialog",
@@ -14248,6 +14318,26 @@
    "lines": 6
   },
   {
+   "name": "backup_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "backup_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 90
+  },
+  {
+   "name": "restore_drill",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "restore_drill",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 73
+  },
+  {
    "name": "Found",
    "kind": "class",
    "path": "scripts/verdict_answer.py",
@@ -14288,6 +14378,16 @@
    "lines": 8
   },
   {
+   "name": "verify_backup",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "verify_backup",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 36
+  },
+  {
    "name": "Name",
    "kind": "class",
    "path": "scripts/reachable_graph.py",
@@ -14308,16 +14408,6 @@
    "lines": 10
   },
   {
-   "name": "backup_database",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "backup_database",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 84
-  },
-  {
    "name": "corpus_present",
    "kind": "function",
    "path": "scripts/land_suite_config.py",
@@ -14326,16 +14416,6 @@
    "purpose": "Whether this tree carries the private corpus the corpus-quality stage needs.",
    "consumers": 3,
    "lines": 3
-  },
-  {
-   "name": "restore_drill",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "restore_drill",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 68
   },
   {
    "name": "Escalated",
@@ -14378,6 +14458,16 @@
    "lines": 17
   },
   {
+   "name": "RestoreReadback",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "RestoreReadback",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "Row",
    "kind": "class",
    "path": "scripts/report_facts.py",
@@ -14386,6 +14476,16 @@
    "purpose": "A fact, its cells, and the one place its rules live.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "ToolResult",
+   "kind": "class",
+   "path": "scripts/db_backup.py",
+   "symbol": "ToolResult",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "as_utc",
@@ -14455,7 +14555,7 @@
    "area": "scripts",
    "purpose": "",
    "consumers": 2,
-   "lines": 80
+   "lines": 86
   },
   {
    "name": "modules",
@@ -14518,6 +14618,16 @@
    "lines": 34
   },
   {
+   "name": "read_restored_database",
+   "kind": "function",
+   "path": "scripts/db_backup.py",
+   "symbol": "read_restored_database",
+   "area": "scripts",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 61
+  },
+  {
    "name": "read_runs",
    "kind": "function",
    "path": "scripts/life_sources.py",
@@ -14568,16 +14678,6 @@
    "lines": 11
   },
   {
-   "name": "verify_backup",
-   "kind": "function",
-   "path": "scripts/db_backup.py",
-   "symbol": "verify_backup",
-   "area": "scripts",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 34
-  },
-  {
    "name": "wall_paths",
    "kind": "function",
    "path": "scripts/tip_audit.py",
@@ -14605,6 +14705,36 @@
    "area": "scripts/backup",
    "purpose": "A restored owned edition could not be reopened from its stored artifacts.",
    "consumers": 4,
+   "lines": 2
+  },
+  {
+   "name": "BackupManifest",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupManifest",
+   "area": "scripts/backup",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 106
+  },
+  {
+   "name": "BackupRefused",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "BackupRefused",
+   "area": "scripts/backup",
+   "purpose": "A backup, verification or restore drill was refused safely.",
+   "consumers": 3,
+   "lines": 2
+  },
+  {
+   "name": "ManifestInvalid",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ManifestInvalid",
+   "area": "scripts/backup",
+   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
+   "consumers": 3,
    "lines": 2
   },
   {
@@ -14638,34 +14768,44 @@
    "lines": 2
   },
   {
-   "name": "BackupManifest",
+   "name": "ExpiredBackup",
    "kind": "class",
    "path": "scripts/backup/manifest.py",
-   "symbol": "BackupManifest",
+   "symbol": "ExpiredBackup",
+   "area": "scripts/backup",
+   "purpose": "The backup manifest retention expiry has passed.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "ResidualErasedData",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "ResidualErasedData",
+   "area": "scripts/backup",
+   "purpose": "The live database still holds rows for an erased tombstoned account.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "RestoreFailed",
+   "kind": "class",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "RestoreFailed",
+   "area": "scripts/backup",
+   "purpose": "The restored scratch database did not match the manifest.",
+   "consumers": 2,
+   "lines": 2
+  },
+  {
+   "name": "safe_plain_name",
+   "kind": "function",
+   "path": "scripts/backup/manifest.py",
+   "symbol": "safe_plain_name",
    "area": "scripts/backup",
    "purpose": "",
    "consumers": 2,
-   "lines": 102
-  },
-  {
-   "name": "BackupRefused",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "BackupRefused",
-   "area": "scripts/backup",
-   "purpose": "A backup, verification or restore drill was refused safely.",
-   "consumers": 2,
-   "lines": 2
-  },
-  {
-   "name": "ManifestInvalid",
-   "kind": "class",
-   "path": "scripts/backup/manifest.py",
-   "symbol": "ManifestInvalid",
-   "area": "scripts/backup",
-   "purpose": "The manifest is missing, unreadable, malformed or names a bad file.",
-   "consumers": 2,
-   "lines": 2
+   "lines": 6
   },
   {
    "name": "slow",

@@ -14,6 +14,7 @@ import pytest
 
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.critic.rules.printed_ledger import number_disagrees
 from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow import cuts_for
@@ -23,7 +24,8 @@ from app.curated.flow.keyed import Keyed, joined, keyed
 from app.curated.styles import load_style
 from tests.curated_critic_fixture import page as page_of
 from tests.curated_critic_fixture import plan_of, text
-from tests.curated_editor_fixtures import edition, facts, legacy_picture, make_plan
+from tests.curated_editor_fixtures import edition, facts, make_plan
+from tests.curated_picture_fixtures import stated_picture
 
 ITEM = facts("keyed-i1", minutes=12, words=714, source="keyed-src", outlet="Keyed Notes")
 SHORT = facts("keyed-i2", minutes=2, words=120, source="keyed-src", outlet="Keyed Notes")
@@ -117,8 +119,10 @@ def test_the_story_heads_byline_carries_its_ledger_key() -> None:
         "story",
         (ITEM.item_id,) * FRAMES,
         tuple(
-            legacy_picture(
-                url=f"https://example.test/keyed-{index}.jpg", kind="photograph", aspect="3:2"
+            stated_picture(
+                url=f"https://example.test/keyed-{index}.jpg",
+                kind="photograph",
+                capacity=PictureCapacity(aspect_label="3:2"),
             )
             for index in range(FRAMES)
         ),

@@ -14,6 +14,7 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, RundownGroup
 from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import compose, cuts_for, desk_pages
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.cover_air import tail_gap
@@ -27,7 +28,7 @@ from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.compose_cache import real_days
 from tests.curated_critic_fixture import editorial_of, facts_of
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_picture_fixtures import stated_picture
 
 
 def first_cover(plan, facts, family=None):
@@ -47,14 +48,16 @@ def _lead(kind: str = "article", *, picture: bool = False) -> dict[str, ItemFact
     if picture:
         facts = facts.model_copy(
             update={
-                "picture": legacy_picture(
+                "picture": stated_picture(
                     kind="photograph",
-                    aspect="3:2",
                     url="https://images.example.com/a.jpg",
-                    px_w=1600,
-                    px_h=1067,
-                    sharpness=0.8,
-                    contrast=0.6,
+                    capacity=PictureCapacity(
+                        px_w=1600,
+                        px_h=1067,
+                        aspect_label="3:2",
+                        sharpness=0.8,
+                        contrast=0.6,
+                    ),
                 )
             }
         )

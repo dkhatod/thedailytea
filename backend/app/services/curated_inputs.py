@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any
 from app.compose_families import OnStage, compose_workers
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
-from app.curated.editor.topic_desks import style_for_followed_topics
 from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
@@ -44,6 +43,10 @@ from app.services.edition_header import edition_header
 from app.services.paper_desks import topic_from_feed
 from app.services.picture_facts_resolve import with_stored_facts
 from app.services.source_cap import cap_source_pool
+from app.services.source_sections import (
+    style_for_followed_sources,
+    words_for_desks,
+)
 
 if TYPE_CHECKING:
     from app.services.curated_compose import CuratedComposeService, CuratedRun
@@ -285,19 +288,22 @@ async def decision_fingerprint(
     )
 
 
-def topic_words(inputs: CuratedInputs) -> tuple[str, ...]:
-    """The followed topic words a google_news feed states, in source order."""
-    return tuple(
+def topic_words(inputs: CuratedInputs, style: Style | None = None) -> tuple[str, ...]:
+    """The followed topic words a paper's sources state, in source order."""
+    base = style or load_style("magazine")
+    words = [
         word
         for source in inputs.sources
         if inputs.plugin_ids.get(source.source_id) == "google_news"
         for word in [topic_from_feed(inputs.configs.get(source.source_id, {}).get("feed"))]
         if word is not None
+    ]
+    words.extend(
+        word
+        for word in words_for_desks(base, [source.desk for source in inputs.sources])
+        if word not in words
     )
-
-
-def _topics_style(style: Style, inputs: CuratedInputs) -> Style:
-    return style_for_followed_topics(style, topic_words(inputs))
+    return tuple(dict.fromkeys(words))
 
 
 async def build_facts(
@@ -372,7 +378,11 @@ async def compose_run(
             )
         left_out.extend(capped)
         with timed(sink, "compose.setup"):
-            style = followed or _topics_style(load_style(service._style_name), inputs)
+            base_style = load_style(service._style_name)
+            words = topic_words(inputs, base_style)
+            style = followed or style_for_followed_sources(
+                base_style, words, [source.desk for source in sources]
+            )
             edition_id = uuid.uuid4()
             source_by_item = {
                 str(candidate.ref.item_id): str(candidate.source_id)
@@ -422,7 +432,7 @@ async def compose_run(
                 sources=sources,
                 desks=inputs.desks,
                 history=inputs.history,
-                topic_words=topic_words(inputs),
+                topic_words=words,
                 pool=inputs.loaded.candidates,
                 refused=inputs.loaded.refused,
                 configs=inputs.configs,

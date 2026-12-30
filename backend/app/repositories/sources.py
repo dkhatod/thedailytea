@@ -55,6 +55,7 @@ class LinkedSource:
     # The short technical note the run recorded (e.g. "http 400"), so the card
     # can name the evidence instead of only the kind (docs/plugins.md).
     last_run_error_detail: str | None = None
+    desk: str | None = None
 
 
 @dataclass(frozen=True)
@@ -280,7 +281,7 @@ class SourceRepository(BaseRepository):
                 " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
-                " ps.alias, ps.priority, ps.muted,"
+                " ps.alias, ps.priority, ps.muted, ps.section_key AS desk,"
                 " r.status AS run_status, r.error_code AS run_error,"
                 " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
@@ -316,9 +317,27 @@ class SourceRepository(BaseRepository):
                 last_run_at=record["run_at"],
                 last_success_at=record["success_at"],
                 last_run_items=record["run_items"],
+                desk=record["desk"],
             )
             for record in rows.mappings()
         ]
+
+    async def set_initial_home(
+        self, *, profile_id: uuid.UUID, source_id: uuid.UUID, section: str
+    ) -> None:
+        await self._session.execute(
+            text(
+                "UPDATE paper_sources SET section_key = :section"
+                " WHERE paper_id = :paper_id AND source_id = :source_id"
+                " AND user_id = :user_id AND section_key IS NULL"
+            ),
+            {
+                "paper_id": profile_id,
+                "source_id": source_id,
+                "user_id": self.user_id,
+                "section": section,
+            },
+        )
 
     async def archive(self, source_id: uuid.UUID) -> None:
         """Soft-delete a source (docs/data-model.md §4). Another user's is `NotFoundError`.

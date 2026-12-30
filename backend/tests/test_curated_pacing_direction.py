@@ -6,11 +6,12 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import ArtMove, DeskPlan, TextRun
 from app.curated.contracts.editorial import Reason as ReasonModel
 from app.curated.contracts.facts import BodyBlock
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor import PRESETS
 from app.curated.editor.direction import earn_breathing_page, text_run
 from app.curated.editor.longread import body_words
-from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
-from tests.curated_picture_fixtures import drawn_picture
+from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_picture_fixtures import drawn_picture, stated_picture
 
 FULL = PRESETS["Print"]
 
@@ -364,8 +365,10 @@ def run_of(*items):
 
 def dominant(item_id: str, words: int = 900):
     item = facts(item_id, words=words, minutes=max(1, words // 200))
-    picture = legacy_picture(
-        url="https://example.test/wide.jpg", kind="photograph", px_w=2400, px_h=1600
+    picture = stated_picture(
+        url="https://example.test/wide.jpg",
+        kind="photograph",
+        capacity=PictureCapacity(px_w=2400, px_h=1600),
     )
     return item.model_copy(update={"picture": picture})
 

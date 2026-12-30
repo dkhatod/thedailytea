@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-29
+verified: 2026-12-30
 ---
 
 # Data model
@@ -94,7 +94,9 @@ no network.
   priority 1–5, muted, `section_key`, treatment, timestamps. Source and paper
   are both pinned with composite ownership FKs; deleting a source is
   `RESTRICT` while items or links exist, and deleting a paper cascades its
-  links and sections.
+  links and sections. A new follow seeds an empty `section_key` with the
+  source's declarative default section home (unknown falls to More); an
+  existing paper's NULL homes are not backfilled.
 - `paper_sections`: the per-paper section configuration under the same paper
   lock and composite FK. `room` is less/usual/more, with `hidden`, `position`,
   `name`, `parent_section_key`, optional `cloth`, `custom` (style choice vs
@@ -471,9 +473,12 @@ no network.
   evidence in edition-first order, paper links/sections, papers, source state and
   runs, recipes and connections, then items/versions/sources, prefs, sessions and
   the user row. There is no anonymous/public keepsake after erase. The disclosure
-  helper reports that owned papers/editions are deleted; backup copies expire
-  under the operator's configured backup window (the exact RPO/RTO and expiry
-  remain pending owner policy B5).
+  helper reports that owned papers/editions are deleted, backup copies expire
+  after the configured retention window (default 30 days), and the erasure is
+  recorded in a durable append-only tombstone log outside backups. New backups
+  refuse while tombstoned rows remain live; any restore re-applies the tombstone
+  deletions before serving or reopening an edition, so erased accounts cannot
+  resurrect. RPO/RTO and scheduling remain pending owner policy B5.
 - **Export packet scope** (`app.services.account_export.export_account`): identity
   (without password hash), preferences, papers (with schedules), links and section
   choices (room/hidden/position), non-secret source config, recipes,
@@ -487,10 +492,13 @@ no network.
 
 ## 10. Known limits and pending owner design
 
-- Durable content-addressed asset/font pinning (B3), backup/RPO/RTO commitments
-  (B5) and renderer retirement policy (B6) remain pending owner design; manifest
-  v1 pins shipped asset descriptors, reference-only picture locators and optional
-  stored edition picture descriptors (bytes in `edition_pictures`), while pinned
-  cut-out/CAS bytes remain B3.
+- Durable content-addressed asset/font pinning (B3), backup/RPO/RTO and
+  scheduling commitments (B5) and renderer retirement policy (B6) remain pending
+  owner design; manifest v1 pins shipped asset descriptors, reference-only
+  picture locators and optional stored edition picture descriptors (bytes in
+  `edition_pictures`), while pinned cut-out/CAS bytes remain B3. Local backup
+  retention, expiry refusal/rotation and external erasure-tombstone
+  reconciliation are implemented in `scripts/db_backup.py` and
+  `app.services.erasure_log`.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.

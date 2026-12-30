@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.account_erase import erase_account, erase_disclosure
+from app.services.erasure_log import read_tombstones
 from tests.support import make_user
 from tests.test_schema_invariants import REASONS, _cut, _seed
 
@@ -14,7 +16,7 @@ pytestmark = pytest.mark.slow
 
 
 async def test_ordered_account_erase_removes_owned_rows_and_keeps_other_account(
-    session: AsyncSession,
+    session: AsyncSession, tmp_path: Path
 ) -> None:
     alice = await make_user(session)
     bob = await make_user(session)
@@ -111,7 +113,8 @@ async def test_ordered_account_erase_removes_owned_rows_and_keeps_other_account(
             await session.execute(
                 text("INSERT INTO notebook_prefs (user_id) VALUES (:u)"), {"u": alice}
             )
-    counts = await erase_account(session, user_id=alice)
+    tombstones = tmp_path / "erasure-tombstones.jsonl"
+    counts = await erase_account(session, user_id=alice, tombstone_path=tombstones)
     assert counts["users"] == 1
     assert counts["editions"] == 1
     assert counts["papers"] == 1
@@ -153,7 +156,12 @@ async def test_ordered_account_erase_removes_owned_rows_and_keeps_other_account(
         )
         == 1
     )
+    entries = read_tombstones(tombstones)
+    assert [entry.user_id for entry in entries] == [str(alice)]
     disclosure = erase_disclosure()
     assert disclosure["deletes_owned_papers_and_editions"] is True
     assert disclosure["anonymous_keepsake"] is False
-    assert disclosure["backup_expiry"]
+    assert disclosure["backup_retention_days"] == 30
+    assert disclosure["erasure_tombstones_outside_backups"] is True
+    assert disclosure["restore_reapplies_erasures"] is True
+    assert "30" in disclosure["backup_expiry"]

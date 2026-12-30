@@ -59,6 +59,8 @@ export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
 /** The v5 settings spec's paper: the only one the v5 fixture writes (ADR-0126). */
 export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
+// why: the remove-confirm e2e needs a non-last row across two source groups · docs/testing-visibility.md
+export const REMOVE_PROFILE = '00000000-0000-4000-8000-00000000000c';
 /** Papers of their own for the two other specs that WRITE a layout: parallel
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
@@ -478,6 +480,13 @@ function v5LibraryPage(paper, url) {
 }
 
 const paperSources = {
+	[REMOVE_PROFILE]: [
+		{ id: '51000000-0000-4000-8000-000000000001', alias: 'platformer', name: 'Platformer', plugin_id: 'substack', feed_url: 'https://platformer.example/feed', health: 'ok', tags: ['substack'], channels: ['technology'] },
+		{ id: '51000000-0000-4000-8000-000000000002', alias: 'velvetnoise', name: 'Velvet Noise by Maja', plugin_id: 'substack', feed_url: 'https://velvet.example/feed', health: 'ok', tags: ['substack'], channels: ['writing'] },
+		{ id: '51000000-0000-4000-8000-000000000003', alias: 'news-space', name: 'Space exploration', plugin_id: 'google_news', feed_url: 'https://space.example/feed', health: 'ok', tags: ['news'], channels: [] },
+		{ id: '51000000-0000-4000-8000-000000000004', alias: 'the-verge', name: 'The Verge', plugin_id: 'google_news', feed_url: 'https://verge.example/feed', health: 'ok', tags: ['news'], channels: [] },
+		{ id: '51000000-0000-4000-8000-000000000005', alias: 'smitten-kitchen', name: 'Smitten Kitchen', plugin_id: 'web_recipe', feed_url: 'https://smitten.example/feed', health: 'ok', tags: ['recipe'], channels: [] }
+	],
 	[SETTINGS_PROFILE]: [
 		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
 		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
