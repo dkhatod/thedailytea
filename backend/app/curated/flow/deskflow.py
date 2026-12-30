@@ -165,7 +165,7 @@ def build_desks(state: Built) -> None:
                     taken = adapter(state, desk, ids, spec)
                     seated = {taken} if isinstance(taken, str) else set(taken)
                     remaining = [one for one in ids if one not in seated]
-                    if not remaining or len(remaining) == len(ids):
+                    if len(remaining) == len(ids):
                         break
                     ids = remaining
                 if ids:
