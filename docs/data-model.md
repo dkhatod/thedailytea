@@ -241,7 +241,9 @@ no network.
 - `artifact_manifest`: strict frozen-edition v1 envelope stored with each edition:
   an RFC 8785 JCS `manifest_digest`, OCI-shaped descriptors for plan and gzip
   wire parts, pinned shipped font, CSS and licence descriptors checked against
-  `frontend/static/fonts/curated/shipped-assets-pins.json`, embedded native-face
+  the generated `frontend/static/fonts/curated/shipped-assets-pins.json` (written by
+  `scripts/export_faces.py` from the style faces rows and shipped bytes; byte pinning for
+  provenance, not a legal conclusion), embedded native-face
   digests, picture locators and optional stored-rendition descriptors (reference-only
   for a missing picture; a stored rendition carries its digest, size,
   `image/webp` media type and state/credit/source-digest annotations; no
