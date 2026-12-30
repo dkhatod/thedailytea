@@ -362,6 +362,20 @@ test('following list: keyboard move to a section, toast, undo', async ({ page })
 	expect(errors).toEqual([]);
 });
 
+test('source actions: stop following removes the source without crashing the page', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await expect(page.getByRole('menu')).toBeVisible();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Removed The Long Margin');
+	await expect(page.locator('#row-30000000-0000-4000-8000-000000000001')).toHaveCount(0);
+	await expect(page.getByText('500 Internal Error')).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test('following list: drag a row onto a tree section', async ({ page }) => {
 	await reset(page);
 	await goto(page);

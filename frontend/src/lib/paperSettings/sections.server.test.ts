@@ -199,4 +199,67 @@ describe('the sourceChange action', () => {
 			expect(fetchMock.mock.calls.some((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT')).toBe(false);
 		}
 	);
+
+	it('removes a source through the paper-scoped DELETE and reports its id', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: true, status: 204, data: null });
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({ ok: true, id: 'source-1' });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock).toHaveBeenCalledWith(
+			expect.anything(),
+			'/v1/papers/paper-b/sources/source-1',
+			{ method: 'DELETE' }
+		);
+	});
+
+	it('refuses a remove without a source id before calling the API', async () => {
+		fetchMock.mockReset();
+		const form = new FormData();
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({
+			status: 400,
+			data: { message: 'No source was selected.' }
+		});
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('returns an honest 404 failure when the source is not on this paper', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: false, status: 404, code: 'not_found' });
+		const form = new FormData();
+		form.set('id', 'foreign-source');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({
+			status: 404,
+			data: { message: expect.stringContaining('not on this paper') }
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('reports a server failure without claiming the source was removed', async () => {
+		fetchMock.mockReset();
+		fetchMock.mockResolvedValue({ ok: false, status: 503, code: 'unavailable' });
+		const form = new FormData();
+		form.set('id', 'source-1');
+		form.set('remove', '1');
+		const result = await actions.sourceChange(
+			eventFor('POST', '/papers/paper-b/settings?/sourceChange', form) as never
+		);
+		expect(result).toMatchObject({
+			status: 502,
+			data: { message: expect.stringContaining('That change was not saved') }
+		});
+	});
 });

@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/papers.py backend/app/api/v1/sources.py backend/app/api/v1/plugins.py frontend/src/routes/papers/[slug]/settings/ frontend/src/routes/extensions/ backend/app/services/extension_catalog.py
-verified: 2026-12-28
+verified: 2026-12-29
 ---
 
 # Product
@@ -15,7 +15,7 @@ The Daily Tea is a self-hosted, ad-free personal newspaper: a reader follows sou
 - **Reading:** Newspaper, Magazine and Single-page modes; article overlay; highlights and comments; browser-local vs server preferences are in [the reader](reader.md).
 - **Notebook:** signed-in `/notes` surface with notes, kept highlights/sources, set-aside comments, kept-reading search and notebook appearance prefs ([notebook](notebook.md)).
 - **Home:** shows the reader's papers and opens editions; one entrance scene after login or completed setup, never replayed on ordinary navigation, with Skip/Escape and a reduced-motion bypass. Manage follows in the chosen paper; `/sources` forwards to it.
-- **Paper Settings:** `/papers/[slug]/settings` is one paper's settings page: its sources from the source library, the paper's sections and their source routing with a preview of where stories would print, delivery schedule and appearance, with the paper's memory view.
+- **Paper Settings:** `/papers/[slug]/settings` is one paper's settings page: its sources from the source library, the paper's sections and their source routing with a preview of where stories would print, delivery schedule and appearance, with the paper's memory view. Stopping a follow removes only that paper's link, and a refused removal restores the row with an error instead of claiming success; the Sources-page remove confirmation opens above the rows it covers for pointer and keyboard use.
 - **Extensions:** `/extensions` is the single Extensions catalog page: source and look/layout capability packages with permissions, trust tier, status and which papers use them; `GET /v1/extensions` is its read model ([extensions](extensions.md)).
 - **Atlas and archive:** one Atlas per paper from printed appearances; `/archive` lists editions. Weather is an optional account preference; see `frontend/src/lib/weather/README.md`.
 

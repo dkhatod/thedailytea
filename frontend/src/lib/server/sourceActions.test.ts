@@ -97,3 +97,32 @@ it('keeps a starter Google News topic automatic when added from News', async () 
 	await expect(sourceActions.addSource(request)).resolves.toMatchObject({ added: 'Space' });
 	expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it('keeps a platform link on onboarding instead of jumping to the full sources page', async () => {
+	fetchMock.mockResolvedValueOnce({ ok: true, data: [] });
+	await expect(
+		sourceActions.addSource(event('https://www.youtube.com/@veritasium'))
+	).rejects.toMatchObject({
+		status: 303,
+		location: `/onboarding?setup=youtube&link=${encodeURIComponent('https://www.youtube.com/@veritasium')}`
+	});
+});
+
+it('returns to onboarding after the setup card creates the source', async () => {
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: [{ id: 'google_news', config_schema: { type: 'object', properties: { feed: { type: 'string', readOnly: true } } } }]
+	});
+	fetchMock.mockResolvedValueOnce({
+		ok: true,
+		data: { source_id: 'source-1', paper_id: 'paper-b', name: 'News', already_following: false }
+	});
+	const body = new FormData();
+	body.set('plugin_id', 'google_news');
+	body.set('identity', 'News');
+	const request = { ...event(''), request: new Request('http://localhost/onboarding', { method: 'POST', body }) };
+	await expect(sourceActions.setupSource(request)).rejects.toMatchObject({
+		status: 303,
+		location: '/onboarding'
+	});
+});

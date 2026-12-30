@@ -463,23 +463,34 @@
 	function removeSources(ids: string[]) {
 		const snaps = ids.map((id) => sourceOf(id)).filter((s): s is SourceRow => !!s);
 		if (!snaps.length) return;
-		if (slipId && ids.includes(slipId)) slipId = null;
-		selIds = selIds.filter((x) => !ids.includes(x));
-		for (const id of ids) patchSource(id, { inPaper: false });
-		pushUndo(`Removed ${snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`}`, 'remove', async () => {
-			for (const s of snaps) {
-				patchSource(s.id, { inPaper: true, desk: s.desk, treatment: s.treatment, muted: s.muted });
-				await callbacks.saveSourceChange(s.id, snapChange(s));
-			}
-			arriveIds = snaps.map((s) => s.id);
-		});
+		const removed = snaps.map((s) => s.id);
+		if (slipId && removed.includes(slipId)) slipId = null;
+		selIds = selIds.filter((x) => !removed.includes(x));
+		for (const id of removed) patchSource(id, { inPaper: false });
+		const label = `Removed ${snaps.length === 1 ? snaps[0].name : `${snaps.length} sources`}`;
 		void (async () => {
-			for (const id of ids) {
-				const ok = await callbacks.removeSource(id);
-				if (!ok && alive) { const s = snaps.find((x) => x.id === id); if (s) patchSource(id, { inPaper: true }); }
+			const failed: SourceRow[] = [];
+			for (const s of snaps) {
+				const ok = await callbacks.removeSource(s.id);
+				if (!ok) {
+					failed.push(s);
+					if (alive) patchSource(s.id, { inPaper: true });
+				}
 			}
+			if (!alive) return;
+			if (failed.length) {
+				toast(['Couldn’t remove ', { b: failed.length === 1 ? failed[0].name : `${failed.length} sources` }, '. Try again.']);
+				return;
+			}
+			pushUndo(label, 'remove', async () => {
+				for (const s of snaps) {
+					patchSource(s.id, { inPaper: true, desk: s.desk, treatment: s.treatment, muted: s.muted });
+					await callbacks.saveSourceChange(s.id, snapChange(s));
+				}
+				arriveIds = snaps.map((s) => s.id);
+			});
+			toast(['Removed ', { b: snaps.length === 1 ? snaps[0].name : `${snaps.length} sources` }, '.'], [{ label: 'Undo', run: () => void doUndo() }]);
 		})();
-		toast(['Removed ', { b: snaps.length === 1 ? snaps[0].name : `${snaps.length} sources` }, '.'], [{ label: 'Undo', run: () => void doUndo() }]);
 	}
 	async function retrySource(id: string) {
 		const s = sourceOf(id);
@@ -1325,7 +1336,14 @@
 					]}
 					<div class="ptree" role="menu">
 						{#each menuItems as it (it.label)}
-							<button role="menuitem" onclick={() => { if (it.label === 'Move…') it.run(); else { closePop(); it.run(); } }}>{it.label}</button>
+							<button
+								role="menuitem"
+								onclick={() => {
+									if (it.label === 'Move…') { it.run(); return; }
+									it.run();
+									closePop();
+								}}
+							>{it.label}</button>
 						{/each}
 					</div>
 				{/if}

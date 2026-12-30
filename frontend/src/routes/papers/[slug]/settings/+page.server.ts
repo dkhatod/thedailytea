@@ -106,7 +106,7 @@ export const actions: Actions = {
 		const guard = (ok: boolean, status: number, code: string) => {
 			if (ok) return null;
 			if (status === 401) redirect(303, '/login');
-			if (status === 404) error(404, 'Paper not found');
+			if (status === 404) return fail(404, { message: 'That source is not on this paper.' });
 			return fail(status >= 500 ? 502 : status, { message: `That change was not saved: ${messageFor(code)}` });
 		};
 		if (form.get('remove') === '1') {
