@@ -51,7 +51,21 @@
 	const sinceMs = $derived(params.get('since') ? toMs(params.get('since')!) : stored);
 
 	let vw = $state(1440);
-	const inset = $derived(poster ? { top: 60, right: 60, bottom: 60, left: 60 } : vw > 900 ? { top: 52, right: 392, bottom: 118, left: 52 } : { top: 128, right: 8, bottom: 96, left: 8 });
+	let sideH = $state(0);
+	let headerBottom = $state(64);
+	$effect(() => {
+		const el = document.querySelector('.cartouche');
+		if (!el) return;
+		const read = () => {
+			const h1 = el.querySelector('h1')?.getBoundingClientRect().bottom ?? 0;
+			headerBottom = Math.ceil(Math.max(el.getBoundingClientRect().bottom, h1) + 10);
+		};
+		read();
+		const ro = new ResizeObserver(read);
+		ro.observe(el);
+		return () => ro.disconnect();
+	});
+	const inset = $derived(poster ? { top: 60, right: 60, bottom: 60, left: 60 } : vw > 900 ? { top: 52, right: 392, bottom: 118, left: 52 } : vw > 720 ? { top: 128, right: 8, bottom: 96, left: 8 } : { top: Math.max(128, headerBottom + sideH + 12), right: 16, bottom: 104, left: 16 });
 	let chart: ReturnType<typeof AtlasChart> | undefined = $state();
 	let planted = $state<Thing[]>([]);
 	let selected = $state<Selection | null>(null);
@@ -112,7 +126,7 @@
 <main class="atlas" class:night aria-label="Atlas of {evidence.paper.name}">
 	<AtlasChart bind:this={chart} {evidence} {facts} {lay} {scene} at={when} {night} {lens} {selected} onselect={(s) => (selected = s)} {ghosts} {poster} {inset} />
 	{#if !poster}
-		<div class="side">
+		<div class="side" bind:clientHeight={sideH} style:--side-top={headerBottom + 'px'}>
 		<AtlasControls slug={data.slug} {evidence} {lens} onlens={setLens} {planted} onplant={(t) => { const grew = t.length > planted.length; planted = t; if (grew) selected = { kind: 'river', id: t[t.length - 1].id }; }} {ghosts} onghosts={(v) => (ghosts = v)} onkeepsake={() => (printing = true)} />
 		<AtlasSlip slug={data.slug} {evidence} {facts} {idx} {lay} scene={full} rivers={full.rivers} {selected} onselect={(s) => (selected = s)} onat={(t) => { playing = false; at = t; }} {since} {night} />
 		{#if evidence.limits.length}
@@ -128,12 +142,12 @@
 </main>
 
 <style>
-	.atlas { position: fixed; inset: 0; z-index: 5; --paper: #f5efe3; --ink: #1f1a14; --accent: #7a2a18; background: var(--paper); }
+	.atlas { position: fixed; inset: 0; z-index: 5; --paper: #f5efe3; --ink: #1f1a14; --accent: #7a2a18; background: var(--paper); color: var(--ink); }
 	.side { position: absolute; right: 30px; top: 30px; bottom: 112px; width: 330px; display: flex; flex-direction: column; min-height: 0; pointer-events: none; z-index: 3; }
 	.limits { margin-top: 12px; padding: 10px 12px; border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); font-size: 12px; line-height: 1.45; }
 	.limits h2 { font-size: 12px; margin: 0 0 6px; }
 	.limits ul { margin: 0; padding-left: 16px; }
 	.side > :global(*) { pointer-events: auto; }
-	@media (max-width: 720px) { .side { right: 14px; left: 14px; top: 12px; bottom: auto; width: auto; } }
+	@media (max-width: 720px) { .side { right: 14px; left: 14px; top: var(--side-top, 64px); bottom: auto; width: auto; } }
 	.atlas.night { --paper: #171310; --ink: #f0e6d2; --accent: #d97b5a; }
 </style>
