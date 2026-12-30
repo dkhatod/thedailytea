@@ -31,6 +31,7 @@ from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.material_offers import section_facts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow.section_result import Resolution, SectionResult
+from app.plugins.manifest import PluginDeclarations
 from app.repositories.edition_pool import PoolCandidate
 from app.services.curated_facts import facts_with_memo
 from app.services.curated_recipe import (
@@ -87,15 +88,18 @@ def _stored_version(
     offer: RecipeSectionOffer,
     row: Mapping[str, Any],
     source: RecipeSource | None,
+    declarations: Mapping[str, PluginDeclarations] | None = None,
 ) -> StoredVersion:
     raw_payload = row.get("payload")
     payload: Mapping[str, Any] = raw_payload if isinstance(raw_payload, Mapping) else {}
     published = row.get("published_at")
+    plugin_id = str(source.plugin_id or "") if source is not None else ""
+    declared = (declarations or {}).get(plugin_id, PluginDeclarations())
     return StoredVersion(
         item_id=str(row["item_id"]),
         version_id=offer.item_version_id,
         source_id=offer.source_id,
-        plugin_id=str(source.plugin_id or "") if source is not None else "",
+        plugin_id=plugin_id,
         type=offer.material_kind,
         payload=with_stored_facts(payload),
         title=row.get("title") if isinstance(row.get("title"), str) else None,
@@ -103,11 +107,17 @@ def _stored_version(
         published_at=published if isinstance(published, datetime) else None,
         outlet=source.name if source is not None else None,
         stated_name=source.stated_name if source is not None else None,
+        behaviours=declared.behaviours,
+        facts_contract=declared.facts_contract,
+        facts_capabilities=declared.facts_capabilities,
     )
 
 
 def build_section_input(
-    section: RecipeSection, rows: Mapping[str, Mapping[str, Any]]
+    section: RecipeSection,
+    rows: Mapping[str, Mapping[str, Any]],
+    *,
+    declarations: Mapping[str, PluginDeclarations] | None = None,
 ) -> tuple[SectionInput | None, tuple[SectionMaterialIssue, ...]]:
     sources = {source.source_id: source for source in section.sources}
     issues: list[SectionMaterialIssue] = []
@@ -142,7 +152,7 @@ def build_section_input(
                 )
             )
             continue
-        versions.append(_stored_version(offer, row, source))
+        versions.append(_stored_version(offer, row, source, declarations))
     siblings = tuple(source.name for source in section.sources if source.name)
     source_pictures = source_picture_posts(versions)
     named_hosts = names_by_host(versions)

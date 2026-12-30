@@ -20,7 +20,6 @@ from typing import Any
 
 from app.curated.contracts.facts import Picture
 from app.curated.facts.adapter_types import Draft, StoredVersion
-from app.curated.facts.adapters.capabilities import Capabilities
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.entries import MEDIA_PREFIX
@@ -30,7 +29,6 @@ from app.curated.facts.values import positive, text
 
 PLUGIN = "taizen"
 
-CAPABILITIES = Capabilities()
 
 CREDIT = "Data from Taizen"
 

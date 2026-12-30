@@ -25,9 +25,62 @@ from typing import Literal, Protocol, TypedDict, get_args
 
 import httpx
 
+from app.plugins.sdk_facts import (
+    BEHAVIOURS,
+    FACT_CAPABILITIES,
+    FACT_CAPABILITY_ORDER,
+    FACTS_CONTRACT_VERSION,
+    DeclaredFactsFact,
+    OrderedRowFact,
+    PictureBlockFact,
+    ProseBlockFact,
+    SectionEventFact,
+)
+
+__all__ = [
+    "BEHAVIOURS",
+    "FACTS_CONTRACT_VERSION",
+    "FACT_CAPABILITIES",
+    "FACT_CAPABILITY_ORDER",
+    "REFUSED_401_DETAIL",
+    "SDK_VERSION",
+    "AuthAction",
+    "AuthRequirement",
+    "AuthRequirementKind",
+    "DeclaredFactsFact",
+    "FailureKind",
+    "FetchContext",
+    "FetchResult",
+    "FollowedArtist",
+    "Item",
+    "NameSearchCapability",
+    "OrderedRowFact",
+    "PictureBlockFact",
+    "PluginCredit",
+    "PluginManifest",
+    "PreviewCapability",
+    "PreviewKind",
+    "ProseBlockFact",
+    "ProviderCapabilities",
+    "RenderedPage",
+    "ScrapeField",
+    "ScrapeRecipe",
+    "ScrapedItem",
+    "ScrapedPage",
+    "SearchCandidate",
+    "SearchMode",
+    "SearchQuery",
+    "SearchRequires",
+    "SectionEventFact",
+    "SetupInput",
+    "TypedFailure",
+    "UrlMatch",
+    "failure_kinds",
+]
+
 # The SDK contract version this package implements. A manifest's `sdk` range
 # is checked against it at load time. Version history: docs/plugins.md §2.
-SDK_VERSION = "1.7.0"
+SDK_VERSION = "1.8.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
@@ -296,3 +349,6 @@ class PluginManifest:
     credit: PluginCredit | None = None
     capabilities: ProviderCapabilities = field(default_factory=ProviderCapabilities)
     consume_follows: bool = False
+    facts_contract: str | None = None
+    facts_capabilities: tuple[str, ...] = ()
+    behaviours: tuple[str, ...] = ()

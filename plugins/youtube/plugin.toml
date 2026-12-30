@@ -31,3 +31,6 @@ requires = "api_key"
 [capabilities.preview]
 name = true
 url = true
+
+[behaviours]
+capabilities = ["own_channel"]

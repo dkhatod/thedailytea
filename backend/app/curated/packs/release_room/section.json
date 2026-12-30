@@ -99,7 +99,9 @@
     "image": "picture",
     "body": "prose",
     "prose": "prose",
-    "timeline": "start_times"
+    "timeline": "start_times",
+    "start_times": "start_times",
+    "picture": "picture"
   },
   "capability_scores": {
     "tracklist": 105,
