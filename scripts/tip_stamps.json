@@ -1,9 +1,9 @@
 {
   "wall": {
     "parameter-proofs": {
-      "inputs": "aa6038589b7966bc",
-      "seconds": 40.9,
-      "sha": "bff5307bb",
+      "inputs": "32cd996f0629c01c",
+      "seconds": 42.3,
+      "sha": "7d6a9f50b",
       "state": "green"
     },
     "parity": {
@@ -13,15 +13,15 @@
       "state": "green"
     },
     "sabotage": {
-      "inputs": "6c004c177a056eac",
-      "seconds": 145.8,
-      "sha": "5686aa730",
+      "inputs": "4e2dc2929e332e9c",
+      "seconds": 128.6,
+      "sha": "7d6a9f50b",
       "state": "green"
     },
     "scenarios": {
-      "inputs": "5e21008f88a0773a",
+      "inputs": "67c3bfed5ac8426b",
       "seconds": 8.2,
-      "sha": "bff5307bb",
+      "sha": "7d6a9f50b",
       "state": "green"
     }
   }

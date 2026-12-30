@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.host import PluginHost
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from tests.feeds import REPO_ROOT, sign_up
 
 pytestmark = pytest.mark.slow

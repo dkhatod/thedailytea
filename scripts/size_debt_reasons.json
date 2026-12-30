@@ -89,7 +89,7 @@
   "backend/app/repositories/library.py": "Library cursor SQL: fold paper ownership into one static page statement, remove the per-page window count and compute the exact remaining total with a scalar subquery beside index-ordered limit pushdown; fixed filter SQL keeps tenant scope statically inspectable (469 lines within the 700-line ceiling)",
   "backend/app/repositories/plugins.py": "post-W2 merged tip: generic source credit seam plus truthful API on-demand plugin loading docstring (B2) within existing 700-line ceiling (109 lines)",
   "backend/app/repositories/profile_desks.py": "Paper sections routing keeps #260 reader-desk name/parent/cloth fields while preserving paper-owned custom sections and refusing custom-row desk collisions within the 700-line ceiling (98 lines)",
-  "backend/app/repositories/sources.py": "onboarding auto-sections: source home field, scoped initial home write and list query within the 700-line ceiling",
+  "backend/app/repositories/sources.py": "source quality slice: carry the already-joined plugins.manifest column in the one-round-trip settings bundle within the 700-line ceiling",
   "backend/app/schemas/editions.py": "PR-A typed edition contract: ComposeJobResponse model owning the compose job_id body within the existing 700-line ceiling",
   "backend/app/schemas/source_preview.py": "PR #265 render capability descriptor field beside #255 source preview schemas within the 700-line ceiling (136 lines)",
   "backend/app/services/account_erase.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests",
@@ -184,7 +184,7 @@
   "backend/tests/test_reader_desks.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/tests/test_reader_desks_db.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/tests/test_reader_plan.py": "app-perf integration merged-tree raise: canonical proof path witness for mismatched wire slices beside landed correspondence tests within the 700-line ceiling (554 lines)",
-  "backend/tests/test_reason_coverage.py": "Paper sections routing classifies RelationCode/ChangeCode and adds asserting witnesses for routing and receipt codes within the 700-line ceiling (656 lines)",
+  "backend/tests/test_reason_coverage.py": "source quality slice: classify the new RuleCode literal alias in NOT_REASON_VOCABULARIES within the 700-line ceiling",
   "backend/tests/test_refresh_defer_window_db.py": "fix-truth-refresh-window-1: deterministic wait seam for completed and cut runs removes the wall-clock deadline race in the forgetting-feed witness (209 lines within the 700-line ceiling)",
   "backend/tests/test_retention_policy.py": "PR #264 edition picture renditions synced onto base ad07d4263: edition_pictures keepsake root retention witness within the 700-line ceiling (100 lines)",
   "backend/tests/test_scheduler_db.py": "app-perf integration merged-tree raise: scheduler statement-count and batch conflict witnesses within the 700-line ceiling (480 lines)",
@@ -418,7 +418,7 @@
   "tools/test_visibility/agentloop_sections.py": "fix PR #449 blockers: classify xfail separately, require passing row for fixed, PR-selection fallback label, same-stage baseline pairing within the 700-line ceiling",
   "tools/test_visibility/reports_sql/windows.py": "fix PR #449 blocker: scope regressions current median to latest run within the 700-line ceiling",
   "backend/app/api/v1/paper_library.py": "PR #448 source follow route restores a removed paper link with saved choices within the 700-line ceiling",
-  "backend/app/api/v1/source_shapes.py": "PR #448 source follow/restore request shape beside paper source output within the 700-line ceiling",
+  "backend/app/api/v1/source_shapes.py": "source quality slice: expose additive SourceQualityOut on SourceSettingsOut within the 700-line ceiling",
   "backend/app/services/paper_library.py": "PR #448 follow_source restores a paper link through the source repository with saved choices within the 700-line ceiling",
   "backend/tests/test_curated_faces.py": "build-curated-asset-pins-1: red-first pin projection, byte-digest, seeded drift and path-owner tests within the 700-line ceiling",
   "backend/tests/test_paper_library_api.py": "PR #448 restore/follow route contract tests for link restore, scoping and archived refusal within the 700-line ceiling",
@@ -469,5 +469,9 @@
   "frontend/src/lib/atlas/AtlasControls.svelte": "Atlas ISSUE 04: mobile control row wrap and full-width lens tabs keep 320px inside the viewport, within the 1900-line ceiling",
   "frontend/src/routes/papers/[slug]/atlas/+page.svelte": "Atlas ISSUE 04: mobile limits stack below measured cartouche height and camera inset tracks side height, within the 1900-line ceiling",
   "scripts/backup/manifest.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests",
-  "scripts/db_backup.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests"
+  "scripts/db_backup.py": "owner-approved backup expiry + external erasure tombstone/restore reconciliation policy (dec-backup-expiry-erase-policy-approved-2026-12-23) and its tests",
+  "backend/app/api/v1/sources.py": "source quality slice: map settings.quality into the existing source settings response within the 700-line ceiling",
+  "backend/app/services/source_settings.py": "source quality slice: attach the read-only SourceQuality view to settings read and update within the 700-line ceiling",
+  "frontend/src/lib/settings/SourceSettingsCard.svelte": "source quality slice: mount the 22-line read-only SourceQualityBand inside the existing settings card within the 1900-line ceiling",
+  "scripts/tests/test_edition_projection.py": "source-only derived ownership: accept the deferred base client pair baseline in source mode while keeping the seeded openapi drift stale assertion within the 700-line ceiling"
 }

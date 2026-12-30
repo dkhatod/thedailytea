@@ -18,6 +18,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.api.v1.quality_shapes import SourceQualityOut
 from app.services.source_channels import CHANNELS_MAX
 
 # A secret is a token or password, not a document.
@@ -153,6 +154,7 @@ class SourceSettingsOut(BaseModel):
     channels: list[str]
     # unknown | ok | degraded | failed (docs/plugins.md §6)
     health: str
+    quality: SourceQualityOut
     # The plugin's config.schema.json: drives the form and the JSON editor.
     config_schema: dict[str, Any]
     # The non-secret config.

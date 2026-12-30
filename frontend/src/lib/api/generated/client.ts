@@ -3606,6 +3606,13 @@ export interface components {
              */
             can_manage: boolean;
         };
+        /** QualityRuleOut */
+        QualityRuleOut: {
+            /** Code */
+            code: string;
+            /** Statement */
+            statement: string;
+        };
         /**
          * QuietSection
          * @description A section that printed nothing, and the sentence that says so.
@@ -4682,6 +4689,18 @@ export interface components {
              */
             limit: number;
         };
+        /** SourceQualityOut */
+        SourceQualityOut: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "none" | "bronze" | "silver" | "gold";
+            /** Unmet */
+            unmet: components["schemas"]["QualityRuleOut"][];
+            /** Capability */
+            capability: string;
+        };
         /**
          * SourceRoute
          * @description One source's relation to one section: its Home, an Also, or a Never.
@@ -4714,6 +4733,7 @@ export interface components {
             channels: string[];
             /** Health */
             health: string;
+            quality: components["schemas"]["SourceQualityOut"];
             /** Config Schema */
             config_schema: {
                 [key: string]: unknown;
