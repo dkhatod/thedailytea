@@ -883,16 +883,45 @@ export class ReaderState {
   this.pendingFrame = null;
   this.frameNotice = null;
   const url = (name: string, page?: number) => `${planUrlForFrame(base, name)}${page === undefined ? '' : `?page=${page}`}`;
-  const read = async (name: string, page?: number) => {
-   // `include` matches the head preload's `crossorigin="use-credentials"` so the
-   // preloaded plan is reused instead of fetched a second time (read-path-1).
-   const response = await fetch(url(name, page), { credentials: 'include' });
-   if (!response.ok) return { status: response.status, plan: null };
-   const plan = await response.json() as ReaderPagePlan;
-   const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
-   const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
-   if (plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) throw new Error('Invalid plan');
-   return { status: response.status, plan };
+  type PlanRead = { status: number; plan: ReaderPagePlan | null; retryable: boolean };
+  const readOnce = async (name: string, page: number | undefined, reload: boolean): Promise<PlanRead> => {
+   try {
+    const response = await fetch(url(name, page), {
+     credentials: 'include',
+     ...(reload ? { cache: 'reload' as const } : {})
+    });
+    if (!response.ok) return { status: response.status, plan: null, retryable: response.status >= 500 || response.status === 408 || response.status === 429 };
+    const text = await response.text();
+    if (!text.trim()) return { status: response.status, plan: null, retryable: true };
+    let plan: ReaderPagePlan;
+    try {
+     plan = JSON.parse(text) as ReaderPagePlan;
+    } catch {
+     return { status: response.status, plan: null, retryable: true };
+    }
+    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
+    const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
+    if (!plan || typeof plan.frame_id !== 'string' || plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) {
+     return { status: response.status, plan: null, retryable: true };
+    }
+    return { status: response.status, plan, retryable: false };
+   } catch {
+    return { status: 0, plan: null, retryable: true };
+   }
+  };
+  const read = async (name: string, page?: number, maxAttempts = 3): Promise<PlanRead> => {
+   let last: PlanRead = { status: 0, plan: null, retryable: false };
+   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (intent !== this.frameIntent) return last;
+    // `include` matches the head preload's `crossorigin="use-credentials"` so the
+    // preloaded plan is reused instead of fetched a second time (read-path-1).
+    const result = await readOnce(name, page, retry || attempt > 0);
+    if (intent !== this.frameIntent) return result;
+    last = result;
+    if (result.plan || !result.retryable) return result;
+    if (attempt + 1 < maxAttempts) await new Promise((resolve) => setTimeout(resolve, 80));
+   }
+   return last;
   };
   try {
    // The first open reads the first sheet alone (`?page=1`); the rest arrives per page.
@@ -916,7 +945,7 @@ export class ReaderState {
    const pages = plan.page_count ?? plan.pages.length;
    if (plan.frame_id === PRINT_FRAME_ID) { this.printPlan = plan; this.printNotice = null; }
    if (frame !== PRINT_FRAME_ID && !this.printPlan) {
-    void read(PRINT_FRAME_ID).then((print) => {
+    void read(PRINT_FRAME_ID, undefined, 1).then((print) => {
      if (intent !== this.frameIntent) return;
      if (print.plan) { this.printPlan = print.plan; this.printNotice = null; }
      else this.printNotice = 'The A4 print edition could not be loaded. Try again.';

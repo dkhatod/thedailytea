@@ -392,6 +392,13 @@
   "backend/tests/test_curated_clean_names.py": "S1a declared facts: youtube channel-name witness declares own_channel on StoredVersion within the 700-line ceiling",
   "backend/tests/test_facts_capabilities_10.py": "S1a manifest behaviours: behaviour tests read closed manifest declarations and assert the boolean table is removed within the 700-line ceiling",
   "backend/tests/test_telemetry_stages.py": "S1a declared facts: composer telemetry witness stubs captured plugin declarations beside mocked service reads within the 700-line ceiling",
-  "frontend/src/lib/layout/Mastbar.svelte": "fm mobile reader: primary nav touch targets at 44 px within the 1900-line ceiling",
-  "frontend/src/lib/reader/ReaderBar.svelte": "fm mobile reader: two-row 44 px touch targets and phone chrome within the 1900-line ceiling"
+  "frontend/src/lib/layout/Mastbar.svelte": "fm mobile reader: primary nav 44 px touch targets within the 1900-line ceiling",
+  "frontend/src/lib/layout/WhyHere.svelte": "fm mobile reader: why-here trigger/close 44 px touch targets within the 1900-line ceiling",
+  "frontend/src/lib/reader/ArticleReader.svelte": "fm mobile reader: appearance focus return, not-this-one 44 px target and overlay chrome within the 1900-line ceiling",
+  "frontend/src/lib/reader/Reader.svelte": "fm mobile reader: narrow scrollable all-pages overview grid within the 1900-line ceiling",
+  "frontend/src/lib/reader/ReaderAppearance.svelte": "fm mobile reader: appearance swatch and text controls 44 px targets within the 1900-line ceiling",
+  "frontend/src/lib/reader/ReaderArticle.svelte": "fm mobile reader: article source-link 44 px target within the 1900-line ceiling",
+  "frontend/src/lib/reader/ReaderBar.svelte": "fm mobile reader: two-row 44 px touch targets, phone chrome and keyboard-order DOM within the 1900-line ceiling",
+  "frontend/src/lib/reader/ReaderSettings.svelte": "fm mobile reader: settings dialog controls 44 px targets within the 1900-line ceiling",
+  "frontend/src/lib/reader/ReaderToolbar.svelte": "fm mobile reader: article bar 44 px targets and appearance trigger binding within the 1900-line ceiling"
 }
