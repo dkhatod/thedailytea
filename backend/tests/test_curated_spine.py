@@ -188,18 +188,24 @@ def _column_bottoms(page) -> dict[int, int]:
 
 
 def test_a_two_column_page_never_leaves_one_column_short() -> None:
-    """A page that opened on two columns ends on one datum; a one-column page may rest.
+    """A page that opened on two columns ends on one datum; a solo band spans the measure.
 
     Red on the r10 tree: the News desk page (watching a4 p4) opened on two brief cells, then
     printed its last brief in the left column alone. Its right column's ink stopped 160 px
     above the left's while the eye read one page. A band's cells passed the rule because each
-    band was measured apart, but the page's own columns did not share a foot. The control is
-    the quiet page: one column with ink means a rest, not a hole, and must stay legal.
+    band was measured apart, but the page's own columns did not share a foot. Blind F-004/F-008
+    also showed a solo brief row left in one 306 px column: a one-cell brief band now spans the
+    page measure, so both columns share the same foot rather than leaving half a page empty.
     """
     quiet = _filler(["i0"], "briefing_lead")
     quiet_page = quiet.next(ROOM_PX)
     assert quiet_page is not None
-    assert len(_column_bottoms(quiet_page)) == 1, "a one-item page rests in one column"
+    solo = [part for part in quiet_page.parts if part.type == "text" and part.item_id == "i0"]
+    assert solo and max(part.w_px for part in solo) == A4.content_px, (
+        "a one-item page leaves half the measure empty beside its solo brief row"
+    )
+    quiet_bottoms = _column_bottoms(quiet_page)
+    assert len(quiet_bottoms) == 2 and abs(quiet_bottoms[0] - quiet_bottoms[1]) <= SPINE_HOLE_PX
 
     ids = [f"i{index}" for index in range(5)]
     filler = _filler(ids, "briefing_lead")

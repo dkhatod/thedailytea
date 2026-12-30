@@ -63,7 +63,11 @@ def span_short_column(
         return None
     zone = column[-1]
     item_id = measured.taken[0] if measured.taken else ""
-    if item_id and zone.needs == "picture" and not page._fits(zone, page.facts[item_id]):
+    if (
+        item_id
+        and zone.needs == "picture"
+        and not any(part.type == "picture" and part.item_id == item_id for part in measured.parts)
+    ):
         row_block = page.format.row_block if page.format is not None else BRIEF_BLOCK
         zone = replace(
             zone,
