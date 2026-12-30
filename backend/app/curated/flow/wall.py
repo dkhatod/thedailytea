@@ -586,9 +586,12 @@ def wall(
     )
     bottom = max((one.y_px + one.h_px for one in [*head, *primitives]), default=box[1])
     spare = max(0, box[1] + box[3] - bottom)
-    if spare >= 16:
+    if spare >= 16 and primitives:
+        head_bottom = max((one.y_px + one.h_px for one in head), default=box[1])
+        content_top = min(one.y_px for one in primitives)
         shift = spare // 2
-        primitives = [one.model_copy(update={"y_px": one.y_px + shift}) for one in primitives]
+        if content_top - head_bottom + shift <= 0.10 * frame.height_px:
+            primitives = [one.model_copy(update={"y_px": one.y_px + shift}) for one in primitives]
     return Wall(
         primitives=[*head, *primitives],
         placed=placed,
