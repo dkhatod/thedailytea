@@ -1,0 +1,14 @@
+id = "festival_schedule_demo"
+name = "Festival Schedule Demo"
+version = "0.1.0"
+sdk = ">=1.8,<2.0"
+produces = ["festival@1"]
+data_class = "public"
+timeout_s = 30
+
+[config]
+schema = "config.schema.json"
+
+[facts]
+contract = "facts@1"
+capabilities = ["ordered_rows", "start_times", "picture", "prose"]

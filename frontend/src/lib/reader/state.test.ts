@@ -359,13 +359,61 @@ describe('frame request recovery', () => {
   expect(r.frameNotice).toContain('not available');
   vi.unstubAllGlobals();
  });
- it('reports transient failures rather than treating them as missing frames', async () => {
+ it('retries an empty first plan response with a reload before treating it as a failure', async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+   calls.push({ url, init });
+   if (calls.length === 1) return new Response(new Uint8Array(0), { status: 200 });
+   return new Response(JSON.stringify(PLAN));
+  });
+  const r = curated();
+  await r.planRead;
+  expect(r.plan).not.toBeNull();
+  expect(r.pages.map((page) => page.key)).toEqual(['P1', 'P2']);
+  expect(r.frameNotice).toBeNull();
+  expect(calls.map((call) => call.url)).toEqual([`${PLAN_URL}?page=1`, `${PLAN_URL}?page=1`]);
+  expect(calls[0].init).toMatchObject({ credentials: 'include' });
+  expect(calls[1].init).toMatchObject({ credentials: 'include', cache: 'reload' });
+  vi.unstubAllGlobals();
+ });
+ it('retries an empty later page slice before showing an error', async () => {
+  const slice = (n: number) => JSON.stringify({ ...PLAN, page_count: 2, pages: [PLAN.pages[n - 1]] });
+  let pageTwo = 0;
   const calls: string[] = [];
-  vi.stubGlobal('fetch', async (url: string) => { calls.push(url); return new Response('', { status: 503 }); });
+  vi.stubGlobal('fetch', async (url: string) => {
+   calls.push(url);
+   const page = new URL(url, 'https://paper.test').searchParams.get('page');
+   if (page === '1') return new Response(slice(1));
+   if (page === '2') {
+    pageTwo++;
+    return pageTwo === 1 ? new Response(new Uint8Array(0), { status: 200 }) : new Response(slice(2));
+   }
+   return new Response('', { status: 404 });
+  });
+  const r = curated();
+  await r.planRead;
+  expect(pageTwo).toBe(2);
+  expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2]);
+  expect(r.frameNotice).toBeNull();
+  expect(calls).toEqual([`${PLAN_URL}?page=1`, `${PLAN_URL}?page=2`, `${PLAN_URL}?page=2`]);
+  vi.unstubAllGlobals();
+ });
+ it('reports transient failures after bounded retries rather than treating them as missing frames', async () => {
+  const calls: string[] = [];
+  const inits: RequestInit[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+   calls.push(url);
+   inits.push(init ?? {});
+   return new Response('', { status: 503 });
+  });
   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
-  expect(calls).toEqual([`${PLAN_URL.replace('/a4', '/phone')}?page=1`]);
+  const phone = `${PLAN_URL.replace('/a4', '/phone')}?page=1`;
+  expect(calls).toEqual([phone, phone, phone]);
+  expect(inits[0]).toMatchObject({ credentials: 'include' });
+  expect(inits[1]).toMatchObject({ credentials: 'include', cache: 'reload' });
+  expect(inits[2]).toMatchObject({ credentials: 'include', cache: 'reload' });
   expect(r.frameNotice).toContain('Try again');
   vi.unstubAllGlobals();
  });
@@ -565,22 +613,20 @@ describe('the split page plan (ADR-0197)', () => {
 
 	it('keeps the pages already drawn when a later page fails, and lets a retry reload', async () => {
 		const asked: string[] = [];
-		let failed = false;
+		let failPageTwo = true;
 		vi.stubGlobal('fetch', async (url: string) => {
 			asked.push(url);
 			const raw = pageOf(url).value;
 			if (raw === null) return new Response(JSON.stringify(THREE));
 			const n = Number(raw);
-			if (n === 2 && !failed) {
-				failed = true;
-				return new Response('', { status: 503 });
-			}
+			if (n === 2 && failPageTwo) return new Response('', { status: 503 });
 			return new Response(JSON.stringify(slice(n)));
 		});
 		const r = curated();
 		await r.planRead;
 		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
 		expect(r.frameNotice).toContain('Try again');
+		failPageTwo = false;
 		asked.length = 0;
 		await r.selectFrame(1440, true);
 		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3]);
