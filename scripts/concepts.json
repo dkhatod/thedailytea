@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1579,
-  "inline": 1936,
-  "total": 3515
+  "shared": 1586,
+  "inline": 1941,
+  "total": 3527
  },
  "concepts": [
   {
@@ -10398,24 +10398,24 @@
    "lines": 13
   },
   {
-   "name": "PluginHost",
-   "kind": "class",
-   "path": "backend/app/plugins/host.py",
-   "symbol": "PluginHost",
-   "area": "backend/plugins",
-   "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 43,
-   "lines": 74
-  },
-  {
    "name": "LoadedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 41,
+   "consumers": 45,
    "lines": 7
+  },
+  {
+   "name": "PluginHost",
+   "kind": "class",
+   "path": "backend/app/plugins/host.py",
+   "symbol": "PluginHost",
+   "area": "backend/plugins",
+   "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
+   "consumers": 44,
+   "lines": 74
   },
   {
    "name": "Item",
@@ -10424,7 +10424,7 @@
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 21,
+   "consumers": 24,
    "lines": 15
   },
   {
@@ -10444,7 +10444,7 @@
    "symbol": "http_failure",
    "area": "backend/plugins",
    "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 16,
+   "consumers": 18,
    "lines": 22
   },
   {
@@ -10454,8 +10454,18 @@
    "symbol": "PluginManifest",
    "area": "backend/plugins",
    "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 24
+  },
+  {
+   "name": "load_manifest",
+   "kind": "function",
+   "path": "backend/app/plugins/manifest.py",
+   "symbol": "load_manifest",
+   "area": "backend/plugins",
+   "purpose": "Parse and validate `plugin.toml`.",
+   "consumers": 14,
+   "lines": 83
   },
   {
    "name": "parse_feed",
@@ -10466,16 +10476,6 @@
    "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
    "consumers": 14,
    "lines": 65
-  },
-  {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
-   "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 13,
-   "lines": 83
   },
   {
    "name": "ScrapeRecipe",
@@ -10558,6 +10558,16 @@
    "lines": 6
   },
   {
+   "name": "ManifestError",
+   "kind": "class",
+   "path": "backend/app/plugins/errors.py",
+   "symbol": "ManifestError",
+   "area": "backend/plugins",
+   "purpose": "Why a manifest failed validation.",
+   "consumers": 6,
+   "lines": 14
+  },
+  {
    "name": "recipe_from_config",
    "kind": "function",
    "path": "backend/app/plugins/recipe.py",
@@ -10566,16 +10576,6 @@
    "purpose": "The typed recipe in `config`, or the typed reason it is not usable.",
    "consumers": 6,
    "lines": 45
-  },
-  {
-   "name": "ManifestError",
-   "kind": "class",
-   "path": "backend/app/plugins/errors.py",
-   "symbol": "ManifestError",
-   "area": "backend/plugins",
-   "purpose": "Why a manifest failed validation.",
-   "consumers": 5,
-   "lines": 14
   },
   {
    "name": "SearchCandidate",
@@ -10638,6 +10638,16 @@
    "lines": 14
   },
   {
+   "name": "PluginFacts",
+   "kind": "class",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "PluginFacts",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "SkippedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -10646,6 +10656,16 @@
    "purpose": "A plugin directory that failed to load, with the reason to display.",
    "consumers": 2,
    "lines": 10
+  },
+  {
+   "name": "capability_card",
+   "kind": "function",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "capability_card",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "declaration_for",
@@ -10666,6 +10686,26 @@
    "purpose": "",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "evaluate",
+   "kind": "function",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "evaluate",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
+   "name": "observe_plugin",
+   "kind": "function",
+   "path": "backend/app/plugins/quality.py",
+   "symbol": "observe_plugin",
+   "area": "backend/plugins",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "with_body_html",
@@ -10715,7 +10755,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 16,
-   "lines": 470
+   "lines": 473
   },
   {
    "name": "EditionReadRepo",
@@ -11400,12 +11440,12 @@
   {
    "name": "record_loaded_plugins",
    "kind": "function",
-   "path": "backend/app/services/plugins.py",
+   "path": "backend/app/services/plugin_quality.py",
    "symbol": "record_loaded_plugins",
    "area": "backend/services",
-   "purpose": "Write each loaded plugin's manifest to the catalog.",
-   "consumers": 11,
-   "lines": 9
+   "purpose": "",
+   "consumers": 10,
+   "lines": 16
   },
   {
    "name": "resolve_now",
@@ -12628,6 +12668,16 @@
    "lines": 23
   },
   {
+   "name": "SourceQuality",
+   "kind": "class",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "SourceQuality",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "TwinExportError",
    "kind": "class",
    "path": "backend/app/services/accessible_twin.py",
@@ -13065,7 +13115,7 @@
    "area": "backend/services",
    "purpose": "The source, its plugin's config schema, and which secrets are stored.",
    "consumers": 2,
-   "lines": 15
+   "lines": 20
   },
   {
    "name": "hex_digest",
@@ -13398,6 +13448,16 @@
    "lines": 19
   },
   {
+   "name": "record_observed_plugins",
+   "kind": "function",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "record_observed_plugins",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "rendition_bindings",
    "kind": "function",
    "path": "backend/app/services/edition_pictures.py",
@@ -13506,6 +13566,16 @@
    "purpose": "The source's display name via the matched_feed reason (ADR-0010).",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "source_quality",
+   "kind": "function",
+   "path": "backend/app/services/plugin_quality.py",
+   "symbol": "source_quality",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 21
   },
   {
    "name": "stages_for",
@@ -14185,7 +14255,7 @@
    "area": "frontend/settings",
    "purpose": "The card carries its own id, so the host route's save action does not need the id in the URL, and a no-JavaScript post keeps working.",
    "consumers": 2,
-   "lines": 409
+   "lines": 412
   },
   {
    "name": "CaptureCard",

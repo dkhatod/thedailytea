@@ -1026,6 +1026,7 @@
           "scripts/tests/test_concepts.py",
           "scripts/tests/test_derive_gate.py",
           "scripts/tests/test_derive_gate_deleted.py",
+          "scripts/tests/test_edition_projection.py",
           "scripts/tests/test_land_check_derived_only.py",
           "scripts/tests/test_merge_base_diff.py",
           "scripts/tests/test_openapi_freshness.py",
