@@ -283,6 +283,7 @@ async def test_read_raw_maps_source_plugin_credit_into_frozen_snapshot(monkeypat
         }
     )
     monkeypatch.setattr(curated_inputs, "source_configs", AsyncMock(return_value={}))
+    monkeypatch.setattr(curated_inputs, "load_plugin_declarations", AsyncMock(return_value={}))
 
     raw = await curated_inputs.read_raw(service, profile=profile, now=now)
     assert raw.credits == {

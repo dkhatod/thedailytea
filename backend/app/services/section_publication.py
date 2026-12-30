@@ -37,6 +37,7 @@ from app.services.artifact_manifest import font_records
 from app.services.compose_publication import begin_snapshot, release_read, with_artifacts
 from app.services.composed import Composed
 from app.services.composer_record import CURRENT_VERSION
+from app.services.curated_facts import load_plugin_declarations
 from app.services.curated_frozen import frozen_style
 from app.services.curated_recipe import (
     engine_revision_for_publish,
@@ -274,7 +275,10 @@ async def _prepare(
         user_id=user_id,
         materials=[recipe_material_from_offer(offer) for offer in offers_recipe],
     )
-    section_input, issues = build_section_input(recipe_section, stored_rows)
+    declarations = await load_plugin_declarations(session)
+    section_input, issues = build_section_input(
+        recipe_section, stored_rows, declarations=declarations
+    )
     if section_input is None or issues:
         raise SectionMaterialUnavailableError("section material is unavailable")
     number = await next_edition_number(session, profile_id=paper_id, user_id=user_id)

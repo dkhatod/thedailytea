@@ -32,6 +32,7 @@ from app.services.curated_compose import (
     item_rows,
     stored_plans,
 )
+from app.services.curated_facts import load_plugin_declarations
 from app.services.curated_recipe import (
     editorial_identity_args,
     engine_revision_for_publish,
@@ -341,7 +342,10 @@ async def recipe_receipt(
     plugin_ids = {
         source.source_id: source.plugin_id for source in sources if source.plugin_id is not None
     }
-    facts, _left_out = await service.facts(candidates, source_list, plugin_ids=plugin_ids)
+    declarations = await load_plugin_declarations(session)
+    facts, _left_out = await service.facts(
+        candidates, source_list, plugin_ids=plugin_ids, declarations=declarations
+    )
     source_by_item = {
         str(material_candidate.ref.item_id): str(material_candidate.source_id)
         for material_candidate in pool_candidates

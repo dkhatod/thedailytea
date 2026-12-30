@@ -29,3 +29,6 @@ requires = "none"
 [capabilities.preview]
 name = true
 url = true
+
+[behaviours]
+capabilities = ["group_rows"]
