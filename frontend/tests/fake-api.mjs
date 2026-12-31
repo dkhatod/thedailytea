@@ -751,24 +751,51 @@ DETAILS[PASSAGE_ID] = {
 
 const FRAMES_PROFILE = '00000000-0000-4000-8000-00000000000d';
 const FRAMES_ID = '10000000-0000-4000-8000-000000000005';
-const framePage = (frameId, n, ids) => ({
+const FRAMES_ROUNDTRIP = 'story-roundtrip';
+const FRAMES_EDITION_ITEM = 'story-edition';
+const FRAMES_EDITION_TEXT = {
+	a4: new Set([1, 3, 4, 26]),
+	phone: new Set([1, 3, 4, 5, 6, 43])
+};
+const FRAMES_EDITION_BLOCKS = {
+	a4: new Set([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17]),
+	phone: new Set([3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29, 30, 31, 32, 33])
+};
+const FRAMES_MORE = { a4: new Set([27]), phone: new Set([47]) };
+const FRAMES_PICTURE_ONLY = { a4: new Set(), phone: new Set([23]) };
+const framePage = (frameId, n, ids, options = {}) => ({
 	n,
 	role: 'body',
-	primitives: ids.map((itemId, index) => ({
-		type: 'text',
-		role: 'body',
-		item_id: itemId,
-		group_id: 'body:' + index,
-		x_px: 24,
-		y_px: 48 + index * 72,
-		w_px: frameId === 'phone' ? 342 : 746,
-		h_px: 40,
-		cut: 'newsreader-400-opsz16',
-		size_px: 17,
-		line_px: 24,
-		lines: [{ text: frameId + ':' + n + ':' + itemId, width_px: 200 }]
-	})),
-	blocks: []
+	...(options.more ? { section: 'more' } : {}),
+	primitives: [
+		...ids.concat(options.editionText ? [FRAMES_EDITION_ITEM] : []).map((itemId, index) => ({
+			type: 'text',
+			role: 'body',
+			item_id: itemId,
+			group_id: 'body:' + index,
+			x_px: 24,
+			y_px: 48 + index * 72,
+			w_px: frameId === 'phone' ? 342 : 746,
+			h_px: 40,
+			cut: 'newsreader-400-opsz16',
+			size_px: 17,
+			line_px: 24,
+			lines: [{ text: frameId + ':' + n + ':' + itemId, width_px: 200 }]
+		})),
+		...(options.pictureOnly ? [{
+			type: 'picture',
+			role: 'picture',
+			item_id: FRAMES_ROUNDTRIP,
+			group_id: 'exhibit:story',
+			x_px: 24,
+			y_px: 72,
+			w_px: frameId === 'phone' ? 342 : 746,
+			h_px: 160
+		}] : [])
+	],
+	blocks: options.editionBlocks
+		? [{ item_id: FRAMES_EDITION_ITEM, group_id: 'body:' + n, part: 1, of_parts: 1 }]
+		: []
 });
 const framePlan = (frameId, storyGroups) => ({
 	schema_version: CURATED_PLAN.schema_version,
@@ -777,7 +804,15 @@ const framePlan = (frameId, storyGroups) => ({
 	palette: passagePalette,
 	print_palette: CURATED_PLAN.print_palette,
 	page_count: storyGroups.length,
-	pages: storyGroups.map((ids, index) => framePage(frameId, index + 1, ids))
+	pages: storyGroups.map((ids, index) => {
+		const n = index + 1;
+		return framePage(frameId, n, ids, {
+			more: FRAMES_MORE[frameId].has(n),
+			editionText: FRAMES_EDITION_TEXT[frameId].has(n),
+			editionBlocks: FRAMES_EDITION_BLOCKS[frameId].has(n),
+			pictureOnly: FRAMES_PICTURE_ONLY[frameId].has(n)
+		});
+	})
 });
 const FRAMES_A4_GROUPS = [
 	['story-1'],
@@ -806,7 +841,7 @@ const FRAMES_A4_GROUPS = [
 	['a4-page-24'],
 	['a4-page-25'],
 	['a4-page-26'],
-	['a4-page-27'],
+	['story-roundtrip'],
 	['a4-page-28'],
 	['a4-page-29'],
 	['a4-page-30'],
@@ -836,10 +871,10 @@ const FRAMES_PHONE_GROUPS = [
 	['story-12'],
 	['phone-page-21'],
 	['phone-page-22'],
-	['phone-page-23'],
+	[],
 	['story-roundtrip'],
 	['story-roundtrip'],
-	['phone-page-26'],
+	['story-roundtrip'],
 	['phone-page-27'],
 	['phone-page-28'],
 	['phone-page-29'],
@@ -860,7 +895,7 @@ const FRAMES_PHONE_GROUPS = [
 	['phone-page-44'],
 	['phone-page-45'],
 	['phone-page-46'],
-	['phone-page-47'],
+	['story-roundtrip'],
 	['phone-page-48'],
 	['phone-page-49'],
 	['phone-page-50'],

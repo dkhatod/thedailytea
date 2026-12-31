@@ -257,6 +257,35 @@ test('live resize keeps the continuation story part across phone to A4 to phone'
 	expect(phone.notice).toBeNull();
 });
 
+test('live resize keeps the first repeated story part from phone to A4 and back', async ({ page, baseURL }, testInfo) => {
+	await openNewspaperOnPage(page, baseURL, { width: 390, height: 844 }, 23, 57);
+	const before = await active(page);
+	expect(before.frame).toBe('phone-24');
+	expect(before.text).toContain('phone:24:story-roundtrip');
+
+	await page.setViewportSize({ width: 794, height: 1123 });
+	await expect.poll(async () => (await active(page)).frame).toBe('a4-13');
+	await page.waitForTimeout(520);
+	const a4 = await active(page);
+	await page.screenshot({ path: testInfo.outputPath('resize-phone-p24-a4.png') });
+	expect(a4.key).toBe('P13');
+	expect(a4.text).toContain('a4:13:story-roundtrip');
+	expect(a4.readout).toBe('Fit');
+	expect(a4.within).toBe(true);
+	expect(a4.notice).toBeNull();
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(async () => (await active(page)).frame).toBe('phone-24');
+	await page.waitForTimeout(520);
+	const phone = await active(page);
+	await page.screenshot({ path: testInfo.outputPath('resize-phone-p24-back.png') });
+	expect(phone.key).toBe('P24');
+	expect(phone.text).toContain('phone:24:story-roundtrip');
+	expect(phone.readout).toBe('Fit');
+	expect(phone.within).toBe(true);
+	expect(phone.notice).toBeNull();
+});
+
 test('live resize keeps a multi-story page exact across A4 and phone', async ({ page, baseURL }, testInfo) => {
 	const markers = ['1', '2', '3', '4', '5'].map((n) => 'story-round-' + n);
 	await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 17, 32);

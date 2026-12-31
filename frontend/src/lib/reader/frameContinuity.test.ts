@@ -73,6 +73,76 @@ describe("frame continuity", () => {
     expect(mapFramePosition(a4, 13, phone)).toBe(24);
     expect(mapFramePosition(phone, 24, a4)).toBe(13);
   });
+  it("maps the real blind edition A4 and phone story run to the same part", () => {
+    const target = "884984c7-8a09-41fe-8321-304d5951ff22";
+    const editionItem = "255c9082-e065-493d-92f9-1602e85707a7";
+    type Shape = {
+      section?: string;
+      text: string[];
+      pictures: string[];
+      blocks: boolean;
+    };
+    const shaped = (n: number, shape: Shape): ReaderPage => ({
+      n,
+      role: "body",
+      ...(shape.section ? { section: shape.section } : {}),
+      primitives: [
+        ...shape.text.map((item_id, index) => ({
+          type: "text" as const,
+          role: "body" as const,
+          item_id,
+          group_id: "body:" + (index + 1),
+          x_px: 0,
+          y_px: index * 24,
+          w_px: 100,
+          h_px: 20,
+          lines: [{ text: item_id + ":" + n, width_px: 100 }],
+        })),
+        ...shape.pictures.map((item_id, index) => ({
+          type: "picture" as const,
+          role: "picture" as const,
+          item_id,
+          group_id: "exhibit:story",
+          x_px: 0,
+          y_px: 100 + index * 80,
+          w_px: 100,
+          h_px: 80,
+        })),
+      ] as ReaderPage["primitives"],
+      blocks: shape.blocks
+        ? [{ item_id: editionItem, group_id: "body:" + n, part: 1, of_parts: 1 }]
+        : [],
+    });
+    const blind = (frame: "a4" | "phone") => {
+      const count = frame === "a4" ? 32 : 57;
+      const textPages = frame === "a4" ? [13, 14] : [24, 25, 26];
+      const morePages = frame === "a4" ? [27] : [47];
+      const picturePages = frame === "a4" ? [] : [23];
+      const editionTextPages = frame === "a4" ? [1, 3, 4, 26] : [1, 3, 4, 5, 6, 43];
+      const blockPages = frame === "a4"
+        ? [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17]
+        : [3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29, 30, 31, 32, 33];
+      return plan(...Array.from({ length: count }, (_, i) => {
+        const n = i + 1;
+        return shaped(n, {
+          section: morePages.includes(n) ? "more" : undefined,
+          text: [
+            ...(textPages.includes(n) || morePages.includes(n) ? [target] : []),
+            ...(editionTextPages.includes(n) ? [editionItem] : []),
+          ],
+          pictures: picturePages.includes(n) ? [target] : [],
+          blocks: blockPages.includes(n),
+        });
+      }));
+    };
+    const a4 = blind("a4");
+    const phone = blind("phone");
+    expect(mapFramePosition(a4, 12, phone)).toBe(23);
+    expect(mapFramePosition(phone, 23, a4)).toBe(12);
+    expect(mapFramePosition(a4, 13, phone)).toBe(24);
+    expect(mapFramePosition(phone, 24, a4)).toBe(13);
+    expect(mapFramePosition(phone, 25, a4)).toBe(13);
+  });
   it("keeps a multi-story page exact across the A4 and phone frames", () => {
     const stories = ["m1", "m2", "m3", "m4", "m5"];
     const withStories = (count: number, at: number) =>

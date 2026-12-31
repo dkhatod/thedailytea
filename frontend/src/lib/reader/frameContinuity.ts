@@ -1,13 +1,16 @@
 import type { ReaderPage, ReaderPagePlan } from "../curated/page-plan";
 
-/** Only a page naming exactly one story is a safe anchor. */
+/** Furniture pages name no story part: cover, contents, the More index and colophon. */
+const FURNITURE_SECTIONS = new Set(["cover", "contents", "more", "colophon"]);
+
+/** A page's story identities; block refs are the fallback for plans without named primitives. */
 function stories(page: ReaderPage): Set<string> {
-  return new Set([
-    ...(page.blocks ?? []).map((block) => block.item_id),
-    ...page.primitives
-      .map((primitive) => primitive.item_id)
-      .filter((id): id is string => Boolean(id)),
-  ]);
+  if (FURNITURE_SECTIONS.has(page.section ?? "")) return new Set();
+  const primitives = page.primitives
+    .map((primitive) => primitive.item_id)
+    .filter((id): id is string => Boolean(id));
+  if (primitives.length > 0) return new Set(primitives);
+  return new Set((page.blocks ?? []).map((block) => block.item_id));
 }
 
 /** Return the sole destination page for the current story, or refuse the switch. */
@@ -27,8 +30,28 @@ export function mapFramePage(
   return matches.length === 1 ? matches[0] : null;
 }
 
-function storyIndices(pages: ReaderPage[], id: string): number[] {
-  return pages.flatMap((candidate, i) => stories(candidate).has(id) ? [i] : []);
+/** The story's page run: its text pages, skipping furniture and picture-only plates. */
+function storyRunPages(pages: ReaderPage[], id: string): number[] {
+  return pages.flatMap((candidate, i) => {
+    if (!stories(candidate).has(id)) return [];
+    const named = candidate.primitives.some((primitive) => primitive.item_id);
+    if (named) {
+      return candidate.primitives.some(
+        (primitive) => primitive.item_id === id && primitive.type === "text",
+      )
+        ? [i]
+        : [];
+    }
+    return [i];
+  });
+}
+
+/** Map the page's start place into the other run, nearest part with ties to the earlier part. */
+function storyPartIndex(rank: number, sourceLength: number, destinationLength: number): number {
+  const nearest = Math.floor(
+    (2 * rank * destinationLength + sourceLength - 1) / (2 * sourceLength),
+  );
+  return Math.min(destinationLength - 1, Math.max(0, nearest));
 }
 
 function storyPartTargets(
@@ -39,17 +62,13 @@ function storyPartTargets(
 ): Map<string, number> {
   const targets = new Map<string, number>();
   for (const id of ids) {
-    const source = storyIndices(currentPages, id);
+    const source = storyRunPages(currentPages, id);
     if (source.length < 2) continue;
     const rank = source.indexOf(index);
     if (rank < 0) continue;
-    const destination = storyIndices(nextPages, id);
+    const destination = storyRunPages(nextPages, id);
     if (destination.length < 2) continue;
-    const expectedRank = Math.round((rank * (destination.length - 1)) / (source.length - 1));
-    targets.set(
-      id,
-      destination[Math.min(destination.length - 1, Math.max(0, expectedRank))],
-    );
+    targets.set(id, destination[storyPartIndex(rank, source.length, destination.length)]);
   }
   return targets;
 }
