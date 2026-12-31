@@ -109,7 +109,7 @@ def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
     assert rg_step.get("if") == "matrix.shard.needs_rg == true"
     _, run = _step_at(job, "Run shard (observed)")
     body = _flat(run)
-    assert "scripts/verify_shard.py --cap 140 --jobs 4" in body
+    assert "scripts/verify_shard.py --cap 210 --jobs 4" in body
     assert ".cache/tdt-shards/shard-$SHARD_INDEX.json" in body
     assert env_value(run, "BASE") == "${{ needs.plan.outputs.base }}"
     assert env_value(run, "SHARD_FILES") == "${{ join(matrix.shard.files, ' ') }}"
