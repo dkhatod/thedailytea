@@ -222,4 +222,3 @@ test.describe('reduced motion zoom', () => {
 		expect(running).toBe(0);
 	});
 });
-
