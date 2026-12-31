@@ -5,7 +5,9 @@ image three times (migrate/api/worker), installed the extra after the source cop
 started the apt/browser layers behind a source-dependent COPY, so a fresh runner repeated
 the full 146 s build and exported ~2 GB three times. These tests pin the smallest CI
 delivery shape that keeps stealth on by default, the opt-out lean and docker-boot cache-free
-after the exact-head mode=max GHA cache export cost 138 s cold in run 52444539220.
+after the exact-head mode=max GHA cache export penalty in run 52444539220. The doc assertion
+pins the stable decision and historical run pointer; ephemeral timings stay in the run log
+and Git history rather than in pinned prose.
 """
 
 from __future__ import annotations
@@ -129,6 +131,5 @@ def test_docker_boot_stays_cache_free_after_the_measured_cold_cache_export_penal
     assert "docker login" not in raw and "registry" not in docker_section
     tooling = (ROOT / "docs" / "tooling.md").read_text(encoding="utf-8")
     assert "COMPOSE_FILE=compose.yaml:.github/compose-ci-cache.yaml" not in tooling
-    assert "`mode=max` cold export cost 138.0 s" in tooling
-    assert "docker-boot 237 s wall" in tooling
-    assert "measured 138" in tooling
+    assert "`docker-boot` stays cache-free" in tooling
+    assert "52444539220" in tooling
