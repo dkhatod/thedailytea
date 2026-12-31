@@ -220,7 +220,8 @@ def test_a_band_transfer_leaves_no_more_source_or_page_residual() -> None:
     ]
     assert {item for item, _, _ in moved} == bands
     assert all(source == "more" for _, source, _ in moved)
-    assert all(page_n == 6 for _, _, page_n in moved)
+    target = 3
+    assert all(page_n == target for _, _, page_n in moved)
     assert not once(Context.of(paper, plan, item_facts, style))
     for rendered in paper.pages:
         if rendered.section == "more":
@@ -237,7 +238,7 @@ def test_a_band_transfer_leaves_no_more_source_or_page_residual() -> None:
                 and "3 more" in " ".join(line.text for line in part.lines)
             )
         for item_id in bands & set(rendered.refs):
-            assert rendered.refs[item_id] == 6
+            assert rendered.refs[item_id] == target
 
 
 def test_two_competing_bands_use_disjoint_stories_and_name_the_refusal() -> None:

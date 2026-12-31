@@ -16,6 +16,7 @@ from app.curated.contracts.beat import BeatStyle
 from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_geometry import flow_foot
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -24,6 +25,7 @@ from ..block_parts import Part
 from ..colophon_facts import ColophonBar, ColophonChart, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
 from ..measure.block_layout import height_of
+from .colophon_pour import pour
 from .imposition import imposition
 from .page_build import Owner, render, written
 
@@ -58,6 +60,7 @@ def colophon_pages(
     ink: str = "",
     paper_ink: str = "",
     printed: frozenset[str] | set[str],
+    source_printed: frozenset[str] | set[str] | None = None,
     more_page: int,
     first: int,
 ) -> tuple[list[Page], tuple[LedgerNumber, ...]]:
@@ -71,12 +74,13 @@ def colophon_pages(
     """
     pages: list[Page] = []
     record: ColophonFacts | None = None
-    for estimate in (first, first + 1, first + 2):
+    for estimate in range(first, first + 9):
         record = colophon_facts(
             style,
             plan,
             facts,
             printed=printed,
+            source_printed=source_printed,
             findings=findings,
             accents=accents,
             inks=inks,
@@ -92,26 +96,36 @@ def colophon_pages(
         head, all_units = _units(style, record, frame, cuts, continued=False)
         above, drop = _above(style, frame, record, cuts, head)
         written_pages: list[Page] = []
-        offset = 0
+        pending = list(all_units)
+        first_page = True
         while True:
-            pending = all_units[offset:]
             page, left = _page(
                 style,
                 frame,
                 head,
                 pending,
                 first=first + len(written_pages),
-                above=above if not written_pages else (),
-                pour_top=frame.margin_top_px + (drop if not written_pages else head.height()),
+                above=above if first_page else (),
+                pour_top=(
+                    frame.margin_top_px + drop
+                    if first_page
+                    else frame.margin_top_px + head.height()
+                ),
             )
             written_pages.append(page)
             if not left:
                 break
-            offset += len(pending) - len(left)
+            pending = list(left)
+            first_page = False
             head, _ = _units(style, record, frame, cuts, continued=True)
-        written_pages[-1] = _closed(style, frame, record, cuts, written_pages[-1])
         pages = written_pages
         if first + len(pages) - 1 == estimate:
+            known = {one.page_n for one in record.inks}
+            extra = tuple(
+                ColophonInk(page_n=page.n, ink=ink) for page in pages if page.n not in known
+            )
+            closing = replace(record, inks=(*record.inks, *extra)) if extra else record
+            pages[-1] = _closed(style, frame, closing, cuts, pages[-1])
             return pages, record.numbers()
     return pages, record.numbers() if record is not None else ()
 
@@ -139,10 +153,16 @@ def _closed(
         parts, frame, owners=[(None, f"{SECTION}:imposition", None)] * len(parts), top_px=0
     )
     room = page.slack_px - COLOPHON_FOOT_AIR_PX - note_foot - CHART_NOTE_AIR_PX
-    sheet = imposition(frame, record.inks, beat, room_px=room)
+    sheet = imposition(frame, record.inks, beat, room_px=room, free_px=page.slack_px)
     if sheet is None:
         return page
-    top = foot - note_foot - CHART_NOTE_AIR_PX - sheet.h_px
+    deepest = max(
+        (one.y_px + one.h_px for one in page.primitives if one.role not in ("folio", "masthead")),
+        default=frame.margin_top_px,
+    )
+    block = sheet.h_px + CHART_NOTE_AIR_PX + note_foot
+    free = max(0, foot - deepest - block)
+    top = deepest + free // 2
     marks = [
         sheet.model_copy(update={"y_px": top}),
         *(
@@ -150,9 +170,10 @@ def _closed(
             for one in note
         ),
     ]
+    field_px = max(COLOPHON_FOOT_AIR_PX, flow_foot(frame) - (top + block))
     fit = [
         *(
-            move.model_copy(update={"params": {**move.params, "field_px": COLOPHON_FOOT_AIR_PX}})
+            move.model_copy(update={"params": {**move.params, "field_px": field_px}})
             if move.code == "fit.colophon_page"
             else move
             for move in page.fit
@@ -167,7 +188,7 @@ def _closed(
         update={
             "primitives": [*page.primitives, *marks],
             "fit": fit,
-            "slack_px": COLOPHON_FOOT_AIR_PX,
+            "slack_px": field_px,
         }
     )
 
@@ -482,7 +503,8 @@ def _desk_chart(
     top = 28
     height = top + row * len(bars) + 8
     widest = max(one.pages for one in bars) or 1
-    name_width = int(width * 0.24)
+    name_width = max(int(width * 0.24), max(len(one.name) for one in bars) * 8 + 6)
+    name_width = min(name_width, int(width * 0.45))
     # Room for the number beside the longest bar: a figure clipped by the chart's own edge is a
     # defect, not a scale (first render, D138).
     room = width - name_width - 34
@@ -541,7 +563,17 @@ def _page(
     gutter = frame.gutter_px if columns > 1 else 0
     top = frame.margin_top_px + head.height() if pour_top is None else pour_top
     room = frame.height_px - frame.margin_bottom_px - top - COLOPHON_FOOT_AIR_PX
-    poured, left = _pour(list(rest), room, columns)
+    poured, left = pour(list(rest), room, columns)
+    for index, column in enumerate(poured):
+        if len(column) > 1 and sum(one.height() for one in column) > room:
+            overflow: list[_Unit] = []
+            while len(column) > 1 and sum(one.height() for one in column) > room:
+                overflow.insert(0, column.pop())
+            later = [unit for rest_column in poured[index + 1 :] for unit in rest_column]
+            for rest_column in poured[index + 1 :]:
+                rest_column.clear()
+            left = [*overflow, *later, *left]
+            break
     # The first page's head is placed above, with its charts (`_above`); a continuation page
     # prints its own head here, so a page never turns without saying what it continues.
     parts: list[Part] = [] if above else list(head.parts)
@@ -574,92 +606,3 @@ def _page(
         ],
     )
     return page, left
-
-
-def _pour(
-    units: list[_Unit], per_column: int, columns: int
-) -> tuple[list[list[_Unit]], list[_Unit]]:
-    """Fill the columns to their measured foot, never ending one on a section head."""
-    left = list(units)
-    total = sum(unit.height() for unit in left)
-    if columns > 1 and total <= per_column * columns:
-        balanced: list[list[_Unit]] = []
-        for column in range(columns):
-            share = sum(unit.height() for unit in left) / (columns - column)
-            taken: list[_Unit] = []
-            height = 0
-            while left and (height + left[0].height() <= share or not taken):
-                if height and height + left[0].height() > share:
-                    break
-                height += left[0].height()
-                taken.append(left.pop(0))
-            # The balanced pour is where a head can end a column with one row under it: give
-            # the head back so it opens the next column with its rows (D138, read at 100 %).
-            column_units = _with_two_rows(_with_its_row(taken, left), left)
-            column_units = _never_one_row_over(column_units, left)
-            balanced.append(column_units)
-        if not left:
-            return balanced, []
-        left = [unit for column in balanced for unit in column]
-    out: list[list[_Unit]] = []
-    for _ in range(columns):
-        taken = []
-        height = 0
-        while left:
-            needed = left[0].height() + (_first_row(left) if left[0].starts else 0)
-            if taken and height + needed > per_column:
-                break
-            height += left[0].height()
-            taken.append(left.pop(0))
-        out.append(_never_one_row_over(_with_its_row(taken, left), left))
-    return out, left
-
-
-def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
-    """A column that ends on a head borrows its first row, or gives the head back.
-
-    A head with one row under it and the rest of its rows in the next column orphans that
-    row: the reader turns the column and meets the rows with no head above them. So the head
-    keeps two rows in its own column, or it opens the next column whole (`_with_two_rows`).
-    """
-    while taken and taken[-1].starts:
-        if left and not left[0].starts:
-            taken.append(left.pop(0))
-            break
-        if left:
-            left.insert(0, taken.pop())
-            continue
-        taken.pop()
-    return taken
-
-
-def _never_one_row_over(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
-    """A list never turns the column on its last row: that row alone is an orphan.
-
-    Every pour path ends a column through here (GAP-27), so the rule has one author.
-    """
-    if left and not left[0].starts and (len(left) == 1 or left[1].group != left[0].group):
-        taken.append(left.pop(0))
-    return taken
-
-
-def _with_two_rows(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
-    """A head that ends a column with fewer than two rows takes them to the next column."""
-    if not left:
-        return taken
-    heads = [index for index, unit in enumerate(taken) if unit.starts]
-    if not heads:
-        return taken
-    head = heads[-1]
-    if head == 0 or len(taken) - head - 1 >= 2:
-        return taken
-    left[:0] = taken[head:]
-    del taken[head:]
-    return taken
-
-
-def _first_row(units: Sequence[_Unit]) -> int:
-    for unit in units[1:3]:
-        if not unit.starts:
-            return unit.height()
-    return 0
