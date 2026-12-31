@@ -53,5 +53,6 @@ Key behavior:
 - **Absence is not a zero:** Missing or unreadable signals print their reason and exit `2`, never green. A fresh clone has no receipts until it runs something.
 - **Redaction:** Scrubbing runs at capture and ingest; artifacts carry no raw failure text.
 - **Shadow-only features:** The affected-test selector and error budgets are shadow-only — nothing is skipped because of them.
+- **Impact import closure (`tools/test_visibility/selector_symbols.py`):** resolves a re-exported name (`from facade import name`) to the module that defines it with the raw import distance through the chain, while every re-export facade traversed (immediate or intermediate) stays a load edge; package-init ancestor edges reach only the package init's direct imports, so a facade's unrelated import tree no longer selects every test that imports the facade (chain witnesses in `tools/test_visibility/tests/test_visibility_symbol_edges.py`).
 - **Fixture/hook closure (`tools/test_visibility/fixture_closure.py`):** Preview-only (`observe affected --fixture-closure-preview`, default off). Autouse fixtures, unknown hooks, dynamic requests, and parse failures fail closed to the directory fanout.
 - **Deletion rung:** Falls back only for a deleted non-test module that no survivor names and no `replaces` row maps.
