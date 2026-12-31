@@ -9,7 +9,7 @@
 #   plan         resolves the compare base (scripts/land_floor.py), runs verify_changed --ci-plan
 #                and uploads the plan manifest: fail-open path-gate booleans, mode selected/
 #                fallback/doc-only, compact shard matrix and predictions.
-#   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 140 on its
+#   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 210 on its
 #                files only; frontend/browser installs stay conditional on the shard's
 #                needs_frontend, Postgres/migrations on needs_db and pinned ripgrep on needs_rg.
 #   backend-fallback whole-suite route for unattributable diffs, with the same conditional
@@ -452,6 +452,7 @@ jobs:
           tar -xzf /tmp/rg.tar.gz -C /tmp
           sudo install -m 0755 /tmp/ripgrep-14.1.1-x86_64-unknown-linux-musl/rg /usr/local/bin/rg
           rg --version
+      # why: 140 s killed healthy shards during observer finalization (52938544864 shard 5: 478/478 at 135 s, killed at 141 s; 52957735502 shard 4: 417/420 at 135 s, killed at 145 s); 210 s leaves runner-variance headroom under the 10-minute job timeout · ci-shard-cap-flake-1
       - name: Run shard (observed)
         env:
           BASE: ${{ needs.plan.outputs.base }}
@@ -459,7 +460,7 @@ jobs:
           SHARD_FILES: ${{ join(matrix.shard.files, ' ') }}
         run: |
           read -r -a shard_files <<< "$SHARD_FILES"
-          uv run python scripts/verify_shard.py --cap 140 --jobs 4 \
+          uv run python scripts/verify_shard.py --cap 210 --jobs 4 \
             --manifest ".cache/tdt-shards/shard-$SHARD_INDEX.json" "${shard_files[@]}"
       - name: Upload shard report
         if: always()
