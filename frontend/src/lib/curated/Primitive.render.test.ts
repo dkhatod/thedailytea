@@ -134,6 +134,13 @@ describe("house effects", () => {
     expect(source).not.toContain("background: #000");
     expect(source).not.toContain("curated-chalk-plate");
   });
+
+  it("plates the credit in dark ink so light paper type stays legible over a bright photo", () => {
+    const css = readFileSync(new URL("./primitives/primitive.css", import.meta.url), "utf8");
+    const creditRule = css.match(/\n\t\.curated-credit\s*\{[^}]*\}/s)?.[0] ?? "";
+    expect(creditRule).toMatch(/background:/);
+    expect(creditRule).toMatch(/box-shadow:/);
+  });
 });
 
 describe("a printed title is the door to its article", () => {

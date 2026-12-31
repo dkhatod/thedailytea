@@ -208,14 +208,7 @@ def _asset_entries(
         if not isinstance(licence, Mapping):
             raise EditionArtifactUnavailable()
         licence_name = _asset_name(licence.get("file"))
-        licence_path = next(
-            (
-                directory / licence_name
-                for directory in assets.licence_dirs
-                if (directory / licence_name).is_file()
-            ),
-            None,
-        )
+        licence_path = assets.licence_by_name(licence_name)
         if licence_path is None:
             raise EditionArtifactUnavailable()
         _add_asset(

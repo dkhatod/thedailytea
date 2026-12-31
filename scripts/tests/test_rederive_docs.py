@@ -50,6 +50,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/scripts_inventory.json",
         "frontend/src/lib/settingsV5/generated/styleRows.ts",
         "frontend/src/lib/curated/curated-fonts.css",
+        "frontend/static/fonts/curated/shipped-assets-pins.json",
     }
     assert owned == rederive_docs.PATHS
     assert rederive_docs.PATHS <= derive_manifest.DERIVED_PATHS

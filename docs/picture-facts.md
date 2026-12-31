@@ -18,9 +18,10 @@ All vision passes run locally on CPU via `onnxruntime` and Pillow (no cloud visi
 - **Lead picture:** `facts.pictures.lead_picture(payload)` returns one `Picture` record; every reader calls `of(picture)`:
   - `of(picture).capacity`: pixels, content frame, shape, focus, quiet map, subjects, burned-in caption band.
   - `of(picture).affordance`: first refusal, whether the picture was measured, and why it states no numbers.
+  - A `Picture` carries its identity fields and one `facts: PictureFacts` record; a measurement is never a top-level key on `Picture`.
   - `picture.kind` (`photograph`, `video still`, `key art`, ...), `picture.caption` (credit stripped), `picture.credit`, and `picture.credit_label`. All three text fields are `None` when the source states none; `alt` never supplies them.
 - **Body pictures:** The plugin SDK preserves `<figcaption>` as `figcaption` (`app/plugins/blocks.py`). `facts.body_pictures.essay_pictures(blocks, lead)` returns `BodyPicture` records (`picture`, `caption`, `credit`, `position`, `dedupe_key`, `unmeasured_reason`).
-- **Deduplication:** One photograph states one record — a lead copy or repeat at another size shares `photo_key` and creates no second record.
+- **Deduplication:** One photograph states one record — a lead copy or repeat at another size or host width form (`?w=640`, `,w_1456,`, `-640x427`) shares `photo_key` and creates no second record.
 - **`unmeasured_reason` values:** `refused` (cost), `skipped` (already read), or `absent` (no file).
 
 ## Why a body picture does not print
@@ -88,6 +89,8 @@ A picture's `picture_digest` holds the measured `PictureFacts.content_hash` **on
 
 ## Serving measured pictures
 
+- **Derived store root:** Anchored to the application data root, never the process cwd: `DERIVED_PICTURE_DIR` when exported in the process environment, else `TDT_DATA_DIR` (or `XDG_DATA_HOME/dailytea`) plus `derived-pictures`; `services/derived_root.py` reads both process env vars directly.
+- **Recipe replay:** Recipe identity freezes every picture fact digest in `materials.picture_facts`; replay fills only store records matching those frozen content digests, ignoring later measurements and failing closed (`picture_facts_differs`) when a frozen fact is missing.
 - **Origin byte store (`PictureBytesStore`):** `_remember_facts` keeps original bytes in `DERIVED_PICTURE_DIR/picture-bytes` (keyed by address SHA-256 + sidecar, capped by `PICTURE_BYTES_MAX_BYTES`, default 512 MB, oldest-first eviction). `served` verifies and resizes stored bytes off the event loop before contacting the origin host.
 - **Content-identity cache:** Resized cache keys include `(address, width, content digest)`. A host's URL, query token, or ETag is **never** a content identity (e.g., hosts serving `Vary: Accept` may return JPEG or WebP for the same URL).
 - **Bound digest check:** Frozen plans bind `picture_digest`; passing `?digest=...` refuses changed source bytes with `404` instead of silently substituting a new image.
@@ -106,4 +109,4 @@ New editions store one recompressed WebP rendition per printed picture in `editi
 ## Cut-outs and the matte
 
 - **Isolated worker process:** `matte_of` spawns `python -m app.core.matte_worker` (`core/matte_process.py`, `core/matte_worker.py`). `birefnet-portrait`'s **13.6 GB RSS** is reclaimed on child exit; a hung child or one exceeding `row.peak_mb + 3072 MB` headroom is killed by process group and reaped.
-- **Authorized supplied alpha (`origin="supplied"`):** `core/supplied_alpha.py` reads same-frame RGBA alpha or grayscale mask and builds the canonical lossless WebP plate using the same `ramp_px`/`holds_px` arithmetic. `services/supplied_cutout.py` verifies pack SHA-256, non-empty license, and `source_digest == content_hash`, writing to the same digest-addressed store served by `/cutouts/<digest>.webp`.
+- **Authorized supplied alpha (`origin="supplied"`):** Bypasses the model entirely. `core/supplied_alpha.py` reads a same-frame RGBA PNG/WebP alpha channel or an 8-bit grayscale mask: mode `L`/`1`, an indexed mode `P` image with a grayscale palette and no transparency, an alpha-bearing mode such as `LA`/`RGBA`, or a mode `P` image whose palette carries transparency. A colored palette with no transparency is refused as unreadable, as is a 16-bit grayscale mask. It verifies the source picture's own frame, builds the canonical lossless WebP plate from the source's pixels and the supplied alpha, and measures `ramp_px`/`holds_px` with the matte's arithmetic. A crisp binary mask measures `ramp_px=0.0`; the hold calculation uses a 1 px minimum edge, so a crisp mask holds its full plate width while `ramp_px` states the measured crossing. `services/supplied_cutout.py` verifies the pack asset's SHA-256, non-empty license and declared source digest against the picture's `content_hash`, refuses missing/misaligned/mismatched assets, refuses conflicting duplicate claims for the same asset and source with `provenance_inconsistent` instead of taking manifest order, and writes the plate into the same digest-addressed store served by `/cutouts/<digest>.webp`.

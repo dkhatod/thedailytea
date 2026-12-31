@@ -66,7 +66,10 @@
 				The render check verifies stored plan, wire, manifest and shipped assets. It never runs the
 				recipe.
 			</li>
-			<li>Recipe recomposition is editorial-only; a section recipe answers unavailable.</li>
+			<li>
+				Recipe recomposition covers editorial editions and stored section editions from their
+				frozen recipe; a recipe without recorded inputs answers unavailable.
+			</li>
 			<li>
 				Picture bindings are reconstructed from the frozen recipe and verified against the edition's stored picture rows; the lab never refetches sources.
 			</li>

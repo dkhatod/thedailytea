@@ -44,7 +44,7 @@ from .exhibit_shots import frame_height as shot_frame_height
 from .exhibit_shots import order
 from .leadhead import Note, head_parts, lead_head
 from .measure.block_layout import height_of, render
-from .pick_and_crop import whole_fit_scale
+from .pick_and_crop import whole_fit, whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
 from .picture_width import need_px, negotiated, rendition_reasons
@@ -239,8 +239,29 @@ def plate(
             height = inner_h + 2 * pad
             return (PlateFrame(anchor, anchor_w, height, 0, 0, pad, inner_w, inner_h),), height
         if width_px >= WIDE_MIN_PX:
-            anchor_w = round(min(ANCHOR_PX, width_px - gutter - 1) * scale)
-            detail_w = round((width_px - min(ANCHOR_PX, width_px - gutter - 1) - gutter) * scale)
+            anchor_base = min(ANCHOR_PX, width_px - gutter - 1)
+            # why: the wide plate columns end level from picture heights · ADR-0121
+            matted_any = any(matted(p) for p in (anchor, *details))
+            if not matted_any:
+
+                def height_at(picture: Picture, width: int) -> int:
+                    inner_w, inner_h, pad = box(style, picture, width)
+                    inner_h = _shot_height(style, picture, inner_w, inner_h)
+                    return inner_h + 2 * pad
+
+                detail_base = width_px - anchor_base - gutter
+                left_h = height_at(anchor, anchor_base)
+                right_h = sum(height_at(one, detail_base) for one in details) + gutter
+                if abs(left_h - right_h) > 0.15 * max(left_h, right_h):
+                    rates = [height_at(picture, 1000) / 1000 for picture in (anchor, *details)]
+                    left, rights = rates[0], sum(rates[1:])
+                    if left + rights > 0:
+                        solved = ((width_px - gutter) * rights + gutter) / (left + rights)
+                        low = max(60, round(width_px * 0.18))
+                        high = width_px - gutter - low
+                        anchor_base = max(low, min(high, round(solved)))
+            anchor_w = round(anchor_base * scale)
+            detail_w = round((width_px - anchor_base - gutter) * scale)
             anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
             boxes = [box(style, one, detail_w) for one in details]
             anchor_inner_h = _shot_height(style, anchor, anchor_inner_w, anchor_inner_h)
@@ -447,14 +468,25 @@ def story_head(
 
 
 def _shot_height(style: Style, picture: Picture, width_px: int, asked_px: int) -> int:
-    """The height a frame takes: the shot's own aspect when the ask would cut the subject."""
+    """The height a frame takes: the frame follows the picture the plate actually prints."""
     height, _choice = shot_frame_height(style, picture, width_px, asked_px)
-    return height
+    whole = whole_fit(picture, Box(0, 0, width_px, height))
+    return whole.box.h if whole is not None else height
 
 
 def _frame_of(style: Style, width_px: int) -> Frame | None:
     """The frame the style states at this content width, when there is one."""
     return next((one for one in style.frames if one.content_px == width_px), None)
+
+
+def leaves_body(style: Style, width_px: int, head: Sequence[Part]) -> bool:
+    """Whether a head leaves the page room its style reserves for the first body line."""
+    frame = _frame_of(style, width_px)
+    if frame is None:
+        return True
+    room = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+    allowance = frame.line_px + style.tokens.spacing_px[2] + style.tokens.spacing_px[0]
+    return height_of(head) + allowance <= room
 
 
 def _page_room_px(style: Style, width_px: int) -> int | None:

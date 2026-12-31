@@ -30,6 +30,7 @@ from app.curated.flow.page_templates import TEMPLATES, Template, by_name
 from app.curated.flow.paging_seam import carries_a_dominant, sheet_carries_a_dominant
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
+from tests.curated_picture_fixtures import recast
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -51,11 +52,7 @@ def _pool(count: int) -> dict[str, ItemFacts]:
         item = facts(f"i{index}", minutes=4, words=120, picture=index % 3 == 0)
         if item.picture is not None:
             item = item.model_copy(
-                update={
-                    "picture": item.picture.model_copy(
-                        update={"url": f"https://example.test/p{index}.jpg"}
-                    )
-                }
+                update={"picture": recast(item.picture, url=f"https://example.test/p{index}.jpg")}
             )
         out[item.item_id] = item
     return out
@@ -203,9 +200,7 @@ def test_no_page_draws_one_picture_file_twice() -> None:
     pool = _pool(9)
     twice = pool["i0"].picture
     assert twice is not None and twice.url is not None
-    pool["i1"] = pool["i1"].model_copy(
-        update={"picture": twice.model_copy(update={"url": twice.url + "?w=640"})}
-    )
+    pool["i1"] = pool["i1"].model_copy(update={"picture": recast(twice, url=twice.url + "?w=640")})
     filler = _filler(list(pool), pool=pool)
     drawn: list[str] = []
     while not filler.done:
@@ -223,7 +218,7 @@ def test_a_picture_with_no_file_draws_no_plate() -> None:
     item = facts("i0", picture=True)
     assert item.picture is not None
     for url in (None, "", "   "):
-        blank = item.picture.model_copy(update={"url": url, "missing": False})
+        blank = recast(item.picture, url=url)
         parts = render(
             STYLE,
             "watch-thumb",
@@ -242,12 +237,10 @@ def test_a_writers_headshot_is_not_a_cell_s_still() -> None:
     pool = _pool(6)
     pool["i0"] = pool["i0"].model_copy(
         update={
-            "picture": picture_of(pool["i0"]).model_copy(
-                update={
-                    "url": "https://cdn.test/chorus/author_profile_images/195810/X.0.jpg",
-                    "label": None,
-                }
-            )
+            "picture": recast(
+                picture_of(pool["i0"]),
+                url="https://cdn.test/chorus/author_profile_images/195810/X.0.jpg",
+            ).model_copy(update={"label": None})
         }
     )
     assert not has_still(pool["i0"]), "a writer's headshot is not a still a page may draw"
@@ -457,13 +450,17 @@ def test_a_notice_never_draws_a_picture_that_will_paint_nothing() -> None:
     live = facts("n1", kind="video", picture=True)
     assert live.picture is not None
     # A stated address that is a 1x1 counter: the file loads and paints nothing.
-    beacon = live.model_copy(
-        update={"picture": live.picture.model_copy(update={"url": "https://t.test/1x1.gif"})}
-    )
+    beacon = live.model_copy(update={"picture": recast(live.picture, url="https://t.test/1x1.gif")})
     assert not _notice_pictures(set(), beacon), "a notice drew a beacon as a still"
     # A file measured as one tone: it paints, but not as a picture a reader sees.
     void = live.model_copy(
-        update={"picture": live.picture.model_copy(update={"contrast": 0.05, "url": ""})}
+        update={
+            "picture": recast(
+                live.picture,
+                url="",
+                capacity=live.picture.facts.capacity.model_copy(update={"contrast": 0.05}),
+            )
+        }
     )
     assert not _notice_pictures(set(), void), "a notice drew a void still"
     # The control: the same notice with a real still still prints one.
@@ -482,9 +479,9 @@ def test_the_opener_never_draws_a_second_picture_that_paints_nothing() -> None:
 
     item = facts("l0", picture=True)
     assert item.picture is not None
-    first = item.picture.model_copy(update={"url": "https://t.test/first.jpg"})
-    dead = item.picture.model_copy(update={"url": "https://t.test/1x1.gif"})
-    real = item.picture.model_copy(update={"url": "https://t.test/body.jpg"})
+    first = recast(item.picture, url="https://t.test/first.jpg")
+    dead = recast(item.picture, url="https://t.test/1x1.gif")
+    real = recast(item.picture, url="https://t.test/body.jpg")
     # `_opener_picture` reads one field of the plan, so the test states the field it reads:
     # the cast says the fake stands in for the rest of the plan it never touches.
     plan = cast(EditorialPlan, SimpleNamespace(lead=item.item_id))

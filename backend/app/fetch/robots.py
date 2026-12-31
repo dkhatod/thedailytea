@@ -1,10 +1,10 @@
 """Robots.txt enforcement for the safe fetch mode (RFC 9309).
 
 The safe client checks the origin's robots.txt before every request (cached per
-origin) and returns a typed 403 refusal when the path is disallowed. Robots that
-are unreachable or answer 5xx refuse the fetch conservatively; 4xx means no
-rules. The crawler also honours Crawl-delay / Request-rate when a site states
-one.
+origin in the shared host fetch runtime for ROBOTS_TTL_S) and returns a typed 403
+refusal when the path is disallowed. Robots that are unreachable, rate limited
+or answer 5xx refuse the fetch conservatively; 4xx means no rules. The crawler
+also honours Crawl-delay / Request-rate when a site states one.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from app.fetch.budget import DEFERRED_HEADER, DEFERRED_STATUS, DEFERRED_VALUE
 from app.fetch.pacing import OriginPacer
 from app.fetch.scope import is_provider_api
 
@@ -27,6 +28,10 @@ ROBOTS_HEADER = "X-Tea-Fetch-Policy"
 ROBOTS_DISALLOWED = "robots-disallowed"
 
 
+class _DeferredRobots(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class RobotsRules:
     """The rules for one origin as this app reads them."""
@@ -35,6 +40,7 @@ class RobotsRules:
     crawl_delay_s: float | None = None
     allow_all: bool = False
     deny_all: bool = False
+    sitemaps: tuple[str, ...] = ()
 
     def allows(self, path: str) -> bool:
         if self.allow_all:
@@ -71,6 +77,7 @@ def _matches(pattern: str, path: str) -> bool:
 def _parse(text: str) -> RobotsRules:
     agents: dict[str, list[tuple[str, str]]] = {}
     delays: dict[str, float] = {}
+    sitemaps: list[str] = []
     current: list[str] = []
     last_was_agent = False
     for raw in text.splitlines():
@@ -85,6 +92,11 @@ def _parse(text: str) -> RobotsRules:
                 current = []
             current.append(value.casefold())
             last_was_agent = True
+            continue
+        if field == "sitemap":
+            if value:
+                sitemaps.append(value)
+            last_was_agent = False
             continue
         if field not in ("allow", "disallow", "crawl-delay", "request-rate"):
             continue
@@ -112,16 +124,43 @@ def _parse(text: str) -> RobotsRules:
     return RobotsRules(
         rules=tuple(agents.get(chosen, ())),
         crawl_delay_s=delays.get(chosen, delays.get("*")),
+        sitemaps=tuple(sitemaps),
     )
+
+
+def _rules_from_response(response: httpx.Response) -> RobotsRules:
+    status = response.status_code
+    if status == DEFERRED_STATUS and response.headers.get(DEFERRED_HEADER) == DEFERRED_VALUE:
+        raise _DeferredRobots
+    if status == 200:
+        if response.headers.get("content-type", "").startswith("text/html"):
+            return RobotsRules(deny_all=True)
+        return _parse(response.text.lstrip("\ufeff"))
+    if 400 <= status < 500 and status != 429:
+        return RobotsRules(allow_all=True)
+    return RobotsRules(deny_all=True)
 
 
 class RobotsCache:
     """Per-origin robots cache with one in-flight fetch per origin."""
 
-    def __init__(self, ttl_s: float = ROBOTS_TTL_S) -> None:
+    def __init__(
+        self,
+        ttl_s: float = ROBOTS_TTL_S,
+        *,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._ttl_s = ttl_s
+        self._monotonic = monotonic
         self._entries: dict[str, tuple[float, RobotsRules]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+
+    def peek(self, origin: str) -> RobotsRules | None:
+        now = self._monotonic()
+        entry = self._entries.get(origin)
+        if entry is None or entry[0] <= now:
+            return None
+        return entry[1]
 
     async def rules(
         self,
@@ -129,17 +168,19 @@ class RobotsCache:
         *,
         fetch: Callable[[], Awaitable[httpx.Response]],
     ) -> RobotsRules:
-        now = time.monotonic()
-        entry = self._entries.get(origin)
-        if entry is not None and entry[0] > now:
-            return entry[1]
+        cached = self.peek(origin)
+        if cached is not None:
+            return cached
         lock = self._locks.setdefault(origin, asyncio.Lock())
         async with lock:
-            now = time.monotonic()
+            now = self._monotonic()
             entry = self._entries.get(origin)
             if entry is not None and entry[0] > now:
                 return entry[1]
-            rules = await self._load(origin, fetch)
+            try:
+                rules = await self._load(origin, fetch)
+            except _DeferredRobots:
+                return RobotsRules()
             self._entries[origin] = (now + self._ttl_s, rules)
             return rules
 
@@ -155,15 +196,7 @@ class RobotsCache:
         except (httpx.HTTPError, TimeoutError, OSError):
             return RobotsRules(deny_all=True)
         try:
-            status = response.status_code
-            if status == 200:
-                text = response.text
-                if response.headers.get("content-type", "").startswith("text/html"):
-                    return RobotsRules(deny_all=True)
-                return _parse(text.lstrip("\ufeff"))
-            if 400 <= status < 500:
-                return RobotsRules(allow_all=True)
-            return RobotsRules(deny_all=True)
+            return _rules_from_response(response)
         finally:
             await response.aclose()
 
@@ -176,12 +209,26 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
         inner: httpx.AsyncBaseTransport,
         *,
         cache: RobotsCache | None = None,
+        pacer: OriginPacer | None = None,
         sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._inner = inner
         self._cache = cache or RobotsCache()
-        self._pacer = OriginPacer(sleep=sleep, monotonic=monotonic)
+        self._pacer = pacer or OriginPacer(sleep=sleep, monotonic=monotonic)
+
+    async def rules(self, origin: str) -> RobotsRules:
+        check_deferred = getattr(self._inner, "is_deferred", None)
+        if callable(check_deferred) and check_deferred(f"{origin}/robots.txt"):
+            return RobotsRules()
+        request = httpx.Request("GET", f"{origin}/robots.txt")
+        return await self._cache.rules(origin, fetch=lambda: self._fetch_robots(origin, request))
+
+    def _deferred(self, request: httpx.Request) -> httpx.Response | None:
+        check_deferred = getattr(self._inner, "deferred_response", None)
+        if callable(check_deferred):
+            return check_deferred(request)
+        return None
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -191,7 +238,14 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
             return await self._inner.handle_async_request(request)
         if is_provider_api(url):
             return await self._inner.handle_async_request(request)
-        rules = await self._cache.rules(origin, fetch=lambda: self._fetch_robots(origin, request))
+        rules = self._cache.peek(origin)
+        if rules is None:
+            deferred = self._deferred(request)
+            if deferred is not None:
+                return deferred
+            rules = await self._cache.rules(
+                origin, fetch=lambda: self._fetch_robots(origin, request)
+            )
         path = parts.path or "/"
         if parts.query:
             path = f"{path}?{parts.query}"
@@ -202,6 +256,9 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
                 content=b"",
                 request=request,
             )
+        deferred = self._deferred(request)
+        if deferred is not None:
+            return deferred
         delay = rules.crawl_delay_s or 0.0
         if delay > 0:
             await self._pacer.wait(origin, delay)
@@ -229,3 +286,17 @@ class RobotsGuardTransport(httpx.AsyncBaseTransport):
 
     async def aclose(self) -> None:
         await self._inner.aclose()
+
+
+async def robots_rules(http: httpx.AsyncClient, origin: str) -> RobotsRules:
+    guard = getattr(http, "_tea_robots", None)
+    if guard is not None:
+        return await guard.rules(origin)
+    response = await http.get(f"{origin}/robots.txt", follow_redirects=True)
+    try:
+        try:
+            return _rules_from_response(response)
+        except _DeferredRobots:
+            return RobotsRules()
+    finally:
+        await response.aclose()

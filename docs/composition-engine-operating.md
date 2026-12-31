@@ -21,6 +21,10 @@ One owner — `scripts/edition_reel/day_input.py::select_day` — resolves `--da
 - Ambiguous names list their choices and exit nonzero; resolution never writes, warms, fetches, or renders.
 - Missing pictures print the exact recovery command (`reel.py warm --corpus <dir> --measured <dir> --days <stem>`). `warm` is the network step; `run` is the offline proof.
 
+## Layout invariants
+
+`uv run python scripts/layout_invariants.py --fixtures` runs the canonical layout-invariant calibration (synthetic clean corpus + known-defect witnesses + a4/phone frame parity) in about a second with no database, network or compose. `--offline [--day <suffix>]` composes the committed fixture editions offline and judges the fresh plans; `--bundle <station-bundle>.json` judges a stored bundle's plans and reports any missing declared frame. The report is machine JSON (`--json-out`) plus a one-screen summary; exit 0 pass, 1 blocker/calibration, 2 unmeasured. The invariant register and threshold owners are in [composition engine](composition-engine.md#layout-invariants-and-the-canonical-harness); the CI static job (through verify-static-changed when a curated/style/harness file changes) and the pre-review capsule run `--fixtures`, not a copy of the checks.
+
 ## Workers, retry and stale publication
 
 | Mechanism | Rule / bound | Owner |

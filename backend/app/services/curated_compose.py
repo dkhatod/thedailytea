@@ -43,6 +43,7 @@ from app.curated.flow.picture_binding import require_proven_pictures
 from app.curated.flow.placement_errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
+from app.plugins.manifest import PluginDeclarations
 from app.repositories.curated_history import CuratedHistoryRepo, CuratedMemory
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.repositories.profile_desks import DeskChoice, ProfileDeskRepository
@@ -401,11 +402,20 @@ class CuratedComposeService:
         sources: Sequence[Source],
         *,
         plugin_ids: Mapping[uuid.UUID, str] | None = None,
+        declarations: Mapping[str, PluginDeclarations] | None = None,
+        frozen_picture_facts: Mapping[str, str] | None = None,
     ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
         """The pool as facts, by item id, in the pool's own order."""
         from app.services.curated_inputs import build_facts
 
-        return await build_facts(self, candidates, sources, plugin_ids=plugin_ids)
+        return await build_facts(
+            self,
+            candidates,
+            sources,
+            plugin_ids=plugin_ids,
+            declarations=declarations,
+            frozen_picture_facts=frozen_picture_facts,
+        )
 
     async def _edition(
         self,

@@ -103,6 +103,14 @@ function html(
 }
 
 describe('the Extensions catalog', () => {
+	it('names the page in the document title with a description', () => {
+		const head = render(Page, {
+			props: { data: { packages: [], filter: 'all', paperName: null } as never, form: null, params: {} }
+		}).head;
+		expect(head).toContain('<title>Extensions · The Daily Tea</title>');
+		expect(head).toMatch(/<meta name="description" content="[^"]+"/);
+	});
+
 	it('shows one extension noun and the two job filters', () => {
 		const body = html([SOURCE_PACKAGE, STYLE_PACKAGE]);
 		expect(body).toMatch(/<h1[^>]*>Extensions<\/h1>/);

@@ -5,8 +5,11 @@ import { GET } from './+server';
 
 const EDITION = '00000000-0000-4000-8000-0000000000e1';
 const CACHE = 'private, max-age=31536000, immutable';
-const PACKED = new Uint8Array([31, 139, 8, 0]);
 const JSON_BODY = '{"frame_id":"a4","pages":[]}';
+const PACKED = new Uint8Array(gzipSync(JSON_BODY));
+const PACKED_TAG = `"${createHash('sha256').update(PACKED).digest('hex')}"`;
+const IDENTITY_TAG = `"${createHash('sha256').update(JSON_BODY).digest('hex')}"`;
+
 
 function event(options: {
 	frame?: string;
@@ -42,7 +45,7 @@ async function answerWire(
 		input instanceof Request ? input.url : input instanceof URL ? input.href : input
 	);
 	const gzip = parsed.searchParams.get('encoding') === 'gzip';
-	const etag = gzip ? '"gzip-strong"' : '"identity-strong"';
+	const etag = gzip ? PACKED_TAG : IDENTITY_TAG;
 	const incoming = new Headers(init?.headers).get('if-none-match');
 	const matches =
 		incoming !== null &&
@@ -75,9 +78,10 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 
 		expect(response.status).toBe(200);
 		expect(new Uint8Array(await response.arrayBuffer())).toEqual(PACKED);
+		expect(response.headers.get('content-length')).toBe(String(PACKED.byteLength));
 		expect(response.headers.get('content-encoding')).toBe('gzip');
 		expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
-		expect(response.headers.get('etag')).toBe('"gzip-strong"');
+		expect(response.headers.get('etag')).toBe(PACKED_TAG);
 		expect(response.headers.get('etag')?.startsWith('W/')).toBe(false);
 		expect(response.headers.get('cache-control')).toBe(CACHE);
 		expect(response.headers.get('vary')).toBe('accept-encoding');
@@ -103,8 +107,9 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe(JSON_BODY);
+		expect(response.headers.get('content-length')).toBe(String(JSON_BODY.length));
 		expect(response.headers.get('content-encoding')).toBeNull();
-		expect(response.headers.get('etag')).toBe('"identity-strong"');
+		expect(response.headers.get('etag')).toBe(IDENTITY_TAG);
 		expect(response.headers.get('cache-control')).toBe(CACHE);
 		expect(request.fetch).toHaveBeenCalledWith(
 			`http://localhost:8000/v1/editions/${EDITION}/plan/wire?frame=a4&encoding=identity`,
@@ -135,13 +140,13 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 		const gzip = await GET(gzipRequest as never);
 		const identity = await GET(identityRequest as never);
 
-		expect(gzip.headers.get('etag')).toBe('"gzip-strong"');
-		expect(identity.headers.get('etag')).toBe('"identity-strong"');
+		expect(gzip.headers.get('etag')).toBe(PACKED_TAG);
+		expect(identity.headers.get('etag')).toBe(IDENTITY_TAG);
 		expect(gzip.headers.get('etag')).not.toBe(identity.headers.get('etag'));
 	});
 
 	it('passes the API 304 for a matching tag, a list and * through as a bodiless 304', async () => {
-		for (const ifNoneMatch of ['"gzip-strong"', '"other", "gzip-strong"', '*']) {
+		for (const ifNoneMatch of [PACKED_TAG, `"other", ${PACKED_TAG}`, '*']) {
 			const request = event({ acceptEncoding: 'gzip', ifNoneMatch });
 			vi.mocked(request.fetch).mockImplementation(answerWire);
 
@@ -149,7 +154,7 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 
 			expect(response.status, ifNoneMatch).toBe(304);
 			expect(await response.text()).toBe('');
-			expect(response.headers.get('etag')).toBe('"gzip-strong"');
+			expect(response.headers.get('etag')).toBe(PACKED_TAG);
 			expect(response.headers.get('cache-control')).toBe(CACHE);
 			expect(response.headers.get('vary')).toBe('accept-encoding');
 			expect(response.headers.get('content-encoding')).toBeNull();
@@ -164,11 +169,15 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 
 	it('refuses a bad frame or page before calling the API', async () => {
 		const badFrame = event({ frame: 'A4/whole' });
-		await expect(GET(badFrame as never)).rejects.toMatchObject({ status: 400 });
+		const badFrameResponse = await GET(badFrame as never);
+		expect(badFrameResponse.status).toBe(400);
+		expect(badFrameResponse.headers.get('cache-control')).toBe('private, no-store');
 		expect(badFrame.fetch).not.toHaveBeenCalled();
 		for (const page of ['0', '-1', 'x', '1.5', '']) {
 			const badPage = event({ page });
-			await expect(GET(badPage as never)).rejects.toMatchObject({ status: 400 });
+			const response = await GET(badPage as never);
+			expect(response.status, page).toBe(400);
+			expect(response.headers.get('cache-control')).toBe('private, no-store');
 			expect(badPage.fetch).not.toHaveBeenCalled();
 		}
 	});
@@ -181,7 +190,9 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 				headers: { 'content-type': 'application/problem+json' }
 			})
 		);
-		await expect(GET(missing as never)).rejects.toMatchObject({ status: 404 });
+		const missingResponse = await GET(missing as never);
+		expect(missingResponse.status).toBe(404);
+		expect(missingResponse.headers.get('cache-control')).toBe('private, no-store');
 
 		const broken = event({ acceptEncoding: 'gzip' });
 		vi.mocked(broken.fetch).mockResolvedValue(
@@ -190,7 +201,99 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 				headers: { 'content-type': 'application/problem+json' }
 			})
 		);
-		await expect(GET(broken as never)).rejects.toMatchObject({ status: 502 });
+		const brokenResponse = await GET(broken as never);
+		expect(brokenResponse.status).toBe(502);
+		expect(brokenResponse.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('never caches an empty upstream plan and answers a non-cacheable 502 instead', async () => {
+		const empty = new Uint8Array(0);
+		const emptyTag = `"${createHash('sha256').update(empty).digest('hex')}"`;
+		for (const [acceptEncoding, upstream] of [
+			[
+				'gzip',
+				{
+					etag: emptyTag,
+					'x-plan-encoding': 'gzip',
+					'content-type': 'application/gzip'
+				}
+			],
+			[
+				'identity',
+				{
+					etag: emptyTag,
+					'x-plan-encoding': 'identity',
+					'content-type': 'application/json'
+				}
+			]
+		] as const) {
+			const request = event({ acceptEncoding, page: '1' });
+			vi.mocked(request.fetch).mockResolvedValue(
+				new Response(empty, { status: 200, headers: upstream })
+			);
+
+			const response = await GET(request as never);
+
+			expect(response.status, acceptEncoding).toBe(502);
+			expect(response.headers.get('cache-control')).toBe('private, no-store');
+			expect(response.headers.get('etag')).toBeNull();
+			expect(response.headers.get('content-encoding')).toBeNull();
+		}
+	});
+
+	it('answers a non-cacheable 502 for an aborted stream, mismatched ETag or wrong encoding', async () => {
+		const aborted = event({ acceptEncoding: 'gzip', page: '1' });
+		vi.mocked(aborted.fetch).mockResolvedValue(
+			new Response(
+				new ReadableStream<Uint8Array>({
+					start(controller) {
+						controller.enqueue(PACKED);
+						controller.error(new Error('upstream aborted'));
+					}
+				}),
+				{
+					status: 200,
+					headers: {
+						etag: PACKED_TAG,
+						'x-plan-encoding': 'gzip',
+						'content-type': 'application/gzip'
+					}
+				}
+			)
+		);
+		const abortedResponse = await GET(aborted as never);
+		expect(abortedResponse.status).toBe(502);
+		expect(abortedResponse.headers.get('cache-control')).toBe('private, no-store');
+
+		const wrongTag = event({ acceptEncoding: 'identity', page: '1' });
+		vi.mocked(wrongTag.fetch).mockResolvedValue(
+			new Response(JSON_BODY, {
+				status: 200,
+				headers: {
+					etag: '"not-these-bytes"',
+					'x-plan-encoding': 'identity',
+					'content-type': 'application/json'
+				}
+			})
+		);
+		const wrongTagResponse = await GET(wrongTag as never);
+		expect(wrongTagResponse.status).toBe(502);
+		expect(wrongTagResponse.headers.get('cache-control')).toBe('private, no-store');
+
+		const wrongEncoding = event({ acceptEncoding: 'gzip', page: '1' });
+		vi.mocked(wrongEncoding.fetch).mockResolvedValue(
+			new Response(JSON_BODY, {
+				status: 200,
+				headers: {
+					etag: IDENTITY_TAG,
+					'x-plan-encoding': 'identity',
+					'content-type': 'application/json'
+				}
+			})
+		);
+		const wrongEncodingResponse = await GET(wrongEncoding as never);
+		expect(wrongEncodingResponse.status).toBe(502);
+		expect(wrongEncodingResponse.headers.get('cache-control')).toBe('private, no-store');
 	});
 
 	it('passes a restored edition raw gzip, identity and each own ETag through with conditional 304 and wrong-frame 404', async () => {
@@ -244,6 +347,7 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 		expect(new Uint8Array(await gzipResponse.arrayBuffer())).toEqual(new Uint8Array(gzip));
 		expect(gzipResponse.headers.get('content-encoding')).toBe('gzip');
 		expect(gzipResponse.headers.get('etag')).toBe(gzipTag);
+		expect(gzipResponse.headers.get('content-length')).toBe(String(gzip.byteLength));
 
 		const identityRequest = event({ frame: 'a4', page: '2', acceptEncoding: 'identity' });
 		vi.mocked(identityRequest.fetch).mockImplementation(restored);
@@ -268,6 +372,8 @@ describe('the reader page-plan proxy (ADR-0197)', () => {
 
 		const wrongFrame = event({ frame: 'tall', acceptEncoding: 'gzip' });
 		vi.mocked(wrongFrame.fetch).mockImplementation(restored);
-		await expect(GET(wrongFrame as never)).rejects.toMatchObject({ status: 404 });
+		const wrongFrameResponse = await GET(wrongFrame as never);
+		expect(wrongFrameResponse.status).toBe(404);
+		expect(wrongFrameResponse.headers.get('cache-control')).toBe('private, no-store');
 	});
 });

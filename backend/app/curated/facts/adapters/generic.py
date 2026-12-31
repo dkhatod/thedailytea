@@ -25,7 +25,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.common import ItemKind
+from app.curated.contracts.picture_facts import facts_for
+from app.curated.contracts.plugin_facts import DeclaredFacts
 from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import Body, extent
 from app.curated.facts.body_summary import summary_of
@@ -68,6 +71,41 @@ def draft(version: StoredVersion) -> Draft:
         picture=picture,
         stated_seconds=hint[1] if hint is not None and hint[0] == "duration" else None,
         stated_words=hint[1] if hint is not None and hint[0] == "words" else None,
+        stated_unit="listen" if kind in LISTENING_KINDS else "watch",
+    )
+
+
+def declared_draft(version: StoredVersion, declared: DeclaredFacts) -> Draft:
+    """The draft a manifest-declared item states through payload.facts."""
+    kind = KINDS.get(version.type, "article")
+    prose_block = declared.prose
+    summary = prose_block.deck or "" if prose_block is not None else ""
+    blocks = [
+        BodyBlock(kind="paragraph", text=paragraph)
+        for paragraph in (prose_block.body if prose_block is not None else ())
+        if paragraph.strip()
+    ]
+    picture = declared.picture
+    lead = (
+        Picture(
+            kind=picture.kind,
+            url=picture.url,
+            label=picture.label,
+            credit=picture.credit,
+            caption=picture.caption,
+            credit_label=picture.credit_label,
+            facts=facts_for(url=picture.url),
+        )
+        if picture is not None
+        else None
+    )
+    return Draft(
+        kind=kind,
+        body=blocks,
+        creator=prose_block.byline if prose_block is not None else None,
+        text_extent=extent(Body(blocks=blocks), summary, whole=None),
+        summary=summary,
+        picture=lead,
         stated_unit="listen" if kind in LISTENING_KINDS else "watch",
     )
 

@@ -436,7 +436,11 @@ export interface paths {
          *     paper and source are scoped by the caller's user id.
          */
         put: operations["put_paper_source_v1_papers__paper_id__sources__source_id__put"];
-        post?: never;
+        /**
+         * Post Paper Source
+         * @description Follow or restore one live account source on this paper with its saved choices.
+         */
+        post: operations["post_paper_source_v1_papers__paper_id__sources__source_id__post"];
         /**
          * Delete Paper Source
          * @description Remove this paper's link. The account keeps the source.
@@ -1601,6 +1605,23 @@ export interface paths {
         /** Put Paper Sections */
         put: operations["put_paper_sections_v1_papers__paper_id__sections_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/sections/{section_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Section Publish */
+        post: operations["post_section_publish_v1_papers__paper_id__sections__section_id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3585,6 +3606,13 @@ export interface components {
              */
             can_manage: boolean;
         };
+        /** QualityRuleOut */
+        QualityRuleOut: {
+            /** Code */
+            code: string;
+            /** Statement */
+            statement: string;
+        };
         /**
          * QuietSection
          * @description A section that printed nothing, and the sentence that says so.
@@ -4394,6 +4422,29 @@ export interface components {
             /** Fallback */
             fallback: boolean;
         };
+        /** SectionPublishOut */
+        SectionPublishOut: {
+            /** Edition Id */
+            edition_id: string;
+            /** Paper Id */
+            paper_id: string;
+            /** Section Id */
+            section_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Trigger */
+            trigger: string;
+        };
         /**
          * SectionRelation
          * @description One typed relationship between offers, groups or block parts.
@@ -4638,6 +4689,18 @@ export interface components {
              */
             limit: number;
         };
+        /** SourceQualityOut */
+        SourceQualityOut: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "none" | "bronze" | "silver" | "gold";
+            /** Unmet */
+            unmet: components["schemas"]["QualityRuleOut"][];
+            /** Capability */
+            capability: string;
+        };
         /**
          * SourceRoute
          * @description One source's relation to one section: its Home, an Also, or a Never.
@@ -4670,6 +4733,7 @@ export interface components {
             channels: string[];
             /** Health */
             health: string;
+            quality: components["schemas"]["SourceQualityOut"];
             /** Config Schema */
             config_schema: {
                 [key: string]: unknown;
@@ -6545,6 +6609,63 @@ export interface operations {
     put_paper_source_v1_papers__paper_id__sources__source_id__put: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperSourceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_paper_source_v1_papers__paper_id__sources__source_id__post: {
+        parameters: {
+            query?: {
+                alias?: string | null;
+            };
             header?: never;
             path: {
                 paper_id: string;
@@ -10917,6 +11038,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaveSectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_section_publish_v1_papers__paper_id__sections__section_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                section_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionPublishOut"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionPublishOut"];
                 };
             };
             /** @description Validation Error */

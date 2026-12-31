@@ -55,6 +55,7 @@ interface MockPlacement { offer: string; item_id: string; source: string; title:
 const STYLE_IDS = new Set(['news', 'science', 'world']);
 const mockState = new Map<string, MockState>();
 let origin = '';
+let restoreFault: number | null = null;
 let app: ChildProcess | undefined;
 let proxy: Server | undefined;
 let proxyOrigin = '';
@@ -248,6 +249,11 @@ async function mockRoute(req: IncomingMessage, res: ServerResponse, pathname: st
 		sendJson(res, 200, await mockPreview(preview[1] as string, req, body));
 		return true;
 	}
+	const sourceFollow = pathname.match(/^\/v1\/papers\/([^/]+)\/sources\/([^/]+)$/);
+	if (sourceFollow && req.method === 'POST' && restoreFault) {
+		sendJson(res, restoreFault, { code: 'not_found' });
+		return true;
+	}
 	return false;
 }
 
@@ -318,6 +324,7 @@ test.afterAll(async () => {
 
 async function reset(page: import('@playwright/test').Page) {
 	mockState.clear();
+	restoreFault = null;
 	const res = await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
@@ -327,7 +334,8 @@ async function reset(page: import('@playwright/test').Page) {
 }
 
 async function goto(page: import('@playwright/test').Page, query = 'hour=11') {
-	await page.goto(`${origin}${SETTINGS}?${query}`);
+	const withTab = /(?:^|&)tab=/.test(query) ? query : `${query}&tab=following`;
+	await page.goto(`${origin}${SETTINGS}?${withTab}`);
 	await expect(page.locator('.ps-root')).toBeVisible();
 }
 
@@ -360,6 +368,87 @@ test('following list: keyboard move to a section, toast, undo', async ({ page })
 	await expect(page.locator('.toast', { hasText: 'Undid: Moved' })).toBeVisible();
 	await expect(row).toContainText('Science');
 	expect(errors).toEqual([]);
+});
+
+test('source actions: stop following removes the source without crashing the page', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await expect(page.getByRole('menu')).toBeVisible();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Removed The Long Margin');
+	await expect(page.locator('#row-30000000-0000-4000-8000-000000000001')).toHaveCount(0);
+	await expect(page.getByText('500 Internal Error')).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('source actions: Undo restores the removed source through the follow route and persists', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	const row = page.locator('#row-30000000-0000-4000-8000-000000000001');
+	await expect(row).toHaveCount(0);
+	const restoreRequest = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/restoreSource'));
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await restoreRequest;
+	await expect(page.locator('.toast').last()).toContainText('Undid: Removed The Long Margin');
+	await expect(row).toBeVisible();
+	await expect(row).toContainText('News');
+	await page.reload();
+	await expect(page.locator('.ps-root')).toBeVisible();
+	await expect(row).toBeVisible();
+	await expect(row).toContainText('News');
+});
+
+test('source actions: a failed Undo reports failure and leaves no phantom row', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	const row = page.locator('#row-30000000-0000-4000-8000-000000000001');
+	await expect(row).toHaveCount(0);
+	restoreFault = 404;
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Couldn’t undo: Removed The Long Margin.');
+	await expect(page.locator('.toast').last()).not.toContainText('Undid');
+	await expect(row).toHaveCount(0);
+	await goto(page);
+	await expect(row).toHaveCount(0);
+});
+
+test('source actions: a stale DELETE 404 reconciles as already removed without a phantom row', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	const id = '30000000-0000-4000-8000-000000000001';
+	const row = page.locator(`#row-${id}`);
+	await expect(row).toBeVisible();
+	const direct = await page.request.delete(`${FAKE_API}/v1/papers/${PROFILE}/sources/${id}`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	expect(direct.status()).toBe(204);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Already removed The Long Margin');
+	await expect(page.getByText('Couldn’t remove The Long Margin')).toHaveCount(0);
+	await expect(row).toHaveCount(0);
+	await goto(page);
+	await expect(row).toHaveCount(0);
+});
+
+test('source actions: keyboard opens the focused row actions menu', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.locator('#list').focus();
+	await expect(page.locator('#list')).toBeFocused();
+	await page.keyboard.press('Shift+F10');
+	await expect(page.getByRole('menu')).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Stop following' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await expect(page.locator('#list')).toBeFocused();
 });
 
 test('following list: drag a row onto a tree section', async ({ page }) => {
@@ -507,6 +596,127 @@ test('phone: kebab menu moves a source without drag', async ({ browser }) => {
 	await ctx.close();
 });
 
+test('phone: bottom Following/Settings tabs sit above panes and navigate by touch and pointer', async ({ browser }) => {
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	const page = await ctx.newPage();
+	await reset(page);
+	const tabBox = async (name: 'following' | 'settings') => {
+		const loc = page.locator(`.ps-root .tabs [role="tab"][data-tab="${name}"]`);
+		await expect(loc).toBeVisible();
+		const box = await loc.boundingBox();
+		expect(box, `${name} tab box`).not.toBeNull();
+		return { loc, box: box as { x: number; y: number; width: number; height: number } };
+	};
+	const expectTabOnTop = async (name: 'following' | 'settings') => {
+		const { box } = await tabBox(name);
+		const cx = box.x + box.width / 2;
+		const cy = box.y + box.height / 2;
+		const top = await page.evaluate(([x, y]) => {
+			const el = document.elementFromPoint(x as number, y as number);
+			const tab = el?.closest('[role="tab"][data-tab]') as HTMLElement | null;
+			return { tab: tab?.dataset.tab ?? null, tag: el?.tagName ?? null, cls: String(el?.className ?? '') };
+		}, [cx, cy]);
+		expect(top.tab, `${name} center hit ${top.tag}.${top.cls}`).toBe(name);
+		return { cx, cy };
+	};
+	for (const tab of ['following', 'settings'] as const) {
+		await goto(page, `hour=11&tab=${tab}`);
+		for (const name of ['following', 'settings'] as const) await expectTabOnTop(name);
+	}
+	await goto(page, 'hour=11&tab=following');
+	let p = await expectTabOnTop('settings');
+	await page.touchscreen.tap(p.cx, p.cy);
+	await expect(page.locator('#pane-settings')).toBeVisible();
+	await expect(page.locator('#pane-following')).toBeHidden();
+	await expect(page.locator('.ps-root .tabs [data-tab="settings"]')).toHaveAttribute('aria-selected', 'true');
+	p = await expectTabOnTop('following');
+	await page.touchscreen.tap(p.cx, p.cy);
+	await expect(page.locator('#pane-following')).toBeVisible();
+	await expect(page.locator('#pane-settings')).toBeHidden();
+	p = await expectTabOnTop('settings');
+	await page.mouse.click(p.cx, p.cy);
+	await expect(page.locator('#pane-settings')).toBeVisible();
+	p = await expectTabOnTop('following');
+	await page.mouse.click(p.cx, p.cy);
+	await expect(page.locator('#pane-following')).toBeVisible();
+	await page.tap('#row-30000000-0000-4000-8000-000000000009 .kebab');
+	await page.tap('text=Open details');
+	await expect(page.locator('.slip')).toBeVisible();
+	const slipOnTop = await page.evaluate(() => {
+		const rect = document.querySelector('.ps-root .tabs [data-tab="settings"]')?.getBoundingClientRect();
+		const el = document.elementFromPoint((rect?.left ?? 0) + (rect?.width ?? 0) / 2, (rect?.top ?? 0) + (rect?.height ?? 0) / 2);
+		return !!el?.closest('.slip');
+	});
+	expect(slipOnTop).toBe(true);
+	await ctx.close();
+});
+
+test('phone: tablist arrow keys move selection and focus between the bottom tabs', async ({ browser }) => {
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page, 'hour=11&tab=settings');
+	const following = page.locator('.ps-root .tabs [role="tab"][data-tab="following"]');
+	const settings = page.locator('.ps-root .tabs [role="tab"][data-tab="settings"]');
+	await expect(settings).toHaveAttribute('aria-selected', 'true');
+	await settings.focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(following).toHaveAttribute('aria-selected', 'true');
+	await expect(following).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(settings).toHaveAttribute('aria-selected', 'true');
+	await expect(settings).toBeFocused();
+	await ctx.close();
+});
+
+test('move picker stays inside the viewport when opened from a lower source row', async ({ page }) => {
+	await reset(page);
+	const seeded = await page.request.post(`${FAKE_API}/__seed-scale?count=30`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+	expect(seeded.ok()).toBeTruthy();
+	const sections = [
+		{
+			id: 'news', name: 'News', parent: null, position: 0, hidden: false, room: 'usual',
+			origin: 'style' as const, intent: { emphasis: 'image_first' }, mode: 'derived' as const,
+			constraints: freshConstraints(), priority: 0, cap: null, fallback: false
+		},
+		...Array.from({ length: 16 }, (_, index) => ({
+			id: `extra-${index}`, name: `Extra section ${index}`, parent: null, position: index + 1,
+			hidden: false, room: 'usual', origin: 'custom' as const,
+			intent: { emphasis: 'image_first' }, mode: 'derived' as const,
+			constraints: freshConstraints(), priority: 0, cap: null, fallback: false
+		}))
+	];
+	mockState.set(PROFILE, { config: { sections, routes: [], graph: { groups: [], relations: [] } } });
+	await page.setViewportSize({ width: 1440, height: 1000 });
+	await goto(page, 'hour=11');
+	await page.locator('#list').evaluate((el) => {
+		el.scrollTop = el.scrollHeight;
+		el.dispatchEvent(new Event('scroll'));
+	});
+	await expect(page.locator('.row', { hasText: 'Scale Source 0029' })).toBeVisible();
+	await page.getByLabel('Actions for Scale Source 0029').click();
+	await page.getByRole('menuitem', { name: 'Move…' }).click();
+	const picker = page.getByRole('dialog', { name: 'Move to…' });
+	await expect(picker).toBeVisible();
+	const box = await picker.boundingBox();
+	expect(box).not.toBeNull();
+	expect(box!.y).toBeGreaterThanOrEqual(8);
+	expect(box!.y + box!.height).toBeLessThanOrEqual(992);
+	await page.request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
+		headers: { cookie: 'tdt_session=e2e' }
+	});
+});
+
 test('no horizontal overflow at 320/390/1440, every tab, text xl', async ({ page }) => {
 	await reset(page);
 	for (const w of [320, 390, 1440]) {
@@ -579,6 +789,108 @@ test('contrast: every palette x day/night keeps text pairs >= 4.5', async ({ pag
 	}
 });
 
+test('route: /settings lands on the Settings pane with its title', async ({ page }) => {
+	await reset(page);
+	await page.goto(`${origin}${SETTINGS}?hour=11`);
+	await expect(page.locator('.ps-root')).toBeVisible();
+	await expect(page).toHaveTitle('After Hours · Settings · The Daily Tea');
+	await expect(page.locator('.ps-root .tabs [role="tab"][data-tab="settings"]')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('.ps-root .tabs [role="tab"][data-tab="following"]')).toHaveAttribute('aria-selected', 'false');
+	await expect(page.locator('#pane-settings')).toBeVisible();
+	await expect(page.locator('#pane-following')).toBeHidden();
+	await page.locator('.ps-root .secnav [data-tab="following"]').click();
+	await expect(page).toHaveURL(/tab=following/);
+	await expect(page.locator('#pane-following')).toBeVisible();
+});
+
+test('add source: a failed follow keeps the dialog, typed text and focus for a retry', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.keyboard.press('Control+k');
+	const dialog = page.getByRole('dialog', { name: 'Add source to After Hours' });
+	await expect(dialog).toBeVisible();
+	const input = dialog.getByLabel('Paste a link, or type to find');
+	await input.fill('not a link');
+	await input.press('Enter');
+	await expect(dialog).toContainText('New source: not a link');
+	await dialog.getByRole('button', { name: 'Follow in After Hours' }).click();
+	await expect(dialog.getByRole('alert')).toContainText('not a link we can read');
+	await expect(dialog).toBeVisible();
+	await expect(input).toHaveValue('not a link');
+	expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+	await expect(page.locator('.toast', { hasText: 'still in the box' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Change link' }).click();
+	await expect(input).toBeFocused();
+	await expect(input).toHaveValue('not a link');
+	await input.fill('not a link either');
+	await input.press('Enter');
+	await expect(dialog).toContainText('New source: not a link either');
+	await expect(dialog.getByRole('alert')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+});
+
+test('sections: Move up/down reorders, Undo restores and the order persists', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&desk=world');
+	const treeTops = page.locator('.tree .shelfitem .desk.book .dn');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await page.getByRole('button', { name: 'Settings for World' }).click();
+	const dialog = page.getByRole('dialog', { name: 'World settings' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Move World up' })).toBeEnabled();
+	await expect(dialog.getByRole('button', { name: 'Move World down' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Move World up' }).click();
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(dialog.getByRole('button', { name: 'Move World up' })).toBeDisabled();
+	await expect(dialog.getByRole('button', { name: 'Move World down' })).toBeEnabled();
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Undid: Moved World up');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await dialog.getByRole('button', { name: 'Move World up' }).click();
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await goto(page, 'hour=11');
+	await expect(treeTops).toHaveText(['World', 'News']);
+});
+
+test('sections: drag grip reorders, keyboard drag and Escape cancel work, Undo and reload persist', async ({ page }) => {
+	await reset(page);
+	await goto(page, 'hour=11&desk=world');
+	const treeTops = page.locator('.tree .shelfitem .desk.book .dn');
+	await expect(treeTops).toHaveText(['News', 'World']);
+	const worldGrip = page.locator('.sec-grip[data-grip="world"]');
+	const newsRow = page.locator('.desk.book[data-desk="news"]');
+	const gripBox = await worldGrip.boundingBox();
+	const newsBox = await newsRow.boundingBox();
+	expect(gripBox && newsBox).toBeTruthy();
+	await page.mouse.move(gripBox!.x + gripBox!.width / 2, gripBox!.y + gripBox!.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(gripBox!.x + gripBox!.width / 2, newsBox!.y + 4, { steps: 12 });
+	await expect(page.locator('[data-drop-placeholder]')).toBeVisible();
+	await page.mouse.up();
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.toast').last()).toContainText('World updated');
+	await page.locator('.toast').last().getByRole('button', { name: 'Undo' }).click();
+	await expect(treeTops).toHaveText(['News', 'World']);
+	await expect(page.locator('.toast').last()).toContainText('Undid: Moved World');
+	await page.locator('.sec-grip[data-grip="world"]').focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Enter');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.tree [role="status"]')).toContainText('moved to position 1');
+	await goto(page, 'hour=11');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await page.locator('.sec-grip[data-grip="world"]').focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowDown');
+	await expect(page.locator('.tree [role="status"]')).toContainText('at position 2');
+	await page.keyboard.press('Escape');
+	await expect(treeTops).toHaveText(['World', 'News']);
+	await expect(page.locator('.tree [role="status"]')).toContainText('Reorder cancelled');
+});
+
 test('device sub-section: create, file into it, persist, delete', async ({ page }) => {
 	await reset(page);
 	await goto(page, 'hour=11&desk=news');
@@ -646,6 +958,122 @@ test('sections: routing preview explains each placement and marks itself stale a
 	await expect(preview).toContainText('Sections changed since this preview');
 	await page.getByRole('button', { name: 'Preview routing' }).click();
 	await expect(preview).not.toContainText('Sections changed since this preview');
+});
+
+test('add source: a new link names its usual section instead of promising Unsorted', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.keyboard.press('Control+k');
+	const dialog = page.getByRole('dialog', { name: 'Add source to After Hours' });
+	await expect(dialog).toBeVisible();
+	const input = dialog.getByLabel('Paste a link, or type to find');
+	await input.fill('https://www.bonappetit.com/feed/rss');
+	await input.press('Enter');
+	await expect(dialog).toContainText('New source: https://www.bonappetit.com/feed/rss');
+	await expect(dialog).not.toContainText('Unsorted');
+	await expect(dialog).not.toContainText('waits in');
+	await expect(dialog).toContainText('usual section');
+});
+
+test('add source: Escape returns focus to the control that opened it', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	const trigger = page.locator('.addtop');
+	await trigger.focus();
+	await page.keyboard.press('Control+k');
+	const dialog = page.getByRole('dialog', { name: 'Add source to After Hours' });
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+});
+
+test('source actions: arrow keys move focus inside the menu', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.locator('#list').focus();
+	await page.keyboard.press('Shift+F10');
+	const menu = page.getByRole('menu');
+	await expect(menu).toBeVisible();
+	const first = menu.getByRole('menuitem', { name: 'Open details' });
+	await expect(first).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(menu.getByRole('menuitem', { name: 'Move…' })).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect(first).toBeFocused();
+});
+
+test('source actions: header Undo clears the action toast instead of stacking a duplicate', async ({ page }) => {
+	await reset(page);
+	await goto(page);
+	await page.getByLabel('Actions for The Long Margin').click();
+	await page.getByRole('menuitem', { name: 'Stop following' }).click();
+	await expect(page.locator('.toast').last()).toContainText('Removed The Long Margin');
+	const headerUndo = page.getByRole('button', { name: 'Undo: Removed The Long Margin' });
+	await expect(headerUndo).toBeEnabled();
+	await headerUndo.click();
+	await expect(page.locator('.toast').last()).toContainText('Undid: Removed The Long Margin');
+	await expect(page.locator('.toast')).toHaveCount(1);
+});
+
+test('phone: max scroll keeps panes above the tab bar and Settings hides the Add source FAB', async ({ browser }) => {
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page, 'hour=11&tab=settings');
+	await expect(page.locator('.fab')).toBeHidden();
+	await page.locator('.ps-settings-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+	const settingsBoxes = await page.evaluate(() => {
+		const footer = document.querySelector('.ps-appear-bare .frontpage footer') as HTMLElement | null;
+		const tabs = document.querySelector('.ps-root .tabs') as HTMLElement | null;
+		const scroller = document.querySelector('.ps-settings-scroll') as HTMLElement | null;
+		return {
+			footerBottom: footer?.getBoundingClientRect().bottom ?? -1,
+			scrollerBottom: scroller?.getBoundingClientRect().bottom ?? -1,
+			tabTop: tabs?.getBoundingClientRect().top ?? -1
+		};
+	});
+	expect(settingsBoxes.scrollerBottom).toBeLessThanOrEqual(settingsBoxes.tabTop + 0.5);
+	expect(settingsBoxes.footerBottom).toBeLessThanOrEqual(settingsBoxes.tabTop + 0.5);
+	for (const id of [
+		'30000000-0000-4000-8000-000000000002',
+		'30000000-0000-4000-8000-000000000004',
+		'30000000-0000-4000-8000-000000000005',
+		'30000000-0000-4000-8000-000000000006',
+		'30000000-0000-4000-8000-000000000007',
+		'30000000-0000-4000-8000-000000000008',
+		'30000000-0000-4000-8000-000000000009'
+	]) {
+		await page.request.delete(FAKE_API + '/v1/papers/' + PROFILE + '/sources/' + id, { headers: { cookie: 'tdt_session=e2e' } });
+	}
+	await goto(page, 'hour=11&tab=following');
+	const invite = page.locator('.invite .btn.primary');
+	await expect(invite).toBeVisible();
+	const followingHit = await page.evaluate(() => {
+		const button = document.querySelector('.invite .btn.primary') as HTMLElement | null;
+		const tabs = document.querySelector('.ps-root .tabs') as HTMLElement | null;
+		if (!button || !tabs) return null;
+		const b = button.getBoundingClientRect();
+		const t = tabs.getBoundingClientRect();
+		const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+		return { bottom: b.bottom, tabTop: t.top, hit: hit?.closest('button')?.textContent?.trim() ?? '' };
+	});
+	expect(followingHit?.bottom ?? 9999).toBeLessThanOrEqual((followingHit?.tabTop ?? 0) + 0.5);
+	expect(followingHit?.hit).toContain('Add source');
+	await ctx.close();
+});
+
+test('phone: source actions menu items are at least 44px tall', async ({ browser }) => {
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	const page = await ctx.newPage();
+	await reset(page);
+	await goto(page);
+	await page.tap('#row-30000000-0000-4000-8000-000000000009 .kebab');
+	const items = page.getByRole('menuitem');
+	await expect(items.first()).toBeVisible();
+	const heights = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+	expect(heights.every((height) => height >= 44)).toBe(true);
+	await ctx.close();
 });
 
 test('scale: 3,000 sources render a window, not 3,000 nodes', async ({ page }) => {

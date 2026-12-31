@@ -9,7 +9,7 @@
 #   plan         resolves the compare base (scripts/land_floor.py), runs verify_changed --ci-plan
 #                and uploads the plan manifest: fail-open path-gate booleans, mode selected/
 #                fallback/doc-only, compact shard matrix and predictions.
-#   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 140 on its
+#   backend-test selected route matrix: each planned shard runs verify_shard.py --cap 210 on its
 #                files only; frontend/browser installs stay conditional on the shard's
 #                needs_frontend, Postgres/migrations on needs_db and pinned ripgrep on needs_rg.
 #   backend-fallback whole-suite route for unattributable diffs, with the same conditional
@@ -290,6 +290,7 @@ jobs:
       mode: ${{ steps.ci_plan.outputs.mode }}
       needs_backend: ${{ steps.ci_plan.outputs.needs_backend }}
       needs_frontend: ${{ steps.ci_plan.outputs.needs_frontend }}
+      needs_webkit: ${{ steps.ci_plan.outputs.needs_webkit }}
       needs_e2e: ${{ steps.ci_plan.outputs.needs_e2e }}
       needs_docker_boot: ${{ steps.ci_plan.outputs.needs_docker_boot }}
       needs_env_matrix: ${{ steps.ci_plan.outputs.needs_env_matrix }}
@@ -418,15 +419,21 @@ jobs:
             fi
             exit "$status"
           }
-      - name: Install Chromium and WebKit (verify-changed tests-fe/fallback selection)
+      - name: Cache Playwright Chromium (shard)
+        if: matrix.shard.needs_frontend == true
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install Chromium (verify-changed shard selection)
         if: matrix.shard.needs_frontend == true
         working-directory: frontend
         timeout-minutes: 8
         run: |
-          timeout 420 npx playwright install --with-deps chromium webkit || {
+          timeout 420 npx playwright install chromium || {
             status=$?
             if [ "$status" -eq 124 ]; then
-              echo "::error title=Chromium/WebKit install timed out::The selected frontend/fallback tests need Playwright browsers and the install did not finish in 420s. The shard did not run."
+              echo "::error title=Chromium install timed out::The selected shard tests need Playwright Chromium and the install did not finish in 420s. The shard did not run."
             fi
             exit "$status"
           }
@@ -434,7 +441,7 @@ jobs:
         if: matrix.shard.needs_frontend == true
         env:
           NEEDS_FRONTEND: ${{ matrix.shard.needs_frontend }}
-        run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"
+        run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND" --names chromium
       - name: Install ripgrep
         if: matrix.shard.needs_rg == true
         timeout-minutes: 3
@@ -445,6 +452,7 @@ jobs:
           tar -xzf /tmp/rg.tar.gz -C /tmp
           sudo install -m 0755 /tmp/ripgrep-14.1.1-x86_64-unknown-linux-musl/rg /usr/local/bin/rg
           rg --version
+      # why: 140 s killed healthy shards during observer finalization (52938544864 shard 5: 478/478 at 135 s, killed at 141 s; 52957735502 shard 4: 417/420 at 135 s, killed at 145 s); 210 s leaves runner-variance headroom under the 10-minute job timeout · ci-shard-cap-flake-1
       - name: Run shard (observed)
         env:
           BASE: ${{ needs.plan.outputs.base }}
@@ -452,7 +460,7 @@ jobs:
           SHARD_FILES: ${{ join(matrix.shard.files, ' ') }}
         run: |
           read -r -a shard_files <<< "$SHARD_FILES"
-          uv run python scripts/verify_shard.py --cap 140 --jobs 4 \
+          uv run python scripts/verify_shard.py --cap 210 --jobs 4 \
             --manifest ".cache/tdt-shards/shard-$SHARD_INDEX.json" "${shard_files[@]}"
       - name: Upload shard report
         if: always()
@@ -525,23 +533,41 @@ jobs:
             fi
             exit "$status"
           }
+      - name: Cache Playwright browsers (fallback)
+        if: needs.plan.outputs.needs_frontend == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: "playwright-${{ runner.os }}-${{ needs.plan.outputs.needs_webkit == 'true' && 'chromium-webkit' || 'chromium' }}-${{ hashFiles('frontend/package-lock.json') }}"
       - name: Install Chromium and WebKit (verify-changed tests-fe/fallback selection)
         if: needs.plan.outputs.needs_frontend == 'true'
         working-directory: frontend
-        timeout-minutes: 8
+        timeout-minutes: 16
+        env:
+          NEEDS_WEBKIT: ${{ needs.plan.outputs.needs_webkit }}
         run: |
-          timeout 420 npx playwright install --with-deps chromium webkit || {
+          timeout 420 npx playwright install chromium || {
             status=$?
             if [ "$status" -eq 124 ]; then
-              echo "::error title=Chromium/WebKit install timed out::The selected frontend/fallback tests need Playwright browsers and the install did not finish in 420s. The fallback did not run."
+              echo "::error title=Chromium install timed out::The selected frontend/fallback tests need Playwright Chromium and the install did not finish in 420s. The fallback did not run."
             fi
             exit "$status"
           }
+          if [ "$NEEDS_WEBKIT" = "true" ]; then
+            timeout 420 npx playwright install --with-deps webkit || {
+              status=$?
+              if [ "$status" -eq 124 ]; then
+                echo "::error title=WebKit install timed out::A selected archive e2e test needs Playwright WebKit and its dependencies did not finish in 420s. The fallback did not run."
+              fi
+              exit "$status"
+            }
+          fi
       - name: Verify verify-changed selection install witness
         if: needs.plan.outputs.needs_frontend == 'true'
         env:
           NEEDS_FRONTEND: ${{ needs.plan.outputs.needs_frontend }}
-        run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND"
+          BROWSERS: ${{ needs.plan.outputs.needs_webkit == 'true' && 'chromium,webkit' || 'chromium' }}
+        run: uv run python -m tools.test_visibility.install_plan witness --needs "$NEEDS_FRONTEND" --names "$BROWSERS"
       - name: Install ripgrep
         timeout-minutes: 3
         run: |

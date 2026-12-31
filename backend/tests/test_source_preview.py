@@ -22,7 +22,7 @@ from app.core.source_secrets import encrypt_secrets
 from app.core.sources.identity import config_hash, identity_config
 from app.db import Database
 from app.plugins.host import PluginHost
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from tests.connect_support import Stack, connect, expire_access_token, signed_in
 from tests.feeds import feed
 from tests.fixtures_app import app_with_client

@@ -13,7 +13,12 @@ nothing measures the day yet (ORDER.md C4).
 
 from __future__ import annotations
 
+import ast
+import hashlib
 import importlib.util
+import json
+import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +40,18 @@ from app.curated.contracts.style import Style
 from app.curated.styles import load_style, style_document
 
 ROOT = Path(__file__).parents[2]
-FONTS = ROOT / "frontend" / "static" / "fonts" / "curated"
-GENERATED = ROOT / "frontend" / "src" / "lib" / "curated" / "curated-fonts.css"
+for _path in (ROOT, ROOT / "scripts"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+from scripts import derive_gate  # noqa: E402
+
+from app.services.artifact_contract import ShippedAssets  # noqa: E402
+
+ASSETS = ShippedAssets(ROOT)
+FONTS = ASSETS.fonts_dir
+GENERATED = ASSETS.font_css
+PINS = ASSETS.pins
 EXPORTER = ROOT / "scripts" / "export_faces.py"
 
 #: A movement id no style states, so the fixture cannot pass by naming something real.
@@ -129,6 +144,186 @@ def test_the_committed_css_is_exactly_what_the_style_exports() -> None:
                 )
         pytest.fail("curated-fonts.css is stale (a line count differs)")
     assert "--curated-face-body:" in committed
+
+
+def _pins_freshness(code: int, detail: str, *, integration: bool) -> tuple[str, str]:
+    """Integration/wave grades exact pin bytes; source defers the stale owned record."""
+    if code == 0:
+        return "fresh", detail
+    if code == 1:
+        if integration:
+            return "stale", detail
+        deferred = (
+            "DEFERRED/UNKNOWN: shipped asset pins are integration/wave-owned; integration/wave "
+            "must run `uv run python scripts/export_faces.py` at the clean tip"
+        )
+        return "deferred", f"{deferred}: {detail}"
+    return "blocked", detail
+
+
+def test_the_committed_pins_are_exactly_what_the_style_exports(
+    record_property: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The pin record is a generated projection, never a hand-maintained digest list."""
+    assert PINS.is_file(), "shipped-assets-pins.json missing: run scripts/export_faces.py"
+    code = export.main(["--check"])
+    detail = capsys.readouterr().out.strip()
+    state, rendered = _pins_freshness(code, detail, integration=derive_gate.integration_mode())
+    if state == "deferred":
+        record_property("shipped_asset_pins_freshness", "DEFERRED/UNKNOWN:integration_wave")
+        print(rendered)
+        assert code == 1 and "shipped-assets-pins.json" in detail and "stale" in detail
+        return
+    assert code == 0, f"shipped-assets-pins.json is stale: {detail}"
+
+
+def test_source_mode_defers_stale_pins_as_unknown() -> None:
+    stale = "frontend/static/fonts/curated/shipped-assets-pins.json is stale"
+    assert _pins_freshness(1, stale, integration=False)[0] == "deferred"
+    assert "DEFERRED/UNKNOWN" in _pins_freshness(1, stale, integration=False)[1]
+    assert _pins_freshness(1, stale, integration=True) == ("stale", stale)
+    assert _pins_freshness(0, "current", integration=True) == ("fresh", "current")
+    assert _pins_freshness(2, "refused", integration=True) == ("blocked", "refused")
+
+
+def test_pins_cover_every_face_licence_and_css_with_byte_digests() -> None:
+    """Every face file, every face's licence and the CSS share one sorted digest record."""
+    style = load_style()
+    first = export.export_pins(style)
+    assert first == export.export_pins(style), "the pin projection is deterministic"
+    document = json.loads(first)
+    assets = document["assets"]
+    assert list(assets) == sorted(assets)
+    css_name = ASSETS.font_css.relative_to(ROOT).as_posix()
+    css = export.export(style).encode("utf-8")
+    assert assets[css_name] == {
+        "digest": "sha256:" + hashlib.sha256(css).hexdigest(),
+        "size": len(css),
+    }
+    expected_names = {css_name}
+    for cut, font in style.fonts.items():
+        path = ASSETS.font_path(font.file)
+        body = path.read_bytes()
+        assert assets[font.file] == {
+            "digest": "sha256:" + hashlib.sha256(body).hexdigest(),
+            "size": len(body),
+        }, f"cut {cut} file digest does not match bytes"
+        licence_path, licence_name = ASSETS.licence_path(font.typeface)
+        licence = licence_path.read_bytes()
+        assert assets[licence_name] == {
+            "digest": "sha256:" + hashlib.sha256(licence).hexdigest(),
+            "size": len(licence),
+        }, f"cut {cut} licence digest does not match bytes"
+        expected_names.add(font.file)
+        expected_names.add(licence_name)
+    assert set(assets) == expected_names
+    assert len(style.fonts) == 9 and len(assets) == 9 + 4 + 1
+
+
+def _temp_assets(tmp_path: Path) -> ShippedAssets:
+    assets = ShippedAssets(tmp_path)
+    shutil.copytree(ASSETS.fonts_dir, assets.fonts_dir)
+    shutil.copytree(ASSETS.licence_dirs[1], assets.licence_dirs[1])
+    assets.font_css.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ASSETS.font_css, assets.font_css)
+    return assets
+
+
+def test_a_seeded_licence_byte_change_reds_pin_check_and_regeneration_is_green(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assets = _temp_assets(tmp_path)
+    style = load_style()
+    assert export.main([], root=tmp_path, style=style) == 0
+    capsys.readouterr()
+    assert export.main(["--check"], root=tmp_path, style=style) == 0
+    capsys.readouterr()
+    licence_path, _ = assets.licence_path("Fraunces")
+    licence_path.write_bytes(licence_path.read_bytes() + b"x")
+    code = export.main(["--check"], root=tmp_path, style=style)
+    detail = capsys.readouterr().out
+    assert code == 1 and "shipped-assets-pins.json" in detail and "stale" in detail
+    assert export.main([], root=tmp_path, style=style) == 0
+    capsys.readouterr()
+    assert export.main(["--check"], root=tmp_path, style=style) == 0
+    assert json.loads(assets.pins.read_text())["assets"][licence_path.name]["size"] == len(
+        licence_path.read_bytes()
+    )
+
+
+def test_a_seeded_face_row_or_font_byte_change_reds_pin_check(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assets = _temp_assets(tmp_path)
+    style = load_style()
+    assert export.main([], root=tmp_path, style=style) == 0
+    capsys.readouterr()
+    document = _document()
+    document["fonts"]["fraunces-400-opsz44"]["bytes"] += 1
+    wrong_bytes = Style.model_validate(document)
+    code = export.main(["--check"], root=tmp_path, style=wrong_bytes)
+    detail = capsys.readouterr().out
+    assert code == 1 and "shipped-assets-pins.json" in detail
+    document = _document()
+    document["fonts"]["fraunces-400-opsz44"]["sha256"] = "0" * 64
+    code = export.main(["--check"], root=tmp_path, style=Style.model_validate(document))
+    detail = capsys.readouterr().out
+    assert code == 1 and "shipped-assets-pins.json" in detail
+    font_path = assets.font_path("fraunces-400-opsz44.woff2")
+    grown = font_path.read_bytes() + b"x"
+    font_path.write_bytes(grown)
+    document = _document()
+    document["fonts"]["fraunces-400-opsz44"]["bytes"] = len(grown)
+    document["fonts"]["fraunces-400-opsz44"]["sha256"] = hashlib.sha256(grown).hexdigest()
+    matching = Style.model_validate(document)
+    assert export.main(["--check"], root=tmp_path, style=matching) == 1
+    detail = capsys.readouterr().out
+    assert "shipped-assets-pins.json" in detail and "stale" in detail
+    assert export.main([], root=tmp_path, style=matching) == 0
+    capsys.readouterr()
+    assert export.main(["--check"], root=tmp_path, style=matching) == 0
+
+
+def test_shipped_asset_paths_have_one_owner() -> None:
+    """Consumers and the writer read ShippedAssets; no path literal is repeated."""
+    literals = (
+        "frontend/static/fonts/curated",
+        "frontend/static/fonts/licenses",
+        "frontend/src/lib/curated/curated-fonts.css",
+        "shipped-assets-pins.json",
+    )
+
+    def code_strings(source: str) -> list[str]:
+        tree = ast.parse(source)
+        docstrings: set[int] = set()
+        for node in ast.walk(tree):
+            if not isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
+                continue
+            body = node.body
+            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+                docstrings.add(id(body[0].value))
+        return [
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in docstrings
+        ]
+
+    for relative in (
+        "backend/app/services/artifact_verify.py",
+        "backend/app/services/artifact_manifest.py",
+        "backend/app/services/edition_bundle.py",
+        "scripts/backup/assets.py",
+        "scripts/export_faces.py",
+    ):
+        strings = code_strings((ROOT / relative).read_text(encoding="utf-8"))
+        for literal in literals:
+            assert not any(literal in value for value in strings), (
+                f"{relative} repeats the asset path literal {literal}"
+            )
 
 
 # --- 2. the rows describe the files they ship --------------------------------------------

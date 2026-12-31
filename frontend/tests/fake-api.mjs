@@ -59,6 +59,8 @@ export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
 /** The v5 settings spec's paper: the only one the v5 fixture writes (ADR-0126). */
 export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
+// why: the remove-confirm e2e needs a non-last row across two source groups · docs/testing-visibility.md
+export const REMOVE_PROFILE = '00000000-0000-4000-8000-00000000000c';
 /** Papers of their own for the two other specs that WRITE a layout: parallel
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
@@ -82,6 +84,11 @@ const sourceSettings = Object.fromEntries(
 		tags: ['test'],
 		channels: [],
 		health: 'ok',
+		quality: {
+			tier: 'bronze',
+			unmet: [{ code: 'state_roundtrip', statement: 'keeps state between fetches' }],
+			capability: "Plugins run as the host worker's code: SDK-only imports, no DB, operator-installed; ctx.http is the supported network seam, but a plugin can still send fetched data to a third party; Tea does not sandbox or isolate plugin code from the worker."
+		},
 		config_schema: {
 			type: 'object',
 			title: 'Feed settings',
@@ -478,6 +485,13 @@ function v5LibraryPage(paper, url) {
 }
 
 const paperSources = {
+	[REMOVE_PROFILE]: [
+		{ id: '51000000-0000-4000-8000-000000000001', alias: 'platformer', name: 'Platformer', plugin_id: 'substack', feed_url: 'https://platformer.example/feed', health: 'ok', tags: ['substack'], channels: ['technology'] },
+		{ id: '51000000-0000-4000-8000-000000000002', alias: 'velvetnoise', name: 'Velvet Noise by Maja', plugin_id: 'substack', feed_url: 'https://velvet.example/feed', health: 'ok', tags: ['substack'], channels: ['writing'] },
+		{ id: '51000000-0000-4000-8000-000000000003', alias: 'news-space', name: 'Space exploration', plugin_id: 'google_news', feed_url: 'https://space.example/feed', health: 'ok', tags: ['news'], channels: [] },
+		{ id: '51000000-0000-4000-8000-000000000004', alias: 'the-verge', name: 'The Verge', plugin_id: 'google_news', feed_url: 'https://verge.example/feed', health: 'ok', tags: ['news'], channels: [] },
+		{ id: '51000000-0000-4000-8000-000000000005', alias: 'smitten-kitchen', name: 'Smitten Kitchen', plugin_id: 'web_recipe', feed_url: 'https://smitten.example/feed', health: 'ok', tags: ['recipe'], channels: [] }
+	],
 	[SETTINGS_PROFILE]: [
 		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
 		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
@@ -732,6 +746,88 @@ DETAILS[PASSAGE_ID] = {
 		}
 	],
 	page_count: 3,
+	plan_index_rows: null
+};
+
+const FRAMES_PROFILE = '00000000-0000-4000-8000-00000000000d';
+const FRAMES_ID = '10000000-0000-4000-8000-000000000005';
+const framePage = (frameId, n, ids) => ({
+	n,
+	role: 'body',
+	primitives: ids.map((itemId, index) => ({
+		type: 'text',
+		role: 'body',
+		item_id: itemId,
+		group_id: 'body:' + index,
+		x_px: 24,
+		y_px: 48 + index * 72,
+		w_px: frameId === 'phone' ? 342 : 746,
+		h_px: 40,
+		cut: 'newsreader-400-opsz16',
+		size_px: 17,
+		line_px: 24,
+		lines: [{ text: frameId + ':' + n + ':' + itemId, width_px: 200 }]
+	})),
+	blocks: []
+});
+const framePlan = (frameId, storyGroups) => ({
+	schema_version: CURATED_PLAN.schema_version,
+	edition_id: FRAMES_ID,
+	frame_id: frameId,
+	palette: passagePalette,
+	print_palette: CURATED_PLAN.print_palette,
+	page_count: storyGroups.length,
+	pages: storyGroups.map((ids, index) => framePage(frameId, index + 1, ids))
+});
+const FRAMES_A4_GROUPS = [
+	['story-1'],
+	['story-2a', 'story-2b', 'story-2c'],
+	['story-3'],
+	['story-4'],
+	['story-5'],
+	['story-6'],
+	['story-7'],
+	['story-8'],
+	['story-9'],
+	['story-10'],
+	['story-11'],
+	['story-12']
+];
+const FRAMES_PHONE_GROUPS = [
+	['story-1'],
+	['story-2a'],
+	['story-2b', 'story-2c'],
+	['story-3'],
+	['story-3'],
+	['story-4'],
+	['story-4'],
+	['story-5'],
+	['story-5'],
+	['story-6'],
+	['story-6'],
+	['story-7'],
+	['story-7'],
+	['story-8'],
+	['story-8'],
+	['story-9'],
+	['story-9'],
+	['story-10'],
+	['story-11'],
+	['story-12']
+];
+const FRAME_PLANS = {
+	a4: framePlan('a4', FRAMES_A4_GROUPS),
+	phone: framePlan('phone', FRAMES_PHONE_GROUPS)
+};
+DETAILS[FRAMES_ID] = {
+	...DETAILS[PASSAGE_ID],
+	id: FRAMES_ID,
+	paper_id: FRAMES_PROFILE,
+	number: 1,
+	composer_version: 'curated/1',
+	frozen_layout: layout,
+	items: [],
+	page_count: FRAMES_A4_GROUPS.length,
 	plan_index_rows: null
 };
 
@@ -1349,6 +1445,30 @@ const server = http.createServer(async (req, res) => {
 		const { external, ...shown } = connection;
 		return send(res, 200, shown);
 	}
+	if (url.pathname === '/v1/extensions') {
+		return send(res, 200, [{
+			id: 'rss',
+			name: 'RSS / Atom feed',
+			version: '1.0.0',
+			owner: 'The Daily Tea',
+			license: 'AGPL-3.0-or-later',
+			compatibility: 'plugin sdk >=1.0,<2.0',
+			description: 'Follow any RSS or Atom feed.',
+			preview: null,
+			capabilities: [{
+				id: 'rss.source',
+				kind: 'source',
+				contract: 'source-plugin@1',
+				entry: 'fetch',
+				assets: [],
+				permissions: ['network'],
+				trust_tier: 'operator_code',
+				install_policy: 'operator_only',
+				status: 'enabled',
+				used_by: ['Popup test paper']
+			}]
+		}]);
+	}
 	if (url.pathname === '/v1/papers/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
 	const paper = url.pathname.match(/^\/v1\/papers\/([^/]+)$/);
 	if (paper && req.method === 'GET') {
@@ -1785,6 +1905,7 @@ const server = http.createServer(async (req, res) => {
 		const source = paper.sources.find((one) => one.id === v5Source[2]);
 		if (!source) return send(res, 404, { code: 'not_found' });
 		if (req.method === 'PUT') {
+			if (!source.in_paper) return send(res, 404, { code: 'not_found' });
 			const body = await readJson(req);
 			if (!body || typeof body !== 'object' ||
 				('desk' in body && body.desk !== null && typeof body.desk !== 'string') ||
@@ -1792,6 +1913,25 @@ const server = http.createServer(async (req, res) => {
 				('muted' in body && typeof body.muted !== 'boolean')) {
 				return send(res, 422, { code: 'validation_error' });
 			}
+			for (const key of ['desk', 'treatment', 'muted']) if (key in body) source[key] = body[key];
+			source.changed = true;
+			return send(res, 200, {
+				source_id: source.id, paper_id: v5Source[1], alias: source.alias,
+				desk: source.desk, treatment: source.treatment, muted: source.muted
+			});
+		}
+		if (req.method === 'POST') {
+			const body = (await readJson(req)) ?? {};
+			const queryAlias = new URL(req.url ?? '/', 'http://localhost').searchParams.get('alias');
+			if (typeof body !== 'object' ||
+				('alias' in body && body.alias !== null && typeof body.alias !== 'string') ||
+				('desk' in body && body.desk !== null && typeof body.desk !== 'string') ||
+				('treatment' in body && !['always_feature', 'list_only', null].includes(body.treatment)) ||
+				('muted' in body && typeof body.muted !== 'boolean')) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			const alias = queryAlias || (typeof body.alias === 'string' ? body.alias : '');
+			if (alias) source.alias = alias;
 			for (const key of ['desk', 'treatment', 'muted']) if (key in body) source[key] = body[key];
 			source.in_paper = true;
 			source.changed = true;
@@ -1801,6 +1941,7 @@ const server = http.createServer(async (req, res) => {
 			});
 		}
 		if (req.method === 'DELETE') {
+			if (!source.in_paper) return send(res, 404, { code: 'not_found' });
 			// The account keeps the source; only this paper's link goes away.
 			source.in_paper = false;
 			source.changed = true;
@@ -1862,7 +2003,9 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 404, { code: 'not_found' });
 		}
 		const frameId = url.searchParams.get('frame') ?? 'a4';
-		const full = editionId === PASSAGE_ID
+		const full = editionId === FRAMES_ID
+			? FRAME_PLANS[frameId]
+			: editionId === PASSAGE_ID
 			? PASSAGE_PLANS[frameId]
 			: editionId === CURATED_ID
 				? frameId === 'a4' ? CURATED_PLAN : null
@@ -1886,7 +2029,7 @@ const server = http.createServer(async (req, res) => {
 				encoding === 'gzip' ? gzipSync(Buffer.from(JSON.stringify(document))) : Buffer.from(JSON.stringify(document));
 			const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`;
 			const headers = {
-				'content-type': encoding === 'gzip' ? 'application/octet-stream' : 'application/json; charset=utf-8',
+				'content-type': encoding === 'gzip' ? 'application/gzip' : 'application/json; charset=utf-8',
 				'cache-control': 'private, max-age=31536000, immutable',
 				'x-plan-encoding': encoding,
 				etag

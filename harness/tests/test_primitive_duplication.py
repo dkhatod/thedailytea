@@ -126,7 +126,7 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: in the same commit; the test that exercises it asks the child for its peak through an env file
 #: rather than spawning a second time.
 # why: S2-G routes the three migrate CLI spawns through one helper, lowering backend 15 -> 14 · S2-G
-OUTSIDE_PINS: dict[str, int] = {"harness": 54, "tools": 58, "backend": 14, "root": 0}
+OUTSIDE_PINS: dict[str, int] = {"harness": 54, "tools": 57, "backend": 14, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 

@@ -63,6 +63,9 @@ class StoredVersion:
     published_at: datetime | None = None
     outlet: str | None = None
     stated_name: str | None = None
+    behaviours: frozenset[str] = field(default_factory=frozenset)
+    facts_contract: str | None = None
+    facts_capabilities: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

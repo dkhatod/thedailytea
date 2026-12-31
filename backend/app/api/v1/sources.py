@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.clock import NowDep
 from app.api.deps import current_user, get_session, get_settings, require_same_origin
 from app.api.v1.papers import router as paper_router
+from app.api.v1.quality_shapes import source_quality_out
 from app.api.v1.source_shapes import (
     AddFeedRequest,
     AddPluginRequest,
@@ -77,6 +78,7 @@ def _settings_out(settings: SourceSettings) -> SourceSettingsOut:
         tags=source.tags,
         channels=_channels(source.tags),
         health=source.health,
+        quality=source_quality_out(settings.quality),
         config_schema=settings.schema,
         config=source.config,
         secrets={name: SecretStatus(set=is_set) for name, is_set in settings.secrets_set.items()},

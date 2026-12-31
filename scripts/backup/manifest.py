@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +60,25 @@ class RestoreFailed(BackupRefused):
 
 class EditionReopenFailed(RestoreFailed):
     """A restored owned edition could not be reopened from its stored artifacts."""
+
+
+class ExpiredBackup(BackupRefused):
+    """The backup manifest retention expiry has passed."""
+
+
+class ResidualErasedData(BackupRefused):
+    """The live database still holds rows for an erased tombstoned account."""
+
+
+def parse_utc_timestamp(value: str) -> datetime:
+    if not isinstance(value, str) or not re.match(
+        r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", value
+    ):
+        raise ManifestInvalid("backup manifest timestamp is invalid")
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError as exc:
+        raise ManifestInvalid("backup manifest timestamp is invalid") from exc
 
 
 @dataclass(frozen=True)
@@ -192,6 +212,10 @@ class BackupManifest:
                 raise ManifestInvalid(f"backup manifest field {field} is invalid")
         if not isinstance(raw.get("code_dirty"), bool):
             raise ManifestInvalid("backup manifest field code_dirty is invalid")
+        created_at = parse_utc_timestamp(str(raw["created_at"]))
+        expires_at = parse_utc_timestamp(str(raw["expires_at"]))
+        if expires_at < created_at:
+            raise ManifestInvalid("backup manifest expiry precedes its creation")
         dump_file = str(raw["dump_file"])
         if Path(dump_file).name != dump_file or dump_file in (".", ".."):
             raise ManifestInvalid("backup manifest dump_file must be a plain file name")

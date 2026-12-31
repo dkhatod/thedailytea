@@ -152,7 +152,6 @@ async def test_source_preview_obeys_robots_through_the_real_http_factory(
             assert allowed_body["available"] is True
             assert calls == [
                 ("tracker.test", "/robots.txt"),
-                ("tracker.test", "/robots.txt"),
                 ("tracker.test", "/public/feed.xml"),
             ]
             async with app.state.provider_http_factory() as http:

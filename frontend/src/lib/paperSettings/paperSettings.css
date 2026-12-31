@@ -742,7 +742,8 @@
    Light: a window's shaft on the sheet by day, a lamp pool at night. One gradient each, driven by the hour.
    Covers: a flat vignette per desk, three tones of the cover's own colour.
    Street: seven houses; a lit window and a paper on the step means it prints that day. */
-.ps-root .sheet > * { position: relative; z-index: 1; }
+.ps-root .sheet > :not(.tabs) { position: relative; z-index: 1; }
+@media (max-width: 720px) { .ps-root:has(.fol[data-slip="open"]) .sheet > .panes { z-index: 30; } }
 .ps-root .sheet::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: var(--so, .5); transition: opacity .8s ease;
   background: linear-gradient(104deg, transparent calc(var(--sx, 50%) - 2%), rgb(255 251 238 / .7) calc(var(--sx, 50%) + 1%), rgb(255 251 238 / .7) calc(var(--sx, 50%) + 13%), transparent calc(var(--sx, 50%) + 16%), transparent calc(var(--sx, 50%) + 19%), rgb(255 251 238 / .5) calc(var(--sx, 50%) + 22%), rgb(255 251 238 / .5) calc(var(--sx, 50%) + 33%), transparent calc(var(--sx, 50%) + 36%)), linear-gradient(rgb(110 78 36 / .06), rgb(110 78 36 / .06));
   -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 96%); mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 96%); }
@@ -961,3 +962,40 @@
 .ps-root .ps-settings-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .ps-root .ps-delivery-bare { display: grid; gap: calc(1.75 * var(--ps-rem, 16px)); align-content: start; padding: calc(1.75 * var(--ps-rem, 16px)) calc(1.75 * var(--ps-rem, 16px)) 0; max-width: calc(46 * var(--ps-rem, 16px)); font-family: var(--sans); }
 .ps-root .ps-appear-bare { display: grid; gap: calc(1.75 * var(--ps-rem, 16px)); align-content: start; padding: calc(1.75 * var(--ps-rem, 16px)); max-width: calc(46 * var(--ps-rem, 16px)); font-family: var(--sans); }
+
+/* section reorder: grips, placeholder, lifted ghost */
+.ps-root .tree-hint { margin: 0; padding: 0 calc(.5 * var(--ps-rem, 16px)) calc(.5 * var(--ps-rem, 16px)); font: 400 calc(.75 * var(--ps-rem, 16px))/1.35 var(--sans); color: var(--on-desk-2); }
+.ps-root .shelfrow, .ps-root .sliprow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; gap: 1px; }
+.ps-root .shelfrow > .desk.book, .ps-root .sliprow > .desk.lv1 { width: 100%; min-width: 0; }
+.ps-root .sec-grip, .ps-root .sec-grip-spacer { width: calc(1.75 * var(--ps-rem, 16px)); flex: none; }
+.ps-root .sec-grip { display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: color-mix(in oklab, var(--on-desk) 58%, transparent); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; opacity: .62; transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast); }
+.ps-root .sec-grip svg { width: calc(.625 * var(--ps-rem, 16px)); height: calc(1 * var(--ps-rem, 16px)); pointer-events: none; }
+.ps-root .sec-grip:hover, .ps-root .sec-grip:focus-visible, .ps-root .shelfrow:hover > .sec-grip, .ps-root .sliprow:hover > .sec-grip { opacity: 1; color: var(--on-desk); background: color-mix(in oklab, var(--on-desk) 12%, transparent); }
+.ps-root .sec-grip:active { cursor: grabbing; }
+.ps-root .sec-grip.lv1 { width: calc(1.5 * var(--ps-rem, 16px)); }
+.ps-root .sec-grip-spacer { display: block; }
+.ps-root .drop-slot { display: flex; align-items: center; justify-content: center; margin: 2px 0; border: 1.5px dashed color-mix(in oklab, var(--on-desk) 58%, transparent); border-radius: 10px; background: color-mix(in oklab, var(--on-desk) 7%, transparent); color: color-mix(in oklab, var(--on-desk) 72%, transparent); font: 600 calc(.75 * var(--ps-rem, 16px))/1 var(--sans); }
+.ps-root .drop-slot.lv1 { border-radius: 8px; }
+.ps-root .drop-slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 calc(.5 * var(--ps-rem, 16px)); }
+.ps-root .drag-ghost { position: fixed; left: 0; top: 0; z-index: 80; display: flex; align-items: center; padding: 0 calc(.75 * var(--ps-rem, 16px)); border-radius: 10px; background: var(--c, var(--sheet2)); color: var(--cf, var(--ink)); box-shadow: 0 2px 0 rgb(0 0 0 / .25), 0 18px 32px -12px rgb(0 0 0 / .6); font: 600 calc(.9375 * var(--ps-rem, 16px))/1 var(--sans); opacity: .97; pointer-events: none; will-change: transform; }
+.ps-root .drag-ghost .ghost-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-root .shelfrow.dragging, .ps-root .sliprow.dragging { opacity: .32; }
+.ps-root .shelfrow.kb-armed > .desk.book, .ps-root .sliprow.kb-armed > .desk.lv1 { box-shadow: 0 0 0 2px var(--cc), 0 10px 20px -10px rgb(0 0 0 / .55); }
+.ps-root .shelfrow.kb-armed > .sec-grip, .ps-root .sliprow.kb-armed > .sec-grip { opacity: 1; cursor: grabbing; }
+@media (pointer: coarse), (max-width: 720px) {
+  .ps-root .sec-grip { width: 44px; min-width: 44px; min-height: 44px; opacity: 1; }
+  .ps-root .sec-grip.lv1 { width: 44px; min-width: 44px; }
+  .ps-root .sec-grip-spacer { width: 44px; min-width: 44px; }
+  .ps-root .shelfrow, .ps-root .sliprow { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-root .sec-grip, .ps-root .drop-slot, .ps-root .drag-ghost { transition: none !important; animation: none !important; }
+}
+
+@media (max-width: 720px) {
+  .ps-root .sheet { padding-bottom: calc(calc(3.75 * var(--ps-rem, 16px)) + env(safe-area-inset-bottom)); }
+  .ps-root .fol { overflow-y: auto; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .ps-root .ptree button { min-height: 44px; }
+}

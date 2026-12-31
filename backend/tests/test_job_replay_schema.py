@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
@@ -430,7 +431,7 @@ async def test_publication_requests_unchanged(session: AsyncSession) -> None:
 
 
 async def test_erase_covers_job_requests_and_export_omits_replay_records(
-    session: AsyncSession,
+    session: AsyncSession, tmp_path: Path
 ) -> None:
     alice = await make_user(session)
     bob = await make_user(session)
@@ -442,7 +443,9 @@ async def test_erase_covers_job_requests_and_export_omits_replay_records(
     assert "job_requests" not in exported["packet"]
     raw = json.dumps(exported, default=str)
     assert DIGEST_A not in raw and "secret-key" not in raw
-    counts = await erase_account(session, user_id=alice)
+    counts = await erase_account(
+        session, user_id=alice, tombstone_path=tmp_path / "erasure-tombstones.jsonl"
+    )
     assert counts["job_requests"] == 1
     assert counts["jobs"] == 1
     alice_rows = await session.scalar(

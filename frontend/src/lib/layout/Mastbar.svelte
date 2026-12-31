@@ -155,11 +155,27 @@
 
 		nav {
 			column-gap: 10px;
+			padding: 0;
 		}
 
 		nav a {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 44px;
+			min-height: 44px;
+			padding: 0 2px;
 			font-size: 10.5px;
 			letter-spacing: 0.12em;
+		}
+	}
+	@media (pointer: coarse) {
+		nav a {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 44px;
+			min-height: 44px;
 		}
 	}
 </style>

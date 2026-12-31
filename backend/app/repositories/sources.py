@@ -55,6 +55,7 @@ class LinkedSource:
     # The short technical note the run recorded (e.g. "http 400"), so the card
     # can name the evidence instead of only the kind (docs/plugins.md).
     last_run_error_detail: str | None = None
+    desk: str | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,7 @@ class SourceSettingsBundle:
     source: Source
     secrets_encrypted: bytes | None
     config_schema: dict[str, Any] | None
+    plugin_manifest: dict[str, Any] | None = None
 
 
 class SourceRepository(BaseRepository):
@@ -171,7 +173,7 @@ class SourceRepository(BaseRepository):
         return _source(record)
 
     async def get_settings_bundle(self, source_id: uuid.UUID) -> SourceSettingsBundle:
-        """One round-trip for the settings card: row + health + secrets + schema.
+        """One round-trip for the settings card: row + health + secrets + schema + plugin manifest.
 
         The settings read used to be three serial queries — `get`, `get_secrets`
         (the same row again) and a plugins lookup — each a full round-trip to
@@ -189,6 +191,7 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " s.secrets_encrypted,"
                 " p.manifest -> 'config_schema' AS config_schema,"
+                " p.manifest AS plugin_manifest,"
                 " u.fetch_policy"
                 " FROM sources s JOIN users u ON u.id = s.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
@@ -201,10 +204,12 @@ class SourceRepository(BaseRepository):
         if record is None:
             raise NotFoundError("source")
         schema = record["config_schema"]
+        manifest = record.get("plugin_manifest")
         return SourceSettingsBundle(
             _source(record),
             record["secrets_encrypted"],
             schema if isinstance(schema, dict) else None,
+            manifest if isinstance(manifest, dict) else None,
         )
 
     async def link(
@@ -280,7 +285,7 @@ class SourceRepository(BaseRepository):
                 " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
-                " ps.alias, ps.priority, ps.muted,"
+                " ps.alias, ps.priority, ps.muted, ps.section_key AS desk,"
                 " r.status AS run_status, r.error_code AS run_error,"
                 " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
@@ -316,9 +321,27 @@ class SourceRepository(BaseRepository):
                 last_run_at=record["run_at"],
                 last_success_at=record["success_at"],
                 last_run_items=record["run_items"],
+                desk=record["desk"],
             )
             for record in rows.mappings()
         ]
+
+    async def set_initial_home(
+        self, *, profile_id: uuid.UUID, source_id: uuid.UUID, section: str
+    ) -> None:
+        await self._session.execute(
+            text(
+                "UPDATE paper_sources SET section_key = :section"
+                " WHERE paper_id = :paper_id AND source_id = :source_id"
+                " AND user_id = :user_id AND section_key IS NULL"
+            ),
+            {
+                "paper_id": profile_id,
+                "source_id": source_id,
+                "user_id": self.user_id,
+                "section": section,
+            },
+        )
 
     async def archive(self, source_id: uuid.UUID) -> None:
         """Soft-delete a source (docs/data-model.md §4). Another user's is `NotFoundError`.

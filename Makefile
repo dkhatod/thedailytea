@@ -378,8 +378,10 @@ verify-contracts:
 # exit code), so every red ahead of this snippet stopped reddening the gate. Inside braces the
 # whole snippet is one command in the chain: a red ahead of it stops it.
 VULTURE_RATCHET_SCOPED = { touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi; }
+LAYOUT_INVARIANTS_GATE = { touched="$$(git diff --name-only "$$base")"; if printf '%s\n' "$$touched" | grep -Eq '^(backend/app/curated/|styles/|scripts/layout_invariants.py|backend/tests/curated_layout_invariants_fixtures.py)'; then echo "verify-static-changed: layout-invariant calibration (curated/style diff)"; uv run python scripts/layout_invariants.py --fixtures || exit $$?; else echo "verify-static-changed: layout-invariant calibration skipped — no curated/style file changed"; fi; }
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
+	git diff --check "$$base" || { echo "verify-static-changed: git diff --check red against $$base — fix trailing whitespace, conflict markers or blank lines at EOF"; exit 1; }; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
@@ -392,6 +394,7 @@ verify-static-changed:
 		$(VULTURE_RATCHET_SCOPED); \
 		uv run python scripts/check_doc_citations.py || exit $$?; \
 		$(CONTRACT_CHECK) --base "$$base" || exit $$?; \
+		$(LAYOUT_INVARIANTS_GATE); \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
@@ -402,6 +405,7 @@ verify-static-changed:
 	{ $(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes --base "$$base"; else uv run python scripts/check_sizes.py --changed "$$base" --base "$$base"; fi; } && \
 	$(CONTRACT_CHECK) --base "$$base" && \
 	uv run python scripts/check_comments.py --changed "$$base" && \
+	$(LAYOUT_INVARIANTS_GATE) && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------

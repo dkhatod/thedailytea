@@ -7,6 +7,7 @@ They add only presentation fields (`origin`, `source_id`, `rooms`) to the contra
 from __future__ import annotations
 
 import uuid
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -59,6 +60,16 @@ class SaveSectionsOut(BaseModel):
     receipt: RoutingReceipt
 
 
+class SectionPublishOut(BaseModel):
+    edition_id: str
+    paper_id: str
+    section_id: str
+    number: int
+    local_date: date
+    composed_at: datetime
+    trigger: str
+
+
 class RoutingPreviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -70,6 +81,7 @@ __all__ = [
     "RoutingPreviewIn",
     "SaveSectionsOut",
     "SectionOut",
+    "SectionPublishOut",
     "SectionsOut",
     "SourceRoute",
 ]

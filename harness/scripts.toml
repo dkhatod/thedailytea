@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 217
+ceiling = 218
 measured = "2026-12-28"
 
 [scripts]
@@ -126,6 +126,7 @@ import_contracts = { role = "gate", owner = "landing" }
 instance_curated_fonts = { role = "gate", owner = "product" }
 instruments = { role = "gate", owner = "harness" }
 judge = { role = "view", owner = "composition" }
+layout_invariants = { role = "gate", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
@@ -383,3 +384,7 @@ why = "scripts/owned_section_fixtures.py deterministic owned Slice A fixture gen
 [[raise]]
 date = "2026-12-28"
 why = "scripts/shard_plan.py collection-aware duration-weighted LPT shard planner for the CI shard matrix (build-shard-matrix-1)"
+
+[[raise]]
+date = "2026-12-30"
+why = "scripts/layout_invariants.py canonical deterministic layout-invariant harness gate for the composer invariant register (build-composer-layout-invariants-1)"

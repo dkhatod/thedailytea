@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.contracts.style import Primitive
 from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
@@ -22,7 +23,7 @@ from app.curated.flow.measure.block_layout import render
 from app.curated.flow.picture_width import picture_width
 from app.curated.styles import load_style
 from tests.curated_critic_fixture import facts_of
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_picture_fixtures import stated_picture
 
 #: A video still's own pixels: smaller than the cover's 646 px plate, so the form must not
 #: blow it up (the AD rejected a 320 x 180 still drawn at 1008 px).
@@ -35,13 +36,15 @@ def _still_facts() -> dict[str, ItemFacts]:
     return {
         "lead-1": facts.model_copy(
             update={
-                "picture": legacy_picture(
+                "picture": stated_picture(
                     kind="photograph",
                     url="https://images.example.com/still.jpg",
-                    px_w=STILL_PX_W,
-                    px_h=STILL_PX_H,
-                    sharpness=0.6,
-                    contrast=0.5,
+                    capacity=PictureCapacity(
+                        px_w=STILL_PX_W,
+                        px_h=STILL_PX_H,
+                        sharpness=0.6,
+                        contrast=0.5,
+                    ),
                 )
             }
         )
@@ -123,13 +126,15 @@ def test_a_still_with_the_pixels_fills_the_plate() -> None:
     facts = facts_of("lead-1", kind="video", minutes=44)
     big = facts.model_copy(
         update={
-            "picture": legacy_picture(
+            "picture": stated_picture(
                 kind="photograph",
                 url="https://images.example.com/big.jpg",
-                px_w=2400,
-                px_h=1350,
-                sharpness=0.8,
-                contrast=0.6,
+                capacity=PictureCapacity(
+                    px_w=2400,
+                    px_h=1350,
+                    sharpness=0.8,
+                    contrast=0.6,
+                ),
             )
         }
     )

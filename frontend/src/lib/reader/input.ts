@@ -35,6 +35,7 @@ import {
 	finishPreview,
 	cancelPreview,
 	returnJump,
+	returnFromGallery,
 	scheduleSnap,
 	step,
 	toggleZoomAt,
@@ -511,11 +512,16 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	if (event.key === 'Escape') {
 		event.preventDefault();
 		if (r.settingsOpen) {
-			r.settingsOpen = false;
+			if (typeof r.closeSettings === 'function') r.closeSettings();
+			else r.settingsOpen = false;
 			return;
 		}
 		if (r.returnTo) {
 			returnJump(r);
+			return;
+		}
+		if (r.mode !== 'magazine' && r.stop === 'shelf') {
+			returnFromGallery(r);
 			return;
 		}
 		if (r.mode !== 'magazine' && r.stop === 'group' && r.zoomed) {

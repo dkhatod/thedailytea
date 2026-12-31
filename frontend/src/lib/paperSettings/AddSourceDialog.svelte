@@ -31,7 +31,7 @@
 	import { clothKeyFor, cx } from './cloth';
 	import { IC } from './icons';
 	import { conditionLine, type RuleMatch, type ShelfRule } from './rules';
-	import type { SectionRow, SourceRow } from './types';
+	import type { AddNewResult, SectionRow, SourceRow } from './types';
 
 	let {
 		open,
@@ -57,7 +57,7 @@
 		onJump: (sourceId: string) => void;
 		onJumpSection?: (sectionId: string) => void;
 		onAddExisting: (sourceId: string, deskId: string | null) => void;
-		onAddNew: (typed: string, deskId: string | null) => void;
+		onAddNew: (typed: string, deskId: string | null) => Promise<AddNewResult>;
 		onAutoFile: (sourceId: string, match: RuleMatch) => void;
 	} = $props();
 
@@ -66,6 +66,8 @@
 	let newStep = $state<{ typed: string; via: string | null } | null>(null);
 	let destId = $state<string | null>(null);
 	let active = $state(0);
+	let busy = $state(false);
+	let addError = $state('');
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let dialogEl = $state<HTMLDivElement | null>(null);
 
@@ -147,6 +149,7 @@
 	const enterNew = (effectiveTyped: string, via: string | null) => {
 		newStep = { typed: effectiveTyped, via };
 		chosen = null;
+		addError = '';
 		destId = destinationModel({
 			candidate: null,
 			sections,
@@ -161,15 +164,38 @@
 		onClose();
 	};
 
-	const confirmNew = () => {
-		if (!newStep) return;
-		onAddNew(newStep.typed, destId);
-		onClose();
+	const confirmNew = async () => {
+		if (!newStep || busy) return;
+		const attempted = newStep;
+		busy = true;
+		addError = '';
+		let result: AddNewResult | undefined;
+		try {
+			result = await onAddNew(attempted.typed, destId);
+		} catch {
+			result = { ok: false };
+		}
+		busy = false;
+		if (newStep !== attempted) return;
+		if (result?.ok) {
+			onClose();
+			return;
+		}
+		addError = result?.message?.trim() || 'Couldn’t add that. Check the link and try again.';
+	};
+
+	const editNewLink = () => {
+		addError = '';
+		newStep = null;
+		requestAnimationFrame(() => {
+			inputEl?.focus();
+			inputEl?.select();
+		});
 	};
 
 	const activate = () => {
 		if (chosen) return confirmChosen();
-		if (newStep) return confirmNew();
+		if (newStep) return void confirmNew();
 		if (extWord !== null) {
 			const ext = extList[safeActive];
 			if (ext) {
@@ -236,7 +262,7 @@
 				aria-selected={destId === null}
 				onclick={() => (destId = null)}
 			>
-				<i class="dd off" aria-hidden="true"></i><span>Unsorted</span><small>decide later</small>
+				<i class="dd off" aria-hidden="true"></i><span>{newStep ? 'Usual section' : 'Unsorted'}</span><small>{newStep ? 'chosen when checked' : 'decide later'}</small>
 			</button>
 			{#each groups as g (g.top.section.id)}
 				<div class="dgrp">
@@ -294,6 +320,7 @@
 					oninput={() => {
 						chosen = null;
 						newStep = null;
+						addError = '';
 						active = 0;
 					}}
 					onkeydown={onInputKeydown}
@@ -390,6 +417,9 @@
 								<div><span class="via">{newStep.via}</span></div>
 							{/if}
 							<div class="note">We'll check this link when you follow it.</div>
+							{#if addError}
+								<p class="ps-error" role="alert">{addError}</p>
+							{/if}
 						</div>
 
 						{@render destList()}
@@ -400,15 +430,20 @@
 								{#if destId}
 									It goes to <b>{sectionPath(destId, sections)}</b> once the link checks out.
 								{:else}
-									It waits in <b>Unsorted</b> until you choose a section.
+									The paper files it under its usual section, chosen from its kind and tags when the link checks out; you can move it later.
 								{/if}
 							</div>
 							<div class="keep">Printed editions don't change.</div>
 						</div>
 						<div class="acts">
 							<button type="button" class="btn" onclick={onClose}>Cancel</button>
-							<button type="button" class="btn primary" onclick={confirmNew}
-								>Follow in {paperName}</button
+							<button type="button" class="btn" onclick={editNewLink}>Change link</button>
+							<button
+								type="button"
+								class="btn primary"
+								aria-disabled={busy}
+								onclick={() => void confirmNew()}
+								>{busy ? 'Checking…' : `Follow in ${paperName}`}</button
 							>
 						</div>
 					</div>
@@ -459,12 +494,12 @@
 				{:else}
 					<div class="cmd-hint">
 						<div>
-							<b>Paste a link</b> to follow it in {paperName}. You will see what it is and where
-							it goes before anything is added.
+							<b>Paste a link</b> to follow it in {paperName}. We check a new link before adding
+							it and file it under its usual section; you can choose another or move it later.
 						</div>
 						<div>
 							Type <kbd>@</kbd> for shortcuts, like <b>@substack velvetnoise</b>. Or type a name
-							to jump to a source or section.
+							to find a source you already know, or jump to a section.
 						</div>
 					</div>
 					{#if libMatches.length}
@@ -511,6 +546,15 @@
 {/if}
 
 <style>
+	.ps-error {
+		margin: 0;
+		padding: calc(0.5 * var(--ps-rem, 16px)) calc(0.75 * var(--ps-rem, 16px));
+		border: 1px solid color-mix(in srgb, var(--brick) 45%, var(--line));
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--brick) 10%, var(--sheet));
+		color: var(--ink);
+		font: 500 calc(0.875 * var(--ps-rem, 16px)) / 1.4 var(--sans);
+	}
 	.ps-sugg {
 		display: grid;
 		gap: calc(0.5 * var(--ps-rem, 16px));
