@@ -137,7 +137,7 @@
 </div>
 
 <style>
-	.newsstand { --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; }
+	.newsstand { --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; --home-focus: #7f3925; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; }
 	.page { position: relative; z-index: 2; max-width: 1180px; margin: auto; padding: 8px 24px 80px; }
 	h1, h3, p { margin: 0; }
 
@@ -227,7 +227,7 @@
 	.colophon { text-align: center; margin: 45px auto 0; color: var(--home-muted); font-style: italic; font-size: 15px; }
 	.colophon b { display: block; font-size: 30px; color: #a9825a; margin-bottom: 8px; }
 	.colophon a { display: inline-block; margin-top: 10px; text-underline-offset: 3px; font-size: 12px; }
-	.newsstand :global(:focus-visible) { outline: 2px solid #7f3925; outline-offset: 4px; }
+	.newsstand :global(:focus-visible) { outline: 2px solid var(--home-focus); outline-offset: 4px; }
 	@media (max-width: 720px) { .page { padding: 8px 16px 60px; } .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 400px; } .hero-side { text-align: center; } .teacup { margin: 0 auto 16px; } .hero-side h3 { font-size: 26px; } .row { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px; } .sw { width: 44px; height: 56px; } .chip { padding: 5px 7px; font-size: 9px; } .r-go { display: none; } .c-foot a, .read-link, .paper-settings-link, .seg button, .btn, .colophon a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; } .c-foot a { padding: 0 4px; } .read-link, .paper-settings-link { padding: 0 4px; } .seg button { padding: 0 14px; } .colophon a { padding: 0 4px; } }
 	@media (prefers-reduced-motion: reduce) { .cover { transition: none; } .cover:hover { translate: none; rotate: -1.2deg; } }
 </style>

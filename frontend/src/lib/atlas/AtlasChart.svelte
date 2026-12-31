@@ -440,5 +440,5 @@
 	.steam path:nth-child(2) { animation-duration: 11s; animation-delay: -3s; }
 	.steam path:nth-child(3) { animation-duration: 13s; animation-delay: -6s; }
 	@keyframes rise { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -96; } }
-	@media (prefers-reduced-motion: reduce) { .place { transition: none; } .smoke, .win, .steam path { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .place { transition: none; } .smoke, .win, .night .win, .steam path { animation: none; } }
 </style>
