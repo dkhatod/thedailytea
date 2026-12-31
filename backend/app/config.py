@@ -203,6 +203,14 @@ class Settings(
         default=Path("data/avatars"),
         description="Private local avatar directory. Persist this directory across API restarts.",
     )
+    data_dir: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_DATA_DIR"),
+        description=(
+            "Application data root for derived stores (default: XDG data home / dailytea). "
+            "Derived picture stores are anchored here, never to the process cwd."
+        ),
+    )
     max_avatar_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
 
     # --- Environment --------------------------------------------------------

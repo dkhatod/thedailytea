@@ -215,7 +215,12 @@ no network.
   digest-only stored or missing outcome; replay rebuilds the plan attachments
   through the shared `attach_rendition` helper and verifies stored rows against
   the bindings, while a recipe without bindings fails closed
-  (`rendition_missing`) on a plan that already carries bound pictures. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
+  (`rendition_missing`) on a plan that already carries bound pictures. Every picture in the frozen item facts (lead, body and entry)
+  contributes one sorted `materials.picture_facts` digest row (address, content digest,
+  facts digest). Recipe replay resolves a missing payload fact only from the anchored
+  derived store when the stored content digest matches the frozen row, ignores facts
+  measured after publication, and fails closed as `unavailable` with
+  `picture_facts_differs` before composing when a frozen fact is missing or changed. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
   foreign or unknown editions 404; invalid levels 422. The column is part of
   account export and erase.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final
