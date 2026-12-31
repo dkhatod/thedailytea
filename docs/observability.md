@@ -20,7 +20,7 @@ The Daily Tea uses two **separate embedded DuckDB stores** so local developers a
 - **Strict cardinality guardrails:** Records numeric `job_id`, allowlisted `stage` names, and route templates normalized through `_ROUTE` regexes — never raw URLs, query strings, item content, or secrets.
 - **Bounded, non-blocking queues:** `_QUEUE_SIZE = 2048` and `_PRODUCT_QUEUE_SIZE = 8192`. If the recorder falls behind, excess events increment an explicit `dropped` counter instead of blocking the API or worker or exhausting memory.
 - **Single-writer Unix socket:** Only the owning process opens the active DuckDB file; diagnostic clients query fixed reports over an owner-only `AF_UNIX` socket.
-- **Local telemetry switch:** Controlled by `TDT_LOCAL_TELEMETRY` (legacy `TDT_TELEMETRY` accepted), shared with the frontend web span switch.
+- **Local telemetry switch:** `TDT_LOCAL_TELEMETRY` is the only accepted master switch; the retired `TDT_TELEMETRY` is refused at startup. It is shared with the frontend web span switch ([test visibility](testing-visibility.md#configuration)).
 - **File size bound:** `_MAX_BYTES = 64 MiB`.
 
 ## Test-visibility lake

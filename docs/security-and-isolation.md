@@ -28,7 +28,7 @@ A pre-flight regex on a URL is vulnerable to TOCTOU DNS rebinding (a hostname re
 - **Address validation (`fetch/address.py`):** Every resolved address must satisfy `ip.is_global and not ip.is_multicast`, after unwrapping IPv4-mapped IPv6 addresses. Private, loopback, link-local, and cloud metadata ranges (`169.254.169.254`) are rejected with `BlockedDestinationError`.
 - **Socket-level IP pinning (`fetch/guard.py::PinnedNetworkBackend`):** Resolves once, validates every returned address, and opens the TCP connection directly to the validated IP.
 - **Redirects and body caps (`fetch/guard.py::GuardedTransport`):** Every redirect hop re-enters `_check` (`MAX_REDIRECTS = 5`). Response bodies stream under a hard cap (`DEFAULT_MAX_BYTES = 5 MiB`, `ResponseTooLargeError`) and timeout (`DEFAULT_TIMEOUT_S = 10.0 s`).
-- **Browser-render interception (`fetch/render.py::RenderService._page_setup`):** When a plugin uses Scrapling/Playwright, every sub-resource and redirect route is intercepted via `page.route("**/*", handler)` and aborted if `_check_public` fails. Both the entry URL and `final_url` are validated.
+- **Browser-render interception (`fetch/stealth.py::_page_setup`, `fetch/render.py::RenderService`):** When a plugin uses Scrapling/Playwright, every browser route is intercepted via `page.route("**/*", handler)` and aborted if `_check_public` (`fetch/render.py::_check_public`) fails. Both the entry URL and `final_url` are validated through `RenderService._check`.
 - **Per-host rate budget:** Token bucket `HOST_BURST = 8`, `HOST_RATE_PER_S = 32`, `HOST_CONCURRENCY = 16`. Deferred requests return `429` with `Retry-After` and `X-Tea-Host-Budget: deferred`.
 
 Proof tests: `backend/tests/test_fetch_ssrf.py`.
@@ -44,9 +44,9 @@ Proof tests: `backend/tests/test_fetch_ssrf.py`.
 
 Static architectural boundaries are enforced by **16 `[[tool.importlinter.contracts]]`** in `pyproject.toml` (`root_packages = ["app", "tools", "harness"]`):
 
-- **Plugin isolation:** `app.plugins` cannot import `app.{services,repositories,models,api,core,db,config}`. Network access goes exclusively through `ctx.http` (checked statically by `make ext check` as `direct_http`).
+- **Plugin isolation:** `app.plugins` cannot import `app.{services,repositories,models,api,core,db,config}`. Network access goes exclusively through `ctx.http` (checked statically by `make ext ARGS="check"` as `direct_http`).
 - **Entry-point layering:** `app.api`, `app.main`, and `app.worker` cannot directly import `repositories` or `models`; routes call services, and services call repositories.
-- **Invisible dynamic edges:** `harness/tests/test_seam_paths.py` complements `import-linter` by catching filesystem-path module loading that has no `import` statement.
+- **Invisible dynamic edges:** `tools/test_visibility/tests/test_seam_paths.py` complements `import-linter` by scanning the visibility library for filesystem-path loading and product imports that have no `import` statement.
 
 ## Tenant isolation and browser proxy boundary
 
