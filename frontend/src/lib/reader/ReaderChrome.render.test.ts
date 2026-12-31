@@ -64,4 +64,12 @@ describe('the reader chrome stamp disclosure', () => {
 		expect(print).toMatch(/\.stamp-disclosure\s*\{[^}]*display:\s*none/);
 		expect(source).not.toMatch(/localStorage|sessionStorage|fetch\(/);
 	});
+
+	it('gives the summary and the opened replay lab link a 44 px touch target', () => {
+		const source = readFileSync(new URL('./ReaderChrome.svelte', import.meta.url), 'utf8');
+		expect(source).toMatch(/\.stamp-disclosure summary\s*\{[^}]*min-height:\s*44px/);
+		expect(source).toMatch(/\.stamp-disclosure summary\s*\{[^}]*min-width:\s*44px/);
+		expect(source).toMatch(/\.replay-lab-link a\s*\{[^}]*min-height:\s*44px/);
+		expect(source).toMatch(/\.replay-lab-link a\s*\{[^}]*min-width:\s*44px/);
+	});
 });
