@@ -381,6 +381,7 @@ VULTURE_RATCHET_SCOPED = { touched="$$(git diff --name-only "$$base" -- backend/
 LAYOUT_INVARIANTS_GATE = { touched="$$(git diff --name-only "$$base")"; if printf '%s\n' "$$touched" | grep -Eq '^(backend/app/curated/|styles/|scripts/layout_invariants.py|backend/tests/curated_layout_invariants_fixtures.py)'; then echo "verify-static-changed: layout-invariant calibration (curated/style diff)"; uv run python scripts/layout_invariants.py --fixtures || exit $$?; else echo "verify-static-changed: layout-invariant calibration skipped — no curated/style file changed"; fi; }
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
+	git diff --check "$$base" || { echo "verify-static-changed: git diff --check red against $$base — fix trailing whitespace, conflict markers or blank lines at EOF"; exit 1; }; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
