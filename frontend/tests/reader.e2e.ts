@@ -1053,6 +1053,7 @@ test.describe('narrow screen', () => {
 			);
 		expect(smallArticle).toEqual([]);
 		const dismiss = page.locator('.article-tail .not-this-one');
+		await page.evaluate(() => document.fonts.ready);
 		await page.locator('.article-surface').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(dismiss).toBeInViewport();
 		const dismissBox = await dismiss.boundingBox();
