@@ -981,25 +981,28 @@ export class ReaderState {
      if (intent === this.frameIntent) this.printNotice = 'The A4 print edition could not be loaded. Try again.';
     });
    }
-   const remembered = this.awaitingInitialPlan && !this.interacted
+   const restoringInitial = this.awaitingInitialPlan && !this.interacted;
+   const remembered = restoringInitial
     ? readPosition(this.editionKey, pages, plan.frame_id) : null;
    const currentIndex = this.currentPageIndex();
    const switched = !!old && old.frame_id !== plan.frame_id;
+   const baseIndex = restoringInitial && remembered !== null ? remembered : currentIndex;
    const index = old
-    ? (switched ? mapFramePosition(old, currentIndex, plan) : currentIndex)
+    ? (switched ? mapFramePosition(old, baseIndex, plan) : baseIndex)
     : remembered ?? 0;
    if (!old && this.interacted) {
     this.pendingFrame = plan;
     this.frameNotice = 'Your place could not be matched in the other layout.';
     return;
    }
+   const applyRestore = !old || restoringInitial;
    this.frameZoomRatio = switched
     ? Math.max(1, this.peekResizeZoomRatio() ?? this.cam.s / Math.max(1e-6, this.frameCurrent().s))
     : null;
    this.source.edition.pagePlan = plan;
    if (old || plan.pages.length >= pages) {
     this.awaitingInitialPlan = false;
-    if (index !== null) this.gi = this.groupFor(index);
+    if (index !== null && (!applyRestore || !this.interacted)) this.gi = this.groupFor(index);
     return;
    }
    // why: the desk holds only page 1 until every slice lands, so remembering now would overwrite the saved place with 0 · docs/reader.md
@@ -1012,7 +1015,6 @@ export class ReaderState {
     if (!page) {
      this.requestedFrame = null;
      this.frameNotice = 'The edition could not be loaded. Try again.';
-     this.awaitingInitialPlan = false;
      return;
     }
     const order = next.plan?.reading_order ?? [];
@@ -1027,7 +1029,7 @@ export class ReaderState {
     if (loaded.frame_id === PRINT_FRAME_ID) this.printPlan = loaded;
    }
    this.awaitingInitialPlan = false;
-   if (index !== null) this.gi = this.groupFor(index);
+   if (index !== null && (!applyRestore || !this.interacted)) this.gi = this.groupFor(index);
   } catch {
    if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
   }

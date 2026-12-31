@@ -616,6 +616,111 @@ describe('the split page plan (ADR-0197)', () => {
 		vi.unstubAllGlobals();
 	});
 
+	it('keeps the page the reader turns to while later slices are arriving', async () => {
+		const FIVE: ReaderPagePlan = {
+			...PLAN,
+			page_count: 5,
+			pages: [1, 2, 3, 4, 5].map((n) => ({ n, role: 'body' as const, primitives: [] }))
+		};
+		const key = `${PLACED.paperName}|${PLACED.localDate}`;
+		const saved: Record<string, string> = {
+			'tdt-reader-pos-v1': JSON.stringify({ [key]: { frames: { a4: 4 } } })
+		};
+		vi.stubGlobal('localStorage', {
+			getItem: (name: string) => saved[name] ?? null,
+			setItem: (name: string, value: string) => {
+				saved[name] = value;
+			}
+		});
+		let releasePageTwo!: () => void;
+		vi.stubGlobal('fetch', (url: string) => {
+			const n = Number(pageOf(url).value);
+			const sliceN = { ...FIVE, pages: [FIVE.pages[n - 1]], reading_order: [] };
+			if (n === 2) {
+				return new Promise<Response>((resolve) => {
+					releasePageTwo = () => resolve(new Response(JSON.stringify(sliceN)));
+				});
+			}
+			return Promise.resolve(new Response(JSON.stringify(sliceN)));
+		});
+		const r = curated();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		r.interacted = true;
+		r.gi = 1;
+		releasePageTwo();
+		await r.planRead;
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3, 4, 5]);
+		expect(r.gi).toBe(1);
+		expect(r.currentPageIndex()).toBe(2);
+		vi.unstubAllGlobals();
+	});
+
+	it('does not overwrite the saved page while a slice failure leaves the plan partial', async () => {
+		const FIVE: ReaderPagePlan = {
+			...PLAN,
+			page_count: 5,
+			pages: [1, 2, 3, 4, 5].map((n) => ({ n, role: 'body' as const, primitives: [] }))
+		};
+		const key = `${PLACED.paperName}|${PLACED.localDate}`;
+		const saved: Record<string, string> = {
+			'tdt-reader-pos-v1': JSON.stringify({ [key]: { frames: { a4: 2 } } })
+		};
+		vi.stubGlobal('localStorage', {
+			getItem: (name: string) => saved[name] ?? null,
+			setItem: (name: string, value: string) => {
+				saved[name] = value;
+			}
+		});
+		vi.stubGlobal('fetch', async (url: string) => {
+			const n = Number(pageOf(url).value);
+			if (n === 2) return new Response('', { status: 503 });
+			return new Response(JSON.stringify({ ...FIVE, pages: [FIVE.pages[n - 1]], reading_order: [] }));
+		});
+		const r = curated();
+		await r.planRead;
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		expect(r.frameNotice).toContain('Try again');
+		r.remember();
+		expect(JSON.parse(saved['tdt-reader-pos-v1'])[key]).toEqual({ frames: { a4: 2 } });
+		vi.unstubAllGlobals();
+	});
+
+	it('restores the remembered page when a retry completes the split plan after a slice failure', async () => {
+		const FIVE: ReaderPagePlan = {
+			...PLAN,
+			page_count: 5,
+			pages: [1, 2, 3, 4, 5].map((n) => ({ n, role: 'body' as const, primitives: [] }))
+		};
+		const key = `${PLACED.paperName}|${PLACED.localDate}`;
+		const saved: Record<string, string> = {
+			'tdt-reader-pos-v1': JSON.stringify({ [key]: { frames: { a4: 2 } } })
+		};
+		vi.stubGlobal('localStorage', {
+			getItem: (name: string) => saved[name] ?? null,
+			setItem: (name: string, value: string) => {
+				saved[name] = value;
+			}
+		});
+		let failPageTwo = true;
+		vi.stubGlobal('fetch', async (url: string) => {
+			const raw = pageOf(url).value;
+			if (raw === null) return new Response(JSON.stringify(FIVE));
+			const n = Number(raw);
+			if (n === 2 && failPageTwo) return new Response('', { status: 503 });
+			return new Response(JSON.stringify({ ...FIVE, pages: [FIVE.pages[n - 1]], reading_order: [] }));
+		});
+		const r = curated();
+		await r.planRead;
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		failPageTwo = false;
+		await r.selectFrame(1440, true);
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3, 4, 5]);
+		expect(r.currentPageIndex()).toBe(2);
+		expect(r.rangeLabel).toBe('P3–P4');
+		vi.unstubAllGlobals();
+	});
+
 	it('draws the first sheet before the rest of the pages arrive', async () => {
 		let release!: (response: Response) => void;
 		vi.stubGlobal('fetch', (url: string) => {
