@@ -53,11 +53,7 @@ def _inks(count: int) -> tuple[ColophonInk, ...]:
 
 
 def _sheet(page: Page) -> list[Primitive]:
-    return [
-        one
-        for one in page.primitives
-        if one.type == "picture" and "tile" in (one.alt or "")
-    ]
+    return [one for one in page.primitives if one.type == "picture" and "tile" in (one.alt or "")]
 
 
 def _caption(page: Page) -> list[str]:
@@ -71,9 +67,7 @@ def _caption(page: Page) -> list[str]:
 
 def _deepest(page: Page, frame) -> int:
     return max(
-        one.y_px + one.h_px
-        for one in page.primitives
-        if one.role not in ("folio", "masthead")
+        one.y_px + one.h_px for one in page.primitives if one.role not in ("folio", "masthead")
     )
 
 
@@ -123,4 +117,3 @@ def test_a_continuation_page_below_the_beat_free_share_prints_no_plate(frame_id:
     )
     assert not _sheet(page)
     assert not _caption(page)
-

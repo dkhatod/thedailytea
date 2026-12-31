@@ -535,5 +535,6 @@
   "backend/tests/test_db_targets.py": "reset manifest verification: prove applied reset requires and calls a backup verifier within the 700-line ceiling (332 lines)",
   "backend/tests/test_reset_dev_db.py": "reset manifest verification: CLI witnesses verify the backup manifest before preflight within the 700-line ceiling (98 lines)",
   "scripts/reset_dev_db.py": "reset manifest verification: applied reset requires scripts.db_backup.verify_backup manifest and target identity before preflight/drop within the 700-line ceiling (148 lines)",
-  "backend/tests/test_curated_edition_shape.py": "fix-composer-layout-followup-8: D172/D174 band-cell witness asserts the F-005 repeated source standfirst prints once while every cell keeps credit, headline and minutes within the 700-line ceiling"
+  "backend/tests/test_curated_edition_shape.py": "fix-composer-layout-followup-8: D172/D174 band-cell witness asserts the F-005 repeated source standfirst prints once while every cell keeps credit, headline and minutes within the 700-line ceiling",
+  "backend/app/curated/flow/furniture/imposition.py": "fix-composer-layout-followup-9: colophon closing plate gate measures the page free share (closing_plate_min_share) while tiles size from the post-caption room, fixing blind 461-8 F-001 missing tile map within the 700-line ceiling"
 }

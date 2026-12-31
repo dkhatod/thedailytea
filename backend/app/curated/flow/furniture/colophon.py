@@ -153,9 +153,7 @@ def _closed(
         parts, frame, owners=[(None, f"{SECTION}:imposition", None)] * len(parts), top_px=0
     )
     room = page.slack_px - COLOPHON_FOOT_AIR_PX - note_foot - CHART_NOTE_AIR_PX
-    sheet = imposition(
-        frame, record.inks, beat, room_px=room, free_px=page.slack_px
-    )
+    sheet = imposition(frame, record.inks, beat, room_px=room, free_px=page.slack_px)
     if sheet is None:
         return page
     deepest = max(
