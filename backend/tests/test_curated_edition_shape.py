@@ -514,7 +514,9 @@ def test_parameter_band_columns_reshape_the_band() -> None:
 
 
 def test_band_cell_prints_its_brief_never_a_bare_headline() -> None:
-    """D172/D174: a band cell is a story (credit, headline, line, minutes), never a headline."""
+    """D172/D174 + F-005: a band cell states credit, headline and minutes; a repeated source
+    standfirst prints once in the band, so the other cell keeps its headline and foot rather
+    than printing identical boilerplate twice."""
     style = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
     plan, facts = _with_spares(style)
     paper = compose(style=style, plan=plan, facts=facts, frame_id="a4")
@@ -526,9 +528,18 @@ def test_band_cell_prints_its_brief_never_a_bare_headline() -> None:
         for primitive in page.primitives
         if (primitive.group_id or "").startswith("preview:band:") and primitive.lines
     ]
+    seen_briefs: list[str] = []
     for item_id in cells:
         texts = [one for one in printed if one.item_id == item_id]
-        assert len(texts) >= 4, (item_id, "credit, headline, brief and minutes")
+        roles = {one.role for one in texts}
+        assert len(texts) >= 3, (item_id, "credit, headline and minutes")
+        assert {"label", "title"}.issubset(roles), (item_id, roles)
+        for one in texts:
+            if one.role == "body":
+                key = " ".join(" ".join(line.text for line in one.lines).casefold().split())
+                assert key not in seen_briefs, (item_id, "duplicate standfirst printed")
+                seen_briefs.append(key)
+    assert seen_briefs, "the band prints its first standfirst"
 
 
 def test_every_read_that_continues_closes_with_its_coda() -> None:
