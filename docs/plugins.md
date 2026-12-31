@@ -134,7 +134,7 @@ Envelope: `{type, schema_version, external_id, title, url, published_at, payload
 
 A live source the caller owns links to one paper — or is restored after stopping a follow — through `POST /v1/papers/{paper_id}/sources/{source_id}` with optional saved alias, desk, treatment and mute; `PUT` changes an existing paper link, `DELETE` removes it, and an absent link answers 404.
 
-Four per-type creation routes (no collection-wide add route, no discriminated `type` body):
+Source creation has four per-type routes: `POST /v1/sources/substack` (`handle_or_url`), `POST /v1/sources/feed` (`url`), `POST /v1/sources/plugin` (`plugin_id`, `config` and `name`; optional `alias`), and `POST /v1/sources/recipe` (`recipe_id`). Each accepts optional `paper_id`, `verify` (default true) and `tags` fields, and Substacks and recipes also accept optional `name`; there is no collection-wide add route and no discriminated `type` body.
 
 | Route | Key input | Notes |
 |---|---|---|
