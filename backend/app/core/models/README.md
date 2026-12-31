@@ -1,75 +1,63 @@
 # Picture models
 
-The three small core weights are downloaded at Docker build time from pinned
-revisions and checked against SHA-256. Native developers can fetch the same
-files with `python3 scripts/fetch_core_models.py`. Built images work offline;
-a fresh build needs access to the pinned download hosts.
+The Daily Tea runs local CPU ONNX vision models through `onnxruntime` and Pillow. No GPU server, PyTorch runtime, or cloud vision API is required.
 
-`u2netp.onnx` — 4.6 MB, the small U-2-Net saliency model, used by `core/subject_mask.py` to state a
-picture's subject (a mask, a box and a coverage).
+For how picture measurements, crop safety, cut-out fallbacks, and edition-bound renditions work in the composer and reader, see [picture facts](../../../../docs/picture-facts.md).
 
-- **Upstream:** https://github.com/xuebinqin/U-2-Net (the `u2netp` weights), distributed by
-  `danielgatis/rembg` as a release asset and mirrored at
-  `https://huggingface.co/tomjackson2023/rembg/resolve/main/u2netp.onnx` (the URL this file was read
-  from on 2026-12-01, 4 574 861 bytes).
-- **Licence:** U-2-Net is Apache-2.0; the ONNX conversion is the one `rembg` ships under MIT.
-- **Distribution:** downloaded at build time and verified against the SHA-256 in `scripts/fetch_core_models.py`.
-- **Update rule:** replacing the file means replacing this note, the SHA-256 in
-  `scripts/fetch_core_models.py` and the measured CPU number in ADR-0094 amendment 03.
+## Models at a glance
 
-`realesr-general-x4v3.onnx` — 4.9 MB, Real-ESRGAN's 4x general upscaler (the "v3" family, the one
-`realesr-animevideov3` belongs to), used by `core/upscale.py` to enlarge a poster's art past the size
-its source states.
+| Model file | Group | Size | License | Role | Measured CPU / peak |
+|---|---|---|---|---|---|
+| `u2netp.onnx` | Core (build-fetched) | 4.6 MB | Apache-2.0 / MIT conversion | Subject saliency mask (`core/subject_mask.py`) | ~20 ms load, ~100 ms / picture |
+| `realesr-general-x4v3.onnx` | Core (build-fetched) | 4.9 MB | BSD-3-Clause | 4× super-resolution (`core/upscale.py`) | 2 ms load, 632 ms on 460×652 → 1840×2608 |
+| `ppocr-v4-det.onnx` | Core (build-fetched) | 4.7 MB | Apache-2.0 | Burned-in text box detection only (`core/text_detect.py`) | 66 ms load, 16 ms / picture at 736 px, 326 MB peak RSS |
+| `birefnet-portrait.onnx` | Matting (out-of-tree) | 973 MB | MIT (BiRefNet) | Photo portrait cut-out (`1024²`) | 5.7–7.7 s / picture; **13.6 GB RSS** (`peak_mb: 12000` budget) |
+| `isnet-general-use.onnx` | Matting (out-of-tree) | 179 MB | Apache-2.0 (DIS) | Photo fallback / object cut-out (`1024²`) | 1.2 s / picture; ~2.2 GB peak |
+| `isnet-anime.onnx` | Matting (out-of-tree) | 176 MB | Apache-2.0 (DIS) | Illustration / anime cut-out (`1024²`) | 1.5 s / picture; ~2.0 GB peak |
 
-- **Upstream:** https://github.com/xinntao/Real-ESRGAN (`realesr-general-x4v3`, BSD-3-Clause,
-  Copyright (c) 2021 Xintao Wang); the ONNX conversion read on 2026-12-01 from
-  `https://huggingface.co/Samo629/real-esrgan-onnx/resolve/main/realesr-general-x4v3.onnx`
-  (4 866 421 bytes).
-- **Measured here** on a 460x652 AniList cover: 2 ms load, 632 ms for 1840x2608; the anime_6B variant
-  (`liangmu261004/real-esrgan-onnx`, 18.4 MB) took 4 562 ms for a softer result on this line art.
-  See ADR-0094 amendment 04.
+**Weight files are gitignored** (`/backend/app/core/models/*.onnx` in `.gitignore`). Docker images fetch and SHA-256 verify the three small core weights at build time; native developers run:
 
-`ppocr-v4-det.onnx` — 4.7 MB, PP-OCR's DB **text detector** (the mobile `ch_PP-OCRv4` detection
-weights), used by `core/text_detect.py` to state where lettering is burned into a picture
-(`baked_text`). Detection only: no recognition model ships, because a box is a place a crop must
-clear and never a claim about the words.
+```sh
+python3 scripts/fetch_core_models.py        # core weights (14 MB total)
+uv run python scripts/fetch_models.py --all # optional matting weights (1.4 GB total)
+```
 
-- **Upstream:** https://github.com/PaddlePaddle/PaddleOCR (`ch_PP-OCRv4_det`, Apache-2.0,
-  Copyright (c) 2020 PaddlePaddle). The ONNX conversion read on 2026-12-01 from
-  `https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx`
-  (4 745 517 bytes, SHA-256 `d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9`).
-  The conversion repository states the Apache-2.0 licence for the model set it hosts.
-- **Measured here** on 28 labelled pictures: 66 ms to load (+32 MB RSS), 16 ms a picture at 736 px
-  long side, 326 MB peak RSS in a fresh process. The v3 detector (2 432 880 B) was tried beside it:
-  same recall at the same read size, and 4 more false boxes on the labelled set (precision 0.75
-  against 0.84 at the time of the sweep), so the v4 weights ship. Sweep: `evidence/picture-sourcing/
-  text_sweep.py`, `build-10/sweep.json`.
-- **Distribution:** downloaded and verified alongside `u2netp.onnx`.
-- **Update rule:** replacing the file means replacing this note, the numbers in
-  `docs/picture-facts.md` §7 and the measurement in `evidence/picture-sourcing/EXIT-BUILD-10.md`.
+Built images work offline; a fresh build needs access to the pinned download hosts.
 
-## The matting models (BRIEF-MK1, ADR-0094 amendment 07)
+## Core weights
 
-`tools.json` beside this file is the row set: which matting model cuts which material, the print
-tolerance its edge must hold, the plate ceiling and what a run may spend. **The model files are not in
-git** (1.4 GB); fetch them once with `uv run python scripts/fetch_models.py --all`, which verifies
-each file's md5 from the row. A machine without one states `cutout_absent: model_absent` and prints the
-whole picture.
+### `u2netp.onnx` (4.6 MB)
 
-| row | file | size | licence | input | CPU (this machine) | resident |
-|---|---|---|---|---|---|---|
-| `birefnet-portrait` (photo) | `birefnet-portrait.onnx` | 973 MB | MIT (BiRefNet) | 1024² | 5.7–7.7 s a picture | ~11 GB peak |
-| `isnet-general-use` (photo fallback) | `isnet-general-use.onnx` | 179 MB | Apache-2.0 (DIS) | 1024² | 1.2 s | ~2.2 GB peak |
-| `isnet-anime` (drawn art) | `isnet-anime.onnx` | 176 MB | Apache-2.0 (DIS) | 1024² | 1.5 s | ~2.0 GB peak |
+Small U-2-Net saliency model used by `core/subject_mask.py` to state a picture's subject (mask, box, and coverage).
 
-All three come from the `rembg` project's release assets (the models' own licences, not rembg's) and run
-through the `onnxruntime` the subject mask already ships. The lane reproduced the manager's
-`rembg -m birefnet-portrait` cut of the 2040 px Jensen photograph exactly (IoU 1.000), so the
-preprocessing in `core/matte.py` is the one these files were trained for:
+- **Upstream:** <https://github.com/xuebinqin/U-2-Net> (`rembg` ONNX release asset, mirrored on Hugging Face at `tomjackson2023/rembg`, 4,574,861 bytes).
+- **License:** Apache-2.0 (U-2-Net weights); MIT (`rembg` ONNX conversion).
+- **Update rule:** Update this note and the pinned SHA-256 in `scripts/fetch_core_models.py` together.
 
-- **BiRefNet:** RGB resized to 1024² (LANCZOS), divided by its own maximum, normalised by
-  mean `(0.485, 0.456, 0.406)` and std `(0.229, 0.224, 0.225)`, sigmoid, then min–max to 0–1.
-- **IS-Net / DIS:** the same resize and divide, mean `(0.485, 0.456, 0.406)`, std `(1, 1, 1)`, no
-  sigmoid, then min–max to 0–1.
-- The alpha is resampled to the plate's size with LANCZOS; `core/matte.decontaminate` then unmixes the
-  old ground out of the band before the plate is written.
+### `realesr-general-x4v3.onnx` (4.9 MB)
+
+Real-ESRGAN 4× general upscaler used by `core/upscale.py` to enlarge low-resolution poster art.
+
+- **Upstream:** <https://github.com/xinntao/Real-ESRGAN> (`Samo629/real-esrgan-onnx`, 4,866,421 bytes).
+- **Why this variant:** Faster and sharper on line art than the 18.4 MB `anime_6B` variant (632 ms vs 4,562 ms on a 460×652 AniList cover).
+- **Update rule:** Update this note and the pinned SHA-256 in `scripts/fetch_core_models.py` together.
+
+### `ppocr-v4-det.onnx` (4.7 MB)
+
+PP-OCR `ch_PP-OCRv4_det` DB **text detector** used by `core/text_detect.py` to record `baked_text` boxes so crops clear burned-in lettering. Detection only — no OCR text recognition ships.
+
+- **Upstream:** <https://github.com/PaddlePaddle/PaddleOCR> (`SWHL/RapidOCR`, 4,745,517 bytes, SHA-256 `d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9`).
+- **License:** Apache-2.0.
+- **Update rule:** Update this note, `scripts/fetch_core_models.py`, and [picture facts](../../../../docs/picture-facts.md) together.
+
+## The matting models
+
+`tools.json` beside this file owns the routing rows: which model cuts which material, print edge tolerance (`hold_tolerance_px`), plate ceiling, and per-run budgets.
+
+- **Subprocess isolation:** `core/matte_process.py` runs each matting call inside `python -m app.core.matte_worker` so the OS reclaims `birefnet-portrait`'s **13.6 GB resident RSS** on exit (two in-process calls peaked at **18.1 GB**). A child exceeding `row.peak_mb + 3072 MB` headroom or timing out is killed by process group and reaped.
+- **Fallback behavior:** If a weight file is missing, the cut-out records `cutout_absent: model_absent` and the uncut picture prints cleanly. If `birefnet-portrait` is absent or over budget, routing falls back to `isnet-general-use`.
+- **Preprocessing parity:** Checked against `rembg -m birefnet-portrait` on a 2040 px reference photograph (exact parity):
+  - **BiRefNet:** RGB resized to `1024²` (LANCZOS), divided by its own max, normalized with mean `(0.485, 0.456, 0.406)` and std `(0.229, 0.224, 0.225)`, sigmoid, then min–max to `[0, 1]`.
+  - **IS-Net / DIS:** Same resize and divide, mean `(0.485, 0.456, 0.406)`, std `(1, 1, 1)`, no sigmoid, then min–max to `[0, 1]`.
+  - Alpha is resampled to plate size with LANCZOS; `core/matte_image.decontaminate` unmixes the old background from the edge band before writing lossless WebP.
+- **Models' own licenses apply** (not `rembg`'s). All three come from `rembg` release assets and run through the same `onnxruntime` dependency as the core models.
