@@ -6,8 +6,7 @@ started the apt/browser layers behind a source-dependent COPY, so a fresh runner
 the full 146 s build and exported ~2 GB three times. These tests pin the smallest CI
 delivery shape that keeps stealth on by default, the opt-out lean and docker-boot cache-free
 after the exact-head mode=max GHA cache export penalty in run 52444539220. The doc assertion
-pins the stable decision and historical run pointer; ephemeral timings stay in the run log
-and Git history rather than in pinned prose.
+pins that stable decision and run pointer; ephemeral timings stay in the run log and Git history.
 """
 
 from __future__ import annotations
