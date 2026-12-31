@@ -202,6 +202,22 @@
 			max-width: calc(100vw - 24px);
 		}
 	}
+	@media (max-width: 700px), (pointer: coarse) {
+		.stamp-disclosure summary {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+			min-width: 44px;
+			padding: 0 8px;
+		}
+		.replay-lab-link a {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+			min-width: 44px;
+			padding: 0 4px;
+		}
+	}
 	@media print {
 		.flash,
 		.edge-hint,
