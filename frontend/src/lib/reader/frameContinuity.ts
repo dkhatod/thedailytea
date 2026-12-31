@@ -1,9 +1,9 @@
 import type { ReaderPage, ReaderPagePlan } from "../curated/page-plan";
 
-/** Furniture pages name no story part: cover, contents, the More index and colophon. */
+// why: furniture pages frame or index the paper; they are not a story part · docs/reader.md
 const FURNITURE_SECTIONS = new Set(["cover", "contents", "more", "colophon"]);
 
-/** A page's story identities; block refs are the fallback for plans without named primitives. */
+// why: item-naming primitives are the real stories; block refs fall back only when a plan names no items · docs/reader.md
 function stories(page: ReaderPage): Set<string> {
   if (FURNITURE_SECTIONS.has(page.section ?? "")) return new Set();
   const primitives = page.primitives
@@ -30,7 +30,7 @@ export function mapFramePage(
   return matches.length === 1 ? matches[0] : null;
 }
 
-/** The story's page run: its text pages, skipping furniture and picture-only plates. */
+// why: a story run advances on its text pages, not furniture or picture-only plates · docs/reader.md
 function storyRunPages(pages: ReaderPage[], id: string): number[] {
   return pages.flatMap((candidate, i) => {
     if (!stories(candidate).has(id)) return [];
@@ -46,7 +46,7 @@ function storyRunPages(pages: ReaderPage[], id: string): number[] {
   });
 }
 
-/** Map the page's start place into the other run, nearest part with ties to the earlier part. */
+// why: mapping the page start to the nearest part keeps round-trips stable and ties go to the earlier part · docs/reader.md
 function storyPartIndex(rank: number, sourceLength: number, destinationLength: number): number {
   const nearest = Math.floor(
     (2 * rank * destinationLength + sourceLength - 1) / (2 * sourceLength),
