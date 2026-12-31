@@ -9,10 +9,12 @@ exactly once and leaves no blank hole; one below the share keeps neither (style 
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 from urllib.parse import unquote
 
 import pytest
 
+from app.curated.contracts.beat import BeatStyle
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.flow.book import cuts_for
 from app.curated.flow.colophon_facts import ColophonInk
@@ -22,6 +24,7 @@ from app.curated.styles import load_style
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
 FRAMES = {frame.frame_id: frame for frame in STYLE.frames}
+BEAT = STYLE.beat or BeatStyle()
 #: The blind 461-8 pages: the recomposed phone continuation (53 inks) and A4 (28 inks).
 COUNTS = {"phone": 53, "a4": 28}
 
@@ -83,19 +86,13 @@ def test_a_continuation_page_keeping_the_beat_free_share_prints_map_and_caption_
     """
     frame = FRAMES[frame_id]
     content_h = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
-    beat = STYLE.beat
-    min_free = int(content_h * beat.closing_plate_min_share)
+    min_free = int(content_h * BEAT.closing_plate_min_share)
     slack = min_free + 27
-    page = furniture._closed(
-        STYLE,
-        frame,
-        SimpleNamespace(inks=_inks(COUNTS[frame_id])),
-        CUTS,
-        _band_page(frame, slack),
-    )
+    record: Any = SimpleNamespace(inks=_inks(COUNTS[frame_id]))
+    page = furniture._closed(STYLE, frame, record, CUTS, _band_page(frame, slack))
     sheets = _sheet(page)
     assert len(sheets) == 1, "the closing page prints exactly one tile map"
-    assert unquote(sheets[0].src).count("<rect") == COUNTS[frame_id] * 3
+    assert unquote(sheets[0].src or "").count("<rect") == COUNTS[frame_id] * 3
     assert len(_caption(page)) == 1, "the caption prints exactly once with the map"
     assert any(one.code == "fit.colophon_sheet" for one in page.fit)
     bottom = frame.height_px - frame.margin_bottom_px
@@ -107,13 +104,8 @@ def test_a_continuation_page_below_the_beat_free_share_prints_no_plate(frame_id:
     """A page that does not keep the beat's share still prints no plate (the style row wins)."""
     frame = FRAMES[frame_id]
     content_h = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
-    min_free = int(content_h * STYLE.beat.closing_plate_min_share)
-    page = furniture._closed(
-        STYLE,
-        frame,
-        SimpleNamespace(inks=_inks(COUNTS[frame_id])),
-        CUTS,
-        _band_page(frame, min_free - 20),
-    )
+    min_free = int(content_h * BEAT.closing_plate_min_share)
+    record: Any = SimpleNamespace(inks=_inks(COUNTS[frame_id]))
+    page = furniture._closed(STYLE, frame, record, CUTS, _band_page(frame, min_free - 20))
     assert not _sheet(page)
     assert not _caption(page)
