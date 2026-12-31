@@ -335,15 +335,42 @@ describe('responsive plans', () => {
   }
   vi.unstubAllGlobals();
  });
- it('does not replace an unanchored page on resize without consent', async () => {
+ it('switches the stored frame on resize and keeps the logical page', async () => {
+  const withStories = (frame: string, groups: string[][]): ReaderPagePlan => ({
+   ...PLAN,
+   frame_id: frame,
+   pages: groups.map((ids, index) => ({
+    n: index + 1,
+    role: 'body',
+    primitives: [],
+    blocks: ids.map((item_id) => ({ item_id, group_id: item_id, part: 1, of_parts: 1 }))
+   }))
+  });
+  const a4 = withStories('a4', [['a'], ['b', 'c'], ['d']]);
+  const phone = withStories('phone', [['a'], ['b', 'c'], ['d']]);
+  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(urlPath(url).endsWith('/phone') ? phone : a4)));
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
+  r.load({ matches: false }, 794);
+  await r.planRead;
+  r.gi = r.groupFor(1);
+  await r.selectFrame(390);
+  expect(r.plan?.frame_id).toBe('phone');
+  expect(r.currentPageIndex()).toBe(1);
+  expect(r.pendingFrame).toBeNull();
+  expect(r.frameNotice).toBeNull();
+  vi.unstubAllGlobals();
+ });
+ it('falls back to the proportional page when a resized frame has no shared story', async () => {
   vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).endsWith('/phone') ? 'phone' : 'a4' })));
   const r = curated();
   await r.planRead;
+  r.settings = r.settingsForMode('single');
+  r.gi = 1;
   await r.selectFrame(390);
-  expect(r.plan?.frame_id).toBe('a4');
-  expect(r.pendingFrame?.frame_id).toBe('phone');
-  r.switchFrameFromStart();
   expect(r.plan?.frame_id).toBe('phone');
+  expect(r.currentPageIndex()).toBe(1);
+  expect(r.pendingFrame).toBeNull();
+  expect(r.frameNotice).toBeNull();
   vi.unstubAllGlobals();
  });
 });
@@ -359,13 +386,61 @@ describe('frame request recovery', () => {
   expect(r.frameNotice).toContain('not available');
   vi.unstubAllGlobals();
  });
- it('reports transient failures rather than treating them as missing frames', async () => {
+ it('retries an empty first plan response with a reload before treating it as a failure', async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+   calls.push({ url, init });
+   if (calls.length === 1) return new Response(new Uint8Array(0), { status: 200 });
+   return new Response(JSON.stringify(PLAN));
+  });
+  const r = curated();
+  await r.planRead;
+  expect(r.plan).not.toBeNull();
+  expect(r.pages.map((page) => page.key)).toEqual(['P1', 'P2']);
+  expect(r.frameNotice).toBeNull();
+  expect(calls.map((call) => call.url)).toEqual([`${PLAN_URL}?page=1`, `${PLAN_URL}?page=1`]);
+  expect(calls[0].init).toMatchObject({ credentials: 'include' });
+  expect(calls[1].init).toMatchObject({ credentials: 'include', cache: 'reload' });
+  vi.unstubAllGlobals();
+ });
+ it('retries an empty later page slice before showing an error', async () => {
+  const slice = (n: number) => JSON.stringify({ ...PLAN, page_count: 2, pages: [PLAN.pages[n - 1]] });
+  let pageTwo = 0;
   const calls: string[] = [];
-  vi.stubGlobal('fetch', async (url: string) => { calls.push(url); return new Response('', { status: 503 }); });
+  vi.stubGlobal('fetch', async (url: string) => {
+   calls.push(url);
+   const page = new URL(url, 'https://paper.test').searchParams.get('page');
+   if (page === '1') return new Response(slice(1));
+   if (page === '2') {
+    pageTwo++;
+    return pageTwo === 1 ? new Response(new Uint8Array(0), { status: 200 }) : new Response(slice(2));
+   }
+   return new Response('', { status: 404 });
+  });
+  const r = curated();
+  await r.planRead;
+  expect(pageTwo).toBe(2);
+  expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2]);
+  expect(r.frameNotice).toBeNull();
+  expect(calls).toEqual([`${PLAN_URL}?page=1`, `${PLAN_URL}?page=2`, `${PLAN_URL}?page=2`]);
+  vi.unstubAllGlobals();
+ });
+ it('reports transient failures after bounded retries rather than treating them as missing frames', async () => {
+  const calls: string[] = [];
+  const inits: RequestInit[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+   calls.push(url);
+   inits.push(init ?? {});
+   return new Response('', { status: 503 });
+  });
   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
-  expect(calls).toEqual([`${PLAN_URL.replace('/a4', '/phone')}?page=1`]);
+  const phone = `${PLAN_URL.replace('/a4', '/phone')}?page=1`;
+  expect(calls).toEqual([phone, phone, phone]);
+  expect(inits[0]).toMatchObject({ credentials: 'include' });
+  expect(inits[1]).toMatchObject({ credentials: 'include', cache: 'reload' });
+  expect(inits[2]).toMatchObject({ credentials: 'include', cache: 'reload' });
   expect(r.frameNotice).toContain('Try again');
   vi.unstubAllGlobals();
  });
@@ -395,7 +470,7 @@ describe('review regressions', () => {
   expect(r.frameNotice).toContain('could not be loaded');
   vi.unstubAllGlobals();
  });
- it('keeps the ambiguity notice when the independent print request fails', async () => {
+ it('surfaces the independent print failure after a resize frame switch', async () => {
   let failPrint!: (r: Response) => void;
   let count = 0;
   vi.stubGlobal('fetch', (url: string) => {
@@ -407,11 +482,11 @@ describe('review regressions', () => {
   await r.planRead;
   r.printPlan = null;
   await r.selectFrame(390);
-  expect(r.pendingFrame).not.toBeNull();
+  expect(r.plan?.frame_id).toBe('phone');
+  expect(r.pendingFrame).toBeNull();
+  expect(r.frameNotice).toBeNull();
   failPrint(new Response('', { status: 503 }));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(r.frameNotice).toContain('could not be matched');
-  r.switchFrameFromStart();
   expect(r.printNotice).toContain('A4 print edition could not be loaded');
   vi.unstubAllGlobals();
  });
@@ -461,6 +536,7 @@ it('asks before replacing the page if the reader interacts during the initial re
  await r.planRead;
  expect(r.plan).toBeNull();
  expect(r.pendingFrame).not.toBeNull();
+ expect(r.frameNotice).toContain('could not be matched');
  expect(r.gi).toBe(1);
  r.switchFrameFromStart();
  expect(r.plan?.frame_id).toBe('a4');
@@ -565,22 +641,20 @@ describe('the split page plan (ADR-0197)', () => {
 
 	it('keeps the pages already drawn when a later page fails, and lets a retry reload', async () => {
 		const asked: string[] = [];
-		let failed = false;
+		let failPageTwo = true;
 		vi.stubGlobal('fetch', async (url: string) => {
 			asked.push(url);
 			const raw = pageOf(url).value;
 			if (raw === null) return new Response(JSON.stringify(THREE));
 			const n = Number(raw);
-			if (n === 2 && !failed) {
-				failed = true;
-				return new Response('', { status: 503 });
-			}
+			if (n === 2 && failPageTwo) return new Response('', { status: 503 });
 			return new Response(JSON.stringify(slice(n)));
 		});
 		const r = curated();
 		await r.planRead;
 		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
 		expect(r.frameNotice).toContain('Try again');
+		failPageTwo = false;
 		asked.length = 0;
 		await r.selectFrame(1440, true);
 		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3]);
@@ -607,5 +681,60 @@ describe('the split page plan (ADR-0197)', () => {
 		expect(r.printPlan?.frame_id).toBe('a4');
 		expect(r.printPlan?.pages.map((page) => page.n)).toEqual([1, 2, 3]);
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('the phone reading surface', () => {
+	const PREF_PAIR = { pace: 'paper', pages: 2, text_size_px: 17, turn: 'slide', motion: 'auto' };
+	const PHONE_PLAN: ReaderPagePlan = { ...PLAN, frame_id: 'phone' };
+
+	function phone(prefs: typeof PREF_PAIR | null = PREF_PAIR) {
+		const state = new ReaderState(
+			{
+				...DATA,
+				edition: {
+					...PLACED,
+					composerVersion: 'curated/1',
+					pagePlan: PHONE_PLAN,
+					planUrl: PLAN_URL,
+					frames: FRAMES
+				}
+			} as EditionPageData,
+			prefs
+		);
+		state.load({ matches: false }, 390);
+		state.viewport = { w: 390, h: 754 };
+		return state;
+	}
+
+	it('keeps Newspaper one page per turn when the saved record pairs two', () => {
+		const r = phone();
+		expect(r.mode).toBe('newspaper');
+		expect(r.narrow).toBe(true);
+		expect(r.desk.groups.map((group) => group.keys)).toEqual([['P1'], ['P2']]);
+		expect(r.spreadKeys(1)).toEqual(['P2']);
+		expect(r.groupFor(1)).toBe(1);
+	});
+
+	it('opens the phone page near full width, not a half-width spread', () => {
+		const r = phone();
+		expect(r.frameCurrent().s).toBeGreaterThanOrEqual(0.85);
+		expect(r.frameCurrent().s * 17).toBeGreaterThan(14);
+	});
+
+	it('pairs two pages again on a screen wide enough to hold them', () => {
+		const r = phone();
+		r.viewport = { w: 900, h: 900 };
+		r.settings = { ...r.saved, pages: 2, pace: 'paper' };
+		expect(r.narrow).toBe(false);
+		expect(r.desk.groups.map((group) => group.keys)).toEqual([['P1', 'P2']]);
+		expect(r.groupFor(1)).toBe(0);
+	});
+
+	it('uses one page per group below the pair floor for Magazine and Newspaper', () => {
+		const r = phone();
+		r.viewport = { w: 700, h: 900 };
+		expect(r.narrow).toBe(true);
+		expect(r.groupFor(1)).toBe(1);
 	});
 });

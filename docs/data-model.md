@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/ backend/app/models/
-verified: 2026-12-28
+verified: 2026-12-30
 ---
 
 # Data model
@@ -94,7 +94,9 @@ no network.
   priority 1–5, muted, `section_key`, treatment, timestamps. Source and paper
   are both pinned with composite ownership FKs; deleting a source is
   `RESTRICT` while items or links exist, and deleting a paper cascades its
-  links and sections.
+  links and sections. A new follow seeds an empty `section_key` with the
+  source's declarative default section home (unknown falls to More); an
+  existing paper's NULL homes are not backfilled.
 - `paper_sections`: the per-paper section configuration under the same paper
   lock and composite FK. `room` is less/usual/more, with `hidden`, `position`,
   `name`, `parent_section_key`, optional `cloth`, `custom` (style choice vs
@@ -154,8 +156,8 @@ no network.
   `source_snapshot`, `composition_plan`, `composition_version`,
   `plan_schema_version`, `renderer_version`, `artifact_manifest`,
   nullable write-once `replay_recipe` (ReplayRecipe v1: frozen
-  CompositionIdentity v1, editorial input digests/material refs and engine
-  revision; object-or-null check; NULL on editions published before it),
+  CompositionIdentity v1, editorial or section input digests/material refs and
+  engine revision; object-or-null check; NULL on editions published before it),
   cut counters, required `page_count` and notes. `status`, `geometry` and
   `type_spec` are dropped: the publication transaction is all-or-nothing and the
   page plans hold layout. `source_snapshot` records per alias the stable
@@ -195,26 +197,39 @@ no network.
   edition belongs to another paper.
 - **Replay recipe and receipt:** `editions.replay_recipe` freezes one
   `ReplayRecipe v1` at publication through the existing `CompositionIdentity v1`
-  owner (`contracts/edition_replay.py`, `services/curated_recipe.py`); its
-  strict JCS digest rejects floats and it carries no item bodies, raw URLs or
-  source secrets. `GET /v1/editions/{id}/replay?level=render|recipe` returns the
+  owner (`contracts/edition_replay.py`, `services/curated_recipe.py`,
+  `services/section_recipe.py`); its strict JCS digest rejects floats and it
+  carries no item bodies, raw URLs or source secrets. An editorial recipe carries
+  the frozen editorial inputs; a stored section recipe carries the frozen section
+  input, section pack/style digest binding, and compact offer material refs
+  (owner `item_version_id` plus content/version digests) rebuilt from stored
+  item versions. `GET /v1/editions/{id}/replay?level=render|recipe` returns the
   closed `ReplayReceipt v1` (`{kind:"replay", code, params}` scalar reasons):
   render verifies stored plan/wire/manifest/shipped artifacts and the recipe
   self-digest for every owned edition (NULL recipe stays a render match with
-  `recipe_unrecorded`); recipe recomposes the editorial composition from the
-  frozen recipe plus only the stored item versions it names and compares
+  `recipe_unrecorded`); recipe recomposes the editorial or section composition
+  from the frozen recipe plus only the stored item versions it names and compares
   plan/wire/manifest bytes, never writing, reading live sources or fetching the
   network. A picture-bearing recipe carries an optional sorted
   `rendition_bindings` map from each printed locator's `address_sha256` to a
   digest-only stored or missing outcome; replay rebuilds the plan attachments
   through the shared `attach_rendition` helper and verifies stored rows against
   the bindings, while a recipe without bindings fails closed
-  (`rendition_missing`) on a plan that already carries bound pictures. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
+  (`rendition_missing`) on a plan that already carries bound pictures. Every picture in the frozen item facts (lead, body and entry)
+  contributes one sorted `materials.picture_facts` digest row (address, content digest,
+  facts digest). Recipe replay resolves a missing payload fact only from the anchored
+  derived store when the stored content digest matches the frozen row, ignores facts
+  measured after publication, and fails closed as `unavailable` with
+  `picture_facts_differs` before composing when a frozen fact is missing or changed. Owned corrupt artifacts answer a 200 diverged/unavailable receipt;
   foreign or unknown editions 404; invalid levels 422. The column is part of
   account export and erase.
 - **Publication fence:** `editions(paper_id, number)` stays unique and the final
   locked transaction rechecks the decision fingerprint under the owned paper lock,
-  inserts the edition bundle and enqueues ingest atomically. Stale input or a lost
+  inserts the edition bundle and enqueues ingest atomically. A manual stored
+  section publication uses the same paper lock, next paper number and frozen
+  snapshot fingerprint; its `composition_plan` is the closed `{"section":
+  SectionComposerRecord}` summary and `publication_requests` binds an optional
+  `Idempotency-Key` request key in the same transaction. Stale input or a lost
   worker lease on the `jobs` row writes no partial edition and retries at most 3
   times; `editions` and `item_versions` remain append-only, and
   `paper_sections`/link updates serialize on the paper row. The single
@@ -233,7 +248,9 @@ no network.
 - `artifact_manifest`: strict frozen-edition v1 envelope stored with each edition:
   an RFC 8785 JCS `manifest_digest`, OCI-shaped descriptors for plan and gzip
   wire parts, pinned shipped font, CSS and licence descriptors checked against
-  `frontend/static/fonts/curated/shipped-assets-pins.json`, embedded native-face
+  the generated `frontend/static/fonts/curated/shipped-assets-pins.json` (written by
+  `scripts/export_faces.py` from the style faces rows and shipped bytes; byte pinning for
+  provenance, not a legal conclusion), embedded native-face
   digests, picture locators and optional stored-rendition descriptors (reference-only
   for a missing picture; a stored rendition carries its digest, size,
   `image/webp` media type and state/credit/source-digest annotations; no
@@ -461,9 +478,12 @@ no network.
   evidence in edition-first order, paper links/sections, papers, source state and
   runs, recipes and connections, then items/versions/sources, prefs, sessions and
   the user row. There is no anonymous/public keepsake after erase. The disclosure
-  helper reports that owned papers/editions are deleted; backup copies expire
-  under the operator's configured backup window (the exact RPO/RTO and expiry
-  remain pending owner policy B5).
+  helper reports that owned papers/editions are deleted, backup copies expire
+  after the configured retention window (default 30 days), and the erasure is
+  recorded in a durable append-only tombstone log outside backups. New backups
+  refuse while tombstoned rows remain live; any restore re-applies the tombstone
+  deletions before serving or reopening an edition, so erased accounts cannot
+  resurrect. RPO/RTO and scheduling remain pending owner policy B5.
 - **Export packet scope** (`app.services.account_export.export_account`): identity
   (without password hash), preferences, papers (with schedules), links and section
   choices (room/hidden/position), non-secret source config, recipes,
@@ -477,10 +497,13 @@ no network.
 
 ## 10. Known limits and pending owner design
 
-- Durable content-addressed asset/font pinning (B3), backup/RPO/RTO commitments
-  (B5) and renderer retirement policy (B6) remain pending owner design; manifest
-  v1 pins shipped asset descriptors, reference-only picture locators and optional
-  stored edition picture descriptors (bytes in `edition_pictures`), while pinned
-  cut-out/CAS bytes remain B3.
+- Durable content-addressed asset/font pinning (B3), backup/RPO/RTO and
+  scheduling commitments (B5) and renderer retirement policy (B6) remain pending
+  owner design; manifest v1 pins shipped asset descriptors, reference-only
+  picture locators and optional stored edition picture descriptors (bytes in
+  `edition_pictures`), while pinned cut-out/CAS bytes remain B3. Local backup
+  retention, expiry refusal/rotation and external erasure-tombstone
+  reconciliation are implemented in `scripts/db_backup.py` and
+  `app.services.erasure_log`.
 - Mandatory shipped font/model/dependency licences and font RFN notices remain a
   release requirement, independent of this schema baseline.

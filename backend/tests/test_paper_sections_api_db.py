@@ -195,6 +195,54 @@ async def test_preview_forecasts_real_pool_with_home_cap_recency_and_reasons(
     assert not any(row["id"] == "stories" for row in unchanged.json()["sections"])
 
 
+async def test_preview_respects_stored_source_homes_before_style_claims(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await reader(client, session)
+    paper = await make_paper(session, user_id)
+    recipe_id = await make_source(
+        session, user_id=user_id, papers=(paper,), alias="recipes", desk="practical"
+    )
+    verge_id = await make_source(
+        session, user_id=user_id, papers=(paper,), alias="verge", desk="technology"
+    )
+    await session.execute(
+        text("UPDATE sources SET plugin_id = 'rss' WHERE id = ANY(:ids)"),
+        {"ids": [recipe_id, verge_id]},
+    )
+    await seed_item(
+        session,
+        user_id=user_id,
+        source_id=recipe_id,
+        external_id="cocoa-almonds",
+        title="Cocoa dusted almonds",
+        url="https://example.test/cocoa",
+        published_at=CURATED_NOW,
+        payload=rss_payload("Cocoa dusted almonds"),
+    )
+    await seed_item(
+        session,
+        user_id=user_id,
+        source_id=verge_id,
+        external_id="verge-1",
+        title="A technology report",
+        url="https://example.test/verge",
+        published_at=CURATED_NOW,
+        payload=rss_payload("A technology report"),
+    )
+    await session.commit()
+    preview = await client.post(f"/v1/papers/{paper}/routing/preview", json={})
+    assert preview.status_code == 200, preview.text
+    sections = {row["section"]: row for row in preview.json()["forecast"]["sections"]}
+    practical = sections["practical"]["items"]
+    technology = sections["technology"]["items"]
+    assert [item["title"] for item in practical] == ["Cocoa dusted almonds"]
+    assert "routing.source_home" in [reason["code"] for reason in practical[0]["reasons"]]
+    assert [item["title"] for item in technology] == ["A technology report"]
+    assert "routing.source_home" in [reason["code"] for reason in technology[0]["reasons"]]
+    assert sections["news"]["items"] == []
+
+
 async def test_delete_section_moves_sources_and_material_to_unfiled_without_destroying(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -479,7 +527,7 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
     client: httpx.AsyncClient, session: AsyncSession, tmp_path: Any, monkeypatch: Any
 ) -> None:
     from app.curated.facts import FactsError
-    from app.services import paper_sections as paper_sections_service
+    from app.services import section_material_capture as capture_service
     from app.services.paper_sections import preview_routing
 
     user_id = await reader(client, session)
@@ -564,7 +612,7 @@ async def test_plugin_materials_added_and_removed_changes_offers_and_routing_dat
     def unreadable(*_args: Any, **_kwargs: Any) -> Any:
         raise FactsError("unreadable")
 
-    monkeypatch.setattr(paper_sections_service, "facts_with_memo", unreadable)
+    monkeypatch.setattr(capture_service, "facts_with_memo", unreadable)
     unreadable_preview = await preview_routing(
         session,
         user_id=user_id,

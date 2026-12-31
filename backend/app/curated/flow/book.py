@@ -13,7 +13,7 @@ from app.curated.contracts.absence import withdraw
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.page_plan import PagePlan, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -30,7 +30,7 @@ from .compile_form_marks import apply_form_marks
 from .compose_settle import settle_winner, with_critique
 from .composition import render_composition
 from .composition_items import render_item_compositions
-from .continuation import with_continuation
+from .continuation import forward_marks, with_continuation
 from .cut_tables import cuts_for
 from .desk_more_count import restated_details
 from .edition_sections import build, lead_on_cover
@@ -542,6 +542,41 @@ def _compose_at(
     if stamped is None and candidate is not None:
         drawn = apply_form_marks(drawn, display.art, facts, style)
     composed = with_continuation(drawn, display, facts, style, frame)
+    if prints_contents:
+        final_body = list(composed.pages[offset:])
+        final_pages = _page_of(final_body)
+        if on_the_cover:
+            final_pages[str(plan.lead)] = 1
+        owned_desks: dict[str, int] = {}
+        for page in final_body:
+            if page.desk and page.desk not in owned_desks:
+                owned_desks[page.desk] = page.n
+        if getattr(display, "rundown_more", ()) and "more" not in owned_desks:
+            owned_desks["more"] = max((page.n for page in composed.pages), default=0) + 1
+        rebuilt = contents_pages(
+            style,
+            display,
+            facts,
+            tables,
+            frame,
+            n=2,
+            refs=final_pages,
+            rundown_page=final_pages.get(RUNDOWN, 0),
+            desk_pages=desk_pages(display, final_pages, owned=owned_desks),
+        )
+        rebuilt = furnish_run(style, display, facts, tables, frame, rebuilt)
+        if len(rebuilt) == offset - 1:
+            pages = [*composed.pages[:1], *rebuilt, *final_body]
+            composed = composed.model_copy(
+                update={
+                    "pages": pages,
+                    "reading_order": [
+                        PrimitiveRef(page_n=page.n, index=index)
+                        for page in pages
+                        for index in range(len(page.primitives))
+                    ],
+                }
+            )
     composed = accent_pages(
         composed, facts, base=composed.palette, parameters=accent_parameters(style)
     )
@@ -557,6 +592,7 @@ def _compose_at(
     plan, display, composed = placement_transfer.filled(
         plan, display, composed, style, facts, tables, frame, words
     )
+    composed = forward_marks(composed, style, frame)
     pages = list(composed.pages)
     if not plan.desks:
         pages = close_and_furnish(style, display, facts, tables, frame, pages, goodbye)

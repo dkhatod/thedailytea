@@ -45,6 +45,7 @@ from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.wall_spec import WallSpec
 
+from .column_items import src_key
 from .compile_form_marks import compile_form_marks
 from .desk_compositions import CHOSEN, candidates, chosen_compositions, page_budget
 from .desk_direction import direction_of as _direction_of
@@ -66,6 +67,9 @@ class _PlateAsk:
     direction: FormDirection | None = None
     #: The stories the desk's earlier pages seated: a ledger takes what is left.
     seated: tuple[str, ...] = ()
+    ledger_total: int | None = None
+    tape: bool = True
+    drawn_keys: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -353,8 +357,15 @@ def _feature_page(
         spec=slot.spec,
         cuts=cuts,  # type: ignore[arg-type]
         desk_id=desk.desk_id,
+        tape=plate.tape,
+        avoid_keys=plate.drawn_keys,
     )
-    return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
+    return Drawn(
+        drawn.primitives,
+        list(drawn.reasons),
+        drawn.chosen,
+        placed=(drawn.chosen,) if drawn.chosen else (),
+    )
 
 
 def _wall_page(
@@ -372,7 +383,11 @@ def _wall_page(
 
     if not isinstance(slot.spec, WallSpec):
         return Drawn([], [])
-    tape = [one for one in desk.item_ids if one != plate.taken]
+    tape = [
+        one
+        for one in desk.item_ids
+        if one != plate.taken and not _has_drawn_picture(facts, one, plate.drawn_keys)
+    ]
     drawn = draw_wall(
         style,
         facts,
@@ -384,7 +399,7 @@ def _wall_page(
         desk_id=desk.desk_id,
         share=(slot.count, plate.offset + 1),
     )
-    return Drawn(drawn.primitives, list(drawn.reasons))
+    return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 
 
 def _plate_page(
@@ -412,7 +427,12 @@ def _plate_page(
         desk_id=desk.desk_id,
         direction=plate.direction,
     )
-    return Drawn(drawn.primitives, list(drawn.reasons), drawn.chosen)
+    return Drawn(
+        drawn.primitives,
+        list(drawn.reasons),
+        drawn.chosen,
+        placed=(drawn.chosen,) if drawn.chosen else (),
+    )
 
 
 def _room_page(
@@ -441,6 +461,7 @@ def _room_page(
         desk_id=desk.desk_id,
         seated=plate.seated,
         palette=_look_palette(style, desk.desk_id),
+        ledger_total=plate.ledger_total,
     )
     return Drawn(drawn.primitives, list(drawn.reasons), placed=tuple(drawn.placed))
 
@@ -483,7 +504,13 @@ def _draw(
     taken = ""
     seated: list[str] = []
     drop: set[int] = set()
+    slot_pages = {slot.first + offset for slot in slots for offset in range(slot.count)}
+    _cover_ids, cover_keys = _cover_drawn(pages, slot_pages)
+    has_wall = any(slot.form == "wall" for slot in slots)
     for slot in slots:
+        active_desk = desk.model_copy(
+            update={"item_ids": [one for one in desk.item_ids if one not in set(seated)]}
+        )
         for offset in range(slot.count):
             index = slot.first + offset
             page = out[index]
@@ -506,17 +533,23 @@ def _draw(
                 continue
             drawn = procedure(
                 slot,
-                desk=desk,
+                desk=active_desk,
                 facts=facts,
                 style=style,
                 frame=frame,
                 cuts=cuts,
                 plate=_PlateAsk(
-                    offset=offset, taken=taken, direction=direction, seated=tuple(seated)
+                    offset=offset,
+                    taken=taken,
+                    direction=direction,
+                    seated=tuple(seated),
+                    tape=not (slot.form == "feature" and has_wall),
+                    drawn_keys=frozenset(cover_keys),
                 ),
             )
             taken = drawn.chosen or taken
-            seated.extend(drawn.placed)
+            found = drawn.placed or ((drawn.chosen,) if drawn.chosen else ())
+            seated.extend(one for one in found if one not in seated)
             printed = drawn.primitives
             if not printed:
                 findings.extend(drawn.reasons)
@@ -563,10 +596,38 @@ def _draw(
                     "reasons": [*page.reasons, *drawn.reasons],
                     # The stories the form printed are the page's features: the critic's `once`
                     # counts a story the page states, so a form page's own prints are counted.
-                    "feats": _feats_of(printed),
+                    "feats": list(dict.fromkeys([*_feats_of(printed), *found])),
                 }
             )
     return [page for index, page in enumerate(out) if index not in drop]
+
+
+def _has_drawn_picture(
+    facts: Mapping[str, ItemFacts], item_id: str, drawn_keys: frozenset[str]
+) -> bool:
+    item = facts.get(item_id)
+    picture = item.picture if item is not None else None
+    return picture is not None and bool(picture.url) and src_key(picture.url) in drawn_keys
+
+
+def _cover_drawn(pages: Sequence[Page], slot_pages: set[int]) -> tuple[set[str], set[str]]:
+    """The stories and picture keys already printed outside the desk's own form pages."""
+    stories: set[str] = set()
+    keys: set[str] = set()
+    for index, page in enumerate(pages):
+        if index in slot_pages or page.role != "cover":
+            continue
+        for one in page.primitives:
+            if one.type == "picture" and one.src:
+                keys.add(src_key(one.src))
+            for value in (one.item_id, one.picture_item_id):
+                if value:
+                    stories.add(value)
+            group = str(one.group_id or "")
+            if group.startswith("pairing:"):
+                stories.add(group.split(":", 1)[1])
+        stories.update(page.feats)
+    return stories, keys
 
 
 def _look_palette(style: Style, desk_id: str) -> Palette | None:

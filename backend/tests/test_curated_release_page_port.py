@@ -13,12 +13,14 @@ import pytest
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import BatchRange, Entry
 from app.curated.contracts.form_route import RouteSelection
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.facts.adapter_types import StoredVersion
 from app.curated.facts.adapters import anilist
 from app.curated.flow.composition_facts import entries_for
 from app.curated.flow.form_primitives import _desk, _meta
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_picture_fixtures import stated_picture
 
 STYLE = load_style()
 
@@ -122,20 +124,16 @@ def _band_route() -> RouteSelection:
 
 def test_a_series_cover_reaches_the_band_whose_episode_states_none() -> None:
     """The cover belongs to the show; an episode row without one must not empty the hero."""
-    from tests.curated_editor_fixtures import legacy_picture
-
     series = "Black Clover Season 2"
-    cover = legacy_picture(
+    cover = stated_picture(
         url="https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195604-tSZcfKbVqSEG.jpg",
         credit="AniList",
-        px_w=460,
-        px_h=652,
+        capacity=PictureCapacity(px_w=460, px_h=652),
     )
-    banner = legacy_picture(
+    banner = stated_picture(
         url="https://s4.anilist.co/file/anilistcdn/media/anime/banner/195604-lQpCzTziSA17.jpg",
         credit="AniList",
-        px_w=1900,
-        px_h=400,
+        capacity=PictureCapacity(px_w=1900, px_h=400),
     )
     episode = facts(
         "ep8",

@@ -19,6 +19,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan
 from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor import PRESETS
 from app.curated.editor.longread import (
     LONG_READ_WORDS,
@@ -33,7 +34,8 @@ from app.curated.flow import compose, cuts_for
 from app.curated.flow.column_items import body_items, src_key
 from app.curated.flow.exhibit import plate, story_exhibit
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import body_of, edit, edition, facts, legacy_picture
+from tests.curated_editor_fixtures import body_of, edit, edition, facts
+from tests.curated_picture_fixtures import stated_picture
 
 FULL = PRESETS["Print"]
 STYLE = load_style()
@@ -73,11 +75,10 @@ def pictured(item_id: str, *, words: int, count: int) -> ItemFacts:
                 BodyBlock(
                     kind="image",
                     text="",
-                    picture=legacy_picture(
+                    picture=stated_picture(
                         url=f"https://example.test/{item_id}-{made}.jpg",
                         kind="photograph",
-                        px_w=1600,
-                        px_h=1000,
+                        capacity=PictureCapacity(px_w=1600, px_h=1000),
                     ),
                 )
             )

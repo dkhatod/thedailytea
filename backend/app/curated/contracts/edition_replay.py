@@ -9,10 +9,11 @@ receipt vocabulary exported from `composition_identity`.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from itertools import pairwise
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from .canonical import jcs_bytes, sha256_digest
 from .common import CuratedModel
@@ -27,6 +28,13 @@ from .composition_identity import (
     ReplayScope,
     ReplayStage,
     identity_body_digest,
+)
+from .procedural_section import (
+    FormName,
+    SectionConstraints,
+    SectionGraph,
+    SectionIntent,
+    SectionMode,
 )
 
 SHA256 = r"^sha256:[0-9a-f]{64}$"
@@ -114,6 +122,72 @@ class RecipeEditorial(CuratedModel):
     config_digest: str = Field(pattern=SHA256)
 
 
+class RecipeSectionInput(CuratedModel):
+    id: str = Field(min_length=1, pattern=r"^[a-z][a-z0-9_-]*$")
+    name: str = Field(min_length=1)
+    date: str | None = None
+    intent: SectionIntent = Field(default_factory=SectionIntent)
+    mode: SectionMode = "derived"
+    seed: int = 0
+    constraints: SectionConstraints = Field(default_factory=SectionConstraints)
+    reading_order: tuple[str, ...] = ()
+    form_preference: tuple[FormName, ...] | None = None
+    graph: SectionGraph | None = None
+
+
+class RecipeSectionOffer(CuratedModel):
+    id: str = Field(min_length=1)
+    kind: str = Field(min_length=1)
+    capabilities: tuple[str, ...] = Field(min_length=1)
+    priority: int = 99
+    published_at: str | None = None
+    source_key: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    item_id: str = Field(min_length=1)
+    item_version_id: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)
+    content_hash: str = Field(pattern=HEX64)
+    content_hash_version: int = Field(ge=1)
+    version_digest: str = Field(pattern=SHA256)
+    material_kind: str = Field(min_length=1)
+
+    @field_validator("published_at")
+    @classmethod
+    def _published_is_aware(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValueError("published_at is not an ISO-8601 instant") from error
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("published_at states an aware instant")
+        return value
+
+    def material(self) -> RecipeMaterial:
+        return RecipeMaterial(
+            item_version_id=self.item_version_id,
+            item_id=self.item_id,
+            source_id=self.source_id,
+            content_hash=self.content_hash,
+            content_hash_version=self.content_hash_version,
+            version_digest=self.version_digest,
+            kind=self.material_kind,
+        )
+
+
+class RecipeSection(CuratedModel):
+    input: RecipeSectionInput
+    sources: tuple[RecipeSource, ...] = Field(min_length=1)
+    offers: tuple[RecipeSectionOffer, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _offers_are_distinct(self) -> RecipeSection:
+        ids = [offer.id for offer in self.offers]
+        if len(set(ids)) != len(ids):
+            raise ValueError("a section recipe names each offer once")
+        return self
+
+
 class RecipeStoredRenditionBinding(CuratedModel):
     address_sha256: str = Field(pattern=HEX64)
     state: Literal["stored"] = "stored"
@@ -152,6 +226,7 @@ class ReplayRecipe(CuratedModel):
     lineage: RecipeLineage = Field(default_factory=RecipeLineage)
     edition_identity: RecipeEditionIdentity | None = None
     editorial: RecipeEditorial | None = None
+    section: RecipeSection | None = None
     frozen_layout_digest: str | None = Field(default=None, pattern=SHA256)
     frozen_sources_digest: str | None = Field(default=None, pattern=SHA256)
     strategy: None = None
@@ -185,11 +260,12 @@ class ReplayRecipe(CuratedModel):
         return self
 
     @model_validator(mode="after")
-    def _editorial_fields_are_whole(self) -> ReplayRecipe:
+    def _kind_fields_are_whole(self) -> ReplayRecipe:
         if self.identity.composition_kind == "editorial":
             if (
                 self.edition_identity is None
                 or self.editorial is None
+                or self.section is not None
                 or self.frozen_layout_digest is None
                 or self.frozen_sources_digest is None
             ):
@@ -197,12 +273,37 @@ class ReplayRecipe(CuratedModel):
                     "an editorial recipe states its edition, frozen inputs and snapshots"
                 )
         elif (
-            self.edition_identity is not None
-            or self.editorial is not None
-            or self.frozen_layout_digest is not None
-            or self.frozen_sources_digest is not None
+            self.edition_identity is None
+            and self.editorial is None
+            and self.section is None
+            and self.frozen_layout_digest is None
+            and self.frozen_sources_digest is None
         ):
-            raise ValueError("a section recipe carries no stored-edition editorial inputs")
+            return self
+        elif (
+            self.edition_identity is None
+            or self.editorial is not None
+            or self.section is None
+            or self.frozen_layout_digest is None
+            or self.frozen_sources_digest is None
+        ):
+            raise ValueError("a section recipe states its edition, section inputs and snapshots")
+        return self
+
+    @model_validator(mode="after")
+    def _section_matches_identity(self) -> ReplayRecipe:
+        if self.section is None:
+            return self
+        part = self.identity.composition.section
+        recipe_input = self.section.input
+        if (
+            part is None
+            or part.section_id != recipe_input.id
+            or part.seed != recipe_input.seed
+            or part.mode != recipe_input.mode
+            or part.emphasis != recipe_input.intent.emphasis
+        ):
+            raise ValueError("a section recipe matches its identity")
         return self
 
     def body(self) -> dict[str, Any]:
@@ -210,6 +311,8 @@ class ReplayRecipe(CuratedModel):
         document = self.model_dump(mode="json", exclude={"recipe_digest"})
         if self.rendition_bindings is None:
             document.pop("rendition_bindings", None)
+        if self.section is None:
+            document.pop("section", None)
         return document
 
     def identity_digest_ok(self) -> bool:
@@ -235,6 +338,9 @@ __all__ = [
     "RecipeMissingRenditionBinding",
     "RecipeProfile",
     "RecipeRenditionBinding",
+    "RecipeSection",
+    "RecipeSectionInput",
+    "RecipeSectionOffer",
     "RecipeSource",
     "RecipeStoredRenditionBinding",
     "ReplayCheck",

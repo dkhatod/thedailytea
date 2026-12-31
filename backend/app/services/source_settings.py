@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.source_secrets import decrypt_secrets, encrypt_secrets
 from app.core.sources.settings import apply_update, secret_status
 from app.repositories.sources import Source, SourceRepository
+from app.services.plugin_quality import SourceQuality, source_quality
 from app.services.plugins import SettingsUnavailableError
 
 
@@ -22,6 +24,7 @@ class SourceSettings:
     source: Source
     schema: dict[str, Any]
     secrets_set: dict[str, bool]
+    quality: SourceQuality
 
 
 async def get_source_settings(
@@ -38,7 +41,12 @@ async def get_source_settings(
         raise SettingsUnavailableError()
     stored = decrypt_secrets(bundle.secrets_encrypted, key=secrets_key)
     status = secret_status(bundle.config_schema, stored)
-    return SourceSettings(bundle.source, bundle.config_schema, status)
+    manifest = (
+        bundle.plugin_manifest
+        if isinstance(bundle.plugin_manifest, Mapping)
+        else {"id": bundle.source.plugin_id, "config_schema": bundle.config_schema}
+    )
+    return SourceSettings(bundle.source, bundle.config_schema, status, source_quality(manifest))
 
 
 async def update_source_settings(
@@ -74,7 +82,12 @@ async def update_source_settings(
         secrets_encrypted=encrypt_secrets(new_secrets, key=secrets_key),
     )
     status = secret_status(bundle.config_schema, new_secrets)
-    return SourceSettings(updated, bundle.config_schema, status)
+    manifest = (
+        bundle.plugin_manifest
+        if isinstance(bundle.plugin_manifest, Mapping)
+        else {"id": updated.plugin_id, "config_schema": bundle.config_schema}
+    )
+    return SourceSettings(updated, bundle.config_schema, status, source_quality(manifest))
 
 
 async def remove_source(session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID) -> None:

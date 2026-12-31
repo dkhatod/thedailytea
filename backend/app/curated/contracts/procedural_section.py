@@ -88,6 +88,7 @@ class SectionOffer(CuratedModel):
     published_at: str | None = None
     source_key: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
     item_id: str | None = None
+    item_version_id: str | None = None
 
     @property
     def source(self) -> str:
@@ -223,6 +224,19 @@ class SectionContract(CuratedModel):
         return self.emphasis_forms.get(emphasis, self.forms)
 
 
+class SectionComposerRecord(CuratedModel):
+    schema_version: str = SCHEMA_VERSION
+    section_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    style_name: str = Field(min_length=1)
+    style_version: str = Field(min_length=1)
+    pack_id: str | None = None
+    pack_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    contract_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    offers_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    identity_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+
+
 class SectionInput(CuratedModel):
     """One section request: its identity, intent, mode, seed and source offers."""
 
@@ -315,6 +329,7 @@ __all__ = [
     "ObligationCode",
     "PaletteTargets",
     "RelationCode",
+    "SectionComposerRecord",
     "SectionConstraints",
     "SectionContract",
     "SectionEvent",

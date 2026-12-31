@@ -23,9 +23,11 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
+from app.plugins.manifest import PluginDeclarations
 from app.services.accessible_twin import TwinExportError, TwinProvenance
 from app.services.accessible_twin_epub import linear_edition_epub
 from app.services.artifact_verify import verify_inclusions
+from app.services.curated_facts import load_plugin_declarations
 from app.services.edition_artifacts import EditionArtifactUnavailable, open_edition
 
 _EDITION = text(
@@ -115,7 +117,9 @@ def _provenance(
 
 
 def _stored_version(
-    row: Mapping[str, object], frozen_sources: Mapping[str, Mapping[str, object]]
+    row: Mapping[str, object],
+    frozen_sources: Mapping[str, Mapping[str, object]],
+    declarations: Mapping[str, PluginDeclarations] | None = None,
 ) -> StoredVersion:
     source_id = str(row["source_id"])
     source = frozen_sources.get(source_id, {})
@@ -129,11 +133,13 @@ def _stored_version(
     published = row.get("published_at")
     title = row.get("title")
     url = row.get("url")
+    plugin_id = str(plugin or "")
+    declared = (declarations or {}).get(plugin_id, PluginDeclarations())
     return StoredVersion(
         item_id=str(row["item_id"]),
         version_id=str(row["item_version_id"]),
         source_id=source_id,
-        plugin_id=str(plugin or ""),
+        plugin_id=plugin_id,
         type=str(row["type"]),
         payload=cast("Mapping[str, object]", payload) if isinstance(payload, Mapping) else {},
         title=title if isinstance(title, str) else None,
@@ -141,6 +147,9 @@ def _stored_version(
         published_at=published if isinstance(published, datetime) else None,
         outlet=outlet if isinstance(outlet, str) and outlet else None,
         stated_name=stated if isinstance(stated, str) and stated else None,
+        behaviours=declared.behaviours,
+        facts_contract=declared.facts_contract,
+        facts_capabilities=declared.facts_capabilities,
     )
 
 
@@ -192,7 +201,8 @@ async def export_edition_epub(
         )
     )
     lookup = _source_lookup(frozen_sources)
-    versions = [_stored_version(row, lookup) for row in item_rows]
+    declarations = await load_plugin_declarations(session)
+    versions = [_stored_version(row, lookup, declarations) for row in item_rows]
     source_pictures = source_picture_posts(versions)
     named_hosts = names_by_host(versions)
     facts: dict[str, ItemFacts] = {}

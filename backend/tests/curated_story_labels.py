@@ -10,6 +10,7 @@ from pathlib import Path
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, When
 from app.curated.facts.adapters import anilist
+from tests.curated_picture_fixtures import stated_picture
 
 DAY = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
 
@@ -97,7 +98,7 @@ def facts_of_row(row: dict) -> ItemFacts:
         body=[BodyBlock(kind="paragraph", text=paragraph, words=len(paragraph.split()))]
         if paragraph
         else [],
-        picture={"url": address} if isinstance(address, str) and address else None,
+        picture=stated_picture(url=address) if isinstance(address, str) and address else None,
     )
 
 

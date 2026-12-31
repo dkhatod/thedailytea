@@ -23,6 +23,7 @@ from collections.abc import Sequence
 import pytest
 
 from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.crown import CrownedFiller
@@ -30,6 +31,7 @@ from app.curated.flow.page_templates import TEMPLATES, Band, Frame, Spine, Templ
 from app.curated.flow.spine import SPINE_HOLE_PX, Measured
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts
+from tests.curated_picture_fixtures import recast
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -45,11 +47,7 @@ def _pool(count: int, *, picture: bool = True) -> dict[str, ItemFacts]:
         item = facts(f"i{index}", minutes=4, words=120, picture=picture and index % 3 == 0)
         if item.picture is not None:
             item = item.model_copy(
-                update={
-                    "picture": item.picture.model_copy(
-                        update={"url": f"https://example.test/p{index}.jpg"}
-                    )
-                }
+                update={"picture": recast(item.picture, url=f"https://example.test/p{index}.jpg")}
             )
         out[item.item_id] = item
     return out
@@ -190,18 +188,24 @@ def _column_bottoms(page) -> dict[int, int]:
 
 
 def test_a_two_column_page_never_leaves_one_column_short() -> None:
-    """A page that opened on two columns ends on one datum; a one-column page may rest.
+    """A page that opened on two columns ends on one datum; a solo band spans the measure.
 
     Red on the r10 tree: the News desk page (watching a4 p4) opened on two brief cells, then
     printed its last brief in the left column alone. Its right column's ink stopped 160 px
     above the left's while the eye read one page. A band's cells passed the rule because each
-    band was measured apart, but the page's own columns did not share a foot. The control is
-    the quiet page: one column with ink means a rest, not a hole, and must stay legal.
+    band was measured apart, but the page's own columns did not share a foot. Blind F-004/F-008
+    also showed a solo brief row left in one 306 px column: a one-cell brief band now spans the
+    page measure, so both columns share the same foot rather than leaving half a page empty.
     """
     quiet = _filler(["i0"], "briefing_lead")
     quiet_page = quiet.next(ROOM_PX)
     assert quiet_page is not None
-    assert len(_column_bottoms(quiet_page)) == 1, "a one-item page rests in one column"
+    solo = [part for part in quiet_page.parts if part.type == "text" and part.item_id == "i0"]
+    assert solo and max(part.w_px for part in solo) == A4.content_px, (
+        "a one-item page leaves half the measure empty beside its solo brief row"
+    )
+    quiet_bottoms = _column_bottoms(quiet_page)
+    assert len(quiet_bottoms) == 2 and abs(quiet_bottoms[0] - quiet_bottoms[1]) <= SPINE_HOLE_PX
 
     ids = [f"i{index}" for index in range(5)]
     filler = _filler(ids, "briefing_lead")
@@ -304,6 +308,28 @@ def test_a_pictureless_page_opens_on_a_poster_of_source_words() -> None:
     assert deck > 0, "no quote, but a two-sentence deck is still a poster"
 
 
+def test_an_unattributed_promo_quote_never_opens_a_poster() -> None:
+    """issue-02: an unattributed quote is not a poster; the page prints its story row."""
+    promo = facts("q0", minutes=6, words=120).model_copy(
+        update={
+            "title": "Zara Larsson on Sweden musical light and dark",
+            "body": [BodyBlock(kind="quote", text="Listen anywhere you get podcasts")],
+        }
+    )
+    pool = {"q0": promo, "p0": facts("p0", minutes=4, words=120)}
+    filler = _filler(["q0", "p0"], "display_page", pool=pool)
+    assert filler.opening_px(_template("display_page")) == 0, (
+        "an unattributed promo quote is not the page's poster anchor"
+    )
+    page = filler.next(ROOM_PX)
+    assert page is not None
+    words = [
+        " ".join(line.text for line in part.lines) for part in page.parts if part.type == "text"
+    ]
+    assert any("Zara Larsson" in text for text in words)
+    assert not any("Listen anywhere you get podcasts" in text for text in words)
+
+
 def test_the_crown_prints_the_lead_still_at_its_native_aspect() -> None:
     """The r9 p9 decapitation: the old `crown-cell` drew a 646 px still half-cropped.
 
@@ -315,13 +341,10 @@ def test_the_crown_prints_the_lead_still_at_its_native_aspect() -> None:
     assert lead.picture is not None
     lead = lead.model_copy(
         update={
-            "picture": lead.picture.model_copy(
-                update={
-                    "url": "https://example.test/portrait.jpg",
-                    "px_w": 800,
-                    "px_h": 1200,
-                    "aspect": "2:3",
-                }
+            "picture": recast(
+                lead.picture,
+                url="https://example.test/portrait.jpg",
+                capacity=PictureCapacity(px_w=800, px_h=1200, aspect_label="2:3"),
             )
         }
     )

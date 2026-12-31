@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { createHash } from 'node:crypto';
 import { acceptsGzip, PLAN_CACHE_CONTROL } from '#lib/server/httpCache.js';
 import type { RequestHandler } from './$types';
 
@@ -29,11 +29,44 @@ const PAGE = /^[1-9][0-9]*$/;
  * The plan belongs to one reader's edition: another reader's edition answers 404 via
  * the API's own scope.
  */
+function planError(status: number, message: string): Response {
+	return Response.json({ status, message }, { status, headers: { 'cache-control': 'private, no-store' } });
+}
+
+function isStrongEtag(value: string | null): value is string {
+	return value !== null && /^"[^"]+"$/.test(value);
+}
+
+async function verifiedBody(
+	response: Response,
+	encoding: 'gzip' | 'identity'
+): Promise<Uint8Array<ArrayBuffer> | null> {
+	const etag = response.headers.get('etag');
+	if (!isStrongEtag(etag)) return null;
+	if (response.headers.get('x-plan-encoding') !== encoding) return null;
+	const media = encoding === 'gzip' ? 'application/gzip' : 'application/json';
+	if (!(response.headers.get('content-type') ?? '').toLowerCase().startsWith(media)) return null;
+	let body: Uint8Array<ArrayBuffer>;
+	try {
+		body = new Uint8Array(await response.arrayBuffer());
+	} catch {
+		return null;
+	}
+	if (body.byteLength === 0) return null;
+	if (encoding === 'gzip') {
+		if (body[0] !== 0x1f || body[1] !== 0x8b) return null;
+	} else {
+		if (body[0] !== 0x7b || body[body.byteLength - 1] !== 0x7d) return null;
+	}
+	const expected = `"${createHash('sha256').update(body).digest('hex')}"`;
+	return etag === expected ? body : null;
+}
+
 export const GET: RequestHandler = async (event) => {
 	const frame = event.params.frame;
-	if (!FRAME.test(frame)) error(400, 'unknown frame');
+	if (!FRAME.test(frame)) return planError(400, 'unknown frame');
 	const rawPage = event.url.searchParams.get('page');
-	if (rawPage !== null && !PAGE.test(rawPage)) error(400, 'unknown page');
+	if (rawPage !== null && !PAGE.test(rawPage)) return planError(400, 'unknown page');
 	const gzip = acceptsGzip(event.request.headers.get('accept-encoding'));
 	const encoding = gzip ? 'gzip' : 'identity';
 	const query = new URLSearchParams({ frame });
@@ -57,18 +90,29 @@ export const GET: RequestHandler = async (event) => {
 			{ method: 'GET', headers }
 		);
 	} catch {
-		error(502, 'the page plan could not be read');
+		return planError(502, 'the page plan could not be read');
 	}
-	if (response.status === 404) error(404, 'the page plan could not be read');
+	if (response.status === 404) return planError(404, 'the page plan could not be read');
 	if (response.status === 304) {
+		if (!isStrongEtag(response.headers.get('etag'))) {
+			return planError(502, 'the page plan could not be read');
+		}
 		return new Response(null, { status: 304, headers: planHeaders(response, false) });
 	}
-	if (!response.ok) error(502, 'the page plan could not be read');
-	return new Response(response.body, { headers: planHeaders(response, gzip) });
+	if (!response.ok) return planError(502, 'the page plan could not be read');
+	const body = await verifiedBody(response, encoding);
+	if (body === null) return planError(502, 'the page plan could not be read');
+	return new Response(body, {
+		status: 200,
+		headers: planHeaders(response, gzip, body.byteLength)
+	});
 };
 
-/** The browser-facing headers: JSON type, the API's strong per-encoding ETag, the immutable cache. */
-function planHeaders(response: Response, gzip: boolean): Record<string, string> {
+function planHeaders(
+	response: Response,
+	gzip: boolean,
+	contentLength?: number
+): Record<string, string> {
 	const headers: Record<string, string> = {
 		'content-type': 'application/json; charset=utf-8',
 		'cache-control': PLAN_CACHE_CONTROL,
@@ -79,5 +123,6 @@ function planHeaders(response: Response, gzip: boolean): Record<string, string> 
 	if (gzip && response.headers.get('x-plan-encoding') === 'gzip') {
 		headers['content-encoding'] = 'gzip';
 	}
+	if (contentLength !== undefined) headers['content-length'] = String(contentLength);
 	return headers;
 }

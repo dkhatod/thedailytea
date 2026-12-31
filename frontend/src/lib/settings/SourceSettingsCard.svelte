@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import ConfigFieldRow from './ConfigFieldRow.svelte';
 	import SettingsPanels from './SettingsPanels.svelte';
+	import SourceQualityBand from './SourceQualityBand.svelte';
 	import { intrinsicSize } from './settingsMotion';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import PropertyIcon from './PropertyIcon.svelte';
@@ -244,6 +245,8 @@
 			{#if closeHref}<a class="close" href={closeHref} onclick={onclose} aria-label="Close source settings">×</a>{/if}
 		</div>
 	</header>
+
+	<SourceQualityBand quality={currentSettings.quality} />
 
 	<!-- The band is never empty: every source states when it last fetched, and
 	     one that has never fetched says so rather than showing a blank cell. -->

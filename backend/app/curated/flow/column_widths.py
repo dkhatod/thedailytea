@@ -71,7 +71,7 @@ def widths_of(
             widths.append(rest)
         else:
             widths.append(share)
-    return _with_floor(style, primitive, widths, shares)
+    return _with_floor(style, primitive, widths, shares, ctx, cuts)
 
 
 #: The children of a row that read as a column of text: their measure is a reader's measure.
@@ -79,7 +79,12 @@ READING_TYPES = ("text",)
 
 
 def _with_floor(
-    style: Style, primitive: StylePrimitive, widths: list[int], shares: Sequence[object]
+    style: Style,
+    primitive: StylePrimitive,
+    widths: list[int],
+    shares: Sequence[object],
+    ctx: BlockContext,
+    cuts: Mapping[str, Cut],
 ) -> list[int]:
     """A row's fitted child may not starve its words: every text child keeps a floor.
 
@@ -99,7 +104,10 @@ def _with_floor(
         for index, (child, share, width) in enumerate(
             zip(primitive.children, shares, widths, strict=True)
         )
-        if share == 0 and child.type in READING_TYPES and 0 < width < floor
+        if share == 0
+        and child.type in READING_TYPES
+        and 0 < width < floor
+        and natural_width(style, child, ctx, cuts, NATURAL_PX) > width
     ]
     for index in starved:
         need = floor - widths[index]

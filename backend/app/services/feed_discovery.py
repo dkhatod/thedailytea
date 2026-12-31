@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.fetch import STEALTH, build_client
 from app.fetch.render import RenderService
+from app.fetch.robots import robots_rules
 from app.plugins.feedparse import parse_feed
 from app.plugins.sdk import TypedFailure
 from app.services.discovery_url import InvalidDiscoveryUrlError as InvalidDiscoveryUrlError
@@ -190,18 +191,6 @@ def _sitemap_candidate(body: bytes) -> dict[str, Any] | None:
     return {"kind": "sitemap", "item_count": len(locs), "sample_items": samples}
 
 
-def _robots_sitemaps(text: str) -> list[str]:
-    found: list[str] = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if ":" not in line:
-            continue
-        field, _, value = line.partition(":")
-        if field.strip().lower() == "sitemap" and value.strip():
-            found.append(value.strip())
-    return found
-
-
 async def _body_for(
     http: httpx.AsyncClient,
     url: str,
@@ -303,10 +292,9 @@ async def discover_feeds(
 
     if not stealth:
         try:
-            robots = await http.get(f"{origin}/robots.txt", follow_redirects=True)
-            if robots.status_code == 200:
-                for loc in _robots_sitemaps(robots.text):
-                    queue.append((loc, "robots_sitemap", 0.6))
+            rules = await robots_rules(http, origin)
+            for loc in rules.sitemaps:
+                queue.append((loc, "robots_sitemap", 0.6))
         except (httpx.HTTPError, httpx.InvalidURL):
             pass
     else:

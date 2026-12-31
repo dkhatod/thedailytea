@@ -26,6 +26,7 @@
 	import { loadSource } from '../api/itemVersions';
 	import { planKeyOfPage } from '../curated/reader';
 	import { PRINTED_PASSAGE_CONTEXT, resolvePrintedPassage, type PassageTarget } from './printedPassage';
+	import { PAPER_TONE_CONTEXT } from './paperTone';
 	import MagazineBook from './MagazineBook.svelte';
 	import SheetGallery from './SheetGallery.svelte';
 	import ReaderBar from './ReaderBar.svelte';
@@ -36,8 +37,7 @@
 	import { ReaderState } from './state.svelte';
 	import ReadMeasure from './ReadMeasure.svelte';
 	import type { ReaderPrefsPayload } from './settings';
-	import { clampCamera, isMagnified } from './camera';
-	import { land, openAtDefault, setCamera } from './commands/camera';
+	import { land, frameViewport } from './commands/camera';
 	import {
 		cancelPreview,
 		chooseMode,
@@ -58,6 +58,7 @@
 
 	const reader = untrack(() => new ReaderState(data, prefs));
 	setContext(PRINTED_PASSAGE_CONTEXT, () => reader.printedPassage);
+	setContext(PAPER_TONE_CONTEXT, () => reader.view.paper);
 	let measureHost = $state<HTMLDivElement | null>(null);
 	const readyKeys = $derived(
 		reader.mode === 'newspaper' && reader.stop === 'group'
@@ -65,6 +66,9 @@
 					.slice(Math.max(0, reader.gi - 1), reader.gi + 2)
 					.flatMap((group) => group.keys)
 			: []
+	);
+	const narrowOverview = $derived(
+		reader.narrow && reader.stop === 'shelf' && reader.mode !== 'magazine'
 	);
 
 
@@ -152,24 +156,10 @@
 	$effect(() => {
 		const width = reader.viewport.w;
 		const height = reader.viewport.h;
+		const ratio = reader.takeResizeZoomRatio();
 		if (width === 0 || height === 0) return;
-		if (!reader.mounted || reader.pages.length === 0 || reader.grid === null) return;
-		untrackReader(() => {
-			if (!reader.interacted) {
-				openAtDefault(reader);
-				return;
-			}
-			if (reader.flip) return;
-			if (isMagnified(reader.cam, reader.frameCurrent())) {
-				setCamera(
-					reader,
-					clampCamera(reader.cam, reader.currentBox(), reader.viewport, { x: 24, y: 24 }),
-					false
-				);
-			} else {
-				land(reader, false);
-			}
-		});
+		if (!reader.mounted || reader.pages.length === 0) return;
+		untrackReader(() => frameViewport(reader, ratio));
 	});
 
 	$effect(() => {
@@ -177,7 +167,9 @@
 		const host = reader.host;
 		if (!host) return;
 		untrackReader(() => {
-			if (reader.mounted && reader.pages.length > 0) land(reader, reader.interacted, 1, true);
+			if (!reader.mounted || reader.pages.length === 0) return;
+			const ratio = reader.takeFrameZoomRatio();
+			land(reader, ratio === null ? reader.interacted : false, 1, true, ratio);
 		});
 	});
 
@@ -257,13 +249,15 @@
 				reader.gi = Math.min(reader.gi, Math.max(0, reader.desk.groups.length - 1));
 				land(reader, false);
 			}}
-			onClose={() => (reader.settingsOpen = false)}
+			onClose={() => reader.closeSettings()}
 		/>
 
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (delegated clicks come from native article buttons) -->
 		<div
 			class="stage"
 			bind:this={reader.host}
+			inert={narrowOverview}
+			aria-hidden={narrowOverview ? 'true' : undefined}
 			style="top: {reader.barHeight}px;"
 			onclick={(event) => onArticleClick(reader, event)}
 			onpointerdown={(event) => onPointerDown(reader, event)}
@@ -356,6 +350,31 @@
 				/>
 			{/if}
 		</div>
+
+		{#if narrowOverview}
+			<nav class="narrow-overview" aria-label="All pages" style="top: {reader.barHeight}px;">
+				<ol>
+					{#each reader.pages as page (page.key)}
+						{@const section = reader.sectionOf(page)}
+						<li>
+							<button
+								type="button"
+								class:is-current={reader.activeKeys.includes(page.key)}
+								aria-current={reader.activeKeys.includes(page.key) ? 'page' : undefined}
+								aria-label={`Open page ${page.key}${section ? `, ${section}` : ''}`}
+								onclick={() => {
+									jumpTo(reader, page.key);
+									requestAnimationFrame(() => reader.host?.focus({ preventScroll: true }));
+								}}
+							>
+								<span class="page-key">{page.key}</span>
+								<span class="page-title">{section || 'Page'}</span>
+							</button>
+						</li>
+					{/each}
+				</ol>
+			</nav>
+		{/if}
 	</div>
 
 	<ReaderChrome
@@ -492,6 +511,66 @@
 	:global(html[data-vt-reduce]::view-transition-old(*)),
 	:global(html[data-vt-reduce]::view-transition-new(*)) {
 		animation-duration: var(--vt-fade, 240ms);
+	}
+	.narrow-overview {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 46;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		touch-action: pan-y;
+		padding: 12px 12px 24px;
+		background: var(--reader-desk);
+		color: #f4ecd9;
+		font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	}
+	.narrow-overview ol {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		max-width: 560px;
+		margin: 0 auto;
+		padding: 0;
+		list-style: none;
+	}
+	.narrow-overview button {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		gap: 4px;
+		width: 100%;
+		min-height: 64px;
+		padding: 10px 12px;
+		border: 1px solid rgb(244 236 217 / 0.16);
+		border-radius: 10px;
+		background: rgb(255 255 255 / 0.05);
+		color: #f4ecd9;
+		font-family: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.narrow-overview button:hover {
+		background: rgb(244 236 217 / 0.12);
+	}
+	.narrow-overview button.is-current {
+		border-color: #e3b978;
+		background: rgb(227 185 120 / 0.16);
+	}
+	.narrow-overview button:focus-visible {
+		outline: 2px solid #e3b978;
+		outline-offset: 2px;
+	}
+	.narrow-overview .page-key {
+		font-size: 18px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+	.narrow-overview .page-title {
+		color: rgb(244 236 217 / 0.66);
+		font-size: 12px;
 	}
 	.world {
 		position: absolute;

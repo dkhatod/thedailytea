@@ -109,21 +109,6 @@ def _font_css_descriptor(assets: ShippedAssets, pins: Mapping[str, object]) -> d
     }
 
 
-def _licence_path(assets: ShippedAssets, typeface: str) -> tuple[Path, str]:
-    slug = typeface.lower()
-    candidates = [
-        f"OFL-{slug}.txt",
-        f"OFL-{slug.replace(' ', '')}.txt",
-        f"OFL-{slug.replace(' ', '-')}.txt",
-    ]
-    for directory in assets.licence_dirs:
-        for name in candidates:
-            path = directory / name
-            if path.is_file():
-                return path, name
-    raise ArtifactMissing("missing_licence", {"asset": typeface})
-
-
 def _style_font_rows(
     fonts: Sequence[Mapping[str, object]], assets: ShippedAssets, pins: Mapping[str, object]
 ) -> list[dict[str, object]]:
@@ -137,7 +122,7 @@ def _style_font_rows(
             raise ManifestInvalid("font_record_invalid", {"asset": face or file_name})
         if Path(file_name).name != file_name:
             raise ManifestInvalid("font_record_invalid", {"asset": face})
-        body = _read_bytes(assets.fonts_dir / file_name, file_name)
+        body = _read_bytes(assets.font_path(file_name), file_name)
         digest = sha256_digest(body)
         declared_sha = str(font.get("sha256") or "")
         if not declared_sha or hashlib.sha256(body).hexdigest() != declared_sha:
@@ -145,7 +130,7 @@ def _style_font_rows(
         declared_bytes = font.get("bytes")
         if isinstance(declared_bytes, int) and declared_bytes > 0 and declared_bytes != len(body):
             raise ArtifactMissing("font_size_mismatch", {"asset": file_name})
-        licence_path, licence_file = _licence_path(assets, typeface)
+        licence_path, licence_file = assets.licence_path(typeface)
         licence_body = _pinned_bytes(licence_path, licence_file, pins)
         licence = {
             "spdx": spdx,

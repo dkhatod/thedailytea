@@ -1,7 +1,7 @@
 <script lang="ts">
 
 	import { afterNavigate } from '$app/navigation';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { greeting } from './summary';
 	import { readEditionView, VIEW_STORAGE_PREFIX } from '../../lib/paper/editionViews';
 	import { homeWeather } from '../../lib/weather/context';
@@ -38,8 +38,6 @@
 	const totals = $derived(data.counts);
 	const weather = homeWeather();
 	const theme = $derived(weather?.theme ?? 'neutral');
-	const delivering = $derived(weather?.delivering ?? false);
-		onDestroy(() => { if (weather) weather.delivering = false; });
 	let heading: HTMLHeadingElement;
 	let readStatus = $state<'pending' | 'read' | 'unread' | 'unavailable'>('pending');
 	const readLabel = $derived(readStatus === 'read' ? 'Read' : readStatus === 'unread' ? 'New today' : readStatus === 'pending' ? '…' : 'Status unavailable');
@@ -54,7 +52,6 @@
 	}
 	async function finishDelivery() {
 		const restoreFocus = document.activeElement?.closest('.delivery-scene');
-		if (weather) weather.delivering = false;
 		await tick();
 		if (restoreFocus) heading?.focus({ preventScroll: true });
 	}
@@ -85,10 +82,10 @@
 <!-- Keep the fullscreen overlay outside the isolated paper surface so its existing
      fade reveals the root masthead and Home together. -->
 {#if showDelivery}
-	<DeliveryScene {theme} {date} onstart={() => { if (weather) weather.delivering = true; }} oncomplete={finishDelivery} />
+	<DeliveryScene {theme} {date} oncomplete={finishDelivery} />
 {/if}
 <div class="newsstand" data-weather={theme} data-delivery-pending={!deliveryReady}>
-	<div class="homepage-content" inert={delivering}>
+	<div class="homepage-content">
 
 	<div class="page">
 		<main>
@@ -140,13 +137,12 @@
 </div>
 
 <style>
-	.newsstand { --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; }
+	.newsstand { --home-sheet: #fbf9f4; --home-ink: #2a1a10; --home-soft: #5c4a3d; --home-muted: #786758; --home-line: #d9cdb9; --home-focus: #7f3925; min-height: 100vh; color: var(--home-ink); font-family: 'Source Serif 4', Georgia, serif; }
 	.page { position: relative; z-index: 2; max-width: 1180px; margin: auto; padding: 8px 24px 80px; }
-	:global(html:has(.delivery-scene.play)) { overflow: hidden; }
 	h1, h3, p { margin: 0; }
 
-	.editions-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 18px; }
-		.greeting { font: 600 clamp(24px, 4vw, 36px)/1.2 'TDT Playfair', Georgia, serif; }
+	.editions-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 18px; }
+		.greeting { min-width: 0; overflow-wrap: anywhere; font: 600 clamp(24px, 4vw, 36px)/1.2 'TDT Playfair', Georgia, serif; }
 		.seg { flex-shrink: 0; }
 	.seg { display: inline-flex; background: #ffffff88; border: 1px solid var(--home-line); border-radius: 10px; padding: 3px; }
 	.seg button { cursor: pointer; border: 0; background: none; padding: 9px 14px; border-radius: 7px; font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; }
@@ -231,7 +227,7 @@
 	.colophon { text-align: center; margin: 45px auto 0; color: var(--home-muted); font-style: italic; font-size: 15px; }
 	.colophon b { display: block; font-size: 30px; color: #a9825a; margin-bottom: 8px; }
 	.colophon a { display: inline-block; margin-top: 10px; text-underline-offset: 3px; font-size: 12px; }
-	.newsstand :global(:focus-visible) { outline: 2px solid #7f3925; outline-offset: 4px; }
-	@media (max-width: 720px) { .page { padding: 8px 16px 60px; } .hero { grid-template-columns: 1fr; gap: 8px; max-width: 400px; } .hero-side { text-align: center; } .teacup { margin: 0 auto 16px; } .hero-side h3 { font-size: 26px; } .row { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px; } .sw { width: 44px; height: 56px; } .chip { padding: 5px 7px; font-size: 9px; } .r-go { display: none; } }
+	.newsstand :global(:focus-visible) { outline: 2px solid var(--home-focus); outline-offset: 4px; }
+	@media (max-width: 720px) { .page { padding: 8px 16px 60px; } .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 400px; } .hero-side { text-align: center; } .teacup { margin: 0 auto 16px; } .hero-side h3 { font-size: 26px; } .row { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px; } .sw { width: 44px; height: 56px; } .chip { padding: 5px 7px; font-size: 9px; } .r-go { display: none; } .c-foot a, .read-link, .paper-settings-link, .seg button, .btn, .colophon a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; } .c-foot a { padding: 0 4px; } .read-link, .paper-settings-link { padding: 0 4px; } .seg button { padding: 0 14px; } .colophon a { padding: 0 4px; } }
 	@media (prefers-reduced-motion: reduce) { .cover { transition: none; } .cover:hover { translate: none; rotate: -1.2deg; } }
 </style>

@@ -9,7 +9,7 @@
 	import { fillField, landAt, newGrid, type FieldGrid } from './field';
 	import { GROUND, HUES, KEEP_INK } from './palette';
 	import { placeLabels, placeShelfName, river, type Box, type LabelIn } from './marks';
-	import { dayLabel, shortDay, type Scene, type SourceMark } from './model';
+	import { dayLabel, shortDay, toMs, type Scene, type SourceMark } from './model';
 	import type { Facts } from './terms';
 	import type { Evidence } from './types';
 	import type { Layout } from './place';
@@ -235,6 +235,10 @@
 	const pop = (m: SourceMark) => { const k = Math.min(1, m.age / 8); return 1 - Math.pow(1 - k, 3); };
 	const centreX = $derived((lay.bounds.x0 + lay.bounds.x1) / 2);
 	const dateline = $derived(dayLabel(at));
+	const empty = $derived(scene.sources.length === 0 && scene.keeps.length === 0);
+	const beforeFirst = $derived(!!facts.firstDate && at < toMs(facts.firstDate));
+	const emptyTitle = $derived(beforeFirst ? 'Nothing has printed yet' : 'No places to chart yet');
+	const emptyNote = $derived(beforeFirst ? `The first printing this Atlas read is ${dayLabel(facts.firstDate!)}. Move the timeline forward to see places appear.` : 'A place appears once an edition prints a titled piece from a source. The editions this Atlas could read have none yet.');
 	const pick = (s: Selection) => (e: Event) => { e.stopPropagation(); onselect(s); };
 	const key = (s: Selection) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onselect(s); } };
 </script>
@@ -340,11 +344,13 @@
 			{/each}
 		</g>{/if}
 
-		<g class="steam" transform="translate({lay.bounds.x1 - 70} {lay.bounds.y1 - 60})" aria-hidden="true">
-			<path d="M-14 -22c-9 -14 9 -22 0 -38s9 -22 1 -34" />
-			<path d="M4 -24c-9 -14 9 -22 0 -38s9 -24 0 -38" />
-			<path d="M20 -20c-8 -12 8 -20 0 -34s8 -20 1 -30" />
-		</g>
+		{#if !empty}
+			<g class="steam" transform="translate({lay.bounds.x1 - 70} {lay.bounds.y1 - 60})" aria-hidden="true">
+				<path d="M-14 -22c-9 -14 9 -22 0 -38s9 -22 1 -34" />
+				<path d="M4 -24c-9 -14 9 -22 0 -38s9 -22 0 -38" />
+				<path d="M20 -20c-8 -12 8 -20 0 -34s8 -20 1 -30" />
+			</g>
+		{/if}
 
 		<!-- suggestions at the coast: simulated, never counted -->
 		{#if ghosts}
@@ -362,6 +368,12 @@
 	</svg>
 
 	<div class="frame" aria-hidden="true"></div>
+	{#if empty && !poster}
+		<div class="empty" role="status" data-empty>
+			<p class="empty-title">{emptyTitle}</p>
+			<p class="empty-note">{emptyNote}</p>
+		</div>
+	{/if}
 	<header class="cartouche" aria-hidden="true">
 		<h1>{evidence.paper.name}</h1>
 		<p>An atlas of what this paper has printed, surveyed from the first edition on {dayLabel(facts.firstDate ?? evidence.now)}.</p>
@@ -410,11 +422,15 @@
 	.colophon { position: absolute; left: 38px; right: 160px; bottom: 30px; pointer-events: none; }
 	.colophon p { margin: 0; font: italic 400 11.5px/1.4 'Source Serif 4', Georgia, serif; color: color-mix(in srgb, var(--ink) 72%, transparent); max-width: 78ch; }
 	.poster .dateline { display: none; }
+	.empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(40ch, calc(100% - 56px)); text-align: center; pointer-events: none; display: grid; gap: 8px; color: var(--ink); }
+	.empty-title { margin: 0; font: italic 400 24px/1.15 'TDT Playfair', Georgia, serif; }
+	.empty-note { margin: 0; font: 400 13.5px/1.45 'Source Serif 4', Georgia, serif; color: color-mix(in srgb, var(--ink) 78%, transparent); }
 	@media (max-width: 720px) {
-		.cartouche { left: 28px; top: 74px; }
+		.cartouche { left: 28px; top: 24px; }
 		.cartouche h1 { font-size: 30px; }
 		.cartouche p { display: none; }
 		.dateline { left: 28px; bottom: 100px; font-size: 14px; }
+		.empty-title { font-size: 21px; }
 	}
 	.smoke { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 7s ease-in-out infinite alternate; }
 	@keyframes sway { from { transform: skewX(-6deg) scaleY(0.94); opacity: 0.8; } to { transform: skewX(7deg) scaleY(1.04); opacity: 1; } }
@@ -424,5 +440,5 @@
 	.steam path:nth-child(2) { animation-duration: 11s; animation-delay: -3s; }
 	.steam path:nth-child(3) { animation-duration: 13s; animation-delay: -6s; }
 	@keyframes rise { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -96; } }
-	@media (prefers-reduced-motion: reduce) { .place { transition: none; } .smoke, .win, .steam path { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .place { transition: none; } .smoke, .win, .night .win, .steam path { animation: none; } }
 </style>

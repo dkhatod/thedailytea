@@ -3020,6 +3020,139 @@
           }
         }
       },
+      "post": {
+        "tags": [
+          "paper settings"
+        ],
+        "summary": "Post Paper Source",
+        "description": "Follow or restore one live account source on this paper with its saved choices.",
+        "operationId": "post_paper_source_v1_papers__paper_id__sources__source_id__post",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Paper Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "alias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Alias"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperSourceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperSourceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "paper settings"
@@ -11608,6 +11741,122 @@
         }
       }
     },
+    "/v1/papers/{paper_id}/sections/{section_id}/publish": {
+      "post": {
+        "tags": [
+          "paper sections"
+        ],
+        "summary": "Post Section Publish",
+        "operationId": "post_section_publish_v1_papers__paper_id__sections__section_id__publish_post",
+        "parameters": [
+          {
+            "name": "paper_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Paper Id"
+            }
+          },
+          {
+            "name": "section_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Section Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionPublishOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionPublishOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unexpected error",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are private and must not be cached",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "description": "Request correlation id equal to the Problem request_id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/papers/{paper_id}/routing/preview": {
       "post": {
         "tags": [
@@ -12298,7 +12547,9 @@
           "job_id"
         ],
         "title": "ComposeJobResponse",
-        "description": "The compose job accepted or already active for this paper: its id."
+        "description": "The compose job accepted or already active for this paper: its id.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ConnectedAppIn": {
         "properties": {
@@ -12807,7 +13058,9 @@
           "section_key",
           "reasons"
         ],
-        "title": "EditionCutEntry"
+        "title": "EditionCutEntry",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionCutsResponse": {
         "properties": {
@@ -12823,7 +13076,9 @@
         "required": [
           "items"
         ],
-        "title": "EditionCutsResponse"
+        "title": "EditionCutsResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionDetailResponse": {
         "properties": {
@@ -12974,7 +13229,9 @@
           "cut_seen_count",
           "items"
         ],
-        "title": "EditionDetailResponse"
+        "title": "EditionDetailResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionItemEntry": {
         "properties": {
@@ -13148,7 +13405,9 @@
           "position",
           "reasons"
         ],
-        "title": "EditionItemEntry"
+        "title": "EditionItemEntry",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionListResponse": {
         "properties": {
@@ -13175,7 +13434,9 @@
         "required": [
           "items"
         ],
-        "title": "EditionListResponse"
+        "title": "EditionListResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionLookupResponse": {
         "properties": {
@@ -13223,7 +13484,9 @@
           "has_more"
         ],
         "title": "EditionLookupResponse",
-        "description": "One edition by its paper number, its neighbours, and the reader sidebar page."
+        "description": "One edition by its paper number, its neighbours, and the reader sidebar page.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionNote": {
         "properties": {
@@ -13257,7 +13520,9 @@
           "row"
         ],
         "title": "EditionNote",
-        "description": "A quiet section's line, where the composer charged it (docs/composition-engine.md).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
+        "description": "A quiet section's line, where the composer charged it (docs/composition-engine.md).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionPreviewResponse": {
         "properties": {
@@ -13452,7 +13717,9 @@
           "why"
         ],
         "title": "EditionPreviewResponse",
-        "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
+        "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionProvenanceResponse": {
         "properties": {
@@ -13485,7 +13752,9 @@
           "manifest_digest",
           "items"
         ],
-        "title": "EditionProvenanceResponse"
+        "title": "EditionProvenanceResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionReplayResponse": {
         "properties": {
@@ -13624,7 +13893,9 @@
           "cut_seen_count",
           "cut_count"
         ],
-        "title": "EditionSummary"
+        "title": "EditionSummary",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionVerifyResponse": {
         "properties": {
@@ -13691,7 +13962,9 @@
           "counts",
           "failures"
         ],
-        "title": "EditionVerifyResponse"
+        "title": "EditionVerifyResponse",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "EditionWhyResponse": {
         "properties": {
@@ -13754,7 +14027,9 @@
           "status"
         ],
         "title": "EditionWhyResponse",
-        "description": "One frozen edition's read-only decision ledger."
+        "description": "One frozen edition's read-only decision ledger.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ExtensionCapability": {
         "properties": {
@@ -16763,7 +17038,9 @@
           "wasGeneratedBy",
           "unknown"
         ],
-        "title": "ProvenanceItemOut"
+        "title": "ProvenanceItemOut",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ProvenanceLinksOut": {
         "properties": {
@@ -16791,7 +17068,9 @@
           "source",
           "source_run"
         ],
-        "title": "ProvenanceLinksOut"
+        "title": "ProvenanceLinksOut",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ProviderOut": {
         "properties": {
@@ -16860,6 +17139,24 @@
         ],
         "title": "ProviderOut"
       },
+      "QualityRuleOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "statement": {
+            "type": "string",
+            "title": "Statement"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "statement"
+        ],
+        "title": "QualityRuleOut"
+      },
       "QuietSection": {
         "properties": {
           "section_key": {
@@ -16882,7 +17179,9 @@
           "empty"
         ],
         "title": "QuietSection",
-        "description": "A section that printed nothing, and the sentence that says so."
+        "description": "A section that printed nothing, and the sentence that says so.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ReadActPayload": {
         "properties": {
@@ -18406,7 +18705,9 @@
           "quiet"
         ],
         "title": "SectionFill",
-        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/composition-engine.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
+        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/composition-engine.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "SectionForecast": {
         "properties": {
@@ -18565,7 +18866,9 @@
           "unverified"
         ],
         "title": "SectionHeldBack",
-        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/composition-engine-decisions.md),\nso it answers the question the fill line asks beside it."
+        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/composition-engine-decisions.md),\nso it answers the question the fill line asks beside it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "SectionIntent": {
         "properties": {
@@ -18723,6 +19026,51 @@
           "fallback"
         ],
         "title": "SectionOut"
+      },
+      "SectionPublishOut": {
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "title": "Edition Id"
+          },
+          "paper_id": {
+            "type": "string",
+            "title": "Paper Id"
+          },
+          "section_id": {
+            "type": "string",
+            "title": "Section Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "trigger": {
+            "type": "string",
+            "title": "Trigger"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition_id",
+          "paper_id",
+          "section_id",
+          "number",
+          "local_date",
+          "composed_at",
+          "trigger"
+        ],
+        "title": "SectionPublishOut"
       },
       "SectionRelation": {
         "properties": {
@@ -19414,6 +19762,38 @@
         ],
         "title": "SourcePreviewRequest"
       },
+      "SourceQualityOut": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "none",
+              "bronze",
+              "silver",
+              "gold"
+            ],
+            "title": "Tier"
+          },
+          "unmet": {
+            "items": {
+              "$ref": "#/components/schemas/QualityRuleOut"
+            },
+            "type": "array",
+            "title": "Unmet"
+          },
+          "capability": {
+            "type": "string",
+            "title": "Capability"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "unmet",
+          "capability"
+        ],
+        "title": "SourceQualityOut"
+      },
       "SourceRoute": {
         "properties": {
           "source": {
@@ -19483,6 +19863,9 @@
             "type": "string",
             "title": "Health"
           },
+          "quality": {
+            "$ref": "#/components/schemas/SourceQualityOut"
+          },
           "config_schema": {
             "additionalProperties": true,
             "type": "object",
@@ -19509,6 +19892,7 @@
           "tags",
           "channels",
           "health",
+          "quality",
           "config_schema",
           "config",
           "secrets"
@@ -19775,7 +20159,9 @@
           "kind",
           "code"
         ],
-        "title": "VerifyFailureOut"
+        "title": "VerifyFailureOut",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WeatherLocationPayload": {
         "properties": {
@@ -19908,7 +20294,9 @@
           "owner"
         ],
         "title": "WhyControl",
-        "description": "One control the stored reasons name, and whether a reader or a style author owns it."
+        "description": "One control the stored reasons name, and whether a reader or a style author owns it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyFact": {
         "properties": {
@@ -19941,7 +20329,9 @@
           "verified"
         ],
         "title": "WhyFact",
-        "description": "One named fact about a source, with the party that stated it and whether Tea verified it."
+        "description": "One named fact about a source, with the party that stated it and whether Tea verified it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyGap": {
         "properties": {
@@ -19972,7 +20362,9 @@
           "code"
         ],
         "title": "WhyGap",
-        "description": "One stated limit of the ledger entry, as a closed code and its params."
+        "description": "One stated limit of the ledger entry, as a closed code and its params.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyItem": {
         "properties": {
@@ -20063,7 +20455,9 @@
           "url"
         ],
         "title": "WhyItem",
-        "description": "One printed story's stored reasons, source facts and gaps."
+        "description": "One printed story's stored reasons, source facts and gaps.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyLedger": {
         "properties": {
@@ -20094,7 +20488,9 @@
           "rules"
         ],
         "title": "WhyLedger",
-        "description": "The decision ledger built from stored reasons and frozen metadata."
+        "description": "The decision ledger built from stored reasons and frozen metadata.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyOption": {
         "properties": {
@@ -20122,7 +20518,9 @@
           "sentence"
         ],
         "title": "WhyOption",
-        "description": "One choice the installed style offers the reader."
+        "description": "One choice the installed style offers the reader.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyReason": {
         "properties": {
@@ -20195,7 +20593,9 @@
         },
         "type": "object",
         "title": "WhyReason",
-        "description": "One stored `{kind, code, params}` reason in the paper's words, or its typed gap."
+        "description": "One stored `{kind, code, params}` reason in the paper's words, or its typed gap.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyRules": {
         "properties": {
@@ -20216,7 +20616,9 @@
         },
         "type": "object",
         "title": "WhyRules",
-        "description": "The concise read-only rules explanation: controls that fired and options on offer."
+        "description": "The concise read-only rules explanation: controls that fired and options on offer.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhySource": {
         "properties": {
@@ -20263,7 +20665,9 @@
         },
         "type": "object",
         "title": "WhySource",
-        "description": "The source a story printed from, as the frozen snapshot recorded it."
+        "description": "The source a story printed from, as the frozen snapshot recorded it.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "WhyStyle": {
         "properties": {
@@ -20325,7 +20729,9 @@
         },
         "type": "object",
         "title": "WhyStyle",
-        "description": "Which style words resolved, and what the frozen metadata says about that match."
+        "description": "Which style words resolved, and what the frozen metadata says about that match.",
+        "x-contract": "edition-response",
+        "x-contract-version": "1"
       },
       "ProblemFieldError": {
         "properties": {

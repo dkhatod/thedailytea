@@ -13,9 +13,10 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.curated.contracts.blocks import BodyBlock, Picture
+from app.curated.contracts.blocks import BodyBlock
 from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.column_items import body_items
 from app.curated.flow.page_primitives import column_primitives
@@ -25,6 +26,7 @@ from app.curated.probes.review import one_day_plans
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_fixture import load_editions, load_facts
+from tests.curated_picture_fixtures import stated_picture
 from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
 STYLE = load_style()
@@ -70,8 +72,10 @@ def test_a_quoted_opening_takes_no_cap() -> None:
 
 def _with_image(kind: str, url: str):
     """One item whose body is a single image block of the stated kind."""
-    picture = Picture.model_validate(
-        {"kind": kind, "url": url, "px_w": 1200, "px_h": 800, "aspect": "3:2"}
+    picture = stated_picture(
+        kind=kind,  # type: ignore[arg-type]
+        url=url,
+        capacity=PictureCapacity(px_w=1200, px_h=800, aspect_label="3:2"),
     )
     block = BodyBlock(kind="image", picture=picture, caption="A chart", words=0)
     return facts("shot", minutes=6, words=600).model_copy(update={"body": (block,)})
@@ -109,14 +113,10 @@ def _tail_after_a_break(printed_end: int = 1, *, picture: bool = True):
         blocks.append(
             BodyBlock(
                 kind="image",
-                picture=Picture.model_validate(
-                    {
-                        "kind": "photograph",
-                        "url": "https://example.test/turn.jpg",
-                        "px_w": 1200,
-                        "px_h": 800,
-                        "aspect": "3:2",
-                    }
+                picture=stated_picture(
+                    kind="photograph",
+                    url="https://example.test/turn.jpg",
+                    capacity=PictureCapacity(px_w=1200, px_h=800, aspect_label="3:2"),
                 ),
                 caption="The turn",
                 words=0,
@@ -153,14 +153,10 @@ def test_own_picture_offers_the_read_that_ends_on_an_author_break() -> None:
 def test_own_picture_still_offers_a_tail_that_opens_on_a_paragraph() -> None:
     """The control: a tail with no edge break reads exactly as it did before."""
     item = facts("plain", minutes=6, words=600)
-    picture = Picture.model_validate(
-        {
-            "kind": "photograph",
-            "url": "https://example.test/plain.jpg",
-            "px_w": 1200,
-            "px_h": 800,
-            "aspect": "3:2",
-        }
+    picture = stated_picture(
+        kind="photograph",
+        url="https://example.test/plain.jpg",
+        capacity=PictureCapacity(px_w=1200, px_h=800, aspect_label="3:2"),
     )
     body = (
         BodyBlock(kind="paragraph", text="One.", words=1),

@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: reduce) {
+	.atlas,
+	.atlas *,
+	.atlas *::before,
+	.atlas *::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}

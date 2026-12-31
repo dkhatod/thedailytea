@@ -35,7 +35,6 @@ from typing import Any
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_facts import of
 from app.curated.facts.adapter_types import Draft, StoredVersion
-from app.curated.facts.adapters.capabilities import Capabilities
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.entries import MEDIA_PREFIX, build_entries, relations_of
@@ -44,9 +43,6 @@ from app.curated.facts.shape_facts import declared, ranking
 from app.curated.facts.values import positive, text
 
 PLUGIN = "anilist"
-
-#: Many title-only items print as one keyed line on the back. The engine reads this, not the name.
-CAPABILITIES = Capabilities(group_rows=True)
 
 #: The media a title page is about: `https://anilist.co/anime/154587`.
 _MEDIA = re.compile(r"^https://anilist\.co/(?:anime|manga)/(\d+)")

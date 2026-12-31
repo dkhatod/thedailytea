@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import cast
 
@@ -17,10 +16,8 @@ from app.curated.contracts.composition_identity import (
     CHECK_NAMES,
     ReplayReason,
     ReplayReceipt,
-    ReplayScope,
     build_editorial_identity,
 )
-from app.curated.editor.topic_desks import style_for_followed_topics
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
@@ -34,6 +31,7 @@ from app.services.curated_compose import (
     item_rows,
     stored_plans,
 )
+from app.services.curated_facts import load_plugin_declarations
 from app.services.curated_recipe import (
     editorial_identity_args,
     engine_revision_for_publish,
@@ -44,7 +42,10 @@ from app.services.curated_recipe import (
 )
 from app.services.edition_pictures import manifest_assets
 from app.services.manifest_inclusions import inclusion_rows
-from app.services.reader_plan import wire_artifacts
+from app.services.picture_fact_identity import frozen_picture_facts
+from app.services.replay_finish import recipe_finish as _recipe_finish
+from app.services.replay_finish import stages_for as _stages_for
+from app.services.replay_finish import wire_rows_for_plans as _wire_rows
 from app.services.replay_materials import (
     attach_recipe_renditions,
     bound_rendition_address,
@@ -57,69 +58,18 @@ from app.services.replay_materials import (
 )
 from app.services.replay_receipt import (
     CheckState,
-    ReceiptStatus,
-    StageState,
-    build_receipt,
     parse_recipe,
     read_edition_row,
     unavailable_receipt,
 )
 from app.services.source_cap import cap_source_pool
-
-
-def _wire_rows(plans: Mapping[str, Mapping[str, object]]) -> tuple[dict[str, object], ...]:
-    return tuple(
-        {
-            "frame_id": frame_id,
-            "page_n": page_n,
-            "gzip": artifact.gzip,
-            "etag": artifact.etag,
-        }
-        for frame_id, plan in plans.items()
-        for page_n, artifact in wire_artifacts(plan).items()
-    )
+from app.services.source_sections import style_for_followed_sources
 
 
 def _digest(value: object) -> str | None:
     if value is None:
         return None
     return sha256_digest(jcs_bytes(value))
-
-
-def _stages_for(states: Mapping[str, CheckState]) -> dict[str, StageState]:
-    input_names = ("engine", "style", "presentation", "inputs", "materials", "picture_facts")
-    artifact_names = ("plan", "wire", "manifest", "assets", "inclusions", "shipped")
-    inputs_failed = any(states.get(name) == "fail" for name in input_names)
-    plan_failed = states.get("plan") == "fail"
-    artifacts_failed = any(states.get(name) == "fail" for name in artifact_names)
-    return {
-        "inputs": "fail" if inputs_failed else "pass",
-        "compose": "fail" if plan_failed else "pass",
-        "fit": "fail" if plan_failed else "pass",
-        "artifacts": "fail" if artifacts_failed else "pass",
-        "verify": "fail" if (inputs_failed or plan_failed or artifacts_failed) else "pass",
-    }
-
-
-def _recipe_finish(
-    *,
-    status: ReceiptStatus,
-    identity_digest: str | None,
-    states: Mapping[str, CheckState],
-    reasons: Sequence[ReplayReason],
-    stages: Mapping[str, StageState],
-) -> ReplayReceipt:
-    return build_receipt(
-        level="recipe",
-        status=status,
-        complete=status != "unavailable",
-        scope=ReplayScope(selection_ran=True, ranking_ran=True, layout_ran="replay"),
-        identity_digest=identity_digest,
-        recipe_recorded=True,
-        states=states,
-        stage_states=stages,
-        reasons=reasons,
-    )
 
 
 async def recipe_receipt(
@@ -148,10 +98,10 @@ async def recipe_receipt(
             states=states,
         )
     identity_digest = recipe.identity.identity_digest
-    if (
-        recipe.identity.composition_kind != "editorial"
-        or recipe.edition_identity is None
-        or recipe.editorial is None
+    kind = recipe.identity.composition_kind
+    if recipe.edition_identity is None or (
+        (kind == "editorial" and recipe.editorial is None)
+        or (kind == "section" and recipe.section is None)
     ):
         return unavailable_receipt(
             level="recipe",
@@ -200,7 +150,9 @@ async def recipe_receipt(
     states: dict[str, CheckState] = dict.fromkeys(CHECK_NAMES, "skipped")
     for name in ("recipe", "recipe_digest"):
         states[name] = "pass"
-    reasons: list[ReplayReason] = [ReplayReason(code="scope_editorial_only")]
+    reasons: list[ReplayReason] = []
+    if kind == "editorial":
+        reasons.append(ReplayReason(code="scope_editorial_only"))
     for name in ("engine", "style", "presentation", "inputs", "materials", "picture_facts"):
         states[name] = "pass"
     for name in ("plan", "wire", "manifest", "assets", "inclusions", "shipped"):
@@ -232,7 +184,27 @@ async def recipe_receipt(
         states["manifest"] = "fail"
         reasons.append(ReplayReason(code="manifest_differs", params={"scope": "frozen_sources"}))
 
+    if kind == "section":
+        from app.services.section_replay_recipe import section_recipe_receipt
+
+        return await section_recipe_receipt(
+            session,
+            user_id=user_id,
+            edition_id=edition_id,
+            row=row,
+            recipe=recipe,
+            identity_digest=identity_digest,
+            states=states,
+            reasons=reasons,
+        )
     editorial = recipe.editorial
+    if editorial is None:
+        return unavailable_receipt(
+            level="recipe",
+            recipe_recorded=True,
+            identity_digest=identity_digest,
+            reasons=[ReplayReason(code="recipe_invalid", params={"field": "composition"})],
+        )
     all_materials = (*editorial.pool, *editorial.refused)
     stored_materials = await load_materials(session, user_id=user_id, materials=all_materials)
     for material in all_materials:
@@ -363,7 +335,11 @@ async def recipe_receipt(
             reasons=reasons,
             stages=_stages_for(states),
         )
-    style = style_for_followed_topics(base_style, editorial.topic_words)
+    style = style_for_followed_sources(
+        base_style,
+        editorial.topic_words,
+        [source.desk for source in editorial.sources],
+    )
     profile, sources, desks, history, editorial = inputs_from_recipe(recipe, user_id=user_id)
     service = CuratedComposeService(session, user_id=user_id, style_name=style_name)
     source_list = list(sources)
@@ -371,7 +347,15 @@ async def recipe_receipt(
     plugin_ids = {
         source.source_id: source.plugin_id for source in sources if source.plugin_id is not None
     }
-    facts, _left_out = await service.facts(candidates, source_list, plugin_ids=plugin_ids)
+    declarations = await load_plugin_declarations(session)
+    frozen_facts = frozen_picture_facts(recipe.identity.materials.picture_facts)
+    facts, _left_out = await service.facts(
+        candidates,
+        source_list,
+        plugin_ids=plugin_ids,
+        declarations=declarations,
+        frozen_picture_facts=frozen_facts,
+    )
     source_by_item = {
         str(material_candidate.ref.item_id): str(material_candidate.source_id)
         for material_candidate in pool_candidates
@@ -381,7 +365,21 @@ async def recipe_receipt(
         source_id = source_by_item.get(str(entry["item_id"]))
         if source_id is not None:
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-    identity_args = editorial_identity_args(editorial, picture_facts_from_facts(facts))
+    recomputed_facts = picture_facts_from_facts(facts, only=frozen_facts.keys())
+    if recomputed_facts != recipe.identity.materials.picture_facts:
+        states["materials"] = "fail"
+        states["picture_facts"] = "fail"
+        reasons.append(
+            ReplayReason(code="picture_facts_differs", params={"scope": "derived_store"})
+        )
+        return unavailable_receipt(
+            level="recipe",
+            recipe_recorded=True,
+            identity_digest=identity_digest,
+            reasons=reasons,
+            states=states,
+        )
+    identity_args = editorial_identity_args(editorial, recomputed_facts)
     recomputed_identity = build_editorial_identity(
         style,
         **identity_args,

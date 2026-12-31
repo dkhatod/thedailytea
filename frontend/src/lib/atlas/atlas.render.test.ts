@@ -37,6 +37,22 @@ describe('the atlas chart', () => {
 		}
 	});
 
+	it('explains an empty chart and hides the loading-like steam only when there are places', () => {
+		const empty = chart('day-one');
+		const emptyHtml = render(AtlasChart, { props: { evidence: empty.e, facts: empty.facts, lay: empty.lay, scene: empty.scene, at: empty.when, night: false, lens: 'print', selected: null, onselect: () => {}, ghosts: true } }).body;
+		expect(emptyHtml).toContain('No places to chart yet');
+		expect(emptyHtml).not.toContain('class="steam');
+		const early = chart('rich', '2026-01-01');
+		const earlyHtml = render(AtlasChart, { props: { evidence: early.e, facts: early.facts, lay: early.lay, scene: early.scene, at: early.when, night: false, lens: 'print', selected: null, onselect: () => {}, ghosts: true } }).body;
+		expect(earlyHtml).toContain('Nothing has printed yet');
+		expect(earlyHtml).toContain('Move the timeline forward');
+		expect(earlyHtml).not.toContain('class="steam');
+		const rich = chart('rich');
+		const richHtml = render(AtlasChart, { props: { evidence: rich.e, facts: rich.facts, lay: rich.lay, scene: rich.scene, at: rich.when, night: false, lens: 'print', selected: null, onselect: () => {}, ghosts: true } }).body;
+		expect(richHtml).toContain('class="steam');
+		expect(richHtml).not.toContain('No places to chart yet');
+	});
+
 	it('shows nothing that had not yet printed on an earlier day', () => {
 		const c = chart('rich', '2026-02-01');
 		const html = render(AtlasChart, { props: { evidence: c.e, facts: c.facts, lay: c.lay, scene: c.scene, at: c.when, night: false, lens: 'print', selected: null, onselect: () => {}, ghosts: false } }).body;

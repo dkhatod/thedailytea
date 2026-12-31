@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any
 from app.compose_families import OnStage, compose_workers
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
-from app.curated.editor.topic_desks import style_for_followed_topics
 from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
@@ -26,18 +25,28 @@ from app.curated.flow.furniture.end import goodbye_words
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
+from app.plugins.manifest import PluginDeclarations
 from app.repositories.compose_scope import source_configs
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
 from app.repositories.plugins import credits_for_sources
 from app.repositories.profile_desks import DeskChoice
 from app.services.artifact_manifest import font_records
-from app.services.curated_facts import _left_out, _stored, facts_with_memo
+from app.services.curated_facts import (
+    _left_out,
+    _stored,
+    facts_with_memo,
+    load_plugin_declarations,
+)
 from app.services.curated_frozen import frozen_style
 from app.services.edition_header import edition_header
 from app.services.paper_desks import topic_from_feed
 from app.services.picture_facts_resolve import with_stored_facts
 from app.services.source_cap import cap_source_pool
+from app.services.source_sections import (
+    style_for_followed_sources,
+    words_for_desks,
+)
 
 if TYPE_CHECKING:
     from app.services.curated_compose import CuratedComposeService, CuratedRun
@@ -55,6 +64,7 @@ class RawInputs:
     plugin_ids: Mapping[uuid.UUID, str]
     configs: Mapping[uuid.UUID, Mapping[str, object]]
     credits: Mapping[uuid.UUID, Mapping[str, object]]
+    declarations: Mapping[str, PluginDeclarations]
 
 
 @dataclass(frozen=True)
@@ -66,6 +76,7 @@ class CuratedInputs:
     desks: tuple[DeskChoice, ...]
     plugin_ids: Mapping[uuid.UUID, str]
     configs: Mapping[uuid.UUID, Mapping[str, object]]
+    declarations: Mapping[str, PluginDeclarations]
     number: int
     local_date: date
     frozen_sources: dict[str, dict[str, object]]
@@ -174,6 +185,7 @@ async def read_raw(service: CuratedComposeService, *, profile: Profile, now: dat
     desks = tuple(await service._desks.list(profile.id))
     source_ids = [source.source_id for source in sources]
     plugin_ids = dict(await service._plugins.plugins(source_ids))
+    declarations = await load_plugin_declarations(service._session)
     configs = await source_configs(service._session, user_id=profile.user_id, source_ids=source_ids)
     by_plugin = await credits_for_sources(service._session, plugin_ids=plugin_ids)
     credits = {
@@ -190,6 +202,7 @@ async def read_raw(service: CuratedComposeService, *, profile: Profile, now: dat
         plugin_ids=plugin_ids,
         configs=configs,
         credits=credits,
+        declarations=declarations,
     )
 
 
@@ -233,6 +246,7 @@ async def capture_inputs(
         desks=raw.desks,
         plugin_ids=raw.plugin_ids,
         configs=raw.configs,
+        declarations=raw.declarations,
         number=number,
         local_date=day,
         frozen_sources=frozen,
@@ -274,19 +288,22 @@ async def decision_fingerprint(
     )
 
 
-def topic_words(inputs: CuratedInputs) -> tuple[str, ...]:
-    """The followed topic words a google_news feed states, in source order."""
-    return tuple(
+def topic_words(inputs: CuratedInputs, style: Style | None = None) -> tuple[str, ...]:
+    """The followed topic words a paper's sources state, in source order."""
+    base = style or load_style("magazine")
+    words = [
         word
         for source in inputs.sources
         if inputs.plugin_ids.get(source.source_id) == "google_news"
         for word in [topic_from_feed(inputs.configs.get(source.source_id, {}).get("feed"))]
         if word is not None
+    ]
+    words.extend(
+        word
+        for word in words_for_desks(base, [source.desk for source in inputs.sources])
+        if word not in words
     )
-
-
-def _topics_style(style: Style, inputs: CuratedInputs) -> Style:
-    return style_for_followed_topics(style, topic_words(inputs))
+    return tuple(dict.fromkeys(words))
 
 
 async def build_facts(
@@ -295,6 +312,8 @@ async def build_facts(
     sources: Sequence[Source],
     *,
     plugin_ids: Mapping[uuid.UUID, str] | None = None,
+    declarations: Mapping[str, PluginDeclarations] | None = None,
+    frozen_picture_facts: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
     outlets = {source.source_id: source.name for source in sources}
     stated_names = {source.source_id: source.stated_name for source in sources}
@@ -303,6 +322,7 @@ async def build_facts(
         if plugin_ids is not None
         else await service._plugins.plugins([source.source_id for source in sources])
     )
+    declared_plugins = declarations or {}
     built: dict[str, ItemFacts] = {}
     left_out: list[dict[str, object]] = []
     versions = [
@@ -311,10 +331,17 @@ async def build_facts(
             outlet=outlets.get(candidate.source_id),
             plugin_id=plugins[candidate.source_id],
             stated_name=stated_names.get(candidate.source_id),
+            declarations=declared_plugins.get(plugins[candidate.source_id], PluginDeclarations()),
         )
         for candidate in candidates
     ]
-    versions = [replace(stored, payload=with_stored_facts(stored.payload)) for stored in versions]
+    versions = [
+        replace(
+            stored,
+            payload=with_stored_facts(stored.payload, frozen=frozen_picture_facts),
+        )
+        for stored in versions
+    ]
     source_pictures = source_picture_posts(versions)
     named = names_by_host(versions)
     siblings = tuple(name for name in outlets.values() if name)
@@ -350,10 +377,19 @@ async def compose_run(
             sources = list(inputs.sources)
             candidates, capped = cap_source_pool(list(inputs.loaded.candidates), sources)
         with timed(sink, "compose.facts"):
-            facts, left_out = await service.facts(candidates, sources, plugin_ids=inputs.plugin_ids)
+            facts, left_out = await service.facts(
+                candidates,
+                sources,
+                plugin_ids=inputs.plugin_ids,
+                declarations=inputs.declarations,
+            )
         left_out.extend(capped)
         with timed(sink, "compose.setup"):
-            style = followed or _topics_style(load_style(service._style_name), inputs)
+            base_style = load_style(service._style_name)
+            words = topic_words(inputs, base_style)
+            style = followed or style_for_followed_sources(
+                base_style, words, [source.desk for source in sources]
+            )
             edition_id = uuid.uuid4()
             source_by_item = {
                 str(candidate.ref.item_id): str(candidate.source_id)
@@ -403,7 +439,7 @@ async def compose_run(
                 sources=sources,
                 desks=inputs.desks,
                 history=inputs.history,
-                topic_words=topic_words(inputs),
+                topic_words=words,
                 pool=inputs.loaded.candidates,
                 refused=inputs.loaded.refused,
                 configs=inputs.configs,

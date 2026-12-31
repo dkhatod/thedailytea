@@ -39,7 +39,10 @@ def _cover_claim(
     claims nothing. Otherwise it claims the lead's still, which is what `cover_page` draws: the
     body is built against this set, so the one file appears once and it appears on page one.
     """
-    if plan.lead is None:
+    from .furniture.cover_cast import cast as cover_cast
+
+    lead = cover_cast(style, plan, facts).lead
+    if lead is None:
         return set()
     choices = covers_for(plan, facts, lead_family(style), style)
     layout = (
@@ -47,7 +50,7 @@ def _cover_claim(
         if choices
         else floor_family(style)
     )
-    item = facts.get(plan.lead)
+    item = facts.get(lead)
     picture = item.picture if item is not None else None
     if not layout.picture or picture is None:
         return set()
@@ -95,9 +98,12 @@ def _with_colophon(
         house_ink=str(composed.palette.accent) if composed.palette is not None else "",
         labels=style.labels,
     )
+    plan_with_ledger = (
+        plan.model_copy(update={"ledger": composed.ledger}) if composed.ledger is not None else plan
+    )
     colophon, figures = colophon_pages(
         style,
-        plan,
+        plan_with_ledger,
         facts,
         frame,
         cuts,
@@ -109,6 +115,7 @@ def _with_colophon(
         ink=str(composed.palette.ink) if composed.palette is not None else "",
         paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
         printed=printed_ids(*composed.pages),
+        source_printed=printed_ids(*[page for page in composed.pages if page.role != "cover"]),
         more_page=last,
         first=first_colophon,
     )

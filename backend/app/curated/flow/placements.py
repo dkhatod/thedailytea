@@ -29,6 +29,7 @@ FEATURE_GROUPS = frozenset(
         "tape",
         "exhibit",
         "plate",
+        "room",
     }
 )
 
@@ -46,7 +47,17 @@ class Placement:
 
 
 def _class_of(group_id: str | None) -> tuple[str, str] | None:
-    group = (group_id or "").split(":", 1)[0]
+    raw = group_id or ""
+    parts = raw.split(":")
+    group = parts[0]
+    if (
+        group not in LIST_GROUPS
+        and group not in ROW_GROUPS
+        and group not in FEATURE_GROUPS
+        and len(parts) > 2
+        and parts[1] in (FEATURE_GROUPS | ROW_GROUPS)
+    ):
+        group = parts[1]
     if not group or group in LIST_GROUPS or group in ("note", "numbers", "air"):
         return None
     if group == "preview":
@@ -57,7 +68,7 @@ def _class_of(group_id: str | None) -> tuple[str, str] | None:
     if group in ROW_GROUPS:
         return "rundown", group_id or ""
     if group in (PAIRING_GROUP, ALSO_GROUP):
-        return group, group_id or ""
+        return group, raw
     if group in FEATURE_GROUPS:
         return "features", "features"
     return None

@@ -187,6 +187,32 @@ def test_a_source_row_prints_no_name_when_the_facts_state_none() -> None:
     assert "src1" not in names
 
 
+def test_a_cover_only_item_is_not_a_front_source() -> None:
+    """issue-04: the front source list agrees with the desk pages, not a cover-only lead."""
+    from app.curated.flow.colophon_facts import colophon_facts
+
+    plan, by_id = _plan()
+    named = {
+        "r1": by_id["r1"].model_copy(
+            update={"source_name": "Harbour Notes", "source_name_kind": "stated"}
+        ),
+        "v1": by_id["v1"].model_copy(
+            update={"source_name": "Video Desk", "source_name_kind": "stated"}
+        ),
+    }
+    record = colophon_facts(
+        STYLE,
+        plan,
+        {**by_id, **named},
+        printed=frozenset({"v1", "r1"}),
+        source_printed=frozenset({"r1"}),
+        page_count=9,
+    )
+    rows = " ".join(f"{row.label} {row.value}" for row in record.sources)
+    assert "Harbour Notes 1 item" in rows
+    assert "Video Desk" not in rows
+
+
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
 def test_no_two_colophon_text_boxes_share_a_pixel(frame_id: str) -> None:
     """A last page a reader can read: the measured boxes cannot collide or cross the folio."""
@@ -305,11 +331,15 @@ def _record(plan, by_id, *, page_count: int = 9, printed: frozenset[str] | None 
     )
 
 
-def test_every_facts_row_reaches_a_printed_page(monkeypatch: pytest.MonkeyPatch) -> None:
-    """More5 eye review 1: no row in the record may be cut, however many pages it takes.
+@pytest.mark.parametrize("frame_id", ["a4", "phone"])
+def test_every_facts_row_reaches_a_printed_page(
+    monkeypatch: pytest.MonkeyPatch, frame_id: str
+) -> None:
+    """More5 eye review 1 + blind F-001: no row is cut or repeated across a page break.
 
     The record is made deliberately longer than a page. Each owner's line is unique, so
-    a row lost at a page break is a row the reader never sees and this test names it.
+    a row lost at a page break is a row the reader never sees and this test names it; a
+    row printed twice is the duplicate-sentence defect the reader caught on A4 p16-17.
     """
     from dataclasses import replace
 
@@ -317,9 +347,10 @@ def test_every_facts_row_reaches_a_printed_page(monkeypatch: pytest.MonkeyPatch)
 
     plan, by_id = _plan()
     record = _record(plan, by_id)
-    long_record = replace(record, owners=record.owners * 8, sources=record.sources * 8)
+    repeat = 24
+    long_record = replace(record, owners=record.owners * repeat, sources=record.sources * repeat)
     monkeypatch.setattr(furniture, "colophon_facts", lambda *a, **k: long_record)
-    frame = FRAMES["phone"]
+    frame = FRAMES[frame_id]
     pages, _ = furniture.colophon_pages(
         STYLE,
         plan,
@@ -334,10 +365,34 @@ def test_every_facts_row_reaches_a_printed_page(monkeypatch: pytest.MonkeyPatch)
     assert len(pages) > 2, "the fixture must force a continuation, not prove a single page"
     printed_words = " ".join(_words(page) for page in pages)
     for _, did in long_record.owners:
-        assert printed_words.count(did) == 8, did
+        assert printed_words.count(did) == repeat, did
     for row in long_record.sources:
-        assert printed_words.count(row.value) == 8, row.value
+        assert printed_words.count(row.value) == repeat, row.value
     assert any("continued" in _words(page).lower() for page in pages[1:])
+
+
+def test_the_more_figure_and_source_scope_read_one_truth() -> None:
+    """Blind F-005/F-006: the colophon More count matches More, and source scope is honest."""
+    from app.curated.contracts.editorial import LedgerNumber
+
+    plan, by_id = _plan()
+    numbers = dict(plan.ledger.numbers)
+    sitting = int(plan.ledger.sitting.value)
+    numbers["edition.rundown"] = LedgerNumber(
+        key="edition.rundown", value=33, unit="items", sitting_minutes=sitting
+    )
+    numbers["more.items"] = LedgerNumber(
+        key="more.items", value=131, unit="items", sitting_minutes=sitting, destination="More"
+    )
+    ledger = plan.ledger.model_copy(update={"numbers": numbers})
+    record = _record(plan.model_copy(update={"ledger": ledger}), by_id)
+    stat = next(one for one in record.stats if one.caption == STYLE.labels["colophon.stat.more"])
+    assert stat.figure == "131", stat
+    assert "item" in stat.caption.lower(), stat.caption
+    assert "up front" in STYLE.labels["colophon.sources"].lower(), STYLE.labels["colophon.sources"]
+    assert "front" in STYLE.labels["colophon.desks_sources"].lower(), STYLE.labels[
+        "colophon.desks_sources"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -515,3 +570,20 @@ def test_the_first_colophon_page_opens_with_the_head_then_its_two_charts() -> No
         ]
         assert sentence, f"the {group} chart states the one sentence that reads it"
         assert sentence[0].y_px - (top.y_px + top.h_px) <= 24, "its sentence sits beside it"
+
+
+def test_the_colophon_desk_count_is_the_contents_edition_desks_number() -> None:
+    """F-006: one edition.desks figure, whether the plan lists quiet desks or not."""
+    from app.curated.contracts.editorial import LedgerNumber
+    from app.curated.flow.colophon_facts import colophon_facts
+
+    plan, by_id = _plan()
+    numbers = dict(plan.ledger.numbers)
+    numbers["edition.desks"] = LedgerNumber(
+        key="edition.desks", value=2, unit="items", sitting_minutes=int(plan.ledger.sitting.value)
+    )
+    plan = plan.model_copy(update={"ledger": plan.ledger.model_copy(update={"numbers": numbers})})
+    record = colophon_facts(STYLE, plan, by_id, printed=frozenset(by_id), page_count=3)
+    row = next(one for one in record.paper if one.label == STYLE.labels["colophon.desks_sources"])
+    assert row.value.startswith("2 · "), (row.value, len(plan.desks))
+    assert any(number.key == "edition.desks" for number in row.numbers)
