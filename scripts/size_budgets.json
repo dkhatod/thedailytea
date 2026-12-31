@@ -1765,7 +1765,7 @@
   "frontend/src/lib/reader/PageSlide.svelte": 126,
   "frontend/src/lib/reader/PrintEdition.svelte": 30,
   "frontend/src/lib/reader/ReadMeasure.svelte": 60,
-  "frontend/src/lib/reader/Reader.svelte": 615,
+  "frontend/src/lib/reader/Reader.svelte": 602,
   "frontend/src/lib/reader/ReaderAppearance.svelte": 197,
   "frontend/src/lib/reader/ReaderArticle.svelte": 411,
   "frontend/src/lib/reader/ReaderBar.svelte": 617,
