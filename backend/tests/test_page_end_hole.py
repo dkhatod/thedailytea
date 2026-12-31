@@ -186,3 +186,19 @@ def test_a_band_on_a_briefing_page_names_only_that_desk_s_own_unprinted_story() 
         if "band:desk:news" in (one.group_id or "") and one.item_id
     }
     assert printed == {"spare"}
+
+
+def test_a_feature_opener_page_carries_a_run_to_its_body_page() -> None:
+    """A page whose title/plate opens a story is not a hole; its body page continues it."""
+    title = _line("x", 160).model_copy(
+        update={"role": "title", "item_id": None, "open_item_id": "film", "group_id": None}
+    )
+    plate = _line("film", 600).model_copy(update={"group_id": "exhibit:story"})
+    paper = _paper(
+        _page(7, [title, plate]),
+        _page(8, [_line("film", 600, group="body:1")]),
+        _page(9, [_line("film", 600, group="body:2")]),
+    )
+    assert continues(paper) == {7: 8, 8: 9}
+    assert run_ended(paper) == {9}
+    assert 7 not in page_holes(paper, FRAME, 0.18)

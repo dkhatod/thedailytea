@@ -24,6 +24,7 @@ from app.curated.contracts.style import Style
 
 from .block_parts import BlockContext, Part, is_video
 from .column_items import (
+    _first_use,
     _image_item,
     block_item,
     box_of,
@@ -93,6 +94,9 @@ def _column_figure(state: Built, item: ItemFacts) -> list[Item]:
     picture = item.picture
     if picture is None or of(picture).affordance.refusal is not None:
         # A picture the facts refused (a missing file) draws nothing: no figure, no gap.
+        return []
+    if not _first_use(state.drawn, picture):
+        # why: the cover claims its still first so no interior figure repeats it · owner rule 16 Nov
         return []
     block = BodyBlock(kind="image", picture=picture, text="")
     try:

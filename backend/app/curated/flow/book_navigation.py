@@ -14,7 +14,12 @@ RUNDOWN = "_rundown"
 RUNDOWN_SECTION = "rundown"
 
 
-def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] | None:
+def desk_pages(
+    plan: EditorialPlan,
+    pages: Mapping[str, int],
+    *,
+    owned: Mapping[str, int] | None = None,
+) -> dict[str, int] | None:
     """The page each desk starts on: the first page any of its items prints on, or none.
 
     A desk whose items print nowhere has no page, and the contents gives it its one line
@@ -25,7 +30,9 @@ def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] 
         return None
     out: dict[str, int] = {}
     for desk in plan.desks:
-        page = desk_page(desk, pages)
+        page = (owned or {}).get(desk.desk_id)
+        if page is None:
+            page = desk_page(desk, pages)
         if page is not None:
             out[desk.desk_id] = page
     return out

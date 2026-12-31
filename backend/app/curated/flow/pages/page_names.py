@@ -73,6 +73,10 @@ def desk_of(plan: EditorialPlan, page: Page) -> str | None:
     front carries it in its own (`desk:<id>`), so the running head reads the page and names
     the section a reader is in.
     """
+    if page.desk:
+        for desk in plan.desks:
+            if desk.desk_id == page.desk:
+                return desk.name
     for primitive in page.primitives:
         group = primitive.group_id or ""
         desk_id = ""

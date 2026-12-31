@@ -68,3 +68,40 @@ def test_the_refusal_states_why_and_keeps_the_framed_card() -> None:
     assert {"card_h_px", "room_px", "floor_px"} <= set(refused[0].params)
     frame = _frame_of(row)
     assert _card(paper).w_px < frame.width_px, "the refused card is the framed one"
+
+
+def test_a_long_title_and_standfirst_never_cross_on_the_phone_feature() -> None:
+    """The title box uses the drawn line height, and the whole standfirst clears it."""
+    from app.curated.flow.book import cuts_for
+    from app.curated.flow.feature_page import feature_page
+
+    style = walled_style(FORM_DESK)
+    frame = next(one for one in style.frames if one.frame_id == "phone")
+    tape = _laddered(4)
+    title = "Inside the Life of a Creative Who Downsized to a Compact Melbourne Apartment"
+    brief = (
+        "After a lifetime of living in houses, Melbourne photographer, writer and creative "
+        "Eryca Green discovered an unexpected sense of freedom in downsizing apartments."
+    )
+    tape[0] = tape[0].model_copy(update={"title": title, "brief": brief, "deck": brief})
+    record = style.desk_row("clips")
+    assert record is not None and record.feature is not None
+    drawn = feature_page(
+        style,
+        {one.item_id: one for one in tape},
+        [one.item_id for one in tape],
+        frame=frame,
+        spec=record.feature,
+        cuts=cuts_for(style),
+        desk_id="clips",
+    )
+    title_part = next(one for one in drawn.primitives if one.role == "title")
+    deck_part = next(one for one in drawn.primitives if one.role == "deck")
+    assert title_part.line_px is not None and deck_part.line_px is not None
+    title_bottom = title_part.y_px + round(title_part.line_px * len(title_part.lines))
+    assert title_part.h_px >= round(title_part.line_px * len(title_part.lines))
+    assert deck_part.y_px >= title_bottom
+    assert " ".join(line.text for line in deck_part.lines) == " ".join(brief.split())
+    assert deck_part.y_px + round(deck_part.line_px * len(deck_part.lines)) <= (
+        frame.height_px - frame.margin_bottom_px
+    )
