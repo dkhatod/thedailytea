@@ -15,7 +15,7 @@ import type { ReaderPagePlan } from '../curated/page-plan';
 import type { PassageTarget, PrintedPassage } from './printedPassage';
 import { paperToneCss } from './paperTone';
 import type { Mark } from './marks';
-import { mapFramePage } from './frameContinuity';
+import { mapFramePosition } from './frameContinuity';
 import { sheetKeyOf } from './sheetKey';
 import { deskLayout, type Desk } from './desk';
 import { isMagnified, nearestTop, type Box, type Camera, type Pad, type Viewport } from './camera';
@@ -160,6 +160,8 @@ export class ReaderState {
 	host = $state<HTMLDivElement | null>(null);
 	barHeight = $state(58);
 	viewport = $state<Viewport>({ w: 1440, h: 900 });
+	private resizeZoomRatio: number | null = null;
+	private frameZoomRatio: number | null = null;
 	mounted = $state(false);
 	/** True once the reader has touched the paper: fit no longer overrides a zoom. */
 	interacted = false;
@@ -434,6 +436,31 @@ export class ReaderState {
 
 	frameCurrent(): Camera {
 		return readerModel.frameCurrent(this.geom, this.pos());
+	}
+
+	setViewport(next: Viewport) {
+		if (next.w === this.viewport.w && next.h === this.viewport.h) return;
+		const fit = this.frameCurrent().s;
+		if (this.resizeZoomRatio === null) {
+			this.resizeZoomRatio = fit > 0 && Number.isFinite(fit) ? this.cam.s / fit : 1;
+		}
+		this.viewport = next;
+	}
+
+	peekResizeZoomRatio(): number | null {
+		return this.resizeZoomRatio;
+	}
+
+	takeResizeZoomRatio(): number | null {
+		const ratio = this.resizeZoomRatio;
+		this.resizeZoomRatio = null;
+		return ratio;
+	}
+
+	takeFrameZoomRatio(): number | null {
+		const ratio = this.frameZoomRatio;
+		this.frameZoomRatio = null;
+		return ratio;
 	}
 
 	pageIndexOf(key: string): number {
@@ -956,12 +983,19 @@ export class ReaderState {
    }
    const remembered = this.awaitingInitialPlan && !this.interacted
     ? readPosition(this.editionKey, pages, plan.frame_id) : null;
-   const index = old ? mapFramePage(old, this.currentPageIndex(), plan) : remembered ?? 0;
-   if ((old && old.frame_id !== plan.frame_id && index === null) || (!old && this.interacted)) {
+   const currentIndex = this.currentPageIndex();
+   const switched = !!old && old.frame_id !== plan.frame_id;
+   const index = old
+    ? (switched ? mapFramePosition(old, currentIndex, plan) : currentIndex)
+    : remembered ?? 0;
+   if (!old && this.interacted) {
     this.pendingFrame = plan;
     this.frameNotice = 'Your place could not be matched in the other layout.';
     return;
    }
+   this.frameZoomRatio = switched
+    ? Math.max(1, this.peekResizeZoomRatio() ?? this.cam.s / Math.max(1e-6, this.frameCurrent().s))
+    : null;
    this.source.edition.pagePlan = plan;
    this.awaitingInitialPlan = false;
    if (index !== null) this.gi = this.groupFor(index);

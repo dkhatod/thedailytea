@@ -6,7 +6,7 @@
  * the new transform is committed, and no turn ever animates. The pinch session
  * eases the live camera toward a target instead of stepping it.
  */
-import { anchorZoom, clampCamera, panBy as panCamera, settle, topAligned, type Camera } from '../camera';
+import { anchorZoom, clampCamera, isMagnified, panBy as panCamera, settle, topAligned, type Camera } from '../camera';
 import { MOTION, MOVE_END_MS } from '../motion';
 import { ZOOM_MAX, type ReaderState } from '../state.svelte';
 
@@ -82,14 +82,15 @@ export function setCamera(r: ReaderState, next: Camera, smooth = false) {
 }
 
 /** The fitted landing for the current rung, keeping a reader's zoom if asked. */
-export function land(r: ReaderState, keepScale = false, factor = 1, instant = false) {
+export function land(r: ReaderState, keepScale = false, factor = 1, instant = false, ratio: number | null = null) {
 	r.endZoomSession();
 	// A pinch rung change cuts rather than animating the scaled desk; a
 	// discrete move keeps the glide (see goShelf).
 	const apply = (cam: Camera) => (instant ? setCamera(r, cam, false) : moveTo(r, cam));
+	const ratioZoom = ratio !== null && r.stop === 'group' ? Math.max(1, ratio) : null;
 	if (r.mode === 'single' && r.stop === 'group') {
 		const sheet = r.desk.sheets[r.gi] ?? r.desk.sheets[0] ?? r.desk.bounds;
-		const scale = keepScale ? Math.max(r.singleScale(), r.cam.s) : r.singleScale() * factor;
+		const scale = ratioZoom !== null ? r.singleScale() * ratioZoom * factor : keepScale ? Math.max(r.singleScale(), r.cam.s) : r.singleScale() * factor;
 		apply(topAligned(sheet, r.viewport, scale, r.singlePad()));
 		return;
 	}
@@ -99,7 +100,7 @@ export function land(r: ReaderState, keepScale = false, factor = 1, instant = fa
 	}
 	const base = r.frameCurrent();
 	const keepZoom = keepScale && r.stop !== 'shelf';
-	const scale = keepZoom ? Math.max(base.s, r.cam.s) : base.s * factor;
+	const scale = ratioZoom !== null ? base.s * ratioZoom * factor : keepZoom ? Math.max(base.s, r.cam.s) : base.s * factor;
 	apply(r.centreOn(r.currentBox(), scale));
 }
 
@@ -120,6 +121,23 @@ export function settleToFit(r: ReaderState) {
 	moveTo(r, r.frameCurrent());
 }
 
+export function frameViewport(r: ReaderState, ratio: number | null) {
+	if (!r.interacted) {
+		openAtDefault(r);
+		return;
+	}
+	if (r.flip) return;
+	if (ratio !== null) {
+		land(r, false, 1, false, ratio);
+		return;
+	}
+	if (isMagnified(r.cam, r.frameCurrent())) {
+		setCamera(r, clampCamera(r.cam, r.currentBox(), r.viewport, { x: 24, y: 24 }), false);
+		return;
+	}
+	land(r, false);
+}
+
 /**
  * Zoom about a screen point and leave that point exactly where it was. The
  * camera is deliberately not clamped here: clamping re-centres a page that
@@ -129,14 +147,14 @@ export function settleToFit(r: ReaderState) {
  */
 export function zoomTo(r: ReaderState, from: Camera, factor: number, x: number, y: number, smooth = true) {
 	const base = r.frameCurrent();
-	const target = anchorZoom(from, factor, { x, y });
-	const scale = Math.min(base.s * ZOOM_MAX, Math.max(base.s, target.s));
+	const scale = Math.min(base.s * ZOOM_MAX, Math.max(base.s, from.s * factor));
+	const target = anchorZoom(from, from.s > 0 ? scale / from.s : 1, { x, y });
 	// "Settle onto the fit" only when the pinch comes *down* from a zoom, where a
 	// hair above the fit is a rounding artefact worth cleaning up. When it comes
 	// *up* off the fit, a hair above is exactly where the pointer is; snapping it
 	// back is what left a trackpad pinch (a run of hair-above-fit steps) stuck at
 	// the fit and unable to zoom in at all.
-	const next = factor < 1 ? settle({ ...target, s: scale }, base) : { ...target, s: scale };
+	const next = factor < 1 ? settle(target, base) : target;
 	if (smooth) {
 		// Set before the transform changes, or the shorter beat misses the frame
 		// the transition starts on and the zoom runs the turn's duration anyway.
