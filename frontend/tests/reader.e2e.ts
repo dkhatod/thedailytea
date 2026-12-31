@@ -160,7 +160,7 @@ test('the momentum that closes the reader does not turn a page behind it', async
 
 	// Open a story from the spread on screen; off-screen sheets stay mounted
 	// but are not clickable.
-	await page.locator('.curated-sheet:not(.is-off) [data-article-control]').first().click();
+	await page.locator('.curated-sheet:not(.is-off) [data-article-control="story-10"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -255,17 +255,21 @@ test('a vertical scroll reads the story, and never leaves it', async ({ page, ba
 test('an in-app reader close pops its own history entry', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	const editionUrl = page.url();
+	const before = await page.evaluate(() => ({
+		state: JSON.stringify(window.history.state),
+		length: window.history.length
+	}));
 	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
-	// Opening the reader pushed one history entry, preserving the router's state.
-	await expect
-		.poll(() => page.evaluate(() => window.history.state?.article))
-		.toBe(true);
+	await expect.poll(() => page.evaluate(() => window.history.length)).toBe(before.length + 1);
+	expect(await page.evaluate(() => JSON.stringify(window.history.state))).not.toBe(before.state);
 
 	await page.keyboard.press('Escape');
 	await expect(surface).toHaveCount(0);
-	await page.waitForFunction(() => window.history.state?.article !== true);
+	await expect
+		.poll(() => page.evaluate(() => JSON.stringify(window.history.state)))
+		.toBe(before.state);
 
 	// The entry is already popped, so the next back leaves the page.
 	await page.goBack();
@@ -792,6 +796,69 @@ test('the paper remembers the page you were reading', async ({ page, baseURL }) 
 	await expect(page.locator('.range')).toHaveText('P3–P4');
 });
 
+test('a failed plan slice keeps the saved page and its Retry restores it', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+	const savedPage = () =>
+		page.evaluate(() => {
+			const all = JSON.parse(localStorage.getItem('tdt-reader-pos-v1') ?? '{}') as Record<
+				string,
+				{ frames?: Record<string, number> }
+			>;
+			return Object.values(all).some((entry) => entry?.frames?.a4 === 2);
+		});
+	await expect.poll(savedPage).toBe(true);
+	let failing = true;
+	await page.route(/\/api\/editions\/[^/]+\/plan\/a4\?page=2$/, async (route) => {
+		if (failing) await route.fulfill({ status: 503, body: '' });
+		else await route.continue();
+	});
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(page.locator('.frame-notice')).toContainText('The edition could not be loaded. Try again.');
+	await page.waitForTimeout(100);
+	expect(await savedPage()).toBe(true);
+	failing = false;
+	await page.getByRole('button', { name: 'Retry' }).click();
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+	await expect(page.locator('.curated-sheet')).toHaveCount(5);
+});
+
+test('a reader action while the plan is still slicing keeps the page they chose', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const all = JSON.parse(localStorage.getItem('tdt-reader-pos-v1') ?? '{}') as Record<
+					string,
+					{ frames?: Record<string, number> }
+				>;
+				return Object.values(all).some((entry) => entry?.frames?.a4 === 2);
+			})
+		)
+		.toBe(true);
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(/\/api\/editions\/[^/]+\/plan\/a4\?page=2$/, async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(page.locator('.curated-sheet')).toHaveCount(1);
+	await page.getByRole('button', { name: 'Single page' }).click();
+	await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'single');
+	release();
+	await expect(page.locator('.curated-sheet')).toHaveCount(5);
+	await expect(page.locator('.range')).toHaveText('P1');
+});
+
 test('newspaper keeps only the open and adjacent spreads ready for fast turns', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/papers/placed/editions/45', { waitUntil: 'domcontentloaded' });
@@ -1088,6 +1155,7 @@ test.describe('narrow screen', () => {
 			);
 		expect(smallArticle).toEqual([]);
 		const dismiss = page.locator('.article-tail .not-this-one');
+		await page.evaluate(() => document.fonts.ready);
 		await page.locator('.article-surface').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(dismiss).toBeInViewport();
 		const dismissBox = await dismiss.boundingBox();
