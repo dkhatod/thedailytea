@@ -1194,15 +1194,15 @@
           "end_mark": null,
           "lines": [
             {
-              "text": "Why the ebb and not the",
-              "width_px": 272,
+              "text": "Why the ebb and",
+              "width_px": 188,
               "indent_px": 0,
               "tail": null,
               "tail_w_px": 0
             },
             {
-              "text": "flood",
-              "width_px": 59,
+              "text": "not the flood",
+              "width_px": 143,
               "indent_px": 0,
               "tail": null,
               "tail_w_px": 0
