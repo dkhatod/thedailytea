@@ -60,6 +60,7 @@ body[data-time='night'] .newsstand {
 	--home-soft: var(--night-subheading);
 	--home-muted: #b9a58c;
 	--home-line: rgb(224 185 140 / 35%);
+	--home-focus: var(--rule-strong);
 }
 body[data-time='night'] .archive {
 	--chrome-ink: var(--night-heading);
@@ -104,6 +105,7 @@ body[data-time='night'] .newsstand .empty {
 	--home-soft: #5c4a3d;
 	--home-muted: #786758;
 	--home-line: #c9bca6;
+	--home-focus: #7f3925;
 	background-color: #ece3cf;
 	color: #2a1a10;
 }
@@ -111,6 +113,11 @@ body[data-time='night'] .newsstand .seg { background: rgb(255 255 255 / 7%); }
 body[data-time='night'] .newsstand .seg button { color: #cdbba0; }
 body[data-time='night'] .newsstand .seg button[aria-pressed='true'] { background: #e8c48d; color: #2a1a10; }
 body[data-time='night'] .profile-desk input { color: var(--ink); background: #150f0b; }
+body[data-time='night'] .newsstand .hero-side .reading-status { color: var(--pp-red); }
+body[data-time='night'] .newsstand .hero-side .reading-status.is-read { color: #9ec9a5; }
+body[data-time='night'] .newsstand .hero-side .late-note { color: var(--pp-red); }
+body[data-time='night'] .sources-desk .source-toolbar .search { color: var(--ink); }
+body[data-time='night'] .sources-desk .source-toolbar .search::placeholder { color: var(--muted); }
 body[data-time='night'] .sources-desk .btn.ghost {
 	color: var(--night-heading);
 	border-color: var(--night-heading);
