@@ -15598,6 +15598,16 @@
    "lines": 30
   },
   {
+   "name": "data_edges",
+   "kind": "function",
+   "path": "tools/test_visibility/selector_closure.py",
+   "symbol": "data_edges",
+   "area": "tools/test_visibility",
+   "purpose": "The checkout's `[visibility] data_edges` rows, or `()` when it declares none.",
+   "consumers": 3,
+   "lines": 20
+  },
+  {
    "name": "defect-density",
    "kind": "spec",
    "path": "tools/test_visibility/reports_sql/quality.py",
@@ -15836,16 +15846,6 @@
    "purpose": "Score a recorded selection against the truth run at its sha.",
    "consumers": 2,
    "lines": 133
-  },
-  {
-   "name": "data_edges",
-   "kind": "function",
-   "path": "tools/test_visibility/selector_closure.py",
-   "symbol": "data_edges",
-   "area": "tools/test_visibility",
-   "purpose": "The checkout's `[visibility] data_edges` rows, or `()` when it declares none.",
-   "consumers": 2,
-   "lines": 20
   },
   {
    "name": "delete_sql",
