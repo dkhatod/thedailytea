@@ -479,5 +479,6 @@
   "backend/tests/test_reset_dev_db.py": "reset manifest verification: CLI witnesses verify the backup manifest before preflight within the 700-line ceiling (98 lines)",
   "scripts/reset_dev_db.py": "reset manifest verification: applied reset requires scripts.db_backup.verify_backup manifest and target identity before preflight/drop within the 700-line ceiling (148 lines)",
   "backend/app/services/picture_facts_resolve.py": "with_stored_facts filters derived records against recipe-frozen content digests",
-  "backend/tests/fixtures_isolation.py": "tests isolate DERIVED_PICTURE_DIR under tmp_path"
+  "backend/tests/fixtures_isolation.py": "tests isolate DERIVED_PICTURE_DIR under tmp_path",
+  "backend/tests/test_config_roundtrip.py": "TDT_DATA_DIR alias round-trip witness gains the data_dir test value (64 lines)"
 }

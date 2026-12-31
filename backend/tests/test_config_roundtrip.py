@@ -38,6 +38,7 @@ def aliased_values(root: Path) -> dict[str, Any]:
         "telemetry_dir": str(root / "performance"),
         "telemetry_kinds": "jobs,http",
         "compose_workers": 2,
+        "data_dir": root / "data",
     }
 
 

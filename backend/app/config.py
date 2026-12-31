@@ -211,6 +211,13 @@ class Settings(
             "Derived picture stores are anchored here, never to the process cwd."
         ),
     )
+    derived_picture_dir: Path | None = Field(
+        default=None,
+        description=(
+            "Explicit derived picture-facts store root override. Unset anchors to the "
+            "application data root (TDT_DATA_DIR or XDG data home / dailytea / derived-pictures)."
+        ),
+    )
     max_avatar_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
 
     # --- Environment --------------------------------------------------------
