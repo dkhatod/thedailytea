@@ -1773,7 +1773,7 @@
   "frontend/src/lib/reader/ReaderAppearance.svelte": 197,
   "frontend/src/lib/reader/ReaderArticle.svelte": 411,
   "frontend/src/lib/reader/ReaderBar.svelte": 617,
-  "frontend/src/lib/reader/ReaderChrome.svelte": 214,
+  "frontend/src/lib/reader/ReaderChrome.svelte": 230,
   "frontend/src/lib/reader/ReaderComments.svelte": 201,
   "frontend/src/lib/reader/ReaderComposerActions.svelte": 68,
   "frontend/src/lib/reader/ReaderFallback.svelte": 8,
