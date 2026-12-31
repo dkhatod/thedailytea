@@ -22,11 +22,13 @@ One row per task; start at the owner and follow only the next question.
 | Follow artists and releases | [Music follows](music-follows.md) | [Plugins](plugins.md) · [Data model](data-model.md) |
 | Manage extensions | [Extensions](extensions.md) | [Plugins](plugins.md) · [Seams](extension-seams.md) |
 | Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) · [Procedural sections](procedural-sections.md) |
-| Style, art, printed pages | [Style authoring](style-authoring.md) | [Composition packs](composition-packs.md) · [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) · [Picture facts](picture-facts.md) |
+| Style, art, printed pages | [Style authoring](style-authoring.md) | [Composition packs](composition-packs.md) · [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) |
+| Picture models, cut-outs, vision | [Picture facts](picture-facts.md) | [ONNX models & budgets](../backend/app/core/models/README.md) |
 | Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) · [Reader boundary](extension-seams.md#reader-extension-boundary) |
 | Explain why a story printed | [Decision ledger](decision-ledger.md) | [Reader](reader.md) |
 | Name a product/code concept | [Terminology](terminology.md) | [Data model](data-model.md) |
 | Verify a change | [Tooling](tooling.md) | [Test visibility](testing-visibility.md) · [Test value](test-value.md) |
+| Agent harness, seams, defect replay | [Harness](../harness/README.md) | [Tooling](tooling.md) · [AGENTS](../AGENTS.md) |
 | Database design rationale | [PostgreSQL architecture](postgres-architecture.md) | [Data model](data-model.md) · [Schema](schema.md) |
 | History/mockups | [Archive](archive/README.md) | [Mockups](mockups/curated-edition/mixed.html) |
 | Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |

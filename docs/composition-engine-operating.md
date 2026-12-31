@@ -1,28 +1,46 @@
 # Operating the engine
 
-How to see, probe and extend a composed paper. Commands listed here are the engine's proof owners; check a change with [tooling](tooling.md).
+How to see, probe, and extend a composed paper. Check code changes with [tooling](tooling.md).
 
 ## The ways to see a paper
 
-| Command | What it is | What it proves | What it does not prove |
+| Command / route | What it is | What it proves | What it does not prove |
 |---|---|---|---|
-| `uv run python scripts/page_png.py --day <day> --pages <n,n>` | One page of one night, composed by this checkout's engine, shot through the real reader. | The page a reader would see from this code, missing pictures named. | Whole edition, chrome, or a night not in the corpus. |
-| `uv run python scripts/edition_reel/reel.py run` | Offline reel: composes or reuses each night's bundle, shoots two sheets per night, diffs plans against the previous reel. `warm` fills the picture cache first. | Compose, visual surface and what moved since the last reel. | A night outside the corpus or pictures absent from the cache. |
-| `uv run python scripts/probes/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed two ways, every page shot, pairs side by side. | Whether an engine, style or pin change is safe as pages a reader sees, and its composition/second/peak cost. | The landed default, a second day/frame, or uncached pictures. |
-| `/papers/<slug>/editions/<number>` | The signed-in product reader with edition payload and plan URL. | The paper as the reader draws it, including frame split and article overlay. | Storage or scope (see [auth and API](auth-and-api.md)). |
-| `GET /v1/editions/{id}/plan?frame=a4[&page=n]` | Reader plan API: projected wire of the stored plan. | The wire drops judge fields, slices pages and gives another reader 404. | That it draws; the reader draws the bytes. |
-| `/dev/curated?fixture=<name>&pictures=proxy` | Walking skeleton: a plan file drawn by `PagePlanView`, no session or chrome. | Drawing alone, including picture/cut-out proxies. | Product behaviour: 404 outside `dev`. |
+| `uv run python scripts/page_png.py --day <day> --pages <n,n>` | One page composed by this checkout, shot through the real reader | The page a reader sees from this code; missing pictures named | Whole edition, chrome, or a night outside the corpus |
+| `uv run python scripts/edition_reel/reel.py run` | Offline reel: composes/reuses each night's bundle, diffs plans against previous reel (`warm` fills cache first) | Compose, visual surface, and what moved since last reel | Nights outside corpus or uncached pictures |
+| `uv run python scripts/probes/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed two ways, pages shot side by side | Visual safety plus compose time and peak RSS delta | Landed default, second day/frame, or uncached pictures |
+| `/papers/<slug>/editions/<number>` | Signed-in product reader | Drawn paper including frame split and article overlay | Storage or scope (see [auth and API](auth-and-api.md)) |
+| `GET /v1/editions/{id}/plan?frame=a4[&page=n]` | Reader plan API (projected wire) | Drops judge fields, slices pages, returns `404` for foreign readers | Visual rendering |
+| `/dev/curated?fixture=<name>&pictures=proxy` | Walking skeleton (`PagePlanView`, no session/chrome) | Drawing alone, including picture/cut-out proxies | Product behavior (`404` outside `dev`) |
 
 ## Corpus day resolution
 
-One owner, `scripts/edition_reel/day_input.py::select_day`, resolves every `--day`/`--days` for `page_png.py`, `reel.py`, `loop.py`, `engine_ab.py` and `refetch_predating.py`. Name an exact eligible stem (`live-2026-11-16`, `day-2026-12-02@<hash>`), or a bare date/unique shorthand; an exact stem wins in declared root order, a bare date must match exactly one eligible day in scope, and ambiguity lists the choices and exits nonzero. Resolution reads directories only and writes, warms, fetches or renders nothing. A missing bundle or absent picture is named rather than silently empty, and the missing-picture message prints the exact recovery command `reel.py warm --corpus <dir> --measured <dir> --days <stem>`; `reel warm` is the network step and `run` is the offline proof. Freeze the pool for comparisons before claiming a speed difference.
+One owner — `scripts/edition_reel/day_input.py::select_day` — resolves `--day`/`--days` for `page_png.py`, `reel.py`, `loop.py`, `engine_ab.py`, and `refetch_predating.py`:
+
+- Pass an exact stem (`live-2026-11-16`, `day-2026-12-02@<hash>`) or an unambiguous bare date shorthand.
+- Ambiguous names list their choices and exit nonzero; resolution never writes, warms, fetches, or renders.
+- Missing pictures print the exact recovery command (`reel.py warm --corpus <dir> --measured <dir> --days <stem>`). `warm` is the network step; `run` is the offline proof.
 
 ## Workers, retry and stale publication
 
-The worker tick claims fair bounded batches across users (at most one running job per user by default, least-recently-served first, `FOR UPDATE SKIP LOCKED`) and runs each claim on its own session; each user is served once per tick, so a slow job delays its own user, not every other user. Execution may be retried after a crash and stale lease, while one job id has at most one committed publication. The compose job passes the owned user and holds a worker lease fenced on `(job_id, worker, attempt)`; the final transaction holds the paper and job rows `FOR UPDATE` and enqueues ingest with the domain write in one transaction. A stale publication is the internal job error `stale_publish` with structured reason `{"kind": "publication", "code": "stale_inputs", "params": {"attempts": n}}` or `{"kind": "publication", "code": "lease_lost", "params": {}}`; the job retries stale work at most 3 times. The after-plan picture pass reads in a short session and then decodes and fetches outside any transaction, so no stale work is published after a changed section, zone, lease or intervening issue. Job failures persist typed `jobs.error {code, category, retryable, reason?}` through `backend/app/services/job_failures.py::failure_error`, which keeps only known codes and structure-only reasons under 4096 bytes; the failures list hides unknown stored codes. Request replay uses `job_requests` for 24 hours: the compose key stores only the canonical digest and `{job_id}` response, answers 409 `job_in_flight` (with `Retry-After`) while active and 409 `idempotency_key_mismatch` for a different request, replays after terminal, and replaces expired rows. Cancellation locks the owned job row, refuses terminal jobs and any job with a `publication_requests` row, and serializes with the claim-fenced publication and the ingest store (`IngestAttemptRepository.attempt_is_current` holds the job row `FOR UPDATE`). Retryable typed errors (`rate_limit`, `dependency`, `unavailable`) retry while attempts remain and the jittered `run_at` stays within `created_at` plus the 1-hour deadline; full jitter is bounded by `min(5m, 15s * 2^(attempt-1))` (`backend/app/core/job_retry.py`). Permanent errors go `failed`, exhausted or deadline-expired work goes `dead` (including `deadline_exceeded` from claim repair), and the stale reaper jitters `run_at` for requeued work. Each tick claims at most `MAX_JOBS_PER_TICK` (32) jobs, checks the stop signal before scheduling and before each claim round, and lets in-flight claims finish under their fence. Compose admission reads pending depth before enqueue: a full global queue answers 503 `queue_saturated` and a caller's pending cap answers 429 `rate_limited`, both with `Retry-After`, while request replay is not blocked. `backend/app/services/worker_health.py::job_queue_health` is the bounded read-only snapshot of pending/running by kind, oldest pending age, stale running, 24-hour failed/dead codes with unknown codes collapsed to `other`, expired `job_requests`, and worker heartbeat; `uv run python -m app.ops jobs health` prints it as JSON. No pruner job runs yet.
+| Mechanism | Rule / bound | Owner |
+|---|---|---|
+| Fair claims | At most 1 running job per user by default, least-recently-served first, `FOR UPDATE SKIP LOCKED`; `MAX_JOBS_PER_TICK = 32` | `services/job_claims.py` |
+| Lease & publish fence | Compose snapshots inputs, builds plans outside the DB, then locks paper/job rows `FOR UPDATE` to publish and enqueue ingest atomically | `services/compose_publication.py` |
+| Stale retry | `stale_publish` (`stale_inputs` / `lease_lost`) retries at most **3 times** | `services/compose_publication.py` |
+| Retryable errors | `rate_limit`, `dependency`, `unavailable` retry with jitter `min(5m, 15s × 2^(attempt-1))` within a 1-hour deadline | `core/job_retry.py` |
+| Terminal states | Permanent errors → `failed`; exhausted/deadline-expired → `dead` (`deadline_exceeded`) | `services/job_completion.py` |
+| Request replay | `job_requests` keeps canonical digest + `{job_id}` for 24 h (`409 job_in_flight` / `409 idempotency_key_mismatch`) | `api/v1/jobs.py` |
+| Backpressure | Full global queue → `503 queue_saturated`; per-caller pending cap → `429 rate_limited` (both with `Retry-After`) | `api/v1/jobs.py` |
+| Health snapshot | `uv run python -m app.ops jobs health` (read-only JSON; no pruner job runs yet) | `services/worker_health.py` |
+
+- Job failures store typed `jobs.error {code, category, retryable, reason?}` under 4,096 bytes (`services/job_failures.py::failure_error`); unknown stored codes are hidden from lists.
+- Cancellation locks the owned job row, refuses terminal jobs and any job with a `publication_requests` row, and serializes with the publish fence and ingest store.
 
 ## Extending and checking
 
-- Add style data (section, cover family, bid term, face, mood, page part) through `backend/app/curated/styles/magazine/*.json` — examples in [style authoring](style-authoring.md). A net-new desk or style variation can ship as a data-first pack under `backend/app/curated/packs/`: `make compose-ext ARGS="check <id>"` and `preview <id>` ([composition packs](composition-packs.md)). Engine additions use [extension seams](extension-seams.md).
-- The extension test convention: tests for an extension carry `parameter` (change data alone changes the paper) and `second_consumer` (another desk/source uses it with data alone); `scripts/check_comments.py` and the land gate enforce the marker. The curated contract tests live under `backend/tests/test_curated_*.py`; run `uv run pytest backend/tests/test_curated_compose_plans.py backend/tests/test_curated_one_judge.py -q` for the core.
-- Green means the named probe ran and its output was read. A plan test, a plan-API test and a reader screenshot prove different boundaries; a passing suite does not prove pages look right.
+- Add style data (section, cover family, bid term, face, mood, page part) in `backend/app/curated/styles/magazine/*.json` ([style authoring](style-authoring.md)).
+- Ship a new desk or style pack under `backend/app/curated/packs/` and check with `make compose-ext ARGS="check <id>"` / `preview <id>` ([composition packs](composition-packs.md)).
+- Engine additions follow [extension seams](extension-seams.md). Extension tests carry `parameter` (data change alone moves the paper) and `second_consumer` (second desk/source reuses it with data alone); enforced by `scripts/check_comments.py`.
+- Core contract check: `uv run pytest backend/tests/test_curated_compose_plans.py backend/tests/test_curated_one_judge.py -q`.
+- A plan test, a plan-API test, and a reader screenshot prove different boundaries — a passing suite does not prove pages look right.

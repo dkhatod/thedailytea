@@ -871,3 +871,8 @@ why = "clean baseline groups Reading tables under section 3.6."
 doc = "docs/schema.md"
 heading = "3.7 Ungrouped tables"
 why = "clean 38-table baseline assigns every table to a context group; ungrouped section dropped."
+
+[[allow]]
+doc = "backend/app/core/models/README.md"
+heading = "The matting models (BRIEF-MK1, ADR-0094 amendment 07)"
+why = "removed stale references to deleted ADR-0094 and BRIEF-MK1; renamed heading to 'The matting models'."

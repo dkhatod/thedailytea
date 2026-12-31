@@ -5,7 +5,7 @@ verified: 2026-12-27
 
 # Composition decisions: inputs, stories, cuts and pictures
 
-Boundaries of the live engine; start with [composition-engine.md](composition-engine.md). An accepted ADR records a decision; a caller in code proves current behaviour. Paths are relative to `backend/app/`.
+Boundaries of the live engine; start with [composition-engine.md](composition-engine.md). Callers in code and passing tests prove current behaviour; historical decisions live in Git history. Paths are relative to `backend/app/`.
 
 ## What reaches the editor
 
@@ -31,7 +31,7 @@ The production service supplies the default preset, no favourites, the paper's c
 
 ## Pictures
 
-Picture handling is not one required sequence: adapters state pictures/renditions (`facts/picture_sizes.py`, `flow/picture_width.py`); `core/subject_mask.py` measures subjects while `core/matte.py` handles cut-outs; `contracts/windows.py` and `facts/picture_crop.py` choose crop windows (`flow/pick_and_crop.py`); `core/upscale.py` is a budgeted 4× path. Model availability, budgets and source facts decide which passes run; a plan or ADR is not proof a derived picture was produced. Refusals use a structured closed-code reason and the [picture facts](picture-facts.md) owners.
+Picture handling is not one required sequence: adapters state pictures/renditions (`facts/picture_sizes.py`, `flow/picture_width.py`); `core/subject_mask.py` measures subjects while `core/matte.py` handles cut-outs; `contracts/windows.py` and `facts/picture_crop.py` choose crop windows (`flow/pick_and_crop.py`); `core/upscale.py` is a budgeted 4× path. Model availability, budgets and source facts decide which passes run; a plan or doc is not proof a derived picture was produced. Refusals use a structured closed-code reason and the [picture facts](picture-facts.md) owners.
 
 ## Accepted coverage, boards and placement conservation
 

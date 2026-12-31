@@ -1,66 +1,109 @@
 # Picture facts
 
-The picture record and the reasons a picture does not print. Code paths are relative to `backend/app/`.
+The picture record, local vision models, and the reasons a picture does not print. Code paths are relative to `backend/app/`.
+
+## Vision models at a glance
+
+All vision passes run locally on CPU via `onnxruntime` and Pillow (no cloud vision API, GPU, or runtime LLM). Model files, licenses, SHA-256 pins, and fetch commands live in [core/models/README.md](../backend/app/core/models/README.md).
+
+| Pass | Module | Model | Purpose | Failure fallback |
+|---|---|---|---|---|
+| Subject saliency | `core/subject_mask.py` | `u2netp.onnx` (4.6 MB) | Subject mask, box, coverage (`MAX_SUBJECTS_PER_RUN = 8`) | Maskless frame |
+| Text detection | `core/text_detect.py` | `ppocr-v4-det.onnx` (4.7 MB) | `baked_text` boxes only (no OCR recognition) | Crop without text-box fact |
+| 4× upscale | `core/upscale.py` | `realesr-general-x4v3.onnx` (4.9 MB) | `enlarge-v3` derived plate (`MAX_ENLARGED_PER_RUN = 2`) | Original resolution |
+| Subject matting | `core/matte.py` · `core/matte_process.py` | `birefnet-portrait`, `isnet-general-use`, `isnet-anime` (1.4 GB out-of-tree) | Cut-out plate in isolated child process | Uncut picture (`cutout_absent`) |
 
 ## Lead and in-body pictures
 
-A story states one lead picture: `facts.pictures.lead_picture(payload)`. Every measurement lives in one record and every reader calls `of(picture)`:
-
-- `of(picture).capacity`: pixels, content frame, shape, focus, quiet map, subjects, burned-in caption band.
-- `of(picture).affordance`: the first refusal, whether the picture was measured, and why it states no numbers.
-- `picture.kind`: `photograph`, `video still`, `key art`, ...; `picture.caption` is caption text with credit removed; `picture.credit` and `picture.credit_label` state the source's credit words; all three are `None` when the page states none, and an `alt` never supplies them.
-
-The plugin SDK keeps a figure's `<figcaption>` as the picture's `figcaption` (`app/plugins/blocks.py`). A body picture is the same `Picture` record plus the words a figure prints: `facts.body_pictures.essay_pictures(blocks, lead)` returns `BodyPicture` records (`picture`, `caption`, `credit`, `position`, `dedupe_key`, `unmeasured_reason`). One photograph states one record: a lead copy or repeat at another size has the same `photo_key` and states no second record. `unmeasured_reason` is `refused` (cost), `skipped` (already read) or `absent` (no file).
+- **Lead picture:** `facts.pictures.lead_picture(payload)` returns one `Picture` record; every reader calls `of(picture)`:
+  - `of(picture).capacity`: pixels, content frame, shape, focus, quiet map, subjects, burned-in caption band.
+  - `of(picture).affordance`: first refusal, whether the picture was measured, and why it states no numbers.
+  - `picture.kind` (`photograph`, `video still`, `key art`, ...), `picture.caption` (credit stripped), `picture.credit`, and `picture.credit_label`. All three text fields are `None` when the source states none; `alt` never supplies them.
+- **Body pictures:** The plugin SDK preserves `<figcaption>` as `figcaption` (`app/plugins/blocks.py`). `facts.body_pictures.essay_pictures(blocks, lead)` returns `BodyPicture` records (`picture`, `caption`, `credit`, `position`, `dedupe_key`, `unmeasured_reason`).
+- **Deduplication:** One photograph states one record — a lead copy or repeat at another size shares `photo_key` and creates no second record.
+- **`unmeasured_reason` values:** `refused` (cost), `skipped` (already read), or `absent` (no file).
 
 ## Why a body picture does not print
 
-A refused or repeated picture is not in the body's blocks; the body states it once in `Body.edits` / `Draft.body_edits` with a closed `BodyEditKind`: `beacon`, `duplicate_picture`, `author_image`, `source_chrome`, `author_divider`. A picture whose facts state no pixels stays in the record with its `unmeasured_reason`: it earns no rung and no page fills a box with it.
+A refused or repeated picture is omitted from the body's blocks and recorded once in `Body.edits` / `Draft.body_edits` with a closed `BodyEditKind`:
+
+- `beacon`
+- `duplicate_picture`
+- `author_image`
+- `source_chrome`
+- `author_divider`
+
+A picture whose facts state no pixels stays in the record with its `unmeasured_reason`: it earns no rung and no page fills a box with it.
 
 ## Sizes and the ladder
 
-Floors are style data (`PictureFloors`). A page reads the rung with content pixels (`contracts.picture_facts.content_size`), never file edges; `facts.body_pictures.rung_of(picture, floors)` answers the highest earned rung (`full_bleed`, `half_page`, `column_figure`, `small_mark`) or `None`. The photo-essay earning rule belongs to the shape (at least three `column_figure` pictures and one `half_page`; [art-direction](art-direction.md)); the record supplies facts.
+- Floors are style data (`PictureFloors`). Pages read **content pixels** (`contracts.picture_facts.content_size`), never raw file edges.
+- `facts.body_pictures.rung_of(picture, floors)` returns the highest earned rung (`full_bleed`, `half_page`, `column_figure`, `small_mark`) or `None`.
+- The photo-essay earning rule belongs to the shape (≥3 `column_figure` pictures and ≥1 `half_page`; [art-direction](art-direction.md)).
 
 ## Consumers
 
-- Read only the fields above and `of(picture)`; state no new reason language: every reason is a `Reason` with a closed code.
-- `facts.picture_crop.crop_of(picture, aspect)` is the box a plate draws and the fact that chose it; `safe_crop(picture, aspect)` is the box alone. It returns `box` in frame shares, `reason` (`crop.subject`, `crop.subject_untrusted`, `crop.fit_whole` with params `kept`, `words_kept`, `why`) and `fit` (`cover` crops; `whole` letterboxes and is the one outcome where the box is the whole frame).
-- `subject_trust(picture)` states whether a crop may follow the subject: `kind`, `no_subject`, `speck` (subject box under 4 % of frame), or `words` (mattering lettering covers 10 % or more). Thresholds are one row, `contracts/picture_crop_rules.py::PictureCropRules`; callers may pass their own row. Mattering lettering is a box of 2 % of the frame or more. An untrusted subject states no `plate.subject_absent`.
-- Never crop through a subject; never generate pixels on journalism. A consumer that prints the lead calls `lead_picture(payload)`.
+- Read only the fields above and `of(picture)`; every refusal uses a `Reason` with a closed code.
+- `facts.picture_crop.crop_of(picture, aspect)` returns the crop `box` (frame shares), `reason` (`crop.subject`, `crop.subject_untrusted`, `crop.fit_whole` with `kept`, `words_kept`, `why`), and `fit` (`cover` crops; `whole` letterboxes the full frame). `safe_crop(picture, aspect)` returns the box alone.
+- `subject_trust(picture)` checks whether a crop may follow the subject using `contracts/picture_crop_rules.py::PictureCropRules`:
+  - Rejects `kind`, `no_subject`, `speck` (subject box < 4 % of frame), or `words` (mattering lettering ≥ 10 % of frame; mattering lettering = box ≥ 2 %).
+  - An untrusted subject states no `plate.subject_absent`.
+- **Hard rules:** Never crop through a subject; never generate pixels on journalism.
 
 ## More picture facts
 
-`of(picture).capacity.baked_text` states detected lettering boxes (PP-OCRv4 detector in `core/models/`; boxes, not OCR text); `quiet_region` states luma and worst-case WCAG contrast ratios; `BodyPicture.credit_label` is a closed set of source-stated medium words (a stated photograph uses `credit_label in ("photo", "photograph")`, not pixel inference); `ItemFacts.native_title` and `ItemFacts.studio` come from source payloads (AniList main studio, never a byline creator). A source-sent body image block may also state `picture_kind` (the closed `PictureKind` set): `facts.body.cleaned` carries it into `Picture.kind` like a lead's stated kind, so source-made art such as a title treatment is not read as the story's own photograph. Cut-out delivery is item-scoped and server-verified. `cutout_absent` is the closed vocabulary `small_size | over_budget | model_absent | no_subject | not_eligible | provenance_inconsistent | inference_failed | asset_missing | alignment_mismatch`; a stored measurement keeps its record and capacity when any word is stated, and a model or child failure is `inference_failed`, never `no_subject`. A supplied cut-out is the same `PictureCutout` offer with `origin="supplied"`, its pack `asset` (path, pinned sha256, licence), the source picture's `content_hash` in `source_digest`, and `alignment="same_frame"`; its hold is measured from the supplied alpha by `core/matte_image`, and a claimed `holds_px` never exceeds `px_w`. A broken pin refuses `asset_missing`, `alignment_mismatch`, `provenance_inconsistent` or `no_subject`; a model row is never spent for a supplied cut-out.
-
-`PictureFacts.enlargement` states the plate's transform (`enlarge-v3`), model, source and artifact digests, pixel sizes and post-crop sharpness when an upscale wrote one. The decoded path keeps it beside `capacity.px_w`/`px_h`, `px_source="enlarged"`, `enlarged_from` and post-crop sharpness; a plan's `picture_scale` carries the same identity and the structured reason `art.picture.enlarged {from, to, model, sharpness}`.
+- `of(picture).capacity.baked_text`: detected lettering boxes from PP-OCRv4 (`core/models/`). Boxes only, never OCR text.
+- `quiet_region`: luma and worst-case WCAG contrast ratios.
+- `BodyPicture.credit_label`: closed set of source-stated medium words (e.g., `"photo"`, `"photograph"`), never pixel inference.
+- `ItemFacts.native_title` and `ItemFacts.studio`: from source payloads (e.g., AniList main studio, never a byline creator).
+- `picture_kind`: source-sent body image block carries `PictureKind` into `Picture.kind` via `facts.body.cleaned`, so source-made art (such as title treatments) is not mistaken for a photograph.
+- **Cut-out delivery:** Item-scoped and server-verified. `cutout_absent` uses the closed vocabulary:
+  `small_size` | `over_budget` | `model_absent` | `no_subject` | `not_eligible` | `provenance_inconsistent` | `inference_failed` | `asset_missing` | `alignment_mismatch`.
+  A model or child failure records `inference_failed`, never `no_subject`.
+- **Supplied cut-outs (`origin="supplied"`):** Same `PictureCutout` offer with pack `asset` (path, pinned SHA-256, license), source `content_hash` in `source_digest`, and `alignment="same_frame"`. Hold is measured from the supplied alpha by `core/matte_image`; a broken pin refuses with `asset_missing`, `alignment_mismatch`, `provenance_inconsistent`, or `no_subject`. Never spends a model budget row.
+- **Enlargement (`enlarge-v3`):** `PictureFacts.enlargement` records transform, model, source/artifact digests, pixel sizes, and post-crop sharpness. The plan's `picture_scale` carries the same identity with reason `art.picture.enlarged {from, to, model, sharpness}`.
 
 ## Source photographs and generated paper art
 
-`contracts/picture_provenance.py::picture_class` separates a source photograph (`http/https` address), trusted generated paper art (exactly `data:image/svg+xml;charset=utf-8,`) and other primitives. Generated paper art is ground furniture: `generated_art_problem` enforces role `ground`, no `item_id`/`picture_item_id`/`open_item_id`, non-empty `alt`, and no photographic clip or filter; `contracts/page_plan.py::Primitive` validates it, and arbitrary `data:` addresses are refused.
+`contracts/picture_provenance.py::picture_class` separates:
 
-`picture_item_id` binds a source picture to the item, entry or series band whose facts prove its exact address (`proves_source`, `source_picture_of`); an item or series also owns the entry pictures nested in its facts and the series cover inherited within its own `series_id`. `flow/picture_binding.py::require_proven_pictures` runs in `flow/plan_assemble.py::page_plan` with the run's facts, so a source picture with no owner, an unproven address, an invented credit or a digest different from the measured `PictureFacts.content_hash` is refused (`picture.source.owner_missing`, `picture.source.unproven`, `picture.source.credit_mismatch`, `picture.source.digest_mismatch`). A picture carries the stated `credit` (`None` when the source states none; an alt never supplies one) and `picture_digest`: the measured `PictureFacts.content_hash` only when the drawn address is the measured address, so a negotiated rendition whose bytes were not measured carries no digest. Neither is invented for older or unmeasured pictures. Generated SVG ground stays separate and names no owner, credit or digest.
+1. **Source photographs** (`http`/`https` address).
+2. **Trusted generated paper art** (exact `data:image/svg+xml;charset=utf-8,` prefix) — ground furniture only (`role="ground"`, no owner/item IDs, non-empty `alt`, no photographic clip/filter; arbitrary `data:` URLs are refused).
 
-A style picture row's `picture_placeholder` policy is data: `"omit"` (default) drops an unavailable bound source and lets the layout change; `"plate"` emits a labelled placeholder primitive (`picture_placeholder: true`, `src: null`, the source's own label and credit) that the reader draws as a stated missing plate (`data-placeholder`).
+`picture_item_id` binds each source picture to the item, entry, or series band whose facts prove its exact URL (`proves_source`, `source_picture_of`). `flow/picture_binding.py::require_proven_pictures` runs in `flow/plan_assemble.py::page_plan` and refuses:
+
+- `picture.source.owner_missing`
+- `picture.source.unproven`
+- `picture.source.credit_mismatch`
+- `picture.source.digest_mismatch`
+
+A picture's `picture_digest` holds the measured `PictureFacts.content_hash` **only** when the drawn address matches the measured address. A style row's `picture_placeholder` policy is data: `"omit"` (default, drop and reflow) or `"plate"` (render a labelled placeholder with `data-placeholder`).
 
 ## Clips and the reel tally
 
-A requested clip with no picture or offer states `clip.unavailable {by, cause, need_px}`; its cause is `missing_picture`, `missing_offer`, or the picture's stated `cutout_absent` word (for example `alignment_mismatch`). A mask or cut-out that exists but cannot hold the requested width states `clip.mask_too_small {holds_px, need_px, clip}`. The reel tally (`scripts/edition_reel/pictures.mjs`, `scripts/tests/test_picture_tally.py`) reports sources, masks and generated art separately (required, printed, broken) and counts stated masks as required; generated art is outside the remote-photo total. The reader preloads a stated mask and, when it fails, drops the mask CSS so the picture prints uncut and emits `data-mask-missing` (`mask` or `cutout`; see [reader](reader.md)).
+- Missing picture or offer: `clip.unavailable {by, cause, need_px}` (`cause` = `missing_picture`, `missing_offer`, or the `cutout_absent` code).
+- Cut-out/mask too small for slot width: `clip.mask_too_small {holds_px, need_px, clip}`.
+- Reel tally (`scripts/edition_reel/pictures.mjs`, `scripts/tests/test_picture_tally.py`) tracks sources, masks, and generated art separately (required, printed, broken).
+- Reader preloads stated masks; on load failure it drops mask CSS so the uncut picture prints and sets `data-mask-missing` (`mask` or `cutout`; see [reader](reader.md)).
 
 ## Serving measured pictures
 
-A measured picture serves its first view with the origin down: `_remember_facts` keeps the original bytes it already read in the disposable `DERIVED_PICTURE_DIR/picture-bytes` store (`PictureBytesStore`, keyed by address sha256 with a sha256 sidecar, capped by `PICTURE_BYTES_MAX_BYTES`, default 512 MB, oldest-first eviction). `served` reads, verifies and resizes stored bytes off the event loop before it asks the source host, and stores bytes it fetches on a cold miss; the item scope check still runs first, and a measurement disk failure only costs a refetch. The digest proves the on-disk file, not upstream freshness.
-
-The resized-picture cache is keyed by address, width and the known content digest from the stored origin sidecar or measured facts, so changed bytes at the same URL produce a new rendition instead of reusing the old file. That measured digest is the content identity: a host's URL, query token or ETag is never one. Taizen serves one URL under `Vary: Accept` and can answer it as the original JPEG or a recompressed WebP (the live probe returned a 93,002-byte JPEG for a cache-busted banner and a 26,436-byte WebP for the same address); its ETag is a mtime-size pair, not a hash of the bytes. Taizen's cover and cover-xl are one picture at two URLs, a `forms` row (`taizen-cover`: 230×326 and 460×652, measured from the captured and live files) in `contracts/rendition_rules.json`; its other image slots are separate pictures, so they match no size ladder. The frozen plan binds the source bytes it drew with `picture_digest` (the measured `PictureFacts.content_hash` when the drawn address is the measured address): the reader sends it as the optional `digest` query, and the route serves only source bytes matching that digest, refusing a changed source (404) instead of silently substituting a new picture; a request without `digest` keeps the unversioned behaviour, while a derived plate still requires its `transform` and `artifact` identity below. This separates frozen layout (the stored plan and wire bytes never change) from pixel custody (the disposable origin/cache may hold or lose the source bytes): a cold restore serves matching source bytes or states the picture missing. The picture route answers with `Cache-Control: private, no-cache` and a strong `ETag`, and returns 304 on a matching `If-None-Match` after the item scope passes. The SvelteKit picture proxy forwards the backend cache header, ETag, conditional request and 304 unchanged; digest-addressed cut-outs stay `private, max-age=31536000, immutable`.
-
-Derived plates (currently only `enlarge-v3`) live in the disposable derived store keyed by `(source content digest, transform)` with a JSON sidecar naming the transform, source digest, artifact digest and measured fact; a corrupt or mismatched body or sidecar is a cold miss. The picture route serves a derived plate only when the request names both `transform` and `artifact` (the plan's `picture_scale.enlarged_transform` and `artifact_digest`), the plate's artifact digest matches, and its source digest matches this address's measured content digest. A request that names no plate gets the original bytes even when a plate is stored; a changed source at the same URL can never serve the old plate, and a requested stale plate is refused (404) rather than silently substituted. When the request also carries a `digest`, the route refuses the plate unless that bound digest matches the measured source digest.
+- **Origin byte store (`PictureBytesStore`):** `_remember_facts` keeps original bytes in `DERIVED_PICTURE_DIR/picture-bytes` (keyed by address SHA-256 + sidecar, capped by `PICTURE_BYTES_MAX_BYTES`, default 512 MB, oldest-first eviction). `served` verifies and resizes stored bytes off the event loop before contacting the origin host.
+- **Content-identity cache:** Resized cache keys include `(address, width, content digest)`. A host's URL, query token, or ETag is **never** a content identity (e.g., hosts serving `Vary: Accept` may return JPEG or WebP for the same URL).
+- **Bound digest check:** Frozen plans bind `picture_digest`; passing `?digest=...` refuses changed source bytes with `404` instead of silently substituting a new image.
+- **Cache headers:** Picture route returns `Cache-Control: private, no-cache` + strong `ETag` (`304` on match); SvelteKit proxy forwards unchanged. Digest-addressed cut-outs use `private, max-age=31536000, immutable`.
+- **Derived plates (`enlarge-v3`):** Keyed by `(source content digest, transform)` with JSON sidecar. Served **only** when the request specifies both `transform` and `artifact` matching the sidecar and measured source digest; stale or mismatched plates return `404`.
 
 ## Edition-bound pictures
 
-A picture printed in a new edition keeps one readable recompressed rendition with the edition (`edition_pictures`, owner custody decision 2026-12-24): not a pixel-perfect original, and exact-original archival remains deferred. Publication reads the bytes already held for the measured source (or the named `enlarge-v3` plate, verified by its artifact digest), recompresses them through the existing Pillow WebP owner at the width the reader asks for (`pictures.width_for(box_w, 2)` snapped to `WIDTHS`; never enlarged past the source), and stores the WebP under `(edition_id, digest)` with `source_digest`, `input_digest`, `transform="rendition-v1"`, optional `source_transform`, the source locator, the stated credit, stored pixels and the byte digest. No network request runs at publication or read for this path; a source without held bytes stays on its prior route, while a measured picture whose bytes are missing, undecodable, oversized or whose named plate is unavailable states `picture_rendition.state="missing"` with reason `art.rendition.missing {cause}`.
+New editions store one recompressed WebP rendition per printed picture in `edition_pictures` (exact-original archival remains deferred):
 
-The plan primitive states `picture_rendition` (`state`, `digest`, `source_digest`, `transform`, `media_type`, `stored_px`) and reason `art.rendition.stored`; the reader wire keeps that field when it states `stored` or `missing` (a plan stored before edition custody, or an unmeasured plan with no state, projects without it so its frozen wire bytes and verification stay unchanged), and the reader draws `/api/editions/<edition>/pictures/<digest>`. The route `GET /v1/editions/{id}/pictures/{digest}` is owner-scoped by the edition, verifies the stored digest before serving, replies with a strong ETag, immutable private cache and 304, and turns a foreign, missing or corrupt picture into the same 404 without refetching the source. A missing state or failed stored load (an `<img>` or a ground CSS background) draws the stated missing plate and credit (`data-missing`, `data-stored-missing`) with no source request. The manifest describes stored renditions as optional non-reference picture assets with digest, size, media type and state/credit/source-digest annotations; the portable bundle carries those verified bytes under `assets/pictures/` and its reading copy publishes them, and the offline verifier requires every reading-copy picture reference to be a declared local picture entry present in the zip. A published editorial recipe freezes one digest-only `rendition_bindings` entry per printed locator `address_sha256` (stored identity fields or missing cause/source digest), so recipe replay reproduces the plan's `picture_rendition` and `art.rendition.*` reasons from the recipe and verifies the `edition_pictures` row without copying stored-plan attachment fields. Recipes without bindings fail closed with `rendition_missing` only when their stored plan carries a bound picture. Measured storage sizes and any later pinned-byte CAS remain owner-gated.
+- **At publication:** Reads already-held source bytes (or verified `enlarge-v3` plate), resizes to `pictures.width_for(box_w, 2)` snapped to `WIDTHS` (never enlarged past source), and stores WebP under `(edition_id, digest)` with `transform="rendition-v1"`. No network request runs at publish or read.
+- **Missing bytes:** Records `picture_rendition.state="missing"` with reason `art.rendition.missing {cause}`.
+- **Serving:** `GET /v1/editions/{id}/pictures/{digest}` is owner-scoped, verifies stored digest, returns strong `ETag` + immutable private cache + `304`, and maps foreign/missing/corrupt pictures to `404` without refetching.
+- **Portable bundles & replay:** Manifest lists stored renditions as optional non-reference assets; bundles carry verified bytes under `assets/pictures/`. Published recipes freeze digest-only `rendition_bindings` per `address_sha256`, failing closed with `rendition_missing` if a stored plan carries a bound picture without a binding.
 
 ## Cut-outs and the matte
 
-The matte runs in a child process: `matte_of` spawns `python -m app.core.matte_worker` (`core/matte_process.py`, `core/matte_worker.py`); the forward's 13.6 GB leaves with the child, a hung child or one over the row's stated peak plus 3 072 MB headroom is killed by process group and reaped (no orphan), and the parent's RSS never holds the model.
-
-A pack-supplied alpha (`origin="supplied"`) bypasses the model entirely. `core/supplied_alpha.py` reads a same-frame RGBA PNG/WebP alpha channel or a grayscale mask, verifies the source picture's own frame, builds the canonical lossless WebP plate from the source's pixels and the supplied alpha, and measures `ramp_px`/`holds_px` with the matte's arithmetic. `services/supplied_cutout.py` verifies the pack asset's sha256, non-empty licence and declared source digest against the picture's `content_hash`, refuses missing/misaligned/mismatched assets, and writes the plate into the existing digest-addressed cut-out store keyed by the supplied asset identity and the source digest. The sidecar names the item picture's address as its verified source, so the existing item-scoped `/cutouts/<digest>.webp` route serves supplied and computed plates identically.
+- **Isolated worker process:** `matte_of` spawns `python -m app.core.matte_worker` (`core/matte_process.py`, `core/matte_worker.py`). `birefnet-portrait`'s **13.6 GB RSS** is reclaimed on child exit; a hung child or one exceeding `row.peak_mb + 3072 MB` headroom is killed by process group and reaped.
+- **Authorized supplied alpha (`origin="supplied"`):** `core/supplied_alpha.py` reads same-frame RGBA alpha or grayscale mask and builds the canonical lossless WebP plate using the same `ramp_px`/`holds_px` arithmetic. `services/supplied_cutout.py` verifies pack SHA-256, non-empty license, and `source_digest == content_hash`, writing to the same digest-addressed store served by `/cutouts/<digest>.webp`.
