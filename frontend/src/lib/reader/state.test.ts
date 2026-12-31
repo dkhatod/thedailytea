@@ -335,15 +335,42 @@ describe('responsive plans', () => {
   }
   vi.unstubAllGlobals();
  });
- it('does not replace an unanchored page on resize without consent', async () => {
+ it('switches the stored frame on resize and keeps the logical page', async () => {
+  const withStories = (frame: string, groups: string[][]): ReaderPagePlan => ({
+   ...PLAN,
+   frame_id: frame,
+   pages: groups.map((ids, index) => ({
+    n: index + 1,
+    role: 'body',
+    primitives: [],
+    blocks: ids.map((item_id) => ({ item_id, group_id: item_id, part: 1, of_parts: 1 }))
+   }))
+  });
+  const a4 = withStories('a4', [['a'], ['b', 'c'], ['d']]);
+  const phone = withStories('phone', [['a'], ['b', 'c'], ['d']]);
+  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(urlPath(url).endsWith('/phone') ? phone : a4)));
+  const r = new ReaderState({ ...DATA, edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL, frames: FRAMES } } as EditionPageData, null);
+  r.load({ matches: false }, 794);
+  await r.planRead;
+  r.gi = r.groupFor(1);
+  await r.selectFrame(390);
+  expect(r.plan?.frame_id).toBe('phone');
+  expect(r.currentPageIndex()).toBe(1);
+  expect(r.pendingFrame).toBeNull();
+  expect(r.frameNotice).toBeNull();
+  vi.unstubAllGlobals();
+ });
+ it('falls back to the proportional page when a resized frame has no shared story', async () => {
   vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).endsWith('/phone') ? 'phone' : 'a4' })));
   const r = curated();
   await r.planRead;
+  r.settings = r.settingsForMode('single');
+  r.gi = 1;
   await r.selectFrame(390);
-  expect(r.plan?.frame_id).toBe('a4');
-  expect(r.pendingFrame?.frame_id).toBe('phone');
-  r.switchFrameFromStart();
   expect(r.plan?.frame_id).toBe('phone');
+  expect(r.currentPageIndex()).toBe(1);
+  expect(r.pendingFrame).toBeNull();
+  expect(r.frameNotice).toBeNull();
   vi.unstubAllGlobals();
  });
 });
@@ -443,7 +470,7 @@ describe('review regressions', () => {
   expect(r.frameNotice).toContain('could not be loaded');
   vi.unstubAllGlobals();
  });
- it('keeps the ambiguity notice when the independent print request fails', async () => {
+ it('surfaces the independent print failure after a resize frame switch', async () => {
   let failPrint!: (r: Response) => void;
   let count = 0;
   vi.stubGlobal('fetch', (url: string) => {
@@ -455,11 +482,11 @@ describe('review regressions', () => {
   await r.planRead;
   r.printPlan = null;
   await r.selectFrame(390);
-  expect(r.pendingFrame).not.toBeNull();
+  expect(r.plan?.frame_id).toBe('phone');
+  expect(r.pendingFrame).toBeNull();
+  expect(r.frameNotice).toBeNull();
   failPrint(new Response('', { status: 503 }));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(r.frameNotice).toContain('could not be matched');
-  r.switchFrameFromStart();
   expect(r.printNotice).toContain('A4 print edition could not be loaded');
   vi.unstubAllGlobals();
  });
@@ -509,6 +536,7 @@ it('asks before replacing the page if the reader interacts during the initial re
  await r.planRead;
  expect(r.plan).toBeNull();
  expect(r.pendingFrame).not.toBeNull();
+ expect(r.frameNotice).toContain('could not be matched');
  expect(r.gi).toBe(1);
  r.switchFrameFromStart();
  expect(r.plan?.frame_id).toBe('a4');

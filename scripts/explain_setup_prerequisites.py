@@ -67,7 +67,7 @@ ALLOWED_BLOCKING = frozenset(
         (
             "verify",
             "backend-test",
-            "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)",
+            "Install Chromium (verify-changed shard selection)",
         ),
         ("verify", "backend-test", "Verify verify-changed selection install witness"),
         ("verify", "backend-test", "Install ripgrep"),
