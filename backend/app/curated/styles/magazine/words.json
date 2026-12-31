@@ -128,6 +128,7 @@
     "colophon.inks.headline": "{page} took the {colour} of its own photograph; the rest of the paper kept the house ink.",
     "colophon.inks.headline.none": "Every page looked for a colour in its own pictures and kept the house ink.",
     "colophon.desks.headline": "{desk} takes the most pages; the rest of the paper is spread across the desks.",
+    "colophon.desks.headline.other": "{desk} take the most pages; the rest of the paper is spread across the desks.",
     "colophon.ink.house": "the house ink, on every page: no picture cleared the colour floor",
     "colophon.accent.silent": "{n} pages looked and kept the house ink: their own pictures measured under the {floor} colour floor, the loudest at {best}.",
     "colophon.colours": "Every page's colour",

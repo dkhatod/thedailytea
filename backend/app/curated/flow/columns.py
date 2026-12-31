@@ -113,9 +113,12 @@ def need(items: Sequence[Item], index: int, *, loose: bool = False) -> int:
     left = item.keep_with
     following = index + 1
     while following < len(items) and left > 0:
-        total += items[following].height_px
-        if items[following].kind != "gap":
+        following_item = items[following]
+        total += following_item.height_px
+        if following_item.kind != "gap":
             left -= 1
+            if not (following_item.tie and loose):
+                left = max(left, following_item.keep_with)
         following += 1
     last = following - 1
     if last > index and items[last].kind == "line":

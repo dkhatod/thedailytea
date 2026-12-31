@@ -87,10 +87,27 @@ def _safe(pages: Sequence[Page], story: str) -> bool:
     return True
 
 
-def _units(pages: Sequence[Page], story: str) -> list[_Unit]:
+def _cross_gap(style: Style, previous: Primitive | None, primitive: Primitive) -> int:
+    """The style's gap between two units that came from different pages."""
+    if previous is None:
+        return 0
+    spacing = style.tokens.spacing_px
+    previous_role = str(previous.role or "")
+    role = str(primitive.role or "")
+    if previous_role == "heading":
+        return int(spacing[1] + spacing[2]) if role == "heading" else int(spacing[2])
+    if role == "heading":
+        return int(spacing[2])
+    if previous.block_index == primitive.block_index:
+        return int(spacing[0])
+    return int(spacing[1])
+
+
+def _units(pages: Sequence[Page], story: str, style: Style) -> list[_Unit]:
     """The story's flow in reading order, with page-split paragraphs rejoined."""
     out: list[_Unit] = []
     previous_page = 0
+    previous_primitive: Primitive | None = None
     for page in pages:
         flow = _story_flow(page, story)
         previous_bottom: int | None = None
@@ -99,6 +116,17 @@ def _units(pages: Sequence[Page], story: str) -> list[_Unit]:
             gap = 0
             if previous_bottom is not None:
                 gap = max(0, primitive.y_px - previous_bottom)
+            elif not out:
+                gap = 0
+            elif not (
+                out[-1].primitive.item_id == primitive.item_id
+                and out[-1].primitive.group_id == primitive.group_id
+                and out[-1].primitive.role == primitive.role
+                and primitive.type == "text"
+                and out[-1].type == "text"
+                and str(primitive.group_id or "").startswith("body:")
+            ):
+                gap = _cross_gap(style, previous_primitive, primitive)
             lines = list(primitive.lines)
             line_h = float(primitive.line_px or (primitive.h_px / len(lines) if lines else 0))
             split = (
@@ -130,6 +158,7 @@ def _units(pages: Sequence[Page], story: str) -> list[_Unit]:
             else:
                 out.append(unit)
             previous_bottom = primitive.y_px + primitive.h_px
+            previous_primitive = primitive
             first_on_page = False
         previous_page = page.n
     return out
@@ -159,12 +188,21 @@ def _keep_need(units: Sequence[_Unit], index: int, off: int) -> float:
     while cursor < len(units) and units[cursor].role == "heading" and units[cursor].type == "text":
         total += units[cursor].gap + units[cursor].h
         cursor += 1
-    if cursor < len(units):
+    needed = 2
+    while cursor < len(units) and needed > 0:
         following = units[cursor]
-        if following.split:
-            total += following.gap + min(2, following.nlines) * following.line_h
-        else:
-            total += following.gap + following.h
+        if following.role == "body" and following.type == "text":
+            if following.split:
+                take = min(following.nlines, max(needed, 2))
+                total += following.gap + round(following.line_h * take)
+            else:
+                take = following.nlines
+                total += following.gap + following.h
+            needed -= take
+            cursor += 1
+            continue
+        total += following.gap + following.h
+        break
     return total
 
 
@@ -282,7 +320,7 @@ def balance_story_pages(
         if not all(_safe([page], story) for page in pages):
             continue
         flow = [_story_flow(page, story) for page in pages]
-        units = _units(pages, story)
+        units = _units(pages, story, style)
         if not units:
             continue
         tops = [_top(page, frame, items, spacing) for page, items in zip(pages, flow, strict=True)]

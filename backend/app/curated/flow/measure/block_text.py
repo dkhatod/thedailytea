@@ -143,7 +143,9 @@ def _text(
                 line_px = int(_half_up(candidate + (spec.line_px - spec.size_px)))
                 lines = measured
                 break
-    if primitive.text in ("{item.title}", "{cast.title}") and len(lines) > 1:
+    if len(lines) > 1 and (
+        primitive.text in ("{item.title}", "{cast.title}") or role_name == "heading"
+    ):
         lines = balance_lines(words, cuts[cut_id], size_px, w_px, tracking_px=tracking)
     initial_text: str | None = None
     initial_w_px: int | None = None

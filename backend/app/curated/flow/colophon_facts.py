@@ -371,7 +371,12 @@ def _desks_headline(style: Style, bars: Sequence[ColophonBar]) -> str:
     widest = max(bars, key=lambda one: one.pages)
     # No figure in a headline: every printed number carries its ledger key (ADR-0088 am.10),
     # and the counts are the stats band's own job. The headline says what happened, in words.
-    return label["colophon.desks.headline"].replace("{desk}", widest.name)
+    key = (
+        "colophon.desks.headline.other"
+        if widest.name == label.get("colophon.desks.other", "Other pages")
+        else "colophon.desks.headline"
+    )
+    return label[key].replace("{desk}", widest.name)
 
 
 def _stats(
