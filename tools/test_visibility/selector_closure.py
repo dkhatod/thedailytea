@@ -48,9 +48,6 @@ site, and reported as declared -- see that table for why. An
 for annotations, because a reader deciding what a change reaches needs to know
 no runtime consumer exists.
 
-Every re-export facade traversed stays a load edge; ``from facade import name`` resolves to
-the defining module at the raw distance through the chain (``selector_symbols.py``).
-
 **The prefilter, and the hole it had.** :meth:`ModuleGraph._candidates` skips
 files whose text does not contain the imported *module stem*, which every
 static import of a module file must contain. It used to compare the literal
@@ -510,8 +507,7 @@ class ModuleGraph:
                         behavior.setdefault(target, []).append((rel_file, weight))
                 for target, weight in edges.loads.items():
                     if target != rel_file and target not in edges.symbols:
-                        bucket = loads.setdefault(target, {})
-                        bucket[rel_file] = min(bucket.get(rel_file, weight), weight)
+                        loads.setdefault(target, {})[rel_file] = weight
                 for target in edges.ancestors:
                     if target != rel_file and target not in edges.symbols:
                         ancestors.setdefault(target, set()).add(rel_file)
@@ -637,10 +633,8 @@ class ModuleGraph:
                 continue
             edges: list[tuple[str, int]] = list(behavior.get(current, ()))
             if depth == 0:
-                edges.extend(
-                    (importer, weight)
-                    for importer, weight in sorted(loads.get(current, {}).items())
-                )
+                loaded = sorted(loads.get(current, {}).items())
+                edges.extend((importer, weight) for importer, weight in loaded)
                 edges.extend((importer, 1) for importer in sorted(ancestors.get(current, ())))
             elif depth == 1 and current.endswith("/__init__.py"):
                 edges.extend((importer, 1) for importer in sorted(ancestors.get(current, ())))

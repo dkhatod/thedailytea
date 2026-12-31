@@ -226,7 +226,7 @@ def dependency_edges(
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
-        return DependencyEdges({}, frozenset(), frozenset())
+        return DependencyEdges({}, {}, frozenset())
     symbols: dict[str, int] = {}
     loads: dict[str, int] = {}
     ancestors: set[str] = set()
