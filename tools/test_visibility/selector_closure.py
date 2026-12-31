@@ -48,6 +48,9 @@ site, and reported as declared -- see that table for why. An
 for annotations, because a reader deciding what a change reaches needs to know
 no runtime consumer exists.
 
+A re-export facade stays a load edge; ``from facade import name`` resolves to the defining
+module at the raw distance through the facade (``selector_symbols.py``).
+
 **The prefilter, and the hole it had.** :meth:`ModuleGraph._candidates` skips
 files whose text does not contain the imported *module stem*, which every
 static import of a module file must contain. It used to compare the literal
@@ -66,13 +69,28 @@ narrower loses edges silently and re-opens the false sentence.
 
 from __future__ import annotations
 
-import ast
+import heapq
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
 from .config import ConfigError, data_edge_rows, edge_row_problems, path_roots, scan_roots
-from .selector_imports import _module_of
+from .selector_symbols import (
+    DependencyEdges,
+    ModuleSymbols,
+    SelectionIndex,
+    dependency_edges,
+    symbols_from_text,
+)
+from .selector_symbols import (
+    imports_from_text as imports_from_text,
+)
+from .selector_symbols import (
+    imports_of as imports_of,
+)
+from .selector_symbols import (
+    imports_split as imports_split,
+)
 
 # why: 3 import edges is the E2 bound; depth 4 hit 59-62% and tripped the valve · E2 climb
 MAX_TEST_DEPTH = 3
@@ -282,82 +300,6 @@ def _import_name(rel_file: str) -> str:
     return Path(rel_file).stem
 
 
-def _typing_guarded(tree: ast.AST) -> set[int]:
-    """Ids of the AST nodes under an ``if TYPE_CHECKING:`` (or ``typing.``) test."""
-    guarded: set[int] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.If):
-            continue
-        test = node.test
-        name = test.attr if isinstance(test, ast.Attribute) else getattr(test, "id", "")
-        if name != "TYPE_CHECKING":
-            continue
-        guarded.update(id(child) for child in ast.walk(node))
-    return guarded
-
-
-def imports_split(root: Path, rel_file: str) -> tuple[set[str], set[str]]:
-    """(every module the file imports, those imported only for typing).
-
-    The second set is what ``if TYPE_CHECKING:`` contributes and nothing else
-    does. It is a real import-time edge -- the AST walk is right to keep it --
-    but it is not a runtime consumer, and the two are printed differently.
-    """
-    try:
-        text = (root / rel_file).read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return set(), set()
-    return imports_from_text(text, rel_file)
-
-
-def imports_from_text(text: str, rel_file: str) -> tuple[set[str], set[str]]:
-    """`imports_split` over text read elsewhere (the base tree, via `git cat-file`)."""
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return set(), set()
-    module = _module_of(rel_file)
-    package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]
-    parts = [part for part in package.split(".") if part]
-    guarded = _typing_guarded(tree)
-    all_mods: set[str] = set()
-    runtime_mods: set[str] = set()
-    typing_mods: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names = {alias.name for alias in node.names}
-        elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                if len(parts) < node.level - 1:
-                    continue
-                anchor = parts[: len(parts) - (node.level - 1)]
-                name = ".".join(anchor + ([node.module] if node.module else []))
-            else:
-                name = node.module or ""
-            if not name:
-                continue
-            names = {name} | {f"{name}.{alias.name}" for alias in node.names if alias.name != "*"}
-        else:
-            continue
-        all_mods.update(names)
-        if id(node) in guarded:
-            typing_mods.update(names)
-        else:
-            runtime_mods.update(names)
-    return all_mods, typing_mods - runtime_mods
-
-
-def imports_of(root: Path, rel_file: str) -> set[str]:
-    """Every module a python file imports (AST, any nesting, relatives resolved).
-
-    ``from package import submodule`` contributes both names. Relative imports
-    are resolved against the file's own package -- ``from .sibling import x``
-    inside ``a.b.mod`` is ``a.b.sibling`` -- so the graph sees the
-    intra-package edges this repository writes for real.
-    """
-    return imports_split(root, rel_file)[0]
-
-
 @dataclass
 class ReverseClosure:
     """Changed files by depth, and the files that reach them through imports.
@@ -381,21 +323,10 @@ class ReverseClosure:
         modules. A file that imports a changed file is 1; one that imports a
         file the changed file's package re-exports is 2, and so on.
         """
-        changed = set(self.changed)
-        best: tuple[str, int] | None = None
-        for target in self.graph.files_imported_by(rel_file):
-            if target in changed:
-                found = (target, 1)
-            else:
-                known = self.by_file.get(target)
-                if known is None:
-                    continue
-                found = (known[0], known[1] + 1)
-            if found[1] > MAX_TEST_DEPTH:
-                continue  # beyond the cap: reported, never selected
-            if best is None or found[1] < best[1]:
-                best = found
-        return best
+        found = self.by_file.get(rel_file)
+        if found is None or found[1] > MAX_TEST_DEPTH:
+            return None
+        return found
 
     def depth_to(self, rel_file: str) -> int | None:
         """Edges from the changed file to ``rel_file`` (0 = it is changed)."""
@@ -419,16 +350,25 @@ class ModuleGraph:
         # an empty graph rather than this library's guess about its directories.
         self.layout = layout if layout is not None else layout_of(self.root)
         self._files: list[str] | None = None
+        self._known_files: set[str] | None = None
         self._imports: dict[str, tuple[set[str], set[str]]] = {}
         self._edges: dict[str, set[str]] = {}
         self._typing_edges: dict[str, set[str]] = {}
         self._mentioning: dict[str, list[str]] = {}
         self._texts: dict[str, str] = {}
+        self._symbols: dict[str, ModuleSymbols] = {}
+        self._deps: dict[str, DependencyEdges] = {}
+        self._selection_index: SelectionIndex | None = None
 
     def files(self) -> list[str]:
         if self._files is None:
             self._files = _python_files(self.root, self.layout.scan_roots)
         return self._files
+
+    def _known(self) -> set[str]:
+        if self._known_files is None:
+            self._known_files = set(self.files())
+        return self._known_files
 
     def _split_imports(self, rel_file: str) -> tuple[set[str], set[str]]:
         cached = self._imports.get(rel_file)
@@ -457,7 +397,7 @@ class ModuleGraph:
         reach a consumer" above ``tests 0``. The repo is a namespace tree, so a
         level without an ``__init__.py`` is skipped rather than ending the walk.
         """
-        known = set(self.files())
+        known = self._known()
         found: list[str] = []
         parent = Path(rel_file).parent
         while str(parent) not in (".", ""):
@@ -494,7 +434,7 @@ class ModuleGraph:
                 if typing_only
                 else self.imports_of_file(rel_file)
             )
-            known = set(self.files())
+            known = self._known()
             cached = {
                 candidate
                 for name in names
@@ -528,6 +468,54 @@ class ModuleGraph:
                 cached = ""
             self._texts[rel] = cached
         return cached
+
+    def _symbols_of(self, rel_file: str) -> ModuleSymbols:
+        cached = self._symbols.get(rel_file)
+        if cached is None:
+            cached = symbols_from_text(self._text(rel_file), rel_file)
+            self._symbols[rel_file] = cached
+        return cached
+
+    def _resolve_module(self, name: str, rel_file: str) -> tuple[str, ...]:
+        known = self._known()
+        return tuple(
+            candidate
+            for candidate in module_file_candidates(name, self._roots_for(rel_file))
+            if candidate in known
+        )
+
+    def selection_edges(self, rel_file: str) -> DependencyEdges:
+        """Symbol-weighted dependencies plus load-only facade and ancestor edges."""
+        cached = self._deps.get(rel_file)
+        if cached is None:
+            cached = dependency_edges(
+                self._text(rel_file),
+                rel_file,
+                self._symbols_of,
+                self._resolve_module,
+                self._package_ancestors,
+            )
+            self._deps[rel_file] = cached
+        return cached
+
+    def _index_selection_edges(self) -> SelectionIndex:
+        if self._selection_index is None:
+            behavior: dict[str, list[tuple[str, int]]] = {}
+            loads: dict[str, set[str]] = {}
+            ancestors: dict[str, set[str]] = {}
+            for rel_file in self.files():
+                edges = self.selection_edges(rel_file)
+                for target, weight in edges.symbols.items():
+                    if target != rel_file:
+                        behavior.setdefault(target, []).append((rel_file, weight))
+                for target in edges.loads:
+                    if target != rel_file and target not in edges.symbols:
+                        loads.setdefault(target, set()).add(rel_file)
+                for target in edges.ancestors:
+                    if target != rel_file and target not in edges.symbols:
+                        ancestors.setdefault(target, set()).add(rel_file)
+            self._selection_index = (behavior, loads, ancestors)
+        return self._selection_index
 
     def _files_mentioning(self, name: str) -> list[str]:
         """Files whose text contains ``name``: the cheap half of an import scan."""
@@ -624,35 +612,47 @@ class ModuleGraph:
         return found
 
     def reverse_closure(self, changed_files: list[str] | tuple[str, ...]) -> ReverseClosure:
-        """Everything that reaches ``changed_files`` through imports, depth-capped."""
+        """Everything that reaches ``changed_files`` through imports, depth-capped.
+
+        Symbol edges carry the raw import distance through a re-exporting facade;
+        facade load edges are walked only from a changed file, and package-init
+        ancestor edges only from a changed file or from a package init that
+        directly imports it. Every narrowed selection is therefore a subset of
+        the unweighted closure.
+        """
         changed = tuple(sorted({path for path in changed_files if path.endswith(".py")}))
         closure = ReverseClosure(graph=self, changed=changed)
         if not changed:
             return closure
-        seen: dict[str, int] = dict.fromkeys(changed, 0)
-        # (file, the changed file it descends from); one level per pass, so
-        # the depth is the pass number and nothing needs recomputing.
-        frontier = [(path, path) for path in changed]
-        edges = 0
-        while frontier and edges < MAX_TEST_DEPTH:
-            level: list[tuple[str, str]] = []
-            for path, origin in frontier:
-                for importer in self.importers_of(path):
-                    if importer in seen:
-                        continue
-                    seen[importer] = edges + 1
-                    closure.by_file[importer] = (origin, edges + 1)
-                    level.append((importer, origin))
-            edges += 1
-            frontier = level
-        # The cap was hit when a file at the deepest recorded level still has
-        # importers: those sit one edge further than the cap allows, so naming
-        # them is the difference between a bounded answer and "everything",
-        # and a reader has to be able to see which it got.
-        if edges >= MAX_TEST_DEPTH:
-            for path, _origin in frontier:
-                closure.cap_hit.extend(
-                    importer for importer in self.importers_of(path) if importer not in seen
-                )
-        closure.cap_hit = sorted(set(closure.cap_hit))
+        behavior, loads, ancestors = self._index_selection_edges()
+        dist: dict[str, int] = dict.fromkeys(changed, 0)
+        origin: dict[str, str] = dict.fromkeys(changed, changed[0])
+        heap: list[tuple[int, str]] = [(0, path) for path in changed]
+        heapq.heapify(heap)
+        cap: set[str] = set()
+        while heap:
+            depth, current = heapq.heappop(heap)
+            if depth != dist.get(current):
+                continue
+            edges: list[tuple[str, int]] = list(behavior.get(current, ()))
+            if depth == 0:
+                edges.extend((importer, 1) for importer in sorted(loads.get(current, ())))
+                edges.extend((importer, 1) for importer in sorted(ancestors.get(current, ())))
+            elif depth == 1 and current.endswith("/__init__.py"):
+                edges.extend((importer, 1) for importer in sorted(ancestors.get(current, ())))
+            for importer, weight in edges:
+                next_depth = depth + weight
+                if next_depth > MAX_TEST_DEPTH:
+                    if importer not in dist and importer not in changed:
+                        cap.add(importer)
+                    continue
+                if importer in changed or next_depth >= dist.get(importer, MAX_TEST_DEPTH + 1):
+                    continue
+                dist[importer] = next_depth
+                origin[importer] = origin[current]
+                heapq.heappush(heap, (next_depth, importer))
+        for rel_file, depth in dist.items():
+            if rel_file not in changed:
+                closure.by_file[rel_file] = (origin[rel_file], depth)
+        closure.cap_hit = sorted(rel_file for rel_file in cap if rel_file not in dist)
         return closure
