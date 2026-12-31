@@ -136,6 +136,16 @@ def test_changing_intermediate_reexport_facade_selects_chain_importer(tmp_path: 
     )
     _write(
         root,
+        "backend/app/comp/m.py",
+        "from app.comp.c import a_1\n\n\ndef m_local() -> int:\n    return a_1\n",
+    )
+    _write(
+        root,
+        "backend/app/comp/p.py",
+        "from app.comp.m import m_local\n\n\ndef p_local() -> int:\n    return m_local()\n",
+    )
+    _write(
+        root,
         "backend/tests/test_via_two_facades.py",
         "from app.comp.c import a_1\n\ndef test_x() -> None:\n    assert a_1\n",
     )
@@ -143,6 +153,11 @@ def test_changing_intermediate_reexport_facade_selects_chain_importer(tmp_path: 
         root,
         "backend/tests/test_direct_c.py",
         "from app.comp.c import c_local\n\ndef test_y() -> None:\n    assert c_local() == 1\n",
+    )
+    _write(
+        root,
+        "backend/tests/test_depth_four_via_facades.py",
+        "from app.comp.p import p_local\n\ndef test_z() -> None:\n    assert p_local() == 1\n",
     )
     base = _commit(root, "chain")
     _write(
