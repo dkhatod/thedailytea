@@ -147,7 +147,7 @@ def pour(
             n=page.n,
             role="body",
             section=page.section,
-            desk=desk_of.get(page.section or "", ""),
+            desk=page.desk_id or desk_of.get(page.section or "", ""),
             stock=page.stock,
             palette=room_page_palette(style, page.stock_ground) if page.stock_ground else None,
             air=page.air,

@@ -16,7 +16,10 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.title_key import display_title
+from app.curated.contracts.type_scale import TypeScale
 from app.curated.typeset import Cut
+from app.curated.typeset.lines import balance_lines, fits_unbroken
 
 from .block_parts import ROLE_BY_TYPE, UNKNOWN_ROLE, Part
 from .column_items import block_item, item_words
@@ -165,13 +168,17 @@ def suite_head(
         else first.series or first.series_id or ""
     )
     kicker_key = "suite.kicker.creator" if exhibit.trigger == "creator" else "suite.kicker.series"
-    kicker = ""
-    if voice:
-        kicker = (
+
+    def kicker_for(count: int) -> str:
+        if not voice:
+            return ""
+        return (
             style.labels.get(kicker_key, "")
-            .replace("{n}", str(len(ids)))
+            .replace("{n}", str(count))
             .replace("{" + ("creator" if exhibit.trigger == "creator" else "series") + "}", voice)
         )
+
+    kicker = kicker_for(len(ids))
 
     # The lead prints first: the row's reading order follows its visual hierarchy.
     order = [lead_index, *[index for index in range(len(ids)) if index != lead_index]]
@@ -187,6 +194,41 @@ def suite_head(
         """One story in one block at one measure: its brief closes to `lines` when it is given."""
         item_id, picture = ids[index], exhibit.pictures[index]
         item = facts[item_id]
+        title_scale = scale
+        if index != lead_index:
+            spec = (
+                scale.spec("band-lead-title", style.types["band-lead-title"])
+                if scale
+                else style.types["band-lead-title"]
+            )
+            title = display_title(item.title)
+            font = style.fonts[spec.cut]
+            cut = cuts[font.metrics_id]
+            floor_px = int(style.labels.get("suite.sub.title_floor_px", "20"))
+            line_cap = int(style.labels.get("suite.sub.title_lines", "5"))
+            size_px = round(spec.size_px)
+            chosen_px = floor_px
+            while size_px >= floor_px:
+                title_lines = balance_lines(title, cut, size_px, width)
+                if (
+                    fits_unbroken(title, cut, size_px, width)
+                    and len(title_lines) <= line_cap
+                    and not any(len(one.text.split()) == 1 for one in title_lines)
+                ):
+                    chosen_px = size_px
+                    break
+                size_px -= 2
+            if chosen_px < spec.size_px:
+                narrow_spec = spec.model_copy(
+                    update={
+                        "size_px": chosen_px,
+                        "line_px": round(chosen_px * spec.line_px / spec.size_px),
+                    }
+                )
+                base_scale = scale or TypeScale()
+                title_scale = base_scale.model_copy(
+                    update={"roles": {**base_scale.roles, "band-lead-title": narrow_spec}}
+                )
         # No measured pixels, no frame. The story keeps its headline and minutes.
         printable = item if capacity(picture) else item.model_copy(update={"picture": None})
         values = {
@@ -205,7 +247,7 @@ def suite_head(
                 item=printable,
                 item_id=item_id,
                 group_id=group,
-                type_scale=scale,
+                type_scale=title_scale,
                 box_h_px=box_h,
             )
 
@@ -274,11 +316,17 @@ def suite_head(
         ]
 
     def lay(over: bool) -> list[Part]:
-        """The row in one arrangement: the lead beside the others, or the others under it."""
+        """The row in one arrangement: the lead beside the others, or the others under it.
+
+        Across columns stand on a balanced vertical centre: a short cast column is centred
+        against the tall lead instead of being top-heavy with its air below (blind F-007).
+        """
+        nonlocal kicker
         kept, widths = _cells(
             style, width_px, lead_index, len(ids), narrow=narrow, gutter=gutter, over=over
         )
-        out: list[Part] = []
+        kicker = kicker_for(kept)
+        cells: list[tuple[list[Part], int, int]] = []
         x, y = 0, top_px
         for position, index in enumerate(order[:kept]):
             if position == 0:
@@ -287,20 +335,26 @@ def suite_head(
                 lines = int(style.labels[f"{brief_key}.over" if over else brief_key])
             block_name = lead_block if position == 0 else sub_block
             unit, group = build(index, block_name, widths[position], lines)
-            out.extend(
-                put(
-                    unit,
-                    index,
-                    group,
-                    x,
-                    y,
-                    title_role=stated_title_role(block_name) if position else None,
-                )
+            parts = put(
+                unit,
+                index,
+                group,
+                x,
+                y,
+                title_role=stated_title_role(block_name) if position else None,
             )
+            cells.append((parts, unit.height_px, position))
             if narrow or (over and position == 0):
                 x, y = 0, y + unit.height_px + gutter
             else:
                 x += widths[position] + gutter
+        if narrow or over:
+            return [part for parts, _height, _position in cells for part in parts]
+        tallest = max((height for _parts, height, _position in cells), default=0)
+        out: list[Part] = []
+        for parts, height, _position in cells:
+            shift = (tallest - height) // 2
+            out.extend(replace(part, y_px=part.y_px + shift) if shift else part for part in parts)
         return out
 
     def poster() -> list[Part] | None:
@@ -312,6 +366,7 @@ def suite_head(
         the plate leaves. Every number is a style row (`suite.poster.*`). It stands only when
         the headline clears the plate and the cast fits its column.
         """
+        nonlocal kicker
         frame = _frame_of(style, width_px)
         room = _page_room(style, width_px)
         if narrow or frame is None or room is None:
@@ -322,7 +377,6 @@ def suite_head(
         if not wide or not tall or tall / wide < float(style.labels["suite.poster.min_aspect"]):
             return None
         plate_px = round(width_px * float(style.labels["suite.poster.share"]))
-        lead, group = build(lead_index, style.labels["suite.poster.block"], width_px, None)
         # The plate runs to the trim, so its drawn box is the measured one plus the margins it
         # claims. It is as tall as the type above it leaves, down to the video's own proportion:
         # a taller plate crops the sides, and it keeps at least `suite.poster.crop_keep` of the
@@ -330,31 +384,49 @@ def suite_head(
         drawn_w = plate_px + frame.margin_right_px
         natural_h = round(drawn_w * tall / wide)
         keep = float(style.labels["suite.poster.crop_keep"])
-        free_h = top_px + room + frame.margin_bottom_px - (top_px + lead.height_px + gutter)
-        drawn_h = min(round(natural_h / keep), free_h)
-        if drawn_h < natural_h:
-            return None
-        plate_h = drawn_h - frame.margin_bottom_px
-        plate_y = top_px + room - plate_h
         words_px = width_px - plate_px - gutter
-        out = put(lead, lead_index, group, 0, top_px)
-        y, foot = plate_y, top_px + room
         poster_sub_block = style.labels["suite.poster.sub.block"]
-        for index in order[1:]:
-            sub, sub_group = build(
+        sub_block_title_role = stated_title_role(poster_sub_block)
+        # why: poster kicker counts printed stories like lay when a sub sheds · ADR-0121
+        subs = [
+            (
                 index,
-                poster_sub_block,
-                words_px,
-                int(style.labels["suite.poster.sub.brief_lines"]),
+                *build(
+                    index,
+                    poster_sub_block,
+                    words_px,
+                    int(style.labels["suite.poster.sub.brief_lines"]),
+                ),
             )
-            if y + sub.height_px > foot:
+            for index in order[1:]
+        ]
+        foot = top_px + room
+        printed = len(ids)
+        while True:
+            kicker = kicker_for(printed)
+            lead, group = build(lead_index, style.labels["suite.poster.block"], width_px, None)
+            free_h = top_px + room + frame.margin_bottom_px - (top_px + lead.height_px + gutter)
+            drawn_h = min(round(natural_h / keep), free_h)
+            if drawn_h < natural_h:
+                return None
+            plate_h = drawn_h - frame.margin_bottom_px
+            plate_y = top_px + room - plate_h
+            y, kept = plate_y, 0
+            for _index, sub, _sub_group in subs:
+                if y + sub.height_px > foot:
+                    break
+                kept += 1
+                y += sub.height_px + gutter
+            if kept >= printed - 1:
                 break
-            out.extend(
-                put(sub, index, sub_group, 0, y, title_role=stated_title_role(poster_sub_block))
-            )
-            y += sub.height_px + gutter
-        if y == plate_y:
+            printed = kept + 1
+        if printed <= 1:
             return None
+        out = put(lead, lead_index, group, 0, top_px)
+        y = plate_y
+        for index, sub, sub_group in subs[: printed - 1]:
+            out.extend(put(sub, index, sub_group, 0, y, title_role=sub_block_title_role))
+            y += sub.height_px + gutter
         plate, plate_group = build(
             lead_index, style.labels["suite.poster.plate"], drawn_w, None, drawn_h
         )

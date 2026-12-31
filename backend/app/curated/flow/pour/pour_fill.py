@@ -63,10 +63,12 @@ class _PourFill(_PourState):
     def _level(self, items: Sequence[Item], start: int, limit: int) -> _Taken | None:
         """Make the two columns a stream ends in level: find a height both fit under."""
         end = own_end(items, start, self.page.own)
+        while end > start and items[end - 1].kind == "gap":
+            end -= 1
         taken = self._take(items, start, limit)
         if taken.end < end:
             return None
-        rest = sum(item.height_px for item in items[start : taken.end])
+        rest = sum(item.height_px for item in items[start:end])
         # flow.js starts at `up12(rest / 2 - 24)`; measured on reading, the tighter first try
         # only made our pages denser (p4 then carried the next feature too) and moved no page
         # count, so the difference lives elsewhere. The faithful start is still worth trying

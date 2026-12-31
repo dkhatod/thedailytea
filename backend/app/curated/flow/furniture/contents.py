@@ -109,10 +109,10 @@ def contents_pages(
     room = _room(style, frame)
     index = _index(style, plan, cuts, frame.content_px, pages, rundown_page, frame.type_scale)
     extra = extras(style, plan, facts, cuts, frame, pages)
-    tail = [*desk_tail(style, plan, frame, cuts), *extra]
+    tail = [*desk_tail(style, plan, frame, cuts, pages=pages), *extra]
     condensed = (
         [
-            *desk_tail(style, plan, frame, cuts, condensed=True),
+            *desk_tail(style, plan, frame, cuts, condensed=True, pages=pages),
             *extras(style, plan, facts, cuts, frame, pages, compact=True),
         ]
         if plan.desks

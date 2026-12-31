@@ -218,3 +218,11 @@ def test_opening_page_of_a_tall_plate_pours_body_and_keeps_picture_shapes() -> N
     for part in drawn:
         if src_key(part.src) in tall_keys:
             assert part.h_px > part.w_px
+
+
+def test_youtube_thumbnail_renditions_share_one_video_identity() -> None:
+    maxres = "https://i1.ytimg.com/vi/8j7ZZRlo4fY/maxresdefault.jpg"
+    sd = "https://i1.ytimg.com/vi/8j7ZZRlo4fY/sddefault.jpg"
+    other_host = "https://img.youtube.com/vi/8j7ZZRlo4fY/hqdefault.jpg"
+    assert src_key(maxres) == src_key(sd) == src_key(other_host)
+    assert src_key(maxres) != src_key("https://i1.ytimg.com/vi/OTHER111111/maxresdefault.jpg")

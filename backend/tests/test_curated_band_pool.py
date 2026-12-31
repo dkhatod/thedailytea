@@ -106,3 +106,44 @@ def test_two_bands_never_print_the_same_story(monkeypatch) -> None:
     per_page = [ids for ids in per_page if ids]
     assert len(per_page) >= 2, "the fixture must print two bands to prove anything"
     assert sum(len(ids) for ids in per_page) == len(set().union(*per_page)), per_page
+
+
+def test_a_spotlight_band_claims_every_story_its_rows_print() -> None:
+    """The phone spotlight's two-row grid claims both rows, not only its first.
+
+    Only the claims the choice returns enter the taken pool; a second row left out of them
+    could be offered to the next band and print twice (live-2026-11-16/phone).
+    """
+    from app.curated.flow import page_end_band
+    from app.curated.flow.book import cuts_for
+    from tests.curated_band_fixtures import band_spares
+    from tests.test_picture_crop import picture
+
+    style = STYLE
+    frame = next(one for one in style.frames if one.frame_id == "phone")
+    shape = style.pages.shape("long")
+    form = next(one for one in shape.band_forms if one.name == "spotlight")
+    items = band_spares(3)
+    facts = {one.item_id: one for one in items}
+    first = items[0].item_id
+    facts[first] = items[0].model_copy(
+        update={
+            "picture": picture(width=1280, height=720, subject=(0.1, 0.1, 0.9, 0.9), coverage=0.2)
+        }
+    )
+    choice = page_end_band._spotlight(
+        style,
+        shape,
+        "phone",
+        cuts_for(style),
+        facts,
+        [one.item_id for one in items],
+        form=form,
+        story="owner",
+        width=frame.content_px,
+        type_scale=frame.type_scale,
+    )
+    assert not isinstance(choice, str)
+    printed = {part.item_id for part in choice.parts if part.item_id}
+    assert set(choice.stories) == printed
+    assert len(printed) == 3

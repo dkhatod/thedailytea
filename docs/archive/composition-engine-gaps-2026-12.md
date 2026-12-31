@@ -374,7 +374,7 @@ unkeyed minutes. The critic is right; the fixture predates the ledger.
 
 ### GAP-27 · The colophon's pour orphans one source row — **closed**
 
-On 2 Dec a4 p25 the sources list ends with one row ("Vox · 1 item") at the head of the second column, under no head. The balanced pour in `furniture/colophon.py::_pour` keeps a head with two rows but not a list's tail row; a guard for it did not fire, so a second path (the page fallback) splits the list. Foundation to build: one "a list never turns a column on its last row" rule that every pour path shares.
+On 2 Dec a4 p25 the sources list ends with one row ("Vox · 1 item") at the head of the second column, under no head. The balanced pour in `furniture/colophon_pour.py::pour` keeps a head with two rows but not a list's tail row; a guard for it did not fire, so a second path (the page fallback) splits the list. Foundation to build: one "a list never turns a column on its last row" rule that every pour path shares.
 
 GAP-27 closed: the note under a list is its own group (`colophon:<section>:note`), and `_never_one_row_over` ends every pour path, so a list never turns a column on its last row.
 
