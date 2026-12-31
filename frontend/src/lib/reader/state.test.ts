@@ -656,6 +656,65 @@ describe('the split page plan (ADR-0197)', () => {
 		vi.unstubAllGlobals();
 	});
 
+	it('maps the visible page when switching frames during initial split slicing', async () => {
+		const text = (id?: string) => ({
+			type: 'text' as const,
+			role: 'body' as const,
+			x_px: 0,
+			y_px: 0,
+			w_px: 10,
+			h_px: 5,
+			...(id ? { item_id: id } : {})
+		});
+		const a4Pages = [1, 2, 3, 4, 5].map((n) => ({
+			n,
+			role: 'body' as const,
+			primitives: n === 1 ? [text('story-A')] : []
+		}));
+		const phonePages = [1, 2, 3, 4, 5].map((n) => ({
+			n,
+			role: 'body' as const,
+			primitives: n === 3 ? [text('story-A')] : []
+		}));
+		const key = `${PLACED.paperName}|${PLACED.localDate}`;
+		const saved: Record<string, string> = {
+			'tdt-reader-pos-v1': JSON.stringify({ [key]: { frames: { phone: 1 } } })
+		};
+		vi.stubGlobal('localStorage', {
+			getItem: (name: string) => saved[name] ?? null,
+			setItem: (name: string, value: string) => {
+				saved[name] = value;
+			}
+		});
+		let releaseA4PageTwo!: () => void;
+		vi.stubGlobal('fetch', (url: string) => {
+			const { value, path } = pageOf(url);
+			if (path.endsWith('/phone')) {
+				return Promise.resolve(
+					new Response(JSON.stringify({ ...THREE, frame_id: 'phone', page_count: 5, pages: phonePages }))
+				);
+			}
+			const n = Number(value);
+			const sliceN = { ...THREE, page_count: 5, pages: [a4Pages[n - 1]], reading_order: [] };
+			if (n === 2) {
+				return new Promise<Response>((resolve) => {
+					releaseA4PageTwo = () => resolve(new Response(JSON.stringify(sliceN)));
+				});
+			}
+			return Promise.resolve(new Response(JSON.stringify(sliceN)));
+		});
+		const r = curated();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(r.plan?.frame_id).toBe('a4');
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		await r.selectFrame(390);
+		expect(r.plan?.frame_id).toBe('phone');
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3, 4, 5]);
+		expect(r.currentPageIndex()).toBe(2);
+		releaseA4PageTwo();
+		vi.unstubAllGlobals();
+	});
+
 	it('does not overwrite the saved page while a slice failure leaves the plan partial', async () => {
 		const FIVE: ReaderPagePlan = {
 			...PLAN,

@@ -986,7 +986,7 @@ export class ReaderState {
     ? readPosition(this.editionKey, pages, plan.frame_id) : null;
    const currentIndex = this.currentPageIndex();
    const switched = !!old && old.frame_id !== plan.frame_id;
-   const baseIndex = restoringInitial && remembered !== null ? remembered : currentIndex;
+   const baseIndex = restoringInitial && remembered !== null && !switched ? remembered : currentIndex;
    const index = old
     ? (switched ? mapFramePosition(old, baseIndex, plan) : baseIndex)
     : remembered ?? 0;
