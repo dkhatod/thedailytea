@@ -1,20 +1,20 @@
 ---
 governs: backend/app/services/compose_publication.py backend/app/services/curated_inputs.py backend/app/services/compose_job.py backend/app/services/edition_publish.py
-verified: 2026-12-29
+verified: 2026-12-31
 ---
 
 # The composition engine
 
-One engine composes a paper: `backend/app/curated/` builds one page plan per frame, drawn by the reader. The legacy engine and `backend/app/composition/` are deleted; there is no second engine and no stored edition the reader cannot render.
+One engine composes every paper: `backend/app/curated/` builds one frozen `PagePlan` per frame, drawn directly by the reader. The legacy composer and `backend/app/composition/` are deleted.
 
 ## The one law
 
 > The material offers; the layout asks; one negotiation chooses by measured fit. When nothing fits, the layout changes, never the material by force. Every choice states `{kind, code, params}` and names its parameter.
 
-- **Choices are data.** Designer values live in `backend/app/curated/styles/magazine/*.json` (16 style parts including `beat` and the schema16 closed `presentation` rows), including each desk's typed `wall` row (`contracts/wall_spec.py::WallSpec`, whose `row_floor_share` sets the contact sheet's row floor, not a Python constant); procedures are code. A structured reason `{kind, code, params}` is never prose.
-- **Extensible with data alone.** A new desk, source or style capability is a row in style data or an adapter `Capabilities` flag, not a source name in an engine file ([extension seams](extension-seams.md)).
-- **No unreasoned choice.** Every ranking, choice or refusal statement carries its reason.
-- **Measured feet are the ink.** `Page.slack_px` is settled at the end of composition from the flow foot and the deepest non-folio drawn box (`contracts/page_geometry.py`); column fill excludes the folio and clips to the content box; a board's `bottom_px` and `board.air` include `block_gap_px`. The critic reads the same geometry, never a writer's earlier record.
+- **Choices are data:** Designer values live in `backend/app/curated/styles/magazine/*.json` (16 style parts including `beat`, `presentation`, and typed `wall` rows via `contracts/wall_spec.py::WallSpec`). Reasons are structured `{kind, code, params}`, never prose.
+- **Extensible with data alone:** New desks, sources, or style capabilities are data rows or adapter `Capabilities` flags — never a source name in engine code ([extension seams](extension-seams.md)).
+- **No unreasoned choice:** Every ranking, choice, or refusal carries its structured reason.
+- **Measured feet are the ink:** `Page.slack_px` comes from the final drawn boxes (`contracts/page_geometry.py`), excluding the folio; the critic reads the same geometry.
 
 ## Pipeline
 
@@ -29,30 +29,39 @@ One engine composes a paper: `backend/app/curated/` builds one page plan per fra
 | Ledger, reasons, critic | `curated/critic/`, `flow/cut_trace.py` | Plan + style → findings with reasons (a finding is not a repair) |
 | PagePlan and reader wire | `curated/contracts/page_plan.py::PagePlan` | Stored per-frame plan → projected reader wire |
 
-`schema_version` is `16` (`curated/contracts/common.py`), and the curated style fragments declare `"16"`; `STYLE_PARTS` includes `beat` and `presentation` (`curated/style_packs.py`). Composition identity and replay receipts are pure contracts (`contracts/composition_identity.py`): a section preview's `CompositionIdentity v1` digests the closed style, presentation, words, picture facts and engine, and `flow/section_receipt.py` returns the shared `ReplayReceipt v1` with stored artifacts skipped as `scope_unstored_preview`; the presentation row's O-U `TimelineRow.undated` policy is inside `presentation_digest`. A shape change raises the schema version and updates the contract docs. An item's ordered material is `ItemFacts.rows` (`contracts/ordered_rows.py::OrderedRow`): a stated title and optional duration in source order; the `rows` block part wraps a long title in the room its stated duration leaves and draws the duration as the last line's right-aligned tail, never a zero for an absent duration. A facts body block carries its stored payload-body index as a facts-only handoff (excluded from plans and wire); flow prints `body:{source_index}`, so a printed body group and a saved highlight's `block_index` name the same block after the facts builder drops page chrome.
+- **Schema version:** `16` (`curated/contracts/common.py`). Raising a shape bumps `schema_version` and updates the contract docs.
+- **Composition identity:** `contracts/composition_identity.py` digests closed style, presentation (including `TimelineRow.undated` policy), words, picture facts, and engine into `CompositionIdentity v1`.
+- **Ordered rows & block IDs:** `ItemFacts.rows` (`OrderedRow`) keeps source order and optional duration. Flow emits `body:{source_index}` so printed blocks match saved highlight `block_index` after chrome removal.
 
 ## What the reader receives
 
-The stored `PagePlan` is the judge's record. The reader draws the projected wire, not the stored row: `services/reader_plan.py` projects it and drops judge fields (provenance, ledger, findings, score, badness, scale_step, printed bodies), splits output per frame/page and serves it precompressed. The judge types are `contracts/page_plan.py::PagePlan`, `Page` and `Primitive`; the wire has its own `ReaderPagePlan`, `ReaderPage` and `ReaderPrimitive` types in `frontend/src/lib/curated/page-plan.ts` (`backend/app/schemas/page_plans.py::ReaderPagePlan`), so a reader extension never types against fields the wire drops. `GET /v1/editions/{id}/plan?frame=<id>[&page=n]` and `/plan/wire` serve the wire; `frontend` streams the stored gzip bytes with ETag/304. Both gzip and identity representations read the manifest-bound stored wire slice: gzip sends it as stored, identity inflates it under a byte bound and derives its strong ETag from those exact bytes, and the `/plan` envelope is spliced around the canonical page-plan bytes; it reads `schema_version` from the canonical page-plan tail when that tail matches and otherwise falls back to a full JSON parse and object check (canonical page-plan bytes are the caller contract), so the verified `/plan` path does not re-parse the whole plan. A tampered stored plan row is reported by `/verify`; reader routes stay bound to the manifest-bound wire slice. A manifest without wire parts falls back to projecting the verified stored plan. Another reader's edition or an uncomposed frame is 404; an owned edition whose manifest, renderer contract, shipped assets or requested plan/wire bytes fail verification is a typed 503 (`edition_manifest_invalid`, `edition_renderer_unavailable`, `edition_artifact_unavailable`), never a silent recompose. Primitives draw through the reader's `Art`, `Filters` and `Primitive` components. Frame split is style data: each sheet's grid rows set `frames[].min_width_px` (a4 700, phone 0), frozen into `frozen_layout.frames` and validated by the reader, never a literal width check.
+- **Projected wire, never judge fields:** Stored `PagePlan` holds judge fields (`provenance`, `ledger`, `findings`, `score`, `badness`, `scale_step`, printed bodies). `services/reader_plan.py` strips them into `ReaderPagePlan` (`frontend/src/lib/curated/page-plan.ts`).
+- **Precompressed delivery:** `GET /v1/editions/{id}/plan?frame=<id>[&page=n]` and `/plan/wire` serve the manifest-bound stored gzip slice with strong ETag / `304`. Identity responses inflate under a byte bound and splice the envelope without re-parsing the full plan when the canonical tail matches.
+- **Failure responses:** Foreign edition or uncomposed frame → `404`. Owned edition failing manifest, renderer, or artifact checks → typed `503` (`edition_manifest_invalid`, `edition_renderer_unavailable`, `edition_artifact_unavailable`), never a silent recompose.
+- **Frame split is data:** Each sheet sets `frames[].min_width_px` (`a4`: `700`, `phone`: `0`), frozen in `frozen_layout.frames`.
 
 ## Publication
 
-`backend/app/services/compose_publication.py` owns the publish path; `curated_inputs.py` captures inputs, `compose_job.py` runs the job and `edition_publish.py` writes the edition.
+Owners: `services/compose_publication.py` (orchestration), `curated_inputs.py` (input capture), `compose_job.py` (worker job), `edition_publish.py` (write).
 
-- **Capture and compute outside the lock.** One short `REPEATABLE READ READ ONLY` read captures the owned paper, sources, exact pool and version history, desks, slot and proposed number; plans, reader-wire slices and the artifact manifest are computed outside the transaction.
-- **One fenced transaction.** The final transaction locks the owned paper and job rows `FOR UPDATE`, checks the request key, edition number and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`, `publication_requests`, manifest) and enqueues ingest atomically.
-- **Stale work is discarded.** A changed input, number, intervening issue or lost worker lease writes no partial edition; the job retries at most 3 times (`MAX_PUBLISH_ATTEMPTS`). No schema change in this path; the baseline and catalog follow [data model](data-model.md) and [schema](schema.md).
-- **Write-once replay recipe.** Publication freezes one nullable `editions.replay_recipe` (`ReplayRecipe v1` wrapping the shared `CompositionIdentity v1` from `contracts/composition_identity.py`) in the same insert, using `services/curated_recipe.py::editorial_basis` captured with the inputs and only the existing JCS digest owner; `frozen_style` is unchanged and `ENGINE_REVISION` injects the build revision (unset leaves recipe-level replay typed `engine_revision_unrecorded`). A picture-bearing recipe also freezes an optional sorted `rendition_bindings` map (`address_sha256` to stored or missing digest-only outcome) outside `CompositionIdentity`; the stored body omits the key when no picture is bound, so older recipes keep the same body digest. Publication and replay share `edition_pictures.attach_rendition`; replay verifies stored rows against the bindings, rebuilds each plan picture from the recipe alone and fails closed with existing `rendition_missing`/`rendition_digest_differs` reasons. `GET /v1/editions/{id}/replay?level=render|recipe` serves the closed `ReplayReceipt v1`; recipe level is pure recomposition from the frozen recipe plus the stored item versions it names through the existing engine owners and compares plan/wire/manifest bytes, never writing, reading live sources or fetching the network. The reader binds only the render level server-side into the edition stamp (back page, print and chrome disclosure); it shows stored-page verification separately from recipe recorded/not recorded and never claims recipe match. The Replay Lab route displays that stored render receipt by default and requests recipe recomposition only on an explicit native GET form submission, comparing both receipts without changing the receipt contract.
+1. **Snapshot outside the lock:** One short `REPEATABLE READ READ ONLY` read captures owned paper, sources, pool, history, desks, slot, and proposed number. Plans, wire slices, and the artifact manifest are computed outside the DB.
+2. **Fenced commit:** Final transaction locks paper and job rows `FOR UPDATE`, verifies request key, edition number, and decision fingerprint, inserts the edition bundle (`editions`, `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_pictures`, `edition_plan_wire`, `publication_requests`, manifest), and enqueues ingest atomically.
+3. **Discard stale work:** Changed input, number, intervening issue, or lost lease writes no partial edition and retries at most **3 times** (`MAX_PUBLISH_ATTEMPTS`).
+4. **Write-once replay recipe:** Freezes nullable `editions.replay_recipe` (`ReplayRecipe v1` + optional sorted `rendition_bindings`). `ENGINE_REVISION` records the build revision (unset → `engine_revision_unrecorded`).
+   - `GET /v1/editions/{id}/replay?level=render` verifies stored plan/wire/manifest/assets and recipe self-digest (used by the reader stamp).
+   - `GET /v1/editions/{id}/replay?level=recipe` recomposes purely from frozen recipe + stored item versions (no writes, live reads, or network) and compares bytes.
 
 ## Time and the press clock
 
-The scheduler and worker take one UTC instant from `app.services.clock` per tick; `app.core.scheduler_policy` owns the configurable lead (15 minutes by default) and grace floor (5 minutes; on-time is `now - slot <= max(lead, floor)`, one second past is catch-up). One ingest+compose pair serves a slot, missed slots catch up once, `next_compose_at` is strictly after `max(slot, now)`, and a manual compose never moves it. The paper schedule's timezone snapshot is authoritative: a scheduled or catch-up edition stores the intended slot's paper-local day as `local_date`, a manual edition stores the paper-local compose day, and `composed_at` remains the actual print instant. Retry by publication key never rewrites those facts; a malformed stored zone is typed unavailable rather than UTC. Wire and observation fields are owned by [data model](data-model.md) §5 and [auth and API](auth-and-api.md).
+- One UTC instant per tick from `app.services.clock`.
+- `app.core.scheduler_policy` sets lead (`15 min` default) and grace floor (`5 min`): on-time when `now - slot <= max(lead, floor)`, catch-up after.
+- One ingest+compose pair serves each slot; `next_compose_at` is strictly after `max(slot, now)`; manual compose never moves it.
+- Scheduled/catch-up editions store the slot's paper-local day in `local_date`; manual editions store the compose day. `composed_at` is always the print instant. Details: [data model](data-model.md) §5 · [auth and API](auth-and-api.md).
 
 ## Trace a decision
 
-- Editorial/picture boundaries: [composition decisions](composition-engine-decisions.md).
-- Run, shoot and probe a paper: [operating](composition-engine-operating.md).
-- Picture records, refusals and crop law: [picture facts](picture-facts.md).
-- Style and art authoring: [style authoring](style-authoring.md), [art direction](art-direction.md), [drawing vocabulary](drawing-vocabulary.md).
-- Procedural section packs: [procedural sections](procedural-sections.md), [composition packs](composition-packs.md).
-- Current numbers live in `styles/magazine/*.json` and the code.
+- Editorial/picture boundaries: [composition decisions](composition-engine-decisions.md)
+- Run, shoot, and probe a paper: [operating](composition-engine-operating.md)
+- Picture records, vision models, and crop law: [picture facts](picture-facts.md)
+- Style and art authoring: [style authoring](style-authoring.md) · [art direction](art-direction.md) · [drawing vocabulary](drawing-vocabulary.md)
+- Procedural section packs: [procedural sections](procedural-sections.md) · [composition packs](composition-packs.md)
