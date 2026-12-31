@@ -39,7 +39,7 @@ optional absolute http(s) `url`; opt-in, default-off; see [plugins](plugins.md#m
 new edition freezes its source snapshot, each such source entry carries `credit: {text, url?}`.
 This slice leaves the frozen page plan/wire and the picture primitive's text `credit` untouched, so
 existing editions and wire slices keep byte-identical output and ETags; a per-picture credit URL
-through plan/wire remains an owner/ADR approval surface (evidence patch in the lane).
+through plan/wire remains an owner-approval surface.
 
 Credits render **default-ON** in the reader (surface footer and article overlay), the colophon
 and the edition footer/print footer: text is escaped, a stated URL is validated again before
