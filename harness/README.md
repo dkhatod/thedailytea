@@ -12,7 +12,7 @@ private history, model or task tracker is needed. From the checkout root:
 uv run harness/bin/harness.py check                         # pending paths, advisory
 uv run harness/bin/harness.py check --base origin/main --fail-on-seam
 uv run harness/bin/harness.py scrub                         # tracked identifiers
-uv run harness/bin/harness.py corpus list                   # regression scenarios
+uv run harness/bin/harness.py corpus list                   # regression scenarios (none committed yet)
 ```
 
 `scrub` is green when no tracked file holds a home path, a machine hostname, a token, or
@@ -200,13 +200,13 @@ heuristic for current files, not a privacy audit of Git history.
 
 ### The seam no linter can see
 
-`harness/tests/test_seam_paths.py` is the gate on the harness→product edge that ADR 0189 decision 2
-promised and no linter could check: a blind review found the library loading `scripts/static_delta.py`
-by filesystem path at import time (an edge with **no import statement**, so `ruff`, `pyrefly` and
-`import-linter` all passed it) and reaching the product app only through `route_map`, so the test
-reads the library's own syntax and names the file and line. The same edge becomes an `import-linter`
-contract the day `tools.test_visibility` leaves `bin/` — `root_packages` can only model an importable
-package, and installing it in `bin/` puts every module beside it on every dev process's `sys.path`.
+`harness/tests/test_seam_paths.py` guards the harness→product edge that no linter can check:
+a blind review found the library loading `scripts/static_delta.py` by filesystem path at import time
+(an edge with **no import statement**, so `ruff`, `pyrefly` and `import-linter` all passed it) and
+reaching the product app only through `route_map`, so the test reads the library's own syntax and
+names the file and line. The same edge becomes an `import-linter` contract the day
+`tools.test_visibility` leaves `bin/` — `root_packages` can only model an importable package, and
+installing it in `bin/` puts every module beside it on every dev process's `sys.path`.
 
 ## Checking a product decision
 
@@ -248,7 +248,6 @@ feedback boundary, not isolation from processes running as the same OS user. Onl
 reports, grouping by obstacle and reproducing the costly or recurring ones; prefer removing a
 step, fixing its cause, adding a test or correcting the source doc over adding a rule. Publish
 the fix, not the complaint.
-make lanes ARGS='--check <path>'                            # who is editing this file right now (docs/lanes.md)
 
 ## Do the documented commands actually run? (example sweep)
 
@@ -266,7 +265,7 @@ and the document is what makes it checkable later. The text output is identical 
 the flag.
 
 Every command this repo tells a person to type is extracted — the fenced `sh` blocks in
-`docs/**/*.md` and this page, `HEAD.md`'s five-command kit, and every `make explain` gate's
+`docs/**/*.md` and this page, and every `make explain` gate's
 `reproduce` line — and the read-only ones are run **once**, bounded, against a throwaway
 visibility lake that is never the shared one. Each row prints
 `source · command · exit · promised · verdict`, and the last line `--no-run` prints —
