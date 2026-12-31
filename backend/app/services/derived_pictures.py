@@ -6,9 +6,6 @@ The implementation lives in `derived_plate.py`; this module keeps the owner impo
 from __future__ import annotations
 
 from app.services.derived_plate import (
-    DEFAULT_ROOT as DEFAULT_ROOT,
-)
-from app.services.derived_plate import (
     TRANSFORMS as TRANSFORMS,
 )
 from app.services.derived_plate import (
@@ -25,7 +22,6 @@ from app.services.derived_plate import (
 )
 
 __all__ = [
-    "DEFAULT_ROOT",
     "TRANSFORMS",
     "Plate",
     "Store",

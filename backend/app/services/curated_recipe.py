@@ -7,7 +7,6 @@ configs stay in their stored rows; replay reads only rows named by the recipe.
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -15,7 +14,6 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from app.curated.contracts.canonical import json_digest
-from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.composition_identity import (
     PictureFactMaterial,
     RenditionMaterial,
@@ -44,6 +42,7 @@ from app.repositories.editions import Profile
 from app.repositories.paper_section_choices import DeskChoice
 from app.services.edition_pictures import MEDIA_TYPE as RENDITION_MEDIA_TYPE
 from app.services.edition_pictures import TRANSFORM as RENDITION_TRANSFORM
+from app.services.picture_fact_identity import picture_facts_from_facts
 
 
 def edition_trigger(value: str) -> EditionTrigger:
@@ -149,30 +148,6 @@ def material_from_candidate(candidate: PoolCandidate) -> RecipeMaterial:
         ),
         kind=candidate.item_type,
     )
-
-
-def picture_facts_from_facts(
-    facts: Mapping[str, ItemFacts],
-) -> tuple[PictureFactMaterial, ...]:
-    found: list[PictureFactMaterial] = []
-    for item in facts.values():
-        picture = item.picture
-        if picture is None:
-            continue
-        url = (picture.url or "").strip()
-        if not url:
-            continue
-        record = picture.facts
-        found.append(
-            PictureFactMaterial(
-                address_sha256=hashlib.sha256(url.encode("utf-8")).hexdigest(),
-                facts_version=SCHEMA_VERSION,
-                content_digest=record.content_hash or "",
-                facts_digest=sha256_prefixed(record.model_dump(mode="json")),
-            )
-        )
-    found.sort(key=lambda one: one.address_sha256)
-    return tuple(found)
 
 
 def renditions_from_rows(
