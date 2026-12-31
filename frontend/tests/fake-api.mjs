@@ -749,6 +749,88 @@ DETAILS[PASSAGE_ID] = {
 	plan_index_rows: null
 };
 
+const FRAMES_PROFILE = '00000000-0000-4000-8000-00000000000d';
+const FRAMES_ID = '10000000-0000-4000-8000-000000000005';
+const framePage = (frameId, n, ids) => ({
+	n,
+	role: 'body',
+	primitives: ids.map((itemId, index) => ({
+		type: 'text',
+		role: 'body',
+		item_id: itemId,
+		group_id: 'body:' + index,
+		x_px: 24,
+		y_px: 48 + index * 72,
+		w_px: frameId === 'phone' ? 342 : 746,
+		h_px: 40,
+		cut: 'newsreader-400-opsz16',
+		size_px: 17,
+		line_px: 24,
+		lines: [{ text: frameId + ':' + n + ':' + itemId, width_px: 200 }]
+	})),
+	blocks: []
+});
+const framePlan = (frameId, storyGroups) => ({
+	schema_version: CURATED_PLAN.schema_version,
+	edition_id: FRAMES_ID,
+	frame_id: frameId,
+	palette: passagePalette,
+	print_palette: CURATED_PLAN.print_palette,
+	page_count: storyGroups.length,
+	pages: storyGroups.map((ids, index) => framePage(frameId, index + 1, ids))
+});
+const FRAMES_A4_GROUPS = [
+	['story-1'],
+	['story-2a', 'story-2b', 'story-2c'],
+	['story-3'],
+	['story-4'],
+	['story-5'],
+	['story-6'],
+	['story-7'],
+	['story-8'],
+	['story-9'],
+	['story-10'],
+	['story-11'],
+	['story-12']
+];
+const FRAMES_PHONE_GROUPS = [
+	['story-1'],
+	['story-2a'],
+	['story-2b', 'story-2c'],
+	['story-3'],
+	['story-3'],
+	['story-4'],
+	['story-4'],
+	['story-5'],
+	['story-5'],
+	['story-6'],
+	['story-6'],
+	['story-7'],
+	['story-7'],
+	['story-8'],
+	['story-8'],
+	['story-9'],
+	['story-9'],
+	['story-10'],
+	['story-11'],
+	['story-12']
+];
+const FRAME_PLANS = {
+	a4: framePlan('a4', FRAMES_A4_GROUPS),
+	phone: framePlan('phone', FRAMES_PHONE_GROUPS)
+};
+DETAILS[FRAMES_ID] = {
+	...DETAILS[PASSAGE_ID],
+	id: FRAMES_ID,
+	paper_id: FRAMES_PROFILE,
+	number: 1,
+	composer_version: 'curated/1',
+	frozen_layout: layout,
+	items: [],
+	page_count: FRAMES_A4_GROUPS.length,
+	plan_index_rows: null
+};
+
 /**
  * A session-scoped fixture for the pinned-article browser proof (DK0477).
  *
@@ -1921,7 +2003,9 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 404, { code: 'not_found' });
 		}
 		const frameId = url.searchParams.get('frame') ?? 'a4';
-		const full = editionId === PASSAGE_ID
+		const full = editionId === FRAMES_ID
+			? FRAME_PLANS[frameId]
+			: editionId === PASSAGE_ID
 			? PASSAGE_PLANS[frameId]
 			: editionId === CURATED_ID
 				? frameId === 'a4' ? CURATED_PLAN : null
