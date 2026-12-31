@@ -8,12 +8,14 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, TextLine
 from app.curated.flow.book import cuts_for
+from app.curated.flow.colophon_facts import ColophonBar, _desks_headline
 from app.curated.flow.column_items import body_items, gap
 from app.curated.flow.columns import Item, need
-from app.curated.flow.colophon_facts import ColophonBar, _desks_headline
 from app.curated.flow.pages.page_balance import balance_story_pages
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts
@@ -138,10 +140,10 @@ def test_story_balance_keeps_every_rubric_heading_with_two_body_lines() -> None:
             assert _body_lines_after(page, heading) >= 2, (
                 f"heading {heading.lines[0].text!r} on page {page.n} keeps fewer than two lines"
             )
-        for first, second in zip(headings, headings[1:], strict=False):
-            assert second.y_px - (first.y_px + first.h_px) >= int(
-                STYLE.tokens.spacing_px[1]
-            ), "consecutive headings lost the gap between them"
+        for first, second in pairwise(headings):
+            assert second.y_px - (first.y_px + first.h_px) >= int(STYLE.tokens.spacing_px[1]), (
+                "consecutive headings lost the gap between them"
+            )
 
 
 def test_colophon_desk_headline_uses_a_plural_other_pages_subject() -> None:
@@ -173,4 +175,3 @@ def test_body_subhead_balances_away_from_a_single_word_last_line() -> None:
     lines = [line.text for part in heading.parts for line in part.lines]
     assert len(lines) == 2, lines
     assert len(lines[-1].split()) > 1, f"single-word last line: {lines}"
-
