@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1621,
-  "inline": 1965,
+  "shared": 1622,
+  "inline": 1964,
   "total": 3586
  },
  "concepts": [
@@ -1546,6 +1546,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 12
+  },
+  {
+   "name": "Subject",
+   "kind": "class",
+   "path": "backend/app/core/subject_mask.py",
+   "symbol": "Subject",
+   "area": "backend/core",
+   "purpose": "One picture's subjects: the union box, the figures, the share, and the mask.",
+   "consumers": 2,
+   "lines": 13
   },
   {
    "name": "Tally",

@@ -1112,9 +1112,7 @@
           "scripts/tests/test_derive_manifest.py",
           "scripts/tests/test_wave_hub_union.py"
         ],
-        "docs": [
-          "docs/tooling.md"
-        ],
+        "docs": [],
         "ci": []
       },
       "selftest": [],
@@ -1862,7 +1860,7 @@
       "test": null,
       "reached": {
         "state": "one-shot",
-        "via": "`backend/app/core/models/README.md:55` tells a human to run it"
+        "via": "`backend/app/core/models/README.md:22` tells a human to run it"
       }
     },
     "flake_hunt": {
@@ -2304,9 +2302,7 @@
         "tests": [
           "scripts/tests/test_land_floor.py"
         ],
-        "docs": [
-          "docs/tooling.md"
-        ],
+        "docs": [],
         "ci": [
           ".github/workflows/verify.yml"
         ]
@@ -3722,7 +3718,6 @@
           "docs/README.md",
           "docs/agent-context/composition-landing.md",
           "docs/style-authoring.md",
-          "docs/testing-visibility.md",
           "docs/tooling.md",
           "scripts/CONTEXT.md"
         ],
@@ -3820,7 +3815,6 @@
           "scripts/tests/test_report.py"
         ],
         "docs": [
-          "docs/tooling.md",
           "harness/CONTEXT.md"
         ],
         "ci": [
