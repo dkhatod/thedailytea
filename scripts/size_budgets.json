@@ -1554,7 +1554,7 @@
   "backend/tests/test_picture_quality_palette_tones.py": 91,
   "backend/tests/test_picture_scope_published_forms.py": 148,
   "backend/tests/test_picture_seam.py": 67,
-  "backend/tests/test_picture_sizes.py": 665,
+  "backend/tests/test_picture_sizes.py": 673,
   "backend/tests/test_picture_slice.py": 249,
   "backend/tests/test_picture_source_binding.py": 218,
   "backend/tests/test_picture_treatments.py": 162,
