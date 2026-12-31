@@ -25,7 +25,6 @@ STYLE = load_style()
 CUTS = cuts_for(STYLE)
 FRAMES = {frame.frame_id: frame for frame in STYLE.frames}
 BEAT = STYLE.beat or BeatStyle()
-#: The blind 461-8 pages: the recomposed phone continuation (53 inks) and A4 (28 inks).
 COUNTS = {"phone": 53, "a4": 28}
 
 
