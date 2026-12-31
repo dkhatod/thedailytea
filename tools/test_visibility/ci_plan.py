@@ -266,6 +266,7 @@ def build_plan(
         "selection": requested_selection,
         "mode": mode,
         "needs": {key: bool(needs[key]) for key in BOOLEANS},
+        "needs_webkit": bool(install.needs_webkit),
         "shards": shards,
         "shard_plan": full_plan,
         "prediction": _prediction(full_plan),
@@ -278,6 +279,7 @@ def output_lines(plan: dict[str, Any]) -> list[str]:
     """The exact GITHUB_OUTPUT lines; compact shards JSON on one line for fromJSON."""
     lines = [f"mode={plan['mode']}"]
     lines += [f"{key}={_bool_word(plan['needs'][key])}" for key in BOOLEANS]
+    lines.append(f"needs_webkit={_bool_word(plan['needs_webkit'])}")
     lines.append("shards=" + json.dumps(plan["shards"], separators=(",", ":"), sort_keys=True))
     for key in PREDICTIONS:
         value = plan["prediction"].get(key)

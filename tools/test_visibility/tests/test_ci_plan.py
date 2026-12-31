@@ -277,7 +277,7 @@ def test_frontend_selected_shard_matches_workflow_boolean_condition(tmp_path: Pa
     conditional = [
         step for step in steps if "matrix.shard.needs_frontend" in str(step.get("if", ""))
     ]
-    assert len(conditional) == 4, [step.get("name") or step.get("uses") for step in conditional]
+    assert len(conditional) == 5, [step.get("name") or step.get("uses") for step in conditional]
     for step in conditional:
         expression = str(step["if"])
         assert _gha_truth(expression, shards[0], output) is True, (step.get("name"), expression)
@@ -293,7 +293,8 @@ def test_frontend_selected_shard_matches_workflow_boolean_condition(tmp_path: Pa
     assert (
         at("actions/setup-node@")
         < at("Install frontend tree")
-        < at("Install Chromium and WebKit")
+        < at("Cache Playwright Chromium")
+        < at("Install Chromium (verify-changed shard")
         < at("Verify verify-changed selection install witness")
         < at("Run shard (observed)")
     )

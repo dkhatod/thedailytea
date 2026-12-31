@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,15 +23,26 @@ from typing import Any
 FRONTEND_TEST_PREFIXES = ("scripts/edition_reel/tests/",)
 FRONTEND_TEST_FILES = frozenset({"tools/test_visibility/tests/test_visibility_vitest_e2e.py"})
 
+# why: WebKit's ~187 apt packages install only for the archive e2e file · fix-ci-playwright-cache-1
+WEBKIT_TEST_FILES = frozenset({"frontend/src/routes/archive/archive.e2e.ts"})
+BROWSERS = ("chromium", "webkit")
+
 
 @dataclass(frozen=True)
 class InstallPlan:
     needs_frontend: bool
     reason: str
+    needs_webkit: bool = False
 
 
 def _test_needs_frontend(test: str) -> bool:
     return test in FRONTEND_TEST_FILES or test.startswith(FRONTEND_TEST_PREFIXES)
+
+
+def _webkit_tests(found_frontend: Any, fe_kind: str) -> tuple[str, ...]:
+    if fe_kind != "selected":
+        return ()
+    return tuple(test for test in found_frontend.tests if test in WEBKIT_TEST_FILES)
 
 
 def plan_for(found_python: Any, found_frontend: Any, route: Callable[[Any], str]) -> InstallPlan:
@@ -39,7 +50,11 @@ def plan_for(found_python: Any, found_frontend: Any, route: Callable[[Any], str]
     py_kind = route(found_python)
     fe_kind = route(found_frontend)
     if fe_kind != "doc-only":
-        return InstallPlan(True, f"frontend selection: {fe_kind}")
+        webkit = _webkit_tests(found_frontend, fe_kind)
+        reason = f"frontend selection: {fe_kind}"
+        if webkit:
+            reason += f" (WebKit selected: {', '.join(webkit[:3])})"
+        return InstallPlan(True, reason, needs_webkit=bool(webkit))
     if py_kind == "suite":
         return InstallPlan(
             True, "python fallback: make verify-fast needs frontend/node_modules and Chromium"
@@ -68,7 +83,7 @@ def default_browsers_path() -> Path:
     return Path.home() / ".cache" / "ms-playwright"
 
 
-def missing_install(root: Path, browsers: Path) -> list[str]:
+def missing_install(root: Path, browsers: Path, names: Sequence[str] = BROWSERS) -> list[str]:
     """The required frontend tree/browser pieces that are absent under `root`/`browsers`."""
     missing: list[str] = []
     vitest = root / "frontend" / "node_modules" / ".bin" / "vitest"
@@ -77,14 +92,19 @@ def missing_install(root: Path, browsers: Path) -> list[str]:
     playwright = root / "frontend" / "node_modules" / "playwright"
     if not playwright.is_dir():
         missing.append(str(playwright))
-    if not any(browsers.glob("chromium-*")):
-        missing.append(f"{browsers}/chromium-*")
-    if not any(browsers.glob("webkit-*")):
-        missing.append(f"{browsers}/webkit-*")
+    for name in names:
+        if not any(browsers.glob(f"{name}-*")):
+            missing.append(f"{browsers}/{name}-*")
     return missing
 
 
-def witness(needs_raw: str, *, root: Path = Path("."), browsers: Path | None = None) -> int:
+def witness(
+    needs_raw: str,
+    *,
+    root: Path = Path("."),
+    browsers: Path | None = None,
+    names: Sequence[str] = BROWSERS,
+) -> int:
     """Fail closed when a selected frontend/fallback install is missing; record the opt-out."""
     if needs_raw not in ("true", "false"):
         print(
@@ -93,10 +113,17 @@ def witness(needs_raw: str, *, root: Path = Path("."), browsers: Path | None = N
             file=sys.stderr,
         )
         return 1
+    if not names or any(name not in BROWSERS for name in names):
+        print(
+            f"selection install witness: unknown browser set {tuple(names)!r};"
+            " expected Chromium and/or WebKit",
+            file=sys.stderr,
+        )
+        return 1
     if needs_raw == "false":
         print("selection install witness: no frontend/fallback/tests-fe selected; installs skipped")
         return 0
-    missing = missing_install(root, browsers or default_browsers_path())
+    missing = missing_install(root, browsers or default_browsers_path(), names)
     if missing:
         print(
             "selection install witness: selected frontend/fallback/tests-fe but missing: "
@@ -104,8 +131,9 @@ def witness(needs_raw: str, *, root: Path = Path("."), browsers: Path | None = N
             file=sys.stderr,
         )
         return 1
+    wanted = " and ".join(name.capitalize() for name in names)
     print(
-        "selection install witness: frontend tree, Chromium and WebKit present for the selected"
+        f"selection install witness: frontend tree and {wanted} present for the selected"
         " frontend/fallback tests"
     )
     return 0
@@ -118,9 +146,18 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--needs", required=True)
     one.add_argument("--root", default=".")
     one.add_argument("--browsers", default="")
+    one.add_argument(
+        "--names",
+        default=",".join(BROWSERS),
+        help="comma-separated Playwright browsers required (default: chromium,webkit)",
+    )
     args = parser.parse_args(argv)
+    names = tuple(part.strip() for part in args.names.split(",") if part.strip())
     return witness(
-        args.needs, root=Path(args.root), browsers=Path(args.browsers) if args.browsers else None
+        args.needs,
+        root=Path(args.root),
+        browsers=Path(args.browsers) if args.browsers else None,
+        names=names,
     )
 
 
