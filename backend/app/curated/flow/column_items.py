@@ -686,4 +686,4 @@ def quote_of(item: ItemFacts):
     item's own quote block, attribution and all: the page never composes a line it was not
     given (100% source words).
     """
-    return next((block for block in item.body if block.kind == "quote"), None)
+    return next((block for block in item.body if block.kind == "quote" and block.by), None)

@@ -14,6 +14,7 @@ import pytest
 from app.core.picture_quality import VOID_CONTRAST_AT
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import VOID_CONTRAST_AT as CONTRACT_VOID_CONTRAST_AT
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.desk_format import has_still
@@ -21,6 +22,7 @@ from app.curated.flow.page_templates import TEMPLATES, by_name
 from app.curated.styles import load_style
 from tests.curated_critic_fixture import editorial_of
 from tests.curated_editor_fixtures import facts, picture_of
+from tests.curated_picture_fixtures import recast
 from tests.test_curated_covers import first_cover
 
 STYLE = load_style()
@@ -32,8 +34,14 @@ ROOM_PX = FRAME.height_px - FRAME.margin_top_px - FRAME.margin_bottom_px
 def _photo(item_id: str = "i0", **measured: object):
     """An item whose picture states a real photograph's size and measurements."""
     item = facts(item_id, minutes=4, words=120, picture=True)
-    stated = {"px_w": 1600, "px_h": 1067, "sharpness": 0.7, "contrast": 0.55, **measured}
-    return item.model_copy(update={"picture": picture_of(item).model_copy(update=stated)})
+    capacity = PictureCapacity(
+        px_w=1600,
+        px_h=1067,
+        aspect_label="3:2",
+        sharpness=0.7,
+        contrast=0.55,
+    ).model_copy(update=measured)
+    return item.model_copy(update={"picture": recast(picture_of(item), capacity=capacity)})
 
 
 def test_a_measured_photograph_is_a_still() -> None:
@@ -48,7 +56,13 @@ def test_a_picture_the_pipeline_never_measured_is_not_a_still() -> None:
     files past the 3 MB decode ceiling — and the owner saw an empty photo. The pipeline
     never decoded it, so the paper has no evidence it paints, and the story prints type.
     """
-    giant = _photo(px_w=7300, px_h=4867, aspect="7300:4867", sharpness=None, contrast=None)
+    giant = _photo(
+        px_w=7300,
+        px_h=4867,
+        aspect_label="7300:4867",
+        sharpness=None,
+        contrast=None,
+    )
     assert not has_still(giant), "an unmeasured 7300 px file was drawn as a still"
 
 
@@ -75,7 +89,7 @@ def test_a_picture_below_the_pixel_floor_is_not_a_still() -> None:
 
 def test_a_letterbox_band_is_not_a_still() -> None:
     """A 1-pixel rule inside an image file states no story: a band is refused by shape."""
-    assert not has_still(_photo(px_w=2000, px_h=182, aspect="500:46"))
+    assert not has_still(_photo(px_w=2000, px_h=182, aspect_label="500:46"))
 
 
 def test_a_chrome_address_is_not_a_still() -> None:
@@ -84,8 +98,9 @@ def test_a_chrome_address_is_not_a_still() -> None:
     assert not has_still(
         item.model_copy(
             update={
-                "picture": picture_of(item).model_copy(
-                    update={"url": "https://stats.example.test/pixel.gif?track=1"}
+                "picture": recast(
+                    picture_of(item),
+                    url="https://stats.example.test/pixel.gif?track=1",
                 )
             }
         )
@@ -101,20 +116,28 @@ def test_a_page_zone_does_not_print_a_refused_picture() -> None:
         if item.picture is not None:
             item = item.model_copy(
                 update={
-                    "picture": item.picture.model_copy(
-                        update={
-                            "url": f"https://example.test/p{index}.jpg",
-                            "px_w": 1600,
-                            "px_h": 1067,
-                            "sharpness": 0.7,
-                            "contrast": 0.55,
-                        }
+                    "picture": recast(
+                        item.picture,
+                        url=f"https://example.test/p{index}.jpg",
+                        capacity=PictureCapacity(
+                            px_w=1600,
+                            px_h=1067,
+                            aspect_label="3:2",
+                            sharpness=0.7,
+                            contrast=0.55,
+                        ),
                     )
                 }
             )
         pool[item_id] = item
+    base = picture_of(pool["i0"]).facts.capacity
     void = pool["i0"].model_copy(
-        update={"picture": picture_of(pool["i0"]).model_copy(update={"contrast": 0.12})}
+        update={
+            "picture": recast(
+                picture_of(pool["i0"]),
+                capacity=base.model_copy(update={"contrast": 0.12}),
+            )
+        }
     )
     pool["i0"] = void
     filler = PageFiller(

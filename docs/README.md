@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py scripts/derive_manifest.py scripts/wave_materialize.py
-verified: 2026-12-28
+verified: 2026-12-31
 ---
 
 # Documentation
@@ -42,4 +42,4 @@ Command front door (one route each, no whole-page read first):
 
 Skip list: `docs/archive/` is history and `docs/mockups/` is visual reference, never a current contract; `docs/concepts.md` is generated. `docs/mockups/curated-edition/tokens.generated.css` is written by `scripts/export_tokens.py` from `backend/app/curated/styles/magazine/tokens.json` and pinned by `backend/tests/test_curated_tokens.py`; never hand-edit it.
 
-Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); style exports `frontend/src/lib/settingsV5/generated/styleRows.ts` (`scripts/export_style_rows.py --write`) and `frontend/src/lib/curated/curated-fonts.css` (`scripts/export_faces.py --write`, `make faces-check`); `scripts/derive_manifest.py --ownership` owns every generated path's class, writer and conflict rule; `scripts/rederive.py` refreshes generated pins and `scripts/wave_materialize.py` materializes one source-only wave with a source-equivalence receipt ([tooling](tooling.md#derived-ownership-and-source-only-waves)).
+Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); style exports `frontend/src/lib/settingsV5/generated/styleRows.ts` (`scripts/export_style_rows.py --write`) and `frontend/src/lib/curated/curated-fonts.css` plus `frontend/static/fonts/curated/shipped-assets-pins.json` (`scripts/export_faces.py --write`, `make faces-check`); `scripts/derive_manifest.py --ownership` owns every generated path's class, writer and conflict rule; `scripts/rederive.py` refreshes generated pins and `scripts/wave_materialize.py` materializes one source-only wave with a source-equivalence receipt ([tooling](tooling.md#derived-ownership-and-source-only-waves)).

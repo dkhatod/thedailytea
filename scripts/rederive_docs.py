@@ -29,6 +29,7 @@ CURATED_FONTS_WRITER, CURATED_FONTS = (
     "scripts/export_faces.py",
     "frontend/src/lib/curated/curated-fonts.css",
 )
+CURATED_ASSET_PINS = "frontend/static/fonts/curated/shipped-assets-pins.json"
 
 #: Every path these writers own; the train treats a conflict on one as mechanical.
 PATHS = frozenset(
@@ -40,6 +41,7 @@ PATHS = frozenset(
         INVENTORY,
         STYLE_ROWS,
         CURATED_FONTS,
+        CURATED_ASSET_PINS,
     }
 )
 
@@ -49,7 +51,7 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
     ("style rows", STYLE_ROWS_WRITER, (STYLE_ROWS,), ()),
-    ("face css", CURATED_FONTS_WRITER, (CURATED_FONTS,), ()),
+    ("face css", CURATED_FONTS_WRITER, (CURATED_FONTS, CURATED_ASSET_PINS), ()),
 )
 
 

@@ -1,6 +1,6 @@
 ---
 governs: Makefile harness/harness.toml scripts/check_sizes.py
-verified: 2026-12-28
+verified: 2026-12-31
 ---
 
 # Instructions for The Daily Tea

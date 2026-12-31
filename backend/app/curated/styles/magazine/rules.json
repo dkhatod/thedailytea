@@ -397,7 +397,7 @@
         },
         "band_max": 12,
         "band_pool": 12,
-        "band_max_per_edition": 2,
+        "band_max_per_edition": 3,
         "band_spread_gap": 1,
         "band_min_share": 0.18,
         "band_max_share": 0.92,
@@ -420,7 +420,7 @@
             "without_picture": true,
             "rows": 2,
             "rows_brief_lines": 2,
-            "anchor": "after"
+            "anchor": "foot"
           },
           {
             "name": "rows",

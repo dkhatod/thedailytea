@@ -15,7 +15,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Style
-from app.curated.typeset.lines import break_lines
+from app.curated.typeset.lines import balance_lines, break_lines
 from app.curated.typeset.table import load_cut
 
 from .pick_and_crop import whole_fit_scale
@@ -116,13 +116,18 @@ def _lines(
     tracking: float = 0.0,
     limit: int | None = None,
     ellipsis: bool = False,
+    balanced: bool = False,
 ) -> list[TextLine]:
     """Break on the font's metrics, never on a guessed character share.
 
     A `limit` that cuts the text ends the last line on "…" when `ellipsis` is set, so a cut
     never reads as the author's own full stop (GAP-60: the other callers still cut silently).
     """
-    lines = break_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+    lines = (
+        balance_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+        if balanced
+        else break_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+    )
     cut_here = limit is not None and len(lines) > limit
     if limit is not None:
         lines = lines[:limit]
@@ -242,6 +247,11 @@ def _kicker(direction: FormDirection, style: Style, _rows: Sequence[Entry]) -> s
     return None
 
 
+def line_px_for(role: str, size: float) -> float:
+    """The line box a text primitive draws for this role, one owner for box and placement."""
+    return size + 4 if role in ("title", "masthead") else size + 2
+
+
 def _text(
     role: str,
     text: str,
@@ -271,7 +281,7 @@ def _text(
         h_px=max(1, int(h)),
         cut=cut,
         size_px=size,
-        line_px=size + 4 if role in ("title", "masthead") else size + 2,
+        line_px=line_px_for(role, size),
         caps=caps,
         lines=(
             lines

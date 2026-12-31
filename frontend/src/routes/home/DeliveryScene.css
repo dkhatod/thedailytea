@@ -1,6 +1,6 @@
 /* Artwork, geometry and keyframes ported from docs/mockups/. */
 /* ---------- Delivery scene ---------- */
-.delivery-scene{position:fixed;inset:0;z-index:50;overflow:hidden;background:linear-gradient(#f6edd9 0,#eadfc6 62%,#d8c9a8 62%,#cdbb97 100%);transition:opacity .7s,visibility .7s}
+.delivery-scene{position:fixed;inset:0;z-index:50;overflow:hidden;pointer-events:none;background:linear-gradient(#f6edd9 0,#eadfc6 62%,#d8c9a8 62%,#cdbb97 100%);transition:opacity .7s,visibility .7s}
 .delivery-scene[data-wx="clear"]{background:linear-gradient(#fbe9bd 0,#f6dca4 62%,#d9c28f 62%,#cdb482 100%)}
 .delivery-scene[data-wx="cloudy"]{background:linear-gradient(#dcd8d0 0,#c9c4ba 62%,#b9b09d 62%,#aea48f 100%)}
 .delivery-scene[data-wx="rain"]{background:linear-gradient(#aab4bd 0,#97a2ad 62%,#8a8f8f 62%,#7d827f 100%)}
@@ -44,7 +44,7 @@
 .delivery-scene .caption{position:absolute;left:0;right:0;bottom:9%;text-align:center;font-style:italic;font-size:clamp(17px,2.4vw,24px);color:var(--ink);opacity:0;padding:0 16px}
 .delivery-scene.play .caption{animation:cap .7s ease 1.6s forwards}
 @keyframes cap{to{opacity:.9}}
-.delivery-scene .skip{position:absolute;top:16px;right:16px;z-index:5;background:rgba(255,255,255,.55);border:1px solid var(--ink2);border-radius:99px;padding:8px 14px;font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+.delivery-scene .skip{position:absolute;top:16px;right:16px;z-index:5;background:rgba(255,255,255,.55);border:1px solid var(--ink2);border-radius:99px;padding:8px 14px;font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;pointer-events:auto}
 /* ---------- Delivery: rigs and weather decor ---------- */
 .delivery-scene .rig{display:none;width:100%;height:auto;overflow:visible}
 .delivery-scene .rig-bike{display:block}
@@ -152,7 +152,14 @@
 .delivery-scene .roll:nth-child(n+2) { display:none; }
 .delivery-scene .skip { top:auto; right:auto; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); padding:6px 12px; font-size:10px; cursor:pointer; }
 .delivery-scene .skip:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-@media (prefers-reduced-motion:reduce) { .delivery-scene { display:none; } }
+@media (prefers-reduced-motion:reduce) {
+	.delivery-scene,
+	.delivery-scene.play { display:none; }
+	.delivery-scene,
+	.delivery-scene *,
+	.delivery-scene *::before,
+	.delivery-scene *::after { animation:none !important; transition:none !important; }
+}
 
 /* The delivery scene keeps its own weather theme; time of day comes from the page. */
 .delivery-scene .night-stars,.delivery-scene .night-moon,.delivery-scene .streetlight{display:none;pointer-events:none}

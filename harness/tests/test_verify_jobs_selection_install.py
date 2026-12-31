@@ -21,7 +21,8 @@ from tools.test_visibility import ci_plan  # noqa: E402
 
 PLAN_STEP = "Plan base, gates and shards"
 FRONTEND_STEP = "Install frontend tree (verify-changed frontend/fallback selection)"
-BROWSER_STEP = "Install Chromium and WebKit (verify-changed tests-fe/fallback selection)"
+CACHE_STEP = "Cache Playwright Chromium (shard)"
+BROWSER_STEP = "Install Chromium (verify-changed shard selection)"
 WITNESS_STEP = "Verify verify-changed selection install witness"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
 
@@ -71,17 +72,25 @@ def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
     )
     assert job["strategy"]["matrix"]["shard"] == "${{ fromJSON(needs.plan.outputs.shards) }}"
     _, npm = _step_at(job, FRONTEND_STEP)
+    _, cache = _step_at(job, CACHE_STEP)
     _, browser = _step_at(job, BROWSER_STEP)
     _, witness = _step_at(job, WITNESS_STEP)
     assert (
         npm.get("if")
+        == cache.get("if")
         == browser.get("if")
         == witness.get("if")
         == "matrix.shard.needs_frontend == true"
     )
+    assert cache.get("uses") == "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"
+    assert str(cache.get("with", {}).get("key", "")).startswith(
+        "playwright-${{ runner.os }}-chromium-"
+    )
     assert env_value(witness, "NEEDS_FRONTEND") == "${{ matrix.shard.needs_frontend }}"
+    assert "--names chromium" in _flat(witness)
     assert "timeout 240 npm ci --no-audit --no-fund" in _flat(npm)
-    assert "timeout 420 npx playwright install --with-deps chromium webkit" in _flat(browser)
+    assert "timeout 420 npx playwright install chromium" in _flat(browser)
+    assert "--with-deps" not in _flat(browser) and "webkit" not in _flat(browser)
     for step in (npm, browser):
         assert 'if [ "$status" -eq 124 ]' in _flat(step)
         assert 0 < step["timeout-minutes"] <= 10
@@ -100,7 +109,7 @@ def test_conditional_installs_and_witness_live_in_the_matrix_shard() -> None:
     assert rg_step.get("if") == "matrix.shard.needs_rg == true"
     _, run = _step_at(job, "Run shard (observed)")
     body = _flat(run)
-    assert "scripts/verify_shard.py --cap 140 --jobs 4" in body
+    assert "scripts/verify_shard.py --cap 210 --jobs 4" in body
     assert ".cache/tdt-shards/shard-$SHARD_INDEX.json" in body
     assert env_value(run, "BASE") == "${{ needs.plan.outputs.base }}"
     assert env_value(run, "SHARD_FILES") == "${{ join(matrix.shard.files, ' ') }}"

@@ -12,6 +12,9 @@
  * doors and must agree on which one owns the history entry. Two owners would
  * walk the reader back into a page the router had already left.
  */
+import { untrack } from 'svelte';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { axisOfDelta, feedRun, TURN_TRAVEL, type GestureRun } from './gestures';
 
 /** How long a wheel run keeps its momentum before it counts as spent. */
@@ -80,7 +83,8 @@ export function useReaderExit(opts: {
 	}
 
 	$effect(() => {
-		history.pushState({ ...history.state, article: true }, '');
+		const state = untrack(() => ({ ...page.state }));
+		void goto(location.href, { state, shallow: true });
 		window.addEventListener('popstate', onPopstate);
 		return () => window.removeEventListener('popstate', onPopstate);
 	});

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	draftConfig,
+	moveSectionAmongSiblings,
 	newSectionId,
+	reorderSectionAmongSiblings,
 	placementTitle,
 	reasonLine,
 	receiptLines,
@@ -190,6 +192,8 @@ describe('reasonLine', () => {
 		expect(reasonLine({ kind: 'desk', code: 'routing.section_hidden', params: {} })).toBe('hidden section');
 		expect(reasonLine({ kind: 'desk', code: 'routing.parent_hidden', params: { parent: 'news' } }, names))
 			.toBe('its parent News is hidden');
+		expect(reasonLine({ kind: 'desk', code: 'routing.home_hidden_fallback', params: { source: 'velvet', section: 'long_reads', fallback: 'more' } }, { ...names, long_reads: 'Long reads', more: 'More' }))
+			.toBe('velvet’s home Long reads is hidden; More takes it');
 		expect(reasonLine({ kind: 'desk', code: 'routing.unfiled', params: {} })).toBe('no section claims it');
 		expect(reasonLine({ kind: 'desk', code: 'routing.assigned', params: { section: 'pulp', priority: 2 } }, names))
 			.toBe('placed in Pulp (priority 2)');
@@ -198,6 +202,109 @@ describe('reasonLine', () => {
 		expect(reasonLine({ kind: 'desk', code: 'routing.no_sources', params: {} })).toBe('no followed sources to route yet');
 		expect(reasonLine({ kind: 'desk', code: 'routing.section_filled', params: { filled: 2, cap: 5 } }))
 			.toBe('2 placed, cap 5');
+	});
+});
+
+describe('moveSectionAmongSiblings', () => {
+	const row = (id: string, name: string, parent: string | null, position: number | null): SectionRow => ({
+		id, name, parent, position, room: 'usual', hidden: false
+	});
+	const rows = [
+		row('news', 'News', null, 0),
+		row('science', 'Science', 'news', 0),
+		row('world', 'World', null, 2),
+		row('culture', 'Culture', 'news', 1)
+	];
+
+	it('moves a top-level section past its sibling and keeps the tree order', () => {
+		const next = moveSectionAmongSiblings(rows, 'world', -1);
+		expect(next?.map((one) => one.id)).toEqual(['world', 'news', 'science', 'culture']);
+		expect(next?.map((one) => [one.id, one.position])).toEqual([
+			['world', 0],
+			['news', 2],
+			['science', 0],
+			['culture', 1]
+		]);
+		expect(rows.map((one) => one.id)).toEqual(['news', 'science', 'world', 'culture']);
+	});
+
+	it('moves a subsection only among its own siblings', () => {
+		const next = moveSectionAmongSiblings(rows, 'culture', -1);
+		expect(next?.map((one) => one.id)).toEqual(['news', 'culture', 'science', 'world']);
+		expect(next?.filter((one) => one.parent === null).map((one) => one.id)).toEqual(['news', 'world']);
+	});
+
+	it('refuses a move past either edge or for an unknown section', () => {
+		expect(moveSectionAmongSiblings(rows, 'news', -1)).toBeNull();
+		expect(moveSectionAmongSiblings(rows, 'world', 1)).toBeNull();
+		expect(moveSectionAmongSiblings(rows, 'science', -1)).toBeNull();
+		expect(moveSectionAmongSiblings(rows, 'missing', 1)).toBeNull();
+	});
+
+	it('gives siblings distinct positions when the stored positions collide', () => {
+		const collided = [
+			row('news', 'News', null, 0),
+			row('world', 'World', null, 0),
+			row('culture', 'Culture', null, 0)
+		];
+		const next = moveSectionAmongSiblings(collided, 'world', -1);
+		expect(next?.map((one) => [one.id, one.position])).toEqual([
+			['world', 0],
+			['news', 1],
+			['culture', 2]
+		]);
+	});
+});
+
+describe('reorderSectionAmongSiblings', () => {
+	const row = (id: string, name: string, parent: string | null, position: number | null): SectionRow => ({
+		id, name, parent, position, room: 'usual', hidden: false
+	});
+	const rows = [
+		row('news', 'News', null, 0),
+		row('science', 'Science', 'news', 0),
+		row('culture', 'Culture', 'news', 1),
+		row('world', 'World', null, 2),
+		row('local', 'Local', null, 4)
+	];
+
+	it('moves a top-level section to an arbitrary sibling position and carries its children', () => {
+		const next = reorderSectionAmongSiblings(rows, 'local', 0);
+		expect(next?.map((one) => one.id)).toEqual(['local', 'news', 'science', 'culture', 'world']);
+		expect(next?.find((one) => one.id === 'local')?.position).toBe(0);
+		expect(next?.find((one) => one.id === 'news')?.position).toBe(2);
+		expect(next?.find((one) => one.id === 'world')?.position).toBe(4);
+	});
+
+	it('moves a subsection among its own siblings only', () => {
+		const next = reorderSectionAmongSiblings(rows, 'culture', 0);
+		expect(next?.filter((one) => one.parent === 'news').map((one) => one.id)).toEqual(['culture', 'science']);
+		expect(next?.filter((one) => one.parent === null).map((one) => one.id)).toEqual(['news', 'world', 'local']);
+	});
+
+	it('refuses the same index or an unknown section and clamps out-of-range targets', () => {
+		expect(reorderSectionAmongSiblings(rows, 'news', 0)).toBeNull();
+		expect(reorderSectionAmongSiblings(rows, 'missing', 1)).toBeNull();
+		expect(
+			reorderSectionAmongSiblings(rows, 'news', 99)?.filter((one) => one.parent === null).map((one) => one.id)
+		).toEqual(['world', 'local', 'news']);
+		expect(
+			reorderSectionAmongSiblings(rows, 'local', -5)?.filter((one) => one.parent === null).map((one) => one.id)
+		).toEqual(['local', 'news', 'world']);
+	});
+
+	it('normalizes colliding or missing stored positions into distinct sibling positions', () => {
+		const collided = [
+			row('a', 'A', null, 0),
+			row('b', 'B', null, 0),
+			row('c', 'C', null, null)
+		];
+		const next = reorderSectionAmongSiblings(collided, 'c', 0);
+		expect(next?.map((one) => [one.id, one.position])).toEqual([
+			['c', 0],
+			['a', 1],
+			['b', 2]
+		]);
 	});
 });
 

@@ -6,10 +6,9 @@
 	import { nightCopy } from './night-copy';
 	import './DeliveryScene.css';
 
-	let { theme = 'neutral', date = '', onstart, oncomplete }: {
+	let { theme = 'neutral', date = '', oncomplete }: {
 		theme?: WeatherTheme;
 		date?: string;
-		onstart?: () => void;
 		oncomplete?: () => void;
 	} = $props();
 	let playing = $state(false);
@@ -43,7 +42,6 @@
 		}
 		today = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(new Date());
 		playing = true;
-		onstart?.();
 		timer = setTimeout(fadeOut, 4700);
 		function motionChanged(event: MediaQueryListEvent) {
 			if (event.matches) complete();
@@ -59,7 +57,7 @@
 
 <DeliveryKeyboard {playing} onskip={fadeOut} />
 
-<div class="delivery-scene" class:play={playing} class:done={fading} data-wx={theme} role="dialog" aria-modal={playing ? "true" : undefined} aria-hidden={!playing} aria-label="Today's delivery">
+<div class="delivery-scene" class:play={playing} class:done={fading} data-wx={theme} role="dialog" aria-hidden={!playing} aria-label="Today's delivery">
   <button class="skip" type="button" onclick={fadeOut}>Skip →</button>
   <DeliverySky />
   <div class="bolt" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M60 0L40 38H56L34 100L72 46H54L74 0Z" fill="#fff9d6"/></svg></div>

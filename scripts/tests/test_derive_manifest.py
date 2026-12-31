@@ -56,6 +56,7 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "scripts/reachable_pins.json",
         "frontend/src/lib/settingsV5/generated/styleRows.ts",
         "frontend/src/lib/curated/curated-fonts.css",
+        "frontend/static/fonts/curated/shipped-assets-pins.json",
         "openapi.json",
         "frontend/src/lib/api/generated/client.ts",
         "harness/report/report.md",
@@ -79,6 +80,7 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
     }
     assert classes[derive_manifest.STYLE_ROWS] == "tree"
     assert classes[derive_manifest.CURATED_FONTS] == "tree"
+    assert classes[derive_manifest.CURATED_ASSET_PINS] == "tree"
     assert classes[derive_manifest.SCHEMA_DOC] == "section"
     assert derive_manifest.SCHEMA_DOC not in derive_manifest.DERIVED_PATHS
     assert {derive_manifest.SCHEMA_DOC} == derive_manifest.SECTION_PATHS
@@ -186,6 +188,7 @@ def test_documented_generated_paths_are_owned() -> None:
         "docs/schema.md",
         derive_manifest.STYLE_ROWS,
         derive_manifest.CURATED_FONTS,
+        derive_manifest.CURATED_ASSET_PINS,
     } <= documented
     assert "docs/tooling.md" not in documented
     for path in documented:

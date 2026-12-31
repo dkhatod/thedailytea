@@ -1,13 +1,27 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { buttonClass, linkClass } from '#lib';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
+	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
+	import SourceSetupCard from '../../lib/settings/SourceSetupCard.svelte';
+	import type { FieldError } from '../../lib/settings/validate';
 	import CreatePaperForm from './CreatePaperForm.svelte';
 	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const setupResult = $derived(
+		form && form.action === 'setupSource'
+			? (form as { message?: string; errors?: FieldError[] })
+			: null
+	);
+
+	function closeSetup(event?: MouseEvent) {
+		event?.preventDefault();
+		void goto('/onboarding');
+	}
 
 	const working = $derived(
 		data.stage === 'progress' && ['pending', 'running'].includes(data.job.status)
@@ -104,4 +118,19 @@
 			{/if}
 		</div>
 	</main>
+{/if}
+
+{#if data.stage === 'welcome' && data.openSetup}
+	<SettingsPopup onclose={() => closeSetup()}>
+		{#key `${data.openSetup.id}:${data.setupLink ?? ''}`}
+			<SourceSetupCard
+				plugin={data.openSetup}
+				link={data.setupLink ?? ''}
+				result={setupResult}
+				action="?/setupSource"
+				closeHref="/onboarding"
+				onclose={closeSetup}
+			/>
+		{/key}
+	</SettingsPopup>
 {/if}

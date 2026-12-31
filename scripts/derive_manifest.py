@@ -63,6 +63,7 @@ TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION = (
 )
 STYLE_ROWS = rederive_docs.STYLE_ROWS
 CURATED_FONTS = rederive_docs.CURATED_FONTS
+CURATED_ASSET_PINS = rederive_docs.CURATED_ASSET_PINS
 CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION)
 DERIVED_CLASSES = frozenset({TREE, LINE, CODEGEN, COMMIT_CLASS})
 WHOLE_DERIVED_CLASSES = frozenset({TREE, CODEGEN, COMMIT_CLASS})
@@ -232,6 +233,7 @@ def _owners() -> tuple[Owner, ...]:
         derived(rederive.PINS, "reachable", TREE),
         derived(STYLE_ROWS, "style rows", TREE),
         derived(CURATED_FONTS, "face css", TREE),
+        derived(CURATED_ASSET_PINS, "face css", TREE),
         derived(OPENAPI_JSON, "openapi codegen", CODEGEN),
         derived(API_CLIENT, "openapi codegen", CODEGEN),
         Owner(

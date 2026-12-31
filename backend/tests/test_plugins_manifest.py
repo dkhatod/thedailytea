@@ -91,7 +91,7 @@ def test_bad_data_class_is_rejected(p: Path) -> None:
 
 
 def test_sdk_range_must_include_current_sdk(p: Path) -> None:
-    assert SDK_VERSION == "1.7.0"  # why: additive capabilities/search seam · docs/plugins.md
+    assert SDK_VERSION == "1.8.0"  # why: manifest facts/behaviours seam · docs/plugins.md
     for spec, ok in [
         (">=1.0,<2.0", True),
         (">=1.0.0,<2.0.0", True),

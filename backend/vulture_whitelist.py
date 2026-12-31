@@ -10,6 +10,8 @@
 # modules here, which would hide genuinely unused code in them
 # (vulture's own whitelist docs warn against exactly that).
 #
+post_paper_source = None
+_ = post_paper_source  # why: FastAPI route handler decorator · vulture
 # `signum` — worker_cli._handle_signal is registered with
 # signal.signal(signal.SIGTERM, _handle_signal) and
 # signal.signal(signal.SIGINT, _handle_signal); CPython invokes signal
@@ -62,6 +64,10 @@ FOOTER = None
 _ = FOOTER  # why: pydantic config enum member serialised from env · vulture
 credit_placement = None
 _ = credit_placement  # why: pydantic env config field read by tests and frontend env · vulture
+data_dir = None
+_ = data_dir  # why: config parity; derived_root reads TDT_DATA_DIR from process env · vulture
+derived_picture_dir = None
+_ = derived_picture_dir  # why: config parity; DERIVED_PICTURE_DIR read from env · vulture
 db_backup_dir = None
 _ = db_backup_dir  # why: settings field read by scripts/db_backup.py · vulture
 db_backup_enabled = None
@@ -72,6 +78,14 @@ db_backup_pg_restore = None
 _ = db_backup_pg_restore  # why: settings field read by scripts/db_backup.py · vulture
 db_backup_retention_days = None
 _ = db_backup_retention_days  # why: settings field read by scripts/db_backup.py · vulture
+db_erasure_tombstone_file = None
+_ = db_erasure_tombstone_file  # why: settings field read by scripts/backup/erase.py · vulture
+reconcile_tombstones = None
+_ = reconcile_tombstones  # why: erase API read by scripts/backup/erase.py · vulture
+tombstoned_row_counts = None
+_ = tombstoned_row_counts  # why: erase guard read by scripts/backup/erase.py · vulture
+tombstoned_user_ids = None
+_ = tombstoned_user_ids  # why: tombstone reader used by scripts/backup/erase.py · vulture
 db_backup_verify_after_dump = None
 _ = db_backup_verify_after_dump  # why: settings field read by scripts/db_backup.py · vulture
 preflight_reset_target = None
@@ -644,3 +658,13 @@ strategy_input_digest = None
 _ = strategy_input_digest  # why: pydantic ReplayRecipe typed placeholder field · vulture
 proposal = None
 _ = proposal  # why: pydantic ReplayRecipe typed placeholder field · vulture
+post_section_publish = None
+_ = post_section_publish  # why: FastAPI route callback registered by decorator · vulture
+_kind_fields_are_whole = None
+_ = _kind_fields_are_whole  # why: pydantic model validator callback · vulture
+_offers_are_distinct = None
+_ = _offers_are_distinct  # why: pydantic model validator callback · vulture
+_section_matches_identity = None
+_ = _section_matches_identity  # why: pydantic model validator callback · vulture
+group_rows = None
+_ = group_rows  # why: pydantic ItemFacts contract field written from manifest behaviours · vulture

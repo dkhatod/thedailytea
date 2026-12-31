@@ -5,69 +5,75 @@ verified: 2026-12-31
 
 # Procedural sections
 
-A procedural section is one page composed from offered material through the composition pack front door (`backend/app/curated/packs/<id>/`, `kind: "section"` in `pack.json`). It emits a standard `PagePlan` drawn by the real reader — no second engine, template runtime, or LLM runtime.
+A procedural section is one page composed from offered material through the composition pack front door (`backend/app/curated/packs/<id>/`, `kind: "section"` in `pack.json`). A section pack is a folder with a typed `section.json` contract, additive style rows and a `SectionPreview` fixture. The composer resolves the request, measures the section in the style's own A4 and phone frames with the existing typesetter, and emits a standard `PagePlan` drawn by the real reader — no second engine, parser, template runtime or LLM runtime.
 
 ## Material kinds and capabilities
 
-- **Open kinds, mapped capabilities:** `SectionOffer.kind` is an open plugin slug. `SectionContract.capability_blocks` maps declared capability tags to one of four block procedures: `ordered_rows`, `prose`, `picture`, or `start_times`.
-- **Generic facts envelope:** Adapters emit `SectionOffer` + `SectionFacts` (`title`, `meta`, `deck`, `byline`, `reading_minutes`, `body`, `rows`, `rows_complete`, `credits`, `caption`, `credit`, `alt`, `zone`, `events`, plus existing `Picture`). Festival rows are a 1:1 projection of typed `SectionEvent` rows.
-- **No provider names in code:** New tags map in `section.json`; genuinely new block procedures require reviewed engine code with a second consumer.
+- **Open kinds, mapped capabilities:** Material kinds are plugin-provided open labels (`SectionOffer.kind`, a free slug), never a closed enum. Routing and block selection use declared capabilities (`SectionOffer.capabilities`). `SectionContract.capability_blocks` owns the one capability-to-block map as data, mapping a declared capability tag to one of four block procedures: `ordered_rows`, `prose`, `picture`, `start_times`; `capability_scores` gives derived-mode feature scores by capability. The first capability in an offer's order that is mapped (and allowed, when `constraints.allowed_capabilities` is set) selects the block; `section.capability_selected` names the source, capability and block form.
+- **Generic facts envelope:** Adapters emit `SectionOffer` + `SectionFacts` (`title`, `meta`, `deck`, `byline`, `reading_minutes`, `body`, `rows`, `rows_complete`, `credits`, `caption`, `credit`, `alt`, `zone`, `events`, plus existing `Picture`). `rows` is `tuple[OrderedRow,...]` (title and optional stated duration); `SectionEvent` states aware ISO `at` plus optional `end`, `venue`, `body` and `credits` (no event `role`/`link`/duration). Festival rows are a deterministic 1:1 projection of typed events, never a duplicate fixture list, and an unstated end prints the pack word with no invented duration or stats.
+- **Data-first extension:** A new source plugin or facts adapter extends the section with data and capability declaration only: open `kind`, nonempty capabilities from the engine's vocabulary, and generic facts. `section.json` maps any new tag to a supported block form and orders/scores it; no engine or UI branch names `release`, `article`, `events` or any provider. A genuinely new block procedure is reviewed engine code with a second consumer, not an executable pack script. The pack check reports an unmapped capability, score or reading-order key with a fix.
 - **Graceful refusal reasons:**
 
 | Situation | Reason code |
 |---|---|
 | Selected capability | `section.capability_selected` |
-| Unmapped capability | `section.capability_unsupported` |
+| No map entry for an offer's capabilities | `section.capability_unsupported` |
 | Outside `allowed_capabilities` | `section.capability_not_allowed` |
-| Missing required capability | `section.capability_missing` |
+| Missing `constraints.required_capabilities` | `section.capability_missing` |
 | Empty material | `section.empty_section` |
+
+Removing a plugin or capability therefore degrades or refuses with structured reasons and never crashes or invents filler.
 
 ## Pack rows and front door
 
-A section pack declares `provides: ["section:<id>"]` and `requires: ["style:<base>@<schema>"]`.
+A section pack declares `provides: ["section:<id>"]` and `requires: ["style:<base>@<schema>"]`. `section.json` is `SectionContract`: form preference and emphasis mapping, `capability_blocks`, `capability_scores`, derived capability `reading_order`, designer layout values, contrast targets, type roles, cutout authorization and hard obligations. `preview.json` is `SectionPreview`: the frames and a `SectionInput` naming the section, mode, seed, intent, constraints and source offers.
 
 ```sh
-make compose-ext ARGS="check <id>"                    # validate manifest, contract, style rows, preview
-make compose-ext ARGS="preview <id>"                  # compose fixture in frames; print slack/foot/forms/reasons
-make compose-ext ARGS="preview <id> --bundle <dir>"   # write station bundle (no browser needed)
+make compose-ext ARGS="check <id>"                    # validate manifest, contract, style rows, roles, preview offers/resolution
+make compose-ext ARGS="preview <id>"                  # compose fixture in frames; print slack/foot/air/hole/forms/reasons
+make compose-ext ARGS="preview <id> --bundle <dir>"   # write station bundle and plans (no browser needed)
 make compose-ext ARGS="preview <id> --render <dir>"   # draw pages in real SvelteKit reader (needs playwright)
 ```
 
-- **Installed packs:** `record_room` (ordered-rows, `plate_hero`), `night_out` (prose, `essay_lead`), `release_room`, and `festival_programme` (quiet-sheet packs).
-- **No generator:** `make compose-ext ARGS="new section <id>"` refuses (`bad_kind`). Copy `record_room` or `night_out`, edit its data files (`pack.json`, `section.json`, `preview.json`, `words.json`, `README.md`), then run `check` and `preview`.
-- **Presentation sheets (`flow/section_sheet.py`):** Slice A quiet cut-paper sheets compose one page per frame from `presentation.json` slots and `tokens.json` roles (floors: 10.5 furniture / 11 read). Unsupported Slice B/C recipes refuse `presentation_recipe_unsupported`; missing slots refuse `sheet.frame_missing`; overflow/overlap refuses `layout.sheet_fit`.
-- **Timeline undated policy:** `TimelineRow.undated {mode: refuse|tail, word_key}` defaults to `refuse`; `tail` emits `layout.event_undated` with the pack word and no invented date.
-- **Fixture-only previews:** `--day` is refused as `day_unsupported`.
+- **Installed packs:** `record_room` (ordered-rows-led, `plate_hero`), `night_out` (prose-led, `essay_lead`), and the schema16 Slice A quiet-sheet packs `release_room` and `festival_programme`; all are data-only consumers of the same procedures.
+- **No generator:** There is no section scaffold generator: `make compose-ext ARGS="new section <id>"` refuses with `bad_kind` and guides a cold author to copy an installed section pack folder (`backend/app/curated/packs/record_room` or `backend/app/curated/packs/night_out`) into `backend/app/curated/packs/<id>/`, edit only its data files (`pack.json`, `section.json`, `preview.json`, `words.json`, `README.md`) with no core/engine edits, then run `check` and `preview`.
+- **Presentation sheets (`flow/section_sheet.py`):** A section contract may select closed presentation recipes (`presentation: SectionPresentation`): the quiet cut-paper sheet procedure composes one page per frame, fit-or-refuse, from pack-owned `presentation.json` slot boxes and recipes, additive `tokens.json` type roles (floors 10.5 furniture / 11 read), derived palette chips and truthful colophon/folio furniture. Slice B/C rows (field, duotone, overprint, side rail, adaptive columns, fragments, shelf) refuse `presentation_recipe_unsupported`; a missing frame slot refuses `sheet.frame_missing`; overflow or overlap refuses `layout.sheet_fit`.
+- **Timeline undated policy:** The timeline recipe's O-U `TimelineRow.undated {mode: refuse|tail, word_key}` defaults to `refuse`; `tail` prints `layout.event_undated` with the pack word and no invented date, and the policy is bound in `presentation_digest`.
+- **Fixture-only previews:** Section previews compose the `preview.json` fixture only; `--day` is refused as `day_unsupported`. `--render <dir>` needs npm and `frontend/node_modules/playwright` (`npm ci` in `frontend`); `--bundle <dir>` writes the station bundle and plans without drawing.
 
 ## Resolution and blocks
 
-- **`derived` mode:** Orders eligible offers by capability order, priority, and stable ID; features the highest `capability_scores` score.
-- **`arranged` mode:** Uses explicit assignments and featured source; contradictions (unknown/duplicate assignments, protected optional sources, incomplete reading order, unsatisfied requirements) refuse with structured reasons.
-- **Atomic blocks:** No unrelated source is inserted inside `ordered_rows`, `prose`, `picture`, or caption/credit pairs.
-- **Typed obligations:** `atomic`, `before`, `together`, `subordinate`, and `protected` are checked against emitted bounds (`<source_id>:<part>` or `<block_form>:<part>`). Obligations on absent material are skipped.
+- **`derived` mode:** Arranges eligible offers by the contract's capability order, then priority and stable ID, and features the highest `capability_scores` score.
+- **`arranged` mode:** Follows explicit assignments and an explicit or default featured source; contradictions refuse with structured reasons: unknown or duplicate assignments, featured unknown or not assigned, unknown require codes, protected optional sources, incomplete reading order and unsatisfied requirements.
+- **Eligibility:** Ineligible sources are excluded with reasons (forbidden, capability unsupported or not allowed, missing facts, incomplete rows, missing credit or caption, invalid zone or unaware event instant).
+- **Atomic blocks:** Every source becomes one atomic block and stays atomic: no unrelated source is inserted inside `ordered_rows`, `prose`, a `picture` or a caption/credit pair. Reading order is block order; `reading_order` in the request must cover every assigned source.
+- **Typed obligations:** `atomic`, `before`, `together`, `subordinate` and `protected` are typed data checked against emitted primitive bounds and order before a form is accepted; references are `<source_id>:<part>` or `<block_form>:<part>` (`ordered_rows`, `prose`, `picture`, `start_times`). A violation or unresolved reference on present material rejects the form; an obligation on absent material is skipped so one contract can serve source mixtures that omit a form.
 
 ## Layout, palette and reasons
 
-- **Form audition:** Authorized forms (`plate_hero`, `band_hero`, `essay_lead`) are auditioned at the same coverage tier with `seed_jitter_px` neutralized; the winning attempt is rebuilt with its seed draw.
+- **Forms & audition:** Forms are code procedures selected by data preference within one coverage tier: `plate_hero`, `band_hero` and `essay_lead` change picture share and body roles, never eligibility or reading order. The composer auditions every authorized form at the same coverage tier before dropping another optional block in reverse declared order, and measures fit with `seed_jitter_px` neutralized so a seed draw cannot change membership; the winning attempt is rebuilt with the declared seed draw inside its envelope and an unsafe decoration is suppressed instead of changing the chosen reading. A single-form `form_preference` is respected; when the preferred form fails at the winning coverage tier and a later permitted form fits, the page states `layout.form_preference_yielded`. Measurement uses the style's type roles, cut tables and frame columns.
+- **`layout.form_preference_yielded` params:** Closed params: `knob` is the deciding preference source (`section.input.form_preference`, `emphasis_forms.<emphasis>` or `section.forms`); `preferred` and `chosen` are the first authorized form and the later form that fit; `kept_extra` is the count of optional offers still active at the winning tier; `cause` is `optional_coverage` when `kept_extra > 0`, `body_coverage` when `kept_extra = 0` and the fit is in the paragraph-trim pass (a paragraph limit below the prose total was tried, so whole paragraphs were trimmed at a paragraph boundary and the page states `layout.body_truncated`, keeping at least one paragraph), else `page_budget` when the preferred form has a newly recorded neutral `form_rejected` `page_budget` reason, else the first of `obligation_violated`, `obligation_unresolved` or `block_incomplete` in its newly recorded rejections, defaulting to `page_budget`; `over_px` is the non-negative whole-pixel `needed_px - room_px` from the preferred form's last newly recorded neutral `form_rejected` `page_budget` reason at the winning tier and paragraph limit, or 0 when it has none. A reason is newly recorded when it is not already in the page's tried reasons; the trim pass tries paragraph limits from one fewer than the prose total down to one kept paragraph.
+- **Block rules:** `ordered_rows` prints complete rows in source order across the contract's track columns with optional picture/meta/credits; `prose` uses frame columns and whole paragraphs only, never shrinking below its type role; `picture` keeps plate, caption and credit together; `start_times` draws a start-time strip from explicit instants (sorted, ties stacked on one x, one time label per unique instant, each label once) or an ordered list when the span is zero. No durations or causal links are inferred.
 - **Fallback chain when overflowing:**
-  1. Yield to a later permitted form (`layout.form_preference_yielded` with `knob`, `preferred`, `chosen`, `kept_extra`, `cause`, `over_px`).
-  2. Drop optional blocks in reverse declared order (`layout.optional_dropped {source, cause, remaining}`). Protected/featured/required sources refuse `constraint.optional_protected`.
-  3. Trim whole prose paragraphs at paragraph boundaries (`layout.body_truncated`, keeping ≥1 paragraph).
+  1. Yield to a later permitted form (`layout.form_preference_yielded` with the closed params above).
+  2. Drop optional blocks in reverse declared order (`layout.optional_dropped {source, cause, remaining}`; `cause` is the fit-negotiation cause, currently `page_budget` for a drop tried to fit the frame). Featured, hero and any source named by a `require` entry are protected and refuse `constraint.optional_protected` if listed optional.
+  3. Trim whole prose paragraphs at paragraph boundaries (`layout.body_truncated` with kept/total paragraphs and words, keeping ≥1 paragraph).
   4. Refuse with `layout.no_form_fit`.
-- **Block rules:** `ordered_rows` preserves source order; `prose` keeps whole paragraphs at role size; `picture` keeps plate + caption + credit together; `start_times` plots explicit instants (sorted, ties stacked, no inferred durations).
-- **Derived palette:** Measured from the palette source's `PicturePalette` clusters bound to `content_hash`, stepped toward house inks to clear `PaletteTargets`. Falls back to Look palette with `palette.fallback`.
-- **Renditions & cut-outs:** Chooses the smallest holding `PictureRendition` (else `rendition.below_density`); clips only when authorized and held (else `clip.mask_too_small` / `layout.cutout_not_authorized`). Never upscales past native pixels.
-- **Colophon:** Prints section name, mode, chosen form, featured source, seed, palette digest/adjustments (or fallback), and credits. Reader words live in `words.json`; reasons stay `{kind, code, params}` with scalars only.
+- **Accepted-page reasons:** Every accepted page carries `layout.form_chosen` and `layout.fit_measured`; a placed picture with `seed_jitter_px > 0` records its geometry in `layout.seed_applied` only when the post-fit draw survived; palette/rendition reasons state their choices.
+- **Derived palette:** Measured from the palette source's `PicturePalette` clusters bound to its measured `content_hash`. Ink, soft and accent roles are stepped toward the house inks until they clear `PaletteTargets` on the derived paper; every adjustment records target and achieved ratio. Missing palette facts, an unmeasured content digest, an achromatic frame or unmet contrast fall back to the style's house Look palette with `palette.fallback`.
+- **Renditions & cut-outs:** Chooses the smallest offered `PictureRendition` holding the printed box at the style density (recorded), or the single file with its digest; a below-density choice states `rendition.below_density`. A cutout clip is used only when the contract allows cutouts and the existing `PictureCutout` offer holds the printed width; otherwise no clip is emitted and `clip.mask_too_small` or `layout.cutout_not_authorized` states why. A picture is never upscaled past native pixels, including under seed jitter.
+- **Colophon:** Prints section name, mode, chosen form, featured source, seed, palette source with content digest prefix and adjustment count or fallback, and the source/picture credits. Reader-facing words live in pack `words.json`; reasons stay `{kind, code, params}` with scalar values only.
 
 ## Preview, apply and rollback
 
-- `make compose-ext check/preview` is read-only (writes only the requested output directory; no DB rows or editions).
-- Apply by installing the pack folder; roll back by removing the pack or reverting `section.json` / style rows.
+- `make compose-ext check/preview --bundle/--render` is a read-only preview: it writes only the requested output directory and adds no database row or frozen edition.
+- Applying a section pack is installing/removing its data folder; rollback is removing the pack or reverting its `section.json`/style rows, which restores the prior composition because no engine branch or stored compatibility state exists.
+- A removed capability degrades as described above rather than leaving dead references.
 
 ## Limits
 
-- Does not add a DB table, publish route, new primitive, renderer, cutout generator, layout DSL, template runtime, or LLM adviser.
-- `flow/section_receipt.py::preview_receipt` composes twice and returns `ReplayReceipt v1` (`scope_unstored_preview`, no DB/network).
-- Synthetic fixture pictures come from `scripts/owned_section_fixtures.py` (packs ship pins and measured facts, never image bytes).
-- Missing font glyphs record `limit.typeset.glyph_missing` (e.g., `night_out` U+2117).
-- Paper-level routing, Home/Also/Never routes, and subsections live in [paper sections](paper-sections.md).
+- The slice composes a section into a standard `PagePlan` through the pack front door and the real reader; stored section publication (S1a) reuses the existing `editions`/plans/wire/manifest/pictures/recipe/receipt/reader/stamp/Replay Lab path through `POST /v1/papers/{paper_id}/sections/{section_id}/publish` when a saved paper section id names an installed section pack, without a new table, column, migration, engine, manifest or schema bump and without editing editorial editions. Section recipe replay covers the same frozen section input over stored item versions and reuses the existing closed reasons; remix/live-updating sections and S2 section pages inside editorial editions remain unbuilt.
+- The slice adds no new primitive, new renderer, cutout generator, arbitrary layout DSL, template runtime or LLM adviser. `contracts/composition_identity.py` owns `CompositionIdentity v1` (one JCS digest over closed style, presentation, words, O-U policy, picture facts and engine); `flow/section_receipt.py::preview_receipt` composes a preview fixture twice and returns the shared `ReplayReceipt v1` with stored artifacts skipped as `scope_unstored_preview`, no database row, route or network.
+- Owned synthetic fixture pictures come from `scripts/owned_section_fixtures.py` (deterministic Pillow, `--warm-cache` into the normal picture cache, `--check` against pack pins); packs ship pins and measured facts, never image bytes. New block procedures beyond the four capability-backed forms are reviewed code, not data.
+- Pack fixtures carry real credited metadata and representative fixture text; image bytes stay outside the product repository and are served by the normal picture path or an evidence-local cache. Supplied alpha is never invented: cutouts are only the product's existing `PictureCutout` offers with an explicit hold check. A character a shipped cut lacks is recorded as `limit.typeset.glyph_missing` (the reader falls back or shows its missing-glyph mark); the night_out 2007 credit's U+2117 is recorded this way.
+- The shared owner also carries the additive `SectionGroup`/`SectionRelation`/`SectionGraph` records (optional `SectionInput.graph`), `SectionOffer.published_at`/`source_key`/`item_id`, and the per-item material adapter `facts/material_offers.py`; [paper sections](paper-sections.md) is the paper-level consumer of the same owner, its routing preview, source Home/Also/Never routes and one-level subsections.

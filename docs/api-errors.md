@@ -1,6 +1,6 @@
 ---
 governs: backend/app/platform/errors/ openapi.json backend/app/main.py
-verified: 2026-12-28
+verified: 2026-12-30
 ---
 
 # API errors
@@ -44,6 +44,7 @@ Every REST error under `/v1` is an RFC 9457 `application/problem+json` response.
 | Job conflicts | 409 `job_not_cancellable` (terminal job or committed publication), `idempotency_key_mismatch` (same key, different request) or `job_in_flight` (active job for the same key; carries `Retry-After`) |
 | Job admission | 503 `queue_saturated` when the global pending queue is full; 429 `rate_limited` when the caller's pending cap is full; both carry `Retry-After` |
 | Owned frozen edition manifest, artifact or renderer failure | 503 `edition_manifest_invalid`, `edition_artifact_unavailable` or `edition_renderer_unavailable`; foreign or absent edition stays 404 `not_found` |
+| Stored section publication refusal | 409 `section_material_unavailable` (no stored material or changed material) or 409 `section_unavailable` (missing/invalid section pack or refused composition); foreign paper/section stays 404 `not_found` and a reused idempotency key for another section is 409 `idempotency_key_mismatch` |
 | `/healthz` and `/readyz` | Keep their health bodies; excluded from the Problem `default` response |
 
 Job failures are typed `Job.error` values stored on `jobs` and exposed by job status, not Problem codes; the job-conflict 409 codes above are registered kernel codes. No route uses 207 or a second error envelope. Invalid cursors on item search and editions return 400 `invalid_cursor`.

@@ -34,6 +34,7 @@ def render(
     rows: Sequence[str | Keyed] = (),
     opened: bool = False,
     type_scale: TypeScale | None = None,
+    frame_id: str = "a4",
 ) -> list[Part]:
     """One furniture block, measured at the width the page gives it.
 
@@ -46,6 +47,7 @@ def render(
         rows=tuple(rows),
         open=opened,
         type_scale=type_scale or TypeScale(),
+        frame_id=frame_id,
     )
     return render_block(style, block, ctx, w_px, cuts)
 

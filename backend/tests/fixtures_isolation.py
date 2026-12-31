@@ -54,5 +54,6 @@ def _isolate_from_local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
         }:
             monkeypatch.delenv(name, raising=False)
 
+    monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path / "derived-pictures"))
     monkeypatch.chdir(tmp_path)
     yield

@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["festival"],
+  "properties": {
+    "festival": {
+      "type": "string",
+      "title": "Festival",
+      "description": "Festival slug or label",
+      "readOnly": true
+    }
+  },
+  "additionalProperties": false
+}

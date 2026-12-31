@@ -64,7 +64,22 @@ FIXES: dict[str, str] = {
     ),
     "manifest_unknown_field": (
         "remove the unknown field; allowed fields are id, name, version, sdk, produces, "
-        "data_class, timeout_s, config, auth, capabilities, consume_follows, credit"
+        "data_class, timeout_s, config, auth, capabilities, consume_follows, credit, "
+        "facts, behaviours"
+    ),
+    "manifest_facts_contract_incompatible": (
+        'set [facts] contract to "facts@1" (the installed facts contract version)'
+    ),
+    "manifest_unknown_fact_capability": (
+        "use only ordered_rows, start_times, picture, prose in [facts] capabilities"
+    ),
+    "manifest_bad_facts": (
+        'write [facts] as a table with contract = "facts@1" and a non-empty unique '
+        "capabilities list"
+    ),
+    "manifest_unknown_behaviour": ("use only own_channel, group_rows in [behaviours] capabilities"),
+    "manifest_bad_behaviours": (
+        "write [behaviours] as a table with a unique capabilities list of closed names"
     ),
     "manifest_bad_id": (
         "set id to lowercase letters, digits and underscores starting with a letter, "

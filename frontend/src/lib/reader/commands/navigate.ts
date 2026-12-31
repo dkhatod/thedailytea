@@ -90,7 +90,7 @@ export function goPage(r: ReaderState, index: number, keepScale = r.zoomed) {
 	r.cover = false;
 	const sheet = r.desk.sheets[index];
 	const scale = keepScale ? Math.max(r.singleScale(), r.cam.s) : r.singleScale();
-	moveTo(r, topAligned(sheet, r.viewport, scale, { x: 24, y: 44 }));
+	moveTo(r, topAligned(sheet, r.viewport, scale, r.singlePad()));
 }
 
 export function goShelf(r: ReaderState, instant = false) {
@@ -552,7 +552,7 @@ export function scheduleSnap(r: ReaderState) {
 		if (found.distance < Math.min(r.viewport.h * 0.34, r.pageSize.h * r.cam.s * 0.42)) {
 			const sheet = r.desk.sheets[found.index];
 			r.gi = found.index;
-			moveTo(r, topAligned(sheet, r.viewport, r.cam.s, { x: 24, y: 44 }));
+			moveTo(r, topAligned(sheet, r.viewport, r.cam.s, r.singlePad()));
 		} else updateActiveFromScroll(r);
 	});
 }

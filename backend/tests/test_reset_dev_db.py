@@ -1,9 +1,10 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from scripts import reset_dev_db
 
-from app.db_targets import ResetRefused
+from app.db_targets import ResetPreflight, ResetRefused
 
 URL = "postgresql://u:p@localhost:5432/dailytea"
 
@@ -17,6 +18,13 @@ class Settings:
 
 def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.config.load_settings", lambda: Settings())
+
+
+def _stub_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
+    def verify(path: Path, settings: object, identity: object) -> SimpleNamespace:
+        return SimpleNamespace(database=identity, code_sha="a" * 40, dump_sha256="b" * 64)
+
+    monkeypatch.setattr(reset_dev_db, "verify_reset_backup", verify)
 
 
 def test_uses_shared_guard() -> None:
@@ -40,15 +48,20 @@ def test_apply_preflights_before_dropping(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     _settings(monkeypatch)
+    _stub_manifest(monkeypatch)
     backup = tmp_path / "dump"
     backup.write_text("backup")
     calls: list[str] = []
-    monkeypatch.setattr(reset_dev_db, "preflight", lambda t: calls.append("preflight"))
+    monkeypatch.setattr(
+        reset_dev_db, "preflight", lambda t: calls.append("preflight") or ResetPreflight(3, 0)
+    )
     monkeypatch.setattr(reset_dev_db, "reset_database", lambda t: calls.append("reset"))
     argv = ["--apply", "--confirm-database", "dailytea", "--backup-file", str(backup)]
     assert reset_dev_db.main(argv) == 0
     assert calls == ["preflight", "reset"]
-    assert "backup sha256:" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "verified backup:" in out
+    assert "preflight: tables=3 other_sessions=0" in out
 
 
 @pytest.mark.parametrize(
@@ -71,6 +84,7 @@ def test_preflight_refusal_aborts_before_dropping(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     _settings(monkeypatch)
+    _stub_manifest(monkeypatch)
     backup = tmp_path / "dump"
     backup.write_text("backup")
 

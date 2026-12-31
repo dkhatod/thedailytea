@@ -483,6 +483,18 @@ tests = [
 ]
 why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the youtube plugin itself"
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/quality_plugins/**"
+tests = [
+  "backend/tests/test_plugin_quality.py",
+]
+why = "test_plugin_quality discovers these fixture plugins through PluginHost by path; no import names their __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/festival_schedule_demo/**"
+tests = [
+  "backend/tests/test_plugin_fact_s1_witness.py",
+]
+why = "test_plugin_fact_s1_witness copies and loads the fixture through PluginHost by path and runs ext check_folder; no import names the fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/fixtures/plugins/secretdemo/**"
 tests = [
   "backend/tests/test_source_settings_db.py",

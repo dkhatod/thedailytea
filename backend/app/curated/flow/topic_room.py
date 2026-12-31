@@ -21,11 +21,16 @@ from app.curated.contracts.desk_records import RoomSpec, RoomTier
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.title_key import display_title
+from app.curated.typeset.lines import fit_lines
 
-from .form_primitives import _lines, _text, _width
+from .form_primitives import _cut, _lines, _text, _width, line_px_for
 from .room_axis import _axis
 from .room_monument import _monument
 from .room_photo import photo_ground
+from .room_rows import _restates as _restates
+from .room_rows import _row_height as _row_height
+from .room_rows import _rows as _rows
 from .room_support import _bars, _day, _row, _shape, weight_of
 from .screen_furniture import cut_of
 
@@ -49,12 +54,6 @@ def tier_of(spec: RoomSpec, weight: int) -> RoomTier:
     return next(one for one in spec.tiers if weight >= one.min_weight)
 
 
-def _restates(item: ItemFacts) -> bool:
-    """Whether a summary only repeats its headline (GAP-47): it prints once, not twice."""
-    brief = (item.brief or "").casefold().strip()
-    return not brief or brief.startswith(item.title.casefold()[:40])
-
-
 def room(
     style: Style,
     facts: Mapping[str, ItemFacts],
@@ -67,6 +66,7 @@ def room(
     desk_id: str = "",
     seated: Sequence[str] = (),
     palette: Palette | None = None,
+    ledger_total: int | None = None,
 ) -> Room:
     """The room: stories ranked by the spec's weight, at the tier the lead's breadth earns.
 
@@ -82,7 +82,8 @@ def room(
     if spec.mode == "ledger":
         return _ledger(
             style, spec, [one for one in items if one.item_id not in set(seated)],
-            first=len(set(seated)) + 1, box=box, topic=topic,
+            first=len(set(seated)) + 1, box=box, topic=topic, frame=frame,
+            total=ledger_total,
         )  # fmt: skip
     lead, rest = items[0], items[1:]
     tier = tier_of(spec, weight_of(lead, spec.weight))
@@ -100,17 +101,17 @@ def room(
     x0, top, w, h = box
     out: list[Primitive] = []
 
-    label_size, _, label_cut = _row(style, spec.label_type, "label")
+    label_size, _, label_cut = _row(style, spec.label_type, "label", frame=frame)
     y = 0
-    y += _head(out, style, spec, items, topic, x0=x0, w=w, y=y)
+    y += _head(out, style, spec, items, topic, x0=x0, w=w, y=y, frame=frame)
     y += spec.gap_px
-    y += _lead(out, style, spec, tier, lead, x0=x0, w=w, y=y, reasons=reasons)
+    y += _lead(out, style, spec, tier, lead, x0=x0, w=w, y=y, reasons=reasons, frame=frame)
     y += spec.gap_px
 
     # The lead leaves the rows (at least `min_rows`) first, then the dated axis; a drop says why.
     room_px = h - y
     axis_px = spec.axis_px + spec.gap_px
-    row_cost = [_row_height(style, spec, tier, one, w) for one in rest]
+    row_cost = [_row_height(style, spec, tier, one, w, frame=frame) for one in rest]
     floor = sum(row_cost[: spec.min_rows]) + (_MORE_PX if len(rest) > spec.min_rows else 0)
     use_axis = spec.axis and len(items) >= spec.axis_min_items
     if use_axis and room_px - axis_px < floor:
@@ -131,7 +132,19 @@ def room(
         shown.append(one)
         used += cost
     left = rest[len(shown) :]
-    y += _rows(out, style, spec, tier, shown, x0=x0, w=w, y=y, costs=row_cost)
+    y += _rows(
+        out,
+        style,
+        spec,
+        tier,
+        shown,
+        x0=x0,
+        w=w,
+        y=y,
+        costs=row_cost,
+        frame=frame,
+        findings=reasons,
+    )
     if left:
         out.append(
             _text(
@@ -157,7 +170,7 @@ def room(
             )
         )
     if use_axis:
-        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
+        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px, frame=frame)
     # The ground is set last, where blocks leave most air (GAP-58): the least covered band wins.
     photo, photo_reason = photo_ground(spec, items, palette, frame, out)
     ground, ground_params = (
@@ -171,7 +184,16 @@ def room(
         # One reason states the ground: the word, where it sits, and why no photograph took it.
         key = "why" if ground is not None else "photo"
         why = {key: photo_reason.params["why"]} if photo_reason is not None else {}
-        reasons.append(Reason(kind="layout", code="room.ground", params={**ground_params, **why}))
+        params = {**ground_params, **why}
+        if ground is None and photo_reason is not None and ground_params.get("why") == "covered":
+            params.update(
+                {
+                    "ground": "word",
+                    "why": photo_reason.params["why"],
+                    "word": "none",
+                }
+            )
+        reasons.append(Reason(kind="layout", code="room.ground", params=params))
     if top:
         out = [one.model_copy(update={"y_px": one.y_px + top}) for one in out]
     if photo:
@@ -212,7 +234,13 @@ def _ground(
     word = topic.upper()
     unit = max(1, _width(word, cut, 100))
     full = min(w * 1.0 / unit * 100, h * 0.5)
+    pad = 4
     texts = [one for one in placed if one.type == "text"]
+    blocked = [
+        one
+        for one in placed
+        if one.type == "rule" or (one.type == "text" and (one.size_px or 0) <= 14)
+    ]
     best: tuple[float, str, float, float] | None = None
     for step in spec.ground_steps:
         size = full * step
@@ -228,12 +256,24 @@ def _ground(
                     area += dy * dx
             return area / (ink_h * w)
 
+        def collides(y: float, size: float = size) -> bool:
+            top, bottom = y + size * _INK_TOP, y + size * _INK_BOTTOM
+            return any(
+                min(bottom, one.y_px + one.h_px + pad) - max(top, one.y_px - pad) > 0
+                and min(x0 + w, one.x_px + one.w_px + pad) - max(x0, one.x_px - pad) > 0
+                for one in blocked
+            )
+
         bands = {
             "foot": h - size * _INK_BOTTOM,
             "middle": (h - size) * 0.5,
             "head": 0.0,
         }
-        name = min(bands, key=lambda key: covered(bands[key]))
+        ranked = sorted(bands, key=lambda key: covered(bands[key]))
+        name = next((key for key in ranked if not collides(bands[key])), ranked[0])
+        if collides(bands[name]):
+            best = (size, name, 1.0, bands[name])
+            continue
         share = covered(bands[name])
         best = (size, name, share, bands[name])
         if share <= spec.ground_max_cover:
@@ -293,8 +333,9 @@ def _head(
     w: int,
     y: int,
     counts: str = "",
+    frame: Frame,
 ) -> int:
-    size, _, cut = _row(style, spec.head_type, "label")
+    size, _, cut = _row(style, spec.head_type, "label", frame=frame)
     stories, reports = len(items), sum(weight_of(one, spec.weight) for one in items)
     counts = counts or style.labels.get("room.head", "{stories} · {reports}").format(
         stories=_counted(style, "room.stories", stories, "{n} stories"),
@@ -344,10 +385,11 @@ def _lead(
     w: int,
     y: int,
     reasons: list[Reason],
+    frame: Frame,
 ) -> int:
     """The headline, its summary, and the small gauge: one tick for every newsroom that filed."""
     top = y
-    k_size, _, k_cut = _row(style, spec.label_type, "label")
+    k_size, _, k_cut = _row(style, spec.label_type, "label", frame=frame)
     kicker = style.labels.get("room.kicker", "Lead · published {day}").format(day=_day(lead))
     out.append(
         _text(
@@ -359,7 +401,9 @@ def _lead(
     outlets = lead.coverage.outlets if lead.coverage else ()
     monument = False
     if tier.numeral_type and len(outlets) >= 2:
-        spent, arranged = _monument(out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y)
+        spent, arranged = _monument(
+            out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y, frame=frame
+        )
         monument = spent > 0
         y += spent
         if monument:
@@ -386,28 +430,41 @@ def _lead(
                     },
                 )
             )
-    h_size, h_line, h_cut = _row(style, tier.headline_type, "title")
-    lines = _lines(lead.title, w, int(h_size), h_cut, limit=8)
+    h_size, _, h_cut = _row(style, tier.headline_type, "title", frame=frame)
+    title_text = display_title(lead.title)
+    fitted, _ = fit_lines(
+        title_text, _cut(h_cut), float(h_size), float(w), floor_share=0.55, findings=reasons
+    )
+    base_size = max(24, int(fitted))
+    fit_size = base_size
+    lines = _lines(title_text, w, fit_size, h_cut, balanced=True)
+    while len(lines) > 8 and fit_size > max(24, int(base_size * 0.55)):
+        fit_size -= 2
+        lines = _lines(title_text, w, fit_size, h_cut, balanced=True)
+    h_size = fit_size
+    h_line = max(1, round(line_px_for("title", fit_size)))
+    headline_h = h_line * len(lines)
     headline = _text(
-        "title", lead.title, x=x0, y=y, w=w, h=h_line * len(lines), size=h_size, cut=h_cut,
-        tone="chalk", lines=lines, slot="lead",
+        "title", display_title(lead.title), x=x0, y=y, w=w, h=headline_h,
+        size=h_size, cut=h_cut, tone="chalk", lines=lines, slot="lead",
     )  # fmt: skip
-    out.append(headline.model_copy(update={"item_id": lead.item_id}))
-    y += h_line * len(lines) + 14
+    out.append(headline.model_copy(update={"item_id": lead.item_id, "group_id": "room:item"}))
+    y += headline_h + 14
     if _restates(lead):
         reasons.append(
             Reason(kind="layout", code="room.summary_dropped", params={"why": "restates_title"})
         )
     else:
-        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
+        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)
         sm = _lines((lead.brief or ""), int(w * 0.8), int(s_size), s_cut, limit=3, ellipsis=True)
+        deck_h = round(s_line * len(sm))
         out.append(
             _text(
-                "deck", lead.brief or "", x=x0, y=y, w=int(w * 0.8), h=s_line * len(sm),
+                "deck", lead.brief or "", x=x0, y=y, w=int(w * 0.8), h=deck_h,
                 size=s_size, cut=s_cut, tone="soft", lines=sm,
             )
         )  # fmt: skip
-        y += s_line * len(sm) + 14
+        y += deck_h + 14
     if outlets:
         if not monument:
             n = len(outlets)
@@ -427,113 +484,19 @@ def _lead(
                 )
             )  # fmt: skip
             y += spec.gauge_px + 10
-        m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
+        m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta", frame=frame)
         names = _lines(
             " · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2, ellipsis=True
         )
+        names_h = round(m_line * len(names))
         out.append(
             _text(
-                "note", " · ".join(outlets), x=x0, y=y, w=int(w * 0.9), h=m_line * len(names),
+                "note", " · ".join(outlets), x=x0, y=y, w=int(w * 0.9), h=names_h,
                 size=m_size, cut=m_cut, tone="soft", lines=names,
             )
         )  # fmt: skip
-        y += m_line * len(names)
+        y += names_h
     return y - top
-
-
-def _row_height(style: Style, spec: RoomSpec, tier: RoomTier, item: ItemFacts, w: int) -> int:
-    pad = 12
-    t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
-    gutter = 52
-    strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
-    title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=8)
-    h = pad * 2 + t_line * len(title)
-    if tier.row_summary and not _restates(item):
-        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
-        h += 8 + s_line * len(
-            _lines(item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2, ellipsis=True)
-        )
-    if tier.row_meta:
-        h += 20
-    return h
-
-
-def _rows(
-    out: list[Primitive],
-    style: Style,
-    spec: RoomSpec,
-    tier: RoomTier,
-    shown: Sequence[ItemFacts],
-    *,
-    x0: int,
-    w: int,
-    y: int,
-    costs: Sequence[int],
-    first: int = 2,
-) -> int:
-    pad, gutter = 12, 52
-    strip = 14 * (spec.tick_px + spec.tick_gap_px) + 24
-    t_size, t_line, t_cut = _row(style, tier.row_type, "row-title")
-    l_size, _, l_cut = _row(style, spec.label_type, "label")
-    cursor = y
-    for rank, item in enumerate(shown, start=first):
-        cost = costs[rank - first]
-        out.append(
-            Primitive(
-                type="rule", role="rule", x_px=x0, y_px=cursor, w_px=w, h_px=1, tone="hair",
-                group_id="room:rule",
-            )
-        )  # fmt: skip
-        out.append(
-            _text(
-                "label", f"{rank:02d}", x=x0, y=cursor + pad + 3, w=gutter - 8, h=int(l_size) + 4,
-                size=l_size, cut=l_cut, tone="soft", caps=True, tracking=1.6,
-            )
-        )  # fmt: skip
-        title = _lines(item.title, w - gutter - strip, int(t_size), t_cut, limit=8)
-        text_y = cursor + pad
-        heading = _text(
-            "heading", item.title, x=x0 + gutter, y=text_y, w=w - gutter - strip,
-            h=t_line * len(title), size=t_size, cut=t_cut, tone="chalk", lines=title,
-        )  # fmt: skip
-        out.append(heading.model_copy(update={"item_id": item.item_id}))
-        text_y += t_line * len(title)
-        if tier.row_summary and not _restates(item):
-            s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary")
-            sm = _lines(
-                item.brief or "", w - gutter - strip, int(s_size), s_cut, limit=2, ellipsis=True
-            )
-            out.append(
-                _text(
-                    "deck", item.brief or "", x=x0 + gutter, y=text_y + 8, w=w - gutter - strip,
-                    h=s_line * len(sm), size=s_size, cut=s_cut, tone="soft", lines=sm,
-                )
-            )  # fmt: skip
-        outlets = item.coverage.outlets if item.coverage else ()
-        if tier.row_meta and outlets:
-            # The room reserved this line (`_row_height`): it names who filed, small.
-            m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta")
-            meta_y = cursor + cost - pad - m_line
-            names = _lines(
-                " · ".join(outlets), w - gutter - strip, int(m_size), m_cut, limit=1, ellipsis=True
-            )
-            out.append(
-                _text(
-                    "note", " · ".join(outlets), x=x0 + gutter, y=meta_y, w=w - gutter - strip,
-                    h=m_line, size=m_size, cut=m_cut, tone="soft", lines=names,
-                )
-            )  # fmt: skip
-        n = weight_of(item, spec.weight)
-        pitch = spec.tick_px + spec.tick_gap_px
-        out.append(
-            _shape(
-                _bars(n, tick=spec.tick_px, gap=spec.tick_gap_px, high=spec.gauge_px - 4),
-                x=x0 + w - n * pitch, y=cursor + pad + 4, w=n * pitch, h=spec.gauge_px - 4,
-                group="room:strip",
-            )
-        )  # fmt: skip
-        cursor += cost
-    return cursor - y
 
 
 def _ledger(
@@ -544,6 +507,8 @@ def _ledger(
     first: int,
     box: tuple[int, int, int, int],
     topic: str,
+    frame: Frame,
+    total: int | None = None,
 ) -> Room:
     """The room's books: the stories it had no room for, ranked on, on the paper's daylight.
 
@@ -555,12 +520,16 @@ def _ledger(
     if not items:
         return Room(primitives=[], reasons=[])
     out: list[Primitive] = []
-    count = _counted(style, "room.ledger.head", len(items), "{n} more stories")
-    y = _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count) + spec.gap_px
+    remaining = len(items) if total is None else total
+    count = _counted(style, "room.ledger.head", remaining, "{n} more stories")
+    y = (
+        _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count, frame=frame)
+        + spec.gap_px
+    )
     room_px = h - y
     chosen, costs = spec.tiers[-1], []
     for tier in spec.tiers:
-        costs = [_row_height(style, spec, tier, one, w) for one in items]
+        costs = [_row_height(style, spec, tier, one, w, frame=frame) for one in items]
         chosen = tier
         if sum(costs) <= room_px:
             break
@@ -572,6 +541,14 @@ def _ledger(
         shown.append(one)
         used += cost
     left = items[len(shown) :]
+    spare = room_px - used
+    axis_will_fill = bool(
+        spec.axis and len(items) >= spec.axis_min_items and spare >= spec.axis_px + spec.gap_px
+    )
+    share_px = 0
+    if not left and len(shown) > 1 and not axis_will_fill and spare > spec.gap_px * 4:
+        share_px = max(0, min(spare // (len(shown) + 1), 140))
+        y += share_px
     reasons = [
         Reason(
             kind="layout",
@@ -585,9 +562,23 @@ def _ledger(
             },
         )
     ]
-    y += _rows(out, style, spec, chosen, shown, x0=x0, w=w, y=y, costs=costs, first=first)
+    y += _rows(
+        out,
+        style,
+        spec,
+        chosen,
+        shown,
+        x0=x0,
+        w=w,
+        y=y,
+        costs=costs,
+        first=first,
+        frame=frame,
+        after_px=share_px,
+        findings=reasons,
+    )
     if left:
-        l_size, _, l_cut = _row(style, spec.label_type, "label")
+        l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)
         out.append(
             _text(
                 "label", style.labels.get("room.more", "+ {n} more").format(n=len(left)),
@@ -606,7 +597,7 @@ def _ledger(
     # row asks and slack holds; the ground word follows the same measure as in the room.
     slack = h - (y + _MORE_PX if left else y)
     if spec.axis and len(items) >= spec.axis_min_items and slack >= spec.axis_px + spec.gap_px:
-        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px)
+        _axis(out, style, spec, items, x0=x0, w=w, y=h - spec.axis_px, frame=frame)
         reasons.append(
             Reason(
                 kind="layout",

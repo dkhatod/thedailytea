@@ -19,6 +19,7 @@ from app.fetch.guard import (
 )
 from app.fetch.policy import SAFE, FetchMode
 from app.fetch.robots import RobotsGuardTransport
+from app.fetch.runtime import FetchRuntime, host_runtime
 from app.fetch.scope import CONTENT, PROVIDER_API, TransportScope
 from app.fetch.stealth import stealth_headers
 
@@ -30,21 +31,33 @@ def build_client(
     inner: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver = system_resolver,
     budget: HostBudget | None = None,
+    runtime: FetchRuntime | None = None,
     mode: FetchMode = SAFE,
     scope: TransportScope = CONTENT,
 ) -> httpx.AsyncClient:
     """The guarded client for one fetch policy and transport scope.
 
-    `inner` and `resolver` exist for tests: pass an `httpx.MockTransport` and a
-    fake resolver to exercise the guard without the network. The returned client
+    By default the client uses the host fetch runtime shared by every host-owned
+    client on the running event loop (one loop per API or worker process):
+    per-origin robots cache, host budget and pacing/deferral. A caller may pass
+    its own `runtime`, or a `budget` for an isolated runtime. `inner` and
+    `resolver` exist for tests: pass an `httpx.MockTransport` and a fake
+    resolver to exercise the guard without the network. The returned client
     remembers how to rebuild itself for another policy (a per-source stealth
-    switch shares the same budget and mock transport).
+    switch shares the same runtime and mock transport).
     """
-    shared_budget = budget if budget is not None else HostBudget()
+    if runtime is None:
+        runtime = FetchRuntime(budget=budget) if budget is not None else host_runtime()
+    elif budget is not None and budget is not runtime.budget:
+        runtime = FetchRuntime(budget=budget, robots=runtime.robots, pacer=runtime.pacer)
     guarded = GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes)
-    transport: httpx.AsyncBaseTransport = BudgetTransport(guarded, budget=shared_budget)
+    transport: httpx.AsyncBaseTransport = BudgetTransport(guarded, budget=runtime.budget)
+    robots_transport: RobotsGuardTransport | None = None
     if mode == SAFE:
-        transport = RobotsGuardTransport(transport)
+        robots_transport = RobotsGuardTransport(
+            transport, cache=runtime.robots, pacer=runtime.pacer
+        )
+        transport = robots_transport
     headers = (
         {"User-Agent": USER_AGENT}
         if mode == SAFE
@@ -59,6 +72,7 @@ def build_client(
     )
     cast(Any, client)._tea_scope = scope
     cast(Any, client)._tea_mode = mode
+    cast(Any, client)._tea_robots = robots_transport
 
     def rebuild(next_mode: FetchMode, next_scope: TransportScope = scope) -> httpx.AsyncClient:
         return build_client(
@@ -66,7 +80,7 @@ def build_client(
             max_bytes=max_bytes,
             inner=inner,
             resolver=resolver,
-            budget=shared_budget,
+            runtime=runtime,
             mode=next_mode,
             scope=next_scope,
         )

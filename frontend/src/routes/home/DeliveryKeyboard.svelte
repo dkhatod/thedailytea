@@ -2,11 +2,11 @@
 	let { playing, onskip }: { playing: boolean; onskip: () => void } = $props();
 </script>
 
-<svelte:window onkeydown={(event) => {
-	if (!playing) return;
-	if (event.key === 'Escape') onskip();
-	if (event.key === 'Tab') {
-		event.preventDefault();
-		document.querySelector<HTMLButtonElement>('.delivery-scene .skip')?.focus();
-	}
-}} />
+<svelte:window
+	onkeydown={(event) => {
+		if (playing && event.key === 'Escape') onskip();
+	}}
+	onpointerdown={(event) => {
+		if (playing && event.button === 0) onskip();
+	}}
+/>

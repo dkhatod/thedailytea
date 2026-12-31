@@ -148,10 +148,30 @@ def head(
     With no `top_px` it sits in the frame's top margin, its rule 12 px above the flow, which
     is where a page keeps its head when the frame's margins already leave room for one.
     """
-    top = frame.margin_top_px - HEAD_BAND_PX if top_px is None else top_px
     words = {**edition_words(style, plan), "section.name": section, "section.label": label}
+    if top_px is None and not head_fits(style, frame):
+        parts = render(
+            style,
+            "head-compact",
+            words,
+            frame.content_px,
+            cuts,
+            type_scale=frame.type_scale,
+            frame_id=frame.frame_id,
+        )
+        height = max((part.height_px for part in parts), default=0)
+        top = max(frame.margin_top_px - height - style.tokens.spacing_px[0], 0)
+        primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
+        return primitives
+    top = frame.margin_top_px - HEAD_BAND_PX if top_px is None else top_px
     parts = render(
-        style, "running-head", words, frame.content_px, cuts, type_scale=frame.type_scale
+        style,
+        "running-head",
+        words,
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+        frame_id=frame.frame_id,
     )
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
     return primitives
@@ -185,7 +205,15 @@ def folio(
         "edition.label": plan.label if cover else section,
         "cover.shape": "",
     }
-    parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
+    parts = render(
+        style,
+        "folio",
+        words,
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+        frame_id=frame.frame_id,
+    )
     reserve = max((part.height_px for part in parts), default=0)
     top = frame.height_px - frame.folio_bottom_px - reserve
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
@@ -214,7 +242,15 @@ def folio_height(
         "edition.label": plan.label if cover else section,
         "cover.shape": "",
     }
-    parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
+    parts = render(
+        style,
+        "folio",
+        words,
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+        frame_id=frame.frame_id,
+    )
     return max((part.height_px for part in parts), default=0)
 
 

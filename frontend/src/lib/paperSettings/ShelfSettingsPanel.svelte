@@ -53,6 +53,9 @@
 		onLiveCloth,
 		onSetRoom,
 		onSetHidden,
+		onMove,
+		canMoveUp = false,
+		canMoveDown = false,
 		isDevice = false,
 		isReader = false,
 		deviceParentName = '',
@@ -77,6 +80,9 @@
 		onLiveCloth?: (hex: string) => void;
 		onSetRoom: (room: Room) => void;
 		onSetHidden: (hidden: boolean) => void;
+		onMove?: (direction: -1 | 1) => void;
+		canMoveUp?: boolean;
+		canMoveDown?: boolean;
 		                                                                         
 		isDevice?: boolean;
 		                                                                
@@ -415,6 +421,28 @@
 
 				<section class="ps-psec" aria-label={TERMS.shelf}>
 					<h3>{TERMS.shelf}</h3>
+					{#if onMove}
+						<div class="ps-fieldrow">
+							<span>Order</span>
+							<div class="ps-ordergroup">
+								<button
+									type="button"
+									class="btn quiet"
+									aria-label="Move {section.name} up"
+									disabled={!canMoveUp}
+									onclick={() => onMove(-1)}>Move up</button
+								>
+								<button
+									type="button"
+									class="btn quiet"
+									aria-label="Move {section.name} down"
+									disabled={!canMoveDown}
+									onclick={() => onMove(1)}>Move down</button
+								>
+							</div>
+						</div>
+						<p class="note">Changes the order this section prints in.</p>
+					{/if}
 					<div class="ps-fieldrow">
 						<span>Room</span>
 						<div class="seg ps-roomseg" role="radiogroup" aria-label="Room for {section.name}">
@@ -640,6 +668,13 @@
 		color: var(--ink);
 		background: var(--sheet);
 		box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line);
+	}
+	.ps-ordergroup {
+		display: flex;
+		gap: calc(0.375 * var(--ps-rem, 16px));
+	}
+	.ps-ordergroup .btn[disabled] {
+		opacity: 0.45;
 	}
 	.ps-panel .btn:focus-visible,
 	.ps-panel .iconbtn:focus-visible,

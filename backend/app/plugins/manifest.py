@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -18,6 +20,9 @@ from app.plugins.errors import ManifestError
 from app.plugins.manifest_auth import read_auth
 from app.plugins.manifest_credit import read_credit
 from app.plugins.sdk import (
+    BEHAVIOURS,
+    FACT_CAPABILITIES,
+    FACTS_CONTRACT_VERSION,
     SDK_VERSION,
     NameSearchCapability,
     PluginManifest,
@@ -44,6 +49,8 @@ _KNOWN_FIELDS = frozenset(
         "capabilities",
         "consume_follows",
         "credit",
+        "facts",
+        "behaviours",
     }
 )
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
@@ -166,6 +173,101 @@ def _parse_capabilities(raw: object) -> ProviderCapabilities:
     )
 
 
+@dataclass(frozen=True)
+class PluginDeclarations:
+    """The closed facts and behaviour declarations a loaded manifest records."""
+
+    behaviours: frozenset[str] = frozenset()
+    facts_contract: str | None = None
+    facts_capabilities: tuple[str, ...] = ()
+
+
+def declarations_from_manifest(manifest: PluginManifest) -> PluginDeclarations:
+    return PluginDeclarations(
+        behaviours=frozenset(manifest.behaviours),
+        facts_contract=manifest.facts_contract,
+        facts_capabilities=manifest.facts_capabilities,
+    )
+
+
+def declarations_from_stored(raw: Mapping[str, object]) -> PluginDeclarations:
+    """Read declarations from a plugins.manifest JSON row, ignoring unknown values."""
+    raw_behaviours = raw.get("behaviours")
+    behaviours = (
+        frozenset(one for one in raw_behaviours if isinstance(one, str) and one in BEHAVIOURS)
+        if isinstance(raw_behaviours, (list, tuple))
+        else frozenset()
+    )
+    contract = raw.get("facts_contract")
+    facts_contract = contract if isinstance(contract, str) else None
+    raw_caps = raw.get("facts_capabilities")
+    facts_capabilities = (
+        tuple(one for one in raw_caps if isinstance(one, str) and one in FACT_CAPABILITIES)
+        if isinstance(raw_caps, (list, tuple))
+        else ()
+    )
+    if facts_contract is None:
+        facts_capabilities = ()
+    return PluginDeclarations(
+        behaviours=behaviours,
+        facts_contract=facts_contract,
+        facts_capabilities=facts_capabilities,
+    )
+
+
+def _parse_facts(raw: object) -> tuple[str, tuple[str, ...]]:
+    if not isinstance(raw, dict):
+        raise ManifestError("bad_facts", "facts must be a table")
+    unknown = sorted(set(raw) - {"contract", "capabilities"})
+    if unknown:
+        raise ManifestError("bad_facts", f"unknown facts field {unknown[0]!r}")
+    contract = raw.get("contract")
+    if not isinstance(contract, str):
+        raise ManifestError("bad_facts", "facts.contract must be a string")
+    if contract != FACTS_CONTRACT_VERSION:
+        raise ManifestError(
+            "facts_contract_incompatible",
+            f"facts.contract {contract!r} must be {FACTS_CONTRACT_VERSION!r}",
+        )
+    capabilities = raw.get("capabilities")
+    if not isinstance(capabilities, list) or not capabilities:
+        raise ManifestError("bad_facts", "facts.capabilities must be a non-empty list")
+    clean: list[str] = []
+    for capability in capabilities:
+        if not isinstance(capability, str):
+            raise ManifestError("bad_facts", "facts.capabilities entries must be strings")
+        if capability not in FACT_CAPABILITIES:
+            raise ManifestError(
+                "unknown_fact_capability",
+                f"unknown fact capability {capability!r}",
+            )
+        if capability in clean:
+            raise ManifestError("bad_facts", f"duplicate fact capability {capability!r}")
+        clean.append(capability)
+    return contract, tuple(clean)
+
+
+def _parse_behaviours(raw: object) -> tuple[str, ...]:
+    if not isinstance(raw, dict):
+        raise ManifestError("bad_behaviours", "behaviours must be a table")
+    unknown = sorted(set(raw) - {"capabilities"})
+    if unknown:
+        raise ManifestError("bad_behaviours", f"unknown behaviours field {unknown[0]!r}")
+    capabilities = raw.get("capabilities")
+    if not isinstance(capabilities, list):
+        raise ManifestError("bad_behaviours", "behaviours.capabilities must be a list")
+    clean: list[str] = []
+    for capability in capabilities:
+        if not isinstance(capability, str):
+            raise ManifestError("bad_behaviours", "behaviours.capabilities entries must be strings")
+        if capability not in BEHAVIOURS:
+            raise ManifestError("unknown_behaviour", f"unknown behaviour {capability!r}")
+        if capability in clean:
+            raise ManifestError("bad_behaviours", f"duplicate behaviour {capability!r}")
+        clean.append(capability)
+    return tuple(clean)
+
+
 def load_manifest(path: Path) -> PluginManifest:
     """Parse and validate `plugin.toml`. Raises ManifestError on any failure."""
     try:
@@ -221,6 +323,12 @@ def load_manifest(path: Path) -> PluginManifest:
             "bad_consume_follows", f"consume_follows {consume_follows!r} must be true or false"
         )
 
+    facts_contract: str | None = None
+    facts_capabilities: tuple[str, ...] = ()
+    if "facts" in raw:
+        facts_contract, facts_capabilities = _parse_facts(raw["facts"])
+    behaviours = _parse_behaviours(raw["behaviours"]) if "behaviours" in raw else ()
+
     check_sdk_range(raw["sdk"])
 
     return PluginManifest(
@@ -239,4 +347,7 @@ def load_manifest(path: Path) -> PluginManifest:
         credit=credit,
         capabilities=capabilities,
         consume_follows=consume_follows,
+        facts_contract=facts_contract,
+        facts_capabilities=facts_capabilities,
+        behaviours=behaviours,
     )

@@ -156,4 +156,18 @@
 		outline: 2px solid var(--ink);
 		outline-offset: 2px;
 	}
+	@media (max-width: 600px), (pointer: coarse) {
+		.why-trigger {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 44px;
+			min-height: 44px;
+			padding: 0;
+		}
+		.why-close {
+			min-width: 44px;
+			min-height: 44px;
+		}
+	}
 </style>

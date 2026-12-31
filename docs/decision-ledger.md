@@ -1,6 +1,6 @@
 ---
-governs: backend/app/services/decision_ledger.py backend/app/services/edition_why.py backend/app/api/v1/edition_why.py backend/app/schemas/edition_why.py
-verified: 2026-12-24
+governs: backend/app/services/decision_ledger.py backend/app/services/edition_why.py backend/app/api/v1/edition_why.py backend/app/curated/contracts/edition_response.py
+verified: 2026-12-29
 ---
 
 # The decision ledger

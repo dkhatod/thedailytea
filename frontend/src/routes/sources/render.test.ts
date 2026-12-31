@@ -1,7 +1,10 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { EditionSummary, JobStatus, Source, StarterSource } from '../../lib/paper/types';
+import type { components } from '../../lib/api/generated/client';
+import type { JobStatus, Source, StarterSource } from '../../lib/paper/types';
 import Home from './+page.svelte';
+
+type EditionSummary = components['schemas']['EditionSummary'];
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 

@@ -17,9 +17,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 
-from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.editorial import format_minutes
-from app.curated.contracts.facts import ItemFacts, source_display_name
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -144,109 +143,6 @@ def row(
     )
 
 
-def preview_grid(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    facts: Mapping[str, ItemFacts],
-    ids: Sequence[str],
-    widths: Sequence[int],
-    *,
-    grid: PreviewGrid,
-    principal: str = "preview",
-    type_scale: TypeScale | None = None,
-    one_credit: bool = False,
-) -> Item:
-    """One uniform preview block: outlet, headline, first lines and minutes per cell.
-
-    No cell carries a picture and every cell uses the same style blocks and the same box
-    height. The grid is one make-up unit, so the pour cannot leave a hole in the middle.
-    `one_credit` prints the story's one publisher: a source whose own name is a chain of
-    newsletters names the first on a narrow cell, where the whole chain would run to three
-    lines and read as a label, not a credit (the page-end band).
-    """
-    cells = [facts[identifier] for identifier in ids if identifier in facts]
-    cells = cells[: grid.columns * grid.rows]
-    if not cells:
-        raise ValueError("a preview grid needs at least one cell")
-    slot = sum(widths) + grid.gutter_px * (len(widths) - 1)
-    cell_width = (slot - grid.gutter_px * (grid.columns - 1)) // grid.columns
-    group_id = f"preview:{principal}"
-    out: list[Part] = []
-    boxes: list[list[Part]] = []
-    for cell in cells:
-        credit = source_display_name(cell) or ""
-        if one_credit:
-            credit = credit.split("|", 1)[0].strip()
-        blocks = (
-            _render(
-                style,
-                cuts,
-                grid.kicker_block,
-                {"item.kicker": credit},
-                cell,
-                cell_width,
-                type_scale,
-            ),
-            _render(
-                style,
-                cuts,
-                grid.title_block,
-                {"item.title": cell.title or ""},
-                cell,
-                cell_width,
-                type_scale,
-            ),
-            _render(
-                style,
-                cuts,
-                grid.brief_block,
-                {
-                    "item.brief": fit_brief(
-                        style, cuts, cell, cell_width, type_scale, grid.brief_lines
-                    )
-                },
-                cell,
-                cell_width,
-                type_scale,
-            ),
-            _render(
-                style,
-                cuts,
-                grid.meta_block,
-                {"item.meta": length(cell)},
-                cell,
-                cell_width,
-                type_scale,
-            ),
-        )
-        stacked: list[Part] = []
-        offset = 0
-        for block in blocks:
-            stacked.extend(replace(part, y_px=part.y_px + offset) for part in block)
-            offset += height_of(block) + CELL_GAP_PX
-        boxes.append(stacked)
-    box_height = max(height_of(parts) for parts in boxes)
-    for index, (cell, parts) in enumerate(zip(cells, boxes, strict=True)):
-        column = index % grid.columns
-        row = index // grid.columns
-        out.extend(
-            _moved(
-                parts,
-                column * (cell_width + grid.gutter_px),
-                row * (box_height + grid.gutter_px),
-                cell.item_id,
-                group_id,
-            )
-        )
-    return box_of(
-        out,
-        keep_with=1,
-        item_id=principal,
-        group_id=group_id,
-        rows=tuple(cell.item_id for cell in cells),
-    )
-
-
 def meta_words(item: ItemFacts) -> str:
     """A cell's foot: its outlet and its length, in the paper's words.
 
@@ -353,3 +249,4 @@ def _moved(parts: Sequence[Part], x: int, y: int, item_id: str, group_id: str) -
 from .brief import _lines as _lines  # noqa: E402 - re-export
 from .brief import _sentences as _sentences  # noqa: E402 - re-export
 from .brief import fit_brief as fit_brief  # noqa: E402 - re-export
+from .preview_grid import preview_grid as preview_grid  # noqa: E402 - re-export

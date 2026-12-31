@@ -15,9 +15,9 @@
  */
 import { error, fail, isHttpError, isRedirect, redirect, type RequestEvent } from "@sveltejs/kit";
 import { apiFetch, messageFor, postAuth } from "../../lib/server/api";
+import type { components } from "../../lib/api/generated/client";
 import {
   editionRows,
-  type ComposeJobResponse,
   type JobStatus,
   type Paper,
   type PaperOverview,
@@ -41,6 +41,7 @@ import { readerPath } from "../../lib/paper/routes";
 import { sceneFor } from "../../lib/onboarding/work";
 import type { Actions, PageServerLoad } from "../home/$types";
 
+type ComposeJobResponse = components["schemas"]["ComposeJobResponse"];
 type ApiEvent = Pick<RequestEvent, "fetch" | "cookies" | "url" | "request">;
 
 /** Every tag on any source, once, sorted. */

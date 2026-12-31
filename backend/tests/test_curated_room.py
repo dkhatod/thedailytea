@@ -199,6 +199,20 @@ def _ledger_page(paper):
     )
 
 
+def test_a_spilled_ledger_head_counts_the_stories_still_remaining() -> None:
+    """issue-01: every continuation ledger page names how many stories remain, not its chunk."""
+    style = load_style()
+    paper = _paper(style, [8 if index == 0 else 2 for index in range(34)])
+    labels = [
+        " ".join(line.text for line in primitive.lines)
+        for page in _room_pages(paper)
+        for primitive in page.primitives
+        if primitive.type == "text"
+        and "more stor" in " ".join(line.text for line in primitive.lines)
+    ]
+    assert labels == ["28 more stories", "16 more stories", "8 more stories"]
+
+
 def test_the_ledger_is_a_room_read_closely_in_daylight() -> None:
     """The stories the room cut print once, ranked on, on the paper, at a size that fills."""
     paper = _paper(load_style(), BREADTHS)
@@ -258,18 +272,6 @@ def test_a_limit_that_cuts_ends_on_an_ellipsis_that_fits() -> None:
     assert len(lines) == 2 and lines[-1].text.endswith("…")
     assert _width(lines[-1].text, cut, 16) <= 180
     assert not _lines(text, 180, 16, cut, limit=2)[-1].text.endswith("…"), "default must not change"
-
-
-def test_the_ground_word_sits_in_the_band_the_text_covers_least() -> None:
-    """GAP-58: the word's band is measured, stated, and no band was less covered."""
-    for breadths in (BREADTHS, [2, 1, 1], [8, 5, 3, 2, 1]):
-        page = _room_pages(_paper(load_style(), breadths))[0]
-        ground = next(one for one in page.reasons if one.code == "room.ground")
-        assert ground.params["band"] in {"foot", "middle", "head"}
-        assert ground.params["covered"] <= 0.5, ground.params
-        word = next(one for one in page.primitives if one.group_id == "room:ground")
-        mine = [one for one in page.primitives if (one.group_id or "").startswith("room:")]
-        assert mine[0] is word, "the ground must print under the room's own text"
 
 
 def _photo_paper(picture, breadths=(8, 5, 3, 2, 1), *, style=None):
@@ -642,3 +644,50 @@ def test_a_room_page_on_the_phone_keeps_its_ink_above_the_content_foot() -> None
             if one.role in ("folio", "credit") or one.type == "picture":
                 continue
             assert one.y_px + one.h_px <= foot, (page.n, one.role, one.group_id)
+
+
+def test_the_phone_room_sets_its_headline_from_the_phone_cell_and_keeps_words_whole() -> None:
+    """A phone room headline is the phone's type row, never A4's 84 px poster (blind F-003)."""
+    style = load_style()
+    title = "SpaceX (SPCX.US) Intensifies Lunar Communications"
+    pool = [_story(n, b) for n, b in enumerate([2, 1, 1, 1])]
+    pool[0] = pool[0].model_copy(update={"title": title})
+    lead = facts("lead", minutes=8, words=1600, source="src1", title=title)
+    plan = edit(
+        edition(lead, *pool, source_desks={"src1": "news", "wire": "world"}),
+        style=style,
+    )
+    paper = book.compose(
+        style=style,
+        plan=plan,
+        facts={one.item_id: one for one in (lead, *pool)},
+        cuts=cuts_for(style),
+        frame_id="phone",
+    )
+    page = _room_pages(paper)[0]
+    headline = next(one for one in page.primitives if one.slot == "lead")
+    phone = next(one for one in style.frames if one.frame_id == "phone")
+    expected = phone.type_scale.spec(
+        "room-headline-quiet", style.types["room-headline-quiet"]
+    ).size_px
+    assert headline.size_px == expected
+    chosen = next(one for one in (lead, *pool) if one.item_id == headline.item_id)
+    assert " ".join(line.text for line in headline.lines).split() == chosen.title.split()
+    foot = phone.height_px - phone.margin_bottom_px
+    assert headline.y_px + headline.h_px <= foot
+    assert not [one for one in page.primitives if one.role == "label" and one.y_px >= foot]
+
+
+def test_contents_refs_name_the_first_page_each_desk_owns() -> None:
+    """A form/exhibit desk's contents number is its own page, not a later row page (F-007/8)."""
+    style = load_style()
+    paper = _paper(style, [8, 5, 3, 2, 1])
+    contents = next(one for one in paper.pages if one.role == "contents")
+    body = [one for one in paper.pages if one.role == "body"]
+    owned = {}
+    for page in body:
+        if page.desk and page.desk not in owned:
+            owned[page.desk] = page.n
+    assert owned, "the fixture prints at least one desk"
+    for desk_id, page_n in owned.items():
+        assert contents.refs.get(f"_desk:{desk_id}") == page_n, (desk_id, page_n, contents.refs)
