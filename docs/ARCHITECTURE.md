@@ -46,3 +46,12 @@ Compose containers: bundled Postgres, API, worker and web under the `app` profil
 **Persistence conventions:** one SQLAlchemy Core `MetaData` catalog in `app/models/` declares every live table as plain `Table` definitions (no ORM); the single baseline migration owns DDL and triggers; drift tests compare both to the live catalog. Raw `text()` is reserved for SQL Core cannot express (`FOR UPDATE`, `DISTINCT ON`); one repository module per aggregate split into Read and Write classes.
 
 A source plugin yields items into `items`/`item_versions`; the worker refreshes sources and calls `services/compose.py` / `curated_compose.py`; facts build from stored versions, the editor plans, the flow settles and pours pages into a per-frame `PagePlan`, and publication inserts an immutable edition with plans, stored reader wire and artifact manifest in one transaction. Opening an edition reads the frozen publication, checks ownership first and dispatches the stored presentation version. Details: [composition engine](composition-engine.md), [request flows](user-flows.md), [data model](data-model.md), [migrations](migrations.md).
+
+## Deep dives
+
+| Subsystem | Doc | What it covers |
+|---|---|---|
+| Vision & cut-out pipeline | [Vision pipeline](vision-pipeline.md) | 4 local CPU ONNX pipelines, subprocess-isolated matting (13.6 GB RSS), memory admission, budgets, WebP cache, and fallbacks |
+| Job queue & publishing | [Jobs and publishing](jobs-and-publishing.md) | Fair `SKIP LOCKED` claims, lease fencing, optimistic publish, 10 `guard_append_only()` triggers, idempotency, and backpressure |
+| Fetch security & boundaries | [Security and isolation](security-and-isolation.md) | Socket-level DNS/IP pinning, Chromium route interception, `stealth` vs `safe` policy, 16 `import-linter` contracts, and 404 isolation |
+| Telemetry & diagnostics | [Observability](observability.md) | Runtime DuckDB recorder (Unix socket, bounded queues, experimental retention) vs the [test-visibility lake](testing-visibility.md) |

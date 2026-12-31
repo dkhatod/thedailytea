@@ -41,6 +41,8 @@ One owner — `scripts/edition_reel/day_input.py::select_day` — resolves `--da
 - Job failures store typed `jobs.error {code, category, retryable, reason?}` under 4,096 bytes (`services/job_failures.py::failure_error`); unknown stored codes are hidden from lists.
 - Cancellation locks the owned job row, refuses terminal jobs and any job with a `publication_requests` row, and serializes with the publish fence and ingest store.
 
+The Postgres queue and publication storage design behind these contracts is [jobs and publishing](jobs-and-publishing.md).
+
 ## Extending and checking
 
 - Add style data (section, cover family, bid term, face, mood, page part) in `backend/app/curated/styles/magazine/*.json` ([style authoring](style-authoring.md)).

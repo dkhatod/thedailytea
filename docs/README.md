@@ -14,8 +14,11 @@ One row per task; start at the owner and follow only the next question.
 | Self-host and operate | [README self-host](../README.md#self-host-with-docker) | [Spotify](connect-spotify.md) |
 | Run locally | [Development setup](development-setup.md) | [Databases](development-databases.md) · [Backup and reset](development-databases.md#backup-restore-and-reset) |
 | Product and Settings | [Product](product.md) | [Paper sections](paper-sections.md) |
-| Trace a service or boundary | [Architecture](ARCHITECTURE.md) | — |
-| Change auth, roles or API | [Auth and API](auth-and-api.md) | [API errors](api-errors.md) |
+| Trace a service or boundary | [Architecture](ARCHITECTURE.md) | [Security and isolation](security-and-isolation.md) |
+| Change auth, roles or API | [Auth and API](auth-and-api.md) | [API errors](api-errors.md) · [Security and isolation](security-and-isolation.md) |
+| Jobs, queue, crash-safe publish | [Jobs and publishing](jobs-and-publishing.md) | [Data model](data-model.md) · [Architecture](ARCHITECTURE.md) |
+| Vision models, cut-outs, matting | [Vision pipeline](vision-pipeline.md) | [Picture facts](picture-facts.md) · [ONNX models & budgets](../backend/app/core/models/README.md) |
+| Inspect telemetry & test lake | [Observability](observability.md) | [Test visibility](testing-visibility.md) |
 | Handle API errors | [API errors](api-errors.md) | [Auth and API](auth-and-api.md) |
 | Change data or migrate | [Data model](data-model.md) | [Migrations](migrations.md) · [Schema](schema.md) |
 | Add a source plugin | [Plugins](plugins.md) | [Seams](extension-seams.md) · [Spotify](connect-spotify.md) |
@@ -23,7 +26,6 @@ One row per task; start at the owner and follow only the next question.
 | Manage extensions | [Extensions](extensions.md) | [Plugins](plugins.md) · [Seams](extension-seams.md) |
 | Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) · [Procedural sections](procedural-sections.md) |
 | Style, art, printed pages | [Style authoring](style-authoring.md) | [Composition packs](composition-packs.md) · [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) |
-| Picture models, cut-outs, vision | [Picture facts](picture-facts.md) | [ONNX models & budgets](../backend/app/core/models/README.md) |
 | Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) · [Reader boundary](extension-seams.md#reader-extension-boundary) |
 | Explain why a story printed | [Decision ledger](decision-ledger.md) | [Reader](reader.md) |
 | Name a product/code concept | [Terminology](terminology.md) | [Data model](data-model.md) |
