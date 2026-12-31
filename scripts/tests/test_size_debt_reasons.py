@@ -20,8 +20,29 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 REASONS = "size_debt_reasons.json"
 
 
+def _strict_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    seen: dict[str, object] = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate key in scripts/{REASONS}: {key}")
+        seen[key] = value
+    return seen
+
+
+def _reasons() -> dict[str, str]:
+    loaded = json.loads(
+        (SCRIPTS / REASONS).read_text(encoding="utf-8"), object_pairs_hook=_strict_object
+    )
+    assert isinstance(loaded, dict)
+    return loaded
+
+
+def test_the_ledger_has_no_duplicate_keys() -> None:
+    assert _reasons()
+
+
 def test_every_reason_names_an_in_scope_file_with_a_non_empty_string() -> None:
-    reasons = json.loads((SCRIPTS / REASONS).read_text(encoding="utf-8"))
+    reasons = _reasons()
     scoped = {rel for rel, _size, _ceiling in check_sizes.tracked_files()}
     assert all(isinstance(reason, str) and reason.strip() for reason in reasons.values())
     stale = sorted(set(reasons) - scoped)
@@ -32,7 +53,7 @@ def test_every_reason_names_an_in_scope_file_with_a_non_empty_string() -> None:
 
 
 def test_every_recorded_row_over_its_ceiling_has_a_written_reason() -> None:
-    reasons = json.loads((SCRIPTS / REASONS).read_text(encoding="utf-8"))
+    reasons = _reasons()
     budgets = json.loads((SCRIPTS / "size_budgets.json").read_text(encoding="utf-8"))
     over = {
         rel for rel, _size, ceiling in check_sizes.tracked_files() if budgets.get(rel, 0) > ceiling

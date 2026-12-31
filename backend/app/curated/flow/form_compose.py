@@ -156,11 +156,30 @@ def compose_recipe(
     lead_page: int | None = None
     cursor = offset + 1
     rest: list[Section] = []
+
+    def pour_rest(reserve: int) -> None:
+        nonlocal rest, cursor
+        if not rest:
+            return
+        tail = pour(
+            rest,
+            style=style,
+            frame=frame,
+            cuts=cuts,
+            edition=edition,
+            offset=cursor - 1,
+            reserve_px=reserve,
+        )
+        pages.extend(tail.pages)
+        cursor += len(tail.pages)
+        rest = []
+
     for section in built:
         section_ids = [item_id for item_id in section.features if item_id in feature_ids]
         if not section_ids or not all(item_id in owned for item_id in section_ids):
             rest.append(section)
             continue
+        pour_rest(0)
         limit = (
             recipe.lead_max_pages if section_ids[0] == editorial.lead else recipe.feature_max_pages
         )
@@ -186,17 +205,7 @@ def compose_recipe(
         if section_ids[0] == editorial.lead and poured.pages:
             lead_page = poured.pages[0].n
         cursor += len(poured.pages)
-    if rest:
-        tail = pour(
-            rest,
-            style=style,
-            frame=frame,
-            cuts=cuts,
-            edition=edition,
-            offset=cursor - 1,
-            reserve_px=reserve_px,
-        )
-        pages.extend(tail.pages)
+    pour_rest(reserve_px)
     if not any(primitive.type == "picture" for page in pages for primitive in page.primitives):
         findings.append(
             Reason(kind="limit", code="art.no_art", params={"source": direction.fill.source})
@@ -435,7 +444,7 @@ def stamp_recipe(
     stamped: list[Page] = []
     for page in plan.pages:
         primitives = list(page.primitives)
-        if page.n not in owned:
+        if page.n not in owned or (page.desk and page.desk != route.desk_id):
             stamped.append(page)
             continue
         kicked = False

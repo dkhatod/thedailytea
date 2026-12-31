@@ -354,7 +354,6 @@ def test_a_live_desks_contents_prints_every_desk_once(frame_id: str) -> None:
                 assert format_name(STYLE, desk) in text, (name, desk.desk_id)
 
 
-@pytest.mark.xfail(strict=True, reason="ADR-0141: contents still reads pre-overflow desk state")
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
 def test_final_overflow_makes_more_active_in_contents(frame_id: str) -> None:
     """A final More count must take part in measured contents, not leave a quiet line."""
@@ -375,3 +374,44 @@ def test_final_overflow_makes_more_active_in_contents(frame_id: str) -> None:
         if part.group_id == "contents:list"
     ]
     assert any("More" in " ".join(line.text for line in part.lines) for part in rows)
+
+
+def test_the_phone_contents_head_sits_in_the_top_margin_and_clears_the_first_row() -> None:
+    """A phone contents heading is one compact line at the top, not two lines touching row one."""
+    pages = _pages(frame_id="phone")
+    page = pages[0]
+    frame = _frame("phone")
+    head = [
+        one
+        for one in page.primitives
+        if one.type == "text" and "In this edition" in " ".join(line.text for line in one.lines)
+    ]
+    assert len(head) == 1
+    heading = head[0]
+    assert heading.y_px >= 34, heading.y_px
+    assert heading.y_px + heading.h_px <= frame.margin_top_px, (
+        heading.y_px,
+        heading.h_px,
+        frame.margin_top_px,
+    )
+    assert len(heading.lines) == 1
+    assert not [
+        one for one in page.primitives if one.type == "rule" and one.y_px < frame.margin_top_px + 40
+    ]
+
+
+def test_a_settled_desk_row_reads_the_same_quarter_share_as_the_weight_chart() -> None:
+    """F-013: the desk row and the weights band read one displayed quarter share."""
+    plan = _plan()
+    numbers = dict(plan.ledger.numbers)
+    desk = next(one for one in plan.desks if one.empty is None)
+    for suffix, value in (("read", 12.5), ("printed", 12.75)):
+        key = f"desk.{desk.desk_id}.{suffix}"
+        numbers[key] = LedgerNumber(
+            key=key, value=value, unit="minutes", sitting_minutes=int(plan.ledger.sitting.value)
+        )
+    ledger = plan.ledger.model_copy(update={"numbers": numbers})
+    line = desk_flow.detail(STYLE, desk, len(desk.item_ids), ledger=ledger)
+    assert "12½ min" in line.text, line.text
+    assert "12¾ min" not in line.text, line.text
+    assert any(number.key.endswith(".read") for number in line.numbers)

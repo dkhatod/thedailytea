@@ -29,6 +29,7 @@ from .form_primitives import _lines, _text
 from .franchise_marks import franchises as _franchises
 from .placement_errors import FlowError
 from .plan_assemble import palette_for_look
+from .story_flow import continues as _continues
 
 FURNITURE = frozenset({"credit", "folio"})
 
@@ -484,3 +485,72 @@ def with_continuation(
             }
         )
     return apply_page_parts(plan, editorial, facts, style)
+
+
+def forward_marks(paper: PagePlan, style: Style, frame: Frame) -> PagePlan:
+    """A story that continues past a sparse page states where it goes.
+
+    A feature opener can end well above the foot while its body starts on the next page
+    (phone p7 with its plate): the reader should not meet a silent hole, nor hunt for the
+    story. The forward line sits in the spare field, so the reader sees one continuation
+    chain from the opener to its body.
+    """
+    carried = _continues(paper)
+    if not carried:
+        return paper
+    foot = frame.height_px - frame.margin_bottom_px
+    size = style.types.get("head-label")
+    spec = frame.type_scale.spec("head-label", size or style.types["label"])
+    label_size = round(spec.size_px or 12)
+    cut = spec.cut
+    pages: list[Page] = []
+    changed = False
+    for page in paper.pages:
+        next_page = carried.get(page.n)
+        if (
+            page.role != "body"
+            or next_page != page.n + 1
+            or any((one.group_id or "") == "continuation:mark" for one in page.primitives)
+        ):
+            pages.append(page)
+            continue
+        ink = [one for one in page.primitives if one.role not in ("folio", "masthead", "ground")]
+        if not ink:
+            pages.append(page)
+            continue
+        deepest = max(one.y_px + one.h_px for one in ink)
+        gap = foot - deepest
+        if gap < 140:
+            pages.append(page)
+            continue
+        words = style.labels.get("continue.on", "Continued on page {n}").format(n=next_page)
+        lines = _lines(words, frame.content_px, label_size, cut, 0.0, limit=1, ellipsis=True)
+        height = label_size + 2
+        y = deepest + gap // 2 - height // 2
+        mark = _text(
+            "label",
+            words,
+            x=frame.margin_left_px,
+            y=y,
+            w=frame.content_px,
+            h=height,
+            size=label_size,
+            cut=cut,
+            tone="soft",
+            group="continuation:next",
+            lines=lines,
+        )
+        pages.append(page.model_copy(update={"primitives": [*page.primitives, mark]}))
+        changed = True
+    if not changed:
+        return paper
+    return paper.model_copy(
+        update={
+            "pages": pages,
+            "reading_order": [
+                PrimitiveRef(page_n=page.n, index=index)
+                for page in pages
+                for index in range(len(page.primitives))
+            ],
+        }
+    )

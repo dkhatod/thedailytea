@@ -395,3 +395,70 @@ def break_lines(
     if findings is not None:
         findings.extend(reasons)
     return lines
+
+
+def balance_lines(
+    text: str,
+    cut: Cut,
+    size_px: float,
+    measure_px: float,
+    *,
+    tracking_px: float = 0.0,
+) -> list[Line]:
+    """Greedy lines rebalanced into the same count, avoiding single-word lines.
+
+    The greedy breaker stays the measure of the line count: the balanced answer never takes
+    more lines than first fit, so a block's height cannot grow. Within that count, a dynamic
+    walk picks the breaks with the least raggedness and a heavy cost for any one-word line.
+    """
+    greedy = break_lines(text, cut, size_px, measure_px, tracking_px=tracking_px)
+    count = len(greedy)
+    if count <= 1:
+        return greedy
+    if count > 12:
+        return greedy
+    normal = " ".join(text.split())
+    words = normal.split(" ")
+    if len(words) < count or len(words) > 40 or " ".join(words) != normal:
+        return greedy
+    widths: list[list[float]] = [[0.0] * (len(words) + 1) for _ in range(len(words))]
+    for i in range(len(words)):
+        for j in range(i + 1, len(words) + 1):
+            line = " ".join(words[i:j])
+            widths[i][j] = width_px(line, cut, size_px) + tracking_px * len(line)
+    infinite = float("inf")
+    best = [[infinite] * (len(words) + 1) for _ in range(count + 1)]
+    back = [[-1] * (len(words) + 1) for _ in range(count + 1)]
+    best[0][0] = 0.0
+    for k in range(1, count + 1):
+        for j in range(1, len(words) + 1):
+            for i in range(k - 1, j):
+                if best[k - 1][i] == infinite:
+                    continue
+                width = widths[i][j]
+                if width > measure_px:
+                    continue
+                slack = max(0.0, measure_px - width) / max(1.0, measure_px)
+                cost = slack * slack * 100.0
+                if j - i == 1:
+                    cost += 1000.0
+                total = best[k - 1][i] + cost
+                if total < best[k][j]:
+                    best[k][j] = total
+                    back[k][j] = i
+    if best[count][len(words)] == infinite:
+        return greedy
+    breaks: list[int] = []
+    j = len(words)
+    for k in range(count, 0, -1):
+        i = back[k][j]
+        breaks.append(i)
+        j = i
+    breaks.reverse()
+    breaks.append(len(words))
+    out: list[Line] = []
+    for k in range(count):
+        i, j = breaks[k], breaks[k + 1]
+        line = " ".join(words[i:j])
+        out.append(Line(line, widths[i][j]))
+    return out
