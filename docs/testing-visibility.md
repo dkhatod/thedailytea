@@ -35,7 +35,7 @@ Only actionable sections appear: **Failures** lists failed/fail/error nodeids wi
 
 | Owner | What it controls |
 |---|---|
-| `pyproject.toml` `[tool.tdt.visibility]` | `path_roots`, `scan_roots`, and `data_edges` (supports `places = false` for global scanners and `replaces` for deleted-path mapping) |
+| `pyproject.toml` `[tool.tdt.visibility]` | `path_roots`, `scan_roots`, and `data_edges` (supports `places = false` for global scanners and `replaces` for deleted-path mapping; doc-owner rows make a docs or markdown edit select the tests that pin its phrases and tokens) |
 | `pyproject.toml` `[tool.tdt.obligations]` | Changed-path obligations read through `make verify-changed BASE=<ref>` (optional `checks` reported, optional `enforced` run before tests) |
 | `pyproject.toml` `[tool.tdt.seam_checks]` | Executable seam checks for touched boundaries |
 | `harness/harness.toml` | Other harness settings (capacity profiles, doc triggers, domain paths) |
@@ -44,6 +44,7 @@ Key behavior:
 
 - **Internal modules:** `tools/test_visibility/{obligations,selection,install_plan,ci_plan,merge_shards,shard_support,reconcile*}.py`, `scripts/impact.py`, and `scripts/impact_frontend.py` sit behind `verify_changed` and the lake — not separate user entry points.
 - **Shadow reconciliation:** `make verify-changed ARGS='--scope edit|domain|prepush|candidate|audit' [--explain <claim>] [--json] [--plan]'` runs no child, writes no lake row or pin, and reports dispositions (`pass`, `fail`, `not applicable`, `deferred`, `unknown`+HOLD). Partial edit scopes always print `EDIT ONLY — candidate not evaluated`.
+- **Doc owner selection:** a markdown or `docs/**` edit selects the owner doc-truth tests declared in `[[tool.tdt.visibility.data_edges]]` plus the `docs-static` obligations and cross-cutting vocabulary/boundary guards, so `verify-changed`, CI selected shards and the pre-review capsule run the tests that pin a page instead of the whole suite.
 - **Fail-closed config:** Missing or malformed TOML raises `ConfigError` and exits `2`.
 - **Telemetry switch:** `TDT_LOCAL_TELEMETRY` (legacy `TDT_TELEMETRY` accepted) controls local telemetry shared with the frontend web span switch; `TDT_TEST_VISIBILITY` remains a tooling obligation.
 - **CI shard merging:** In `verify.yml`, the blocking `backend` aggregate checks job results alone. The non-blocking `telemetry` job (`if: always()`) downloads shard reports, writes `merged-pytest.xml` + `merge-manifest.json` (synthesizing `NOT RUN` rows for missing/cancelled shards), uploads merged visibility, posts the PR comment, and records one selector shadow row.

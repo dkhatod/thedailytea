@@ -1986,7 +1986,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 672,
+      "lines": 690,
       "callers": {
         "make": [
           "impact",

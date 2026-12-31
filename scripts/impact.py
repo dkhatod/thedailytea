@@ -652,8 +652,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--root", metavar="PATH", help="checkout to inspect (default: this script's repository)"
     )
+    parser.add_argument(
+        "--doc-tests",
+        action="store_true",
+        help="with --base: print the changed docs' owner doc-truth test files, one per line",
+    )
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else ROOT
+    if args.doc_tests:
+        if not args.base or args.path:
+            print("impact: --doc-tests takes --base REV and no FILE", file=sys.stderr)
+            return 2
+        try:
+            docs, tests = obligations.doc_owner_tests(root, args.base)
+        except selector_closure.ConfigError as exc:
+            print(f"impact: {exc}", file=sys.stderr)
+            return 2
+        print(f"doc-owner-tests: {len(tests)} test file(s) for {len(docs)} changed doc(s)")
+        for path in tests:
+            print(f"  - {path}")
+        return 0
     if bool(args.path) == bool(args.base):
         print(
             "impact: name a FILE, or --base REV — one input contract, and not both", file=sys.stderr
