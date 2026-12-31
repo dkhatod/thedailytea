@@ -77,6 +77,41 @@ test('the reader toolbar precedes the page strip in keyboard order', async ({ pa
 	await expect(page.getByRole('button', { name: 'Newspaper' })).toBeFocused();
 });
 
+test('the Edition check disclosure opens inside the A4 reader chrome', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openReader(page, baseURL);
+	const disclosure = page.locator('.stamp-disclosure');
+	const summary = disclosure.locator('summary');
+	await expect(summary).toBeVisible();
+	await summary.click();
+	await expect(disclosure).toHaveAttribute('open', '');
+	const replay = disclosure.locator('.replay-lab-link a');
+	await expect(replay).toBeVisible();
+	const viewport = page.viewportSize()!;
+	const panel = await disclosure.locator('.stamp-panel').boundingBox();
+	expect(panel).not.toBeNull();
+	expect(panel!.x).toBeGreaterThanOrEqual(0);
+	expect(panel!.y).toBeGreaterThanOrEqual(0);
+	expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width + 1);
+	expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height + 1);
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - window.innerWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(1);
+	const disclosureBox = await disclosure.boundingBox();
+	const helpBox = await page.locator('.help').boundingBox();
+	if (helpBox && helpBox.width > 0) {
+		const overlaps =
+			disclosureBox!.x + disclosureBox!.width > helpBox.x &&
+			disclosureBox!.y + disclosureBox!.height > helpBox.y &&
+			helpBox.x + helpBox.width > disclosureBox!.x &&
+			helpBox.y + helpBox.height > disclosureBox!.y;
+		expect(overlaps).toBe(false);
+	}
+	await replay.focus();
+	await expect(replay).toBeFocused();
+});
+
 test('a headline opens the full article, and Escape returns to the exact paper view', async ({
 	page,
 	baseURL
@@ -913,6 +948,73 @@ test.describe('narrow screen', () => {
 		expect(targets.filter((target) => target.w < 44 || target.h < 44)).toEqual([]);
 		await page.keyboard.press('ArrowRight');
 		await expect(page.locator('.range')).toHaveText('P2');
+	});
+
+	test('the Edition check disclosure and its opened Replay lab link meet 44 px', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		const disclosure = page.locator('.stamp-disclosure');
+		const summary = disclosure.locator('summary');
+		await expect(summary).toBeVisible();
+		const smallTargets = (selector: string) =>
+			page.locator(selector).evaluateAll((els) =>
+				els
+					.filter((el) => {
+						const rect = el.getBoundingClientRect();
+						return (
+							getComputedStyle(el).visibility !== 'hidden' &&
+							getComputedStyle(el).display !== 'none' &&
+							rect.width > 0 &&
+							rect.height > 0
+						);
+					})
+					.map((el) => {
+						const rect = el.getBoundingClientRect();
+						return {
+							label: el.getAttribute('aria-label') ?? el.textContent?.trim(),
+							w: rect.width,
+							h: rect.height
+						};
+					})
+					.filter((box) => box.w < 44 || box.h < 44)
+			);
+		const closedSmall = await smallTargets('.stamp-disclosure summary');
+		await summary.tap();
+		await expect(disclosure).toHaveAttribute('open', '');
+		const replay = disclosure.locator('.replay-lab-link a');
+		await expect(replay).toBeVisible();
+		const openedSmall = await smallTargets(
+			'.stamp-disclosure summary, .stamp-disclosure .replay-lab-link a'
+		);
+		expect({ closedSmall, openedSmall }).toEqual({ closedSmall: [], openedSmall: [] });
+		for (const target of [summary, replay]) {
+			expect(
+				await target.evaluate((el) => {
+					const rect = el.getBoundingClientRect();
+					const hit = document.elementFromPoint(
+						rect.x + rect.width / 2,
+						rect.y + rect.height / 2
+					);
+					return hit === el || el.contains(hit) || hit?.closest('a,summary') === el;
+				})
+			).toBe(true);
+		}
+		const viewport = page.viewportSize()!;
+		const panel = await disclosure.locator('.stamp-panel').boundingBox();
+		expect(panel).not.toBeNull();
+		expect(panel!.x).toBeGreaterThanOrEqual(0);
+		expect(panel!.y).toBeGreaterThanOrEqual(0);
+		expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width + 1);
+		expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height + 1);
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - window.innerWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(1);
+		await summary.focus();
+		await page.keyboard.press('Enter');
+		await expect(disclosure).not.toHaveAttribute('open', '');
 	});
 
 	test('the all-pages overview is a scrollable grid of 44 px page buttons', async ({
