@@ -121,6 +121,54 @@ def test_package_init_reexports_resolve_to_source_and_keep_direct_imports(
     assert "backend/tests/test_pkg_sub.py" not in found.tests, found.tests
 
 
+def test_changing_intermediate_reexport_facade_selects_chain_importer(tmp_path: Path) -> None:
+    root, _ = _repo(tmp_path)
+    _write(root, "backend/app/comp/deep/a.py", _module("a"))
+    _write(
+        root,
+        "backend/app/comp/b.py",
+        "from app.comp.deep.a import a_1\n\n\ndef b_local() -> int:\n    return a_1\n",
+    )
+    _write(
+        root,
+        "backend/app/comp/c.py",
+        "from app.comp.b import a_1\n\n\ndef c_local() -> int:\n    return a_1\n",
+    )
+    _write(
+        root,
+        "backend/tests/test_via_two_facades.py",
+        "from app.comp.c import a_1\n\ndef test_x() -> None:\n    assert a_1\n",
+    )
+    _write(
+        root,
+        "backend/tests/test_direct_c.py",
+        "from app.comp.c import c_local\n\ndef test_y() -> None:\n    assert c_local() == 1\n",
+    )
+    base = _commit(root, "chain")
+    _write(
+        root,
+        "backend/app/comp/b.py",
+        "from app.comp.deep.a import a_1\nEXTRA = 1\n\n\ndef b_local() -> int:\n    return a_1\n",
+    )
+    found = impact.select(root, base)
+    assert found.tests == (
+        "backend/tests/test_direct_c.py",
+        "backend/tests/test_via_two_facades.py",
+    ), found.tests
+
+
+def test_page_end_change_keeps_compose_plans_integration_witnesses() -> None:
+    graph = selector_closure.ModuleGraph(ROOT)
+    page_end = "backend/app/curated/flow/pages/page_end.py"
+    closure = graph.reverse_closure([page_end])
+    for witness in (
+        "backend/tests/test_curated_page_air_measured.py",
+        "backend/tests/test_curated_page_compositions.py",
+        "backend/tests/test_curated_page_parts.py",
+    ):
+        assert closure.reach(witness) is not None, witness
+
+
 def test_page_end_change_keeps_direct_witnesses_and_drops_reexport_only_importers() -> None:
     graph = selector_closure.ModuleGraph(ROOT)
     page_end = "backend/app/curated/flow/pages/page_end.py"

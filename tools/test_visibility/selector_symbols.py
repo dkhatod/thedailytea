@@ -8,7 +8,7 @@ select everything the facade imported -- a test importing `cuts_for` from the
 book was selected for a change to `page_end`, and every test importing any
 package symbol reached the package's whole eager import tree. Here a re-export
 resolves to its defining module with the same weighted distance the raw import
-graph walked through the facade, while the facade stays a load-only edge.
+graph walked through the facade, while every re-export facade traversed stays a load-only edge.
 """
 
 from __future__ import annotations
@@ -175,8 +175,14 @@ def resolve_export(
     symbols_of: Callable[[str], ModuleSymbols],
     resolve_module: Callable[[str, str], tuple[str, ...]],
     depth: int = 0,
+    facades: set[str] | None = None,
 ) -> tuple[tuple[str, int], ...]:
-    """(defining module, raw import hops from rel_file) for one bound name."""
+    """(defining module, raw import hops from rel_file) for one bound name.
+
+    Every re-exporting module visited on the way is added to `facades`, so the
+    importer records each intermediate facade as a load edge too: a change to
+    an intermediate module still reaches files that import a name through it.
+    """
     if depth > 8:
         return ()
     symbols = symbols_of(rel_file)
@@ -187,16 +193,23 @@ def resolve_export(
         return ()
     module, name = binding
     if name is None:
-        return tuple((target, 1) for target in resolve_module(module, rel_file))
-    full = f"{module}.{name}" if module else name
-    submodule = resolve_module(full, rel_file)
-    if submodule:
-        return tuple((target, 1) for target in submodule)
-    found: list[tuple[str, int]] = []
-    for base_file in resolve_module(module, rel_file):
-        for target, hops in resolve_export(base_file, name, symbols_of, resolve_module, depth + 1):
-            found.append((target, 1 + hops))
-    return tuple(found)
+        found = tuple((target, 1) for target in resolve_module(module, rel_file))
+    else:
+        full = f"{module}.{name}" if module else name
+        submodule = resolve_module(full, rel_file)
+        if submodule:
+            found = tuple((target, 1) for target in submodule)
+        else:
+            targets: list[tuple[str, int]] = []
+            for base_file in resolve_module(module, rel_file):
+                for target, hops in resolve_export(
+                    base_file, name, symbols_of, resolve_module, depth + 1, facades
+                ):
+                    targets.append((target, 1 + hops))
+            found = tuple(targets)
+    if facades is not None and found:
+        facades.add(rel_file)
+    return found
 
 
 def dependency_edges(
@@ -256,11 +269,19 @@ def dependency_edges(
                         continue
                     facade = base_file.endswith("/__init__.py") or base_symbols.has_code
                     if facade and alias.name in base_symbols.bindings:
-                        exported = resolve_export(base_file, alias.name, symbols_of, resolve_module)
+                        facades: set[str] = set()
+                        exported = resolve_export(
+                            base_file,
+                            alias.name,
+                            symbols_of,
+                            resolve_module,
+                            facades=facades,
+                        )
                         if exported:
                             for target, hops in exported:
                                 add_symbol(target, 1 + hops)
-                            add_load(base_file)
+                            for visited in facades:
+                                add_load(visited)
                             handled = True
                 if not handled:
                     for base_file in base_files:

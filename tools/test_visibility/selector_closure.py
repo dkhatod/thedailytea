@@ -48,8 +48,8 @@ site, and reported as declared -- see that table for why. An
 for annotations, because a reader deciding what a change reaches needs to know
 no runtime consumer exists.
 
-A re-export facade stays a load edge; ``from facade import name`` resolves to the defining
-module at the raw distance through the facade (``selector_symbols.py``).
+Every re-export facade traversed stays a load edge; ``from facade import name`` resolves to
+the defining module at the raw distance through the chain (``selector_symbols.py``).
 
 **The prefilter, and the hole it had.** :meth:`ModuleGraph._candidates` skips
 files whose text does not contain the imported *module stem*, which every
