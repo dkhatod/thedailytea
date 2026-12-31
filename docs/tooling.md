@@ -5,7 +5,7 @@ verified: 2026-12-31
 
 # Tooling and checks
 
-Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass — always read the tool's last line.
+Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass — always read the tool's last line. On a push the landing floor base is the push `before` sha; a landed receipt at or after it replaces it, a stale receipt behind it is ignored, and an unknown or non-ancestor before sha refuses exit `2`.
 
 ## CI workflows at a glance
 
@@ -15,11 +15,11 @@ Find the check for your change. Exit `2` means **NOT MEASURED**, never a pass �
   - `backend-floor` (checks-only landing floor) · `static` (vulture, scrub, OpenAPI drift, report drift, `import-linter`, seam gate, static stage)
   - `frontend` (Vitest) · `frontend-check` (`svelte-check`) · `e2e` (Playwright) · `security` (zizmor, pip-audit, gitleaks) · `docker-boot` · `env-matrix` · `drills` (D1/D2/D4 fault drills with Postgres)
   - `telemetry` (`if: always()`, non-blocking): merges shard reports, uploads visibility, posts PR comment.
-- **Nightly (`nightly.yml`):** Runs the full proof on `main`. Dispatch manually on `revamp/backend-revamp`:
+- **Nightly (`nightly.yml`):** Runs the full proof on the default branch (`main`); scheduled workflows run the default-branch commit, so they do not cover `revamp/backend-revamp` unless dispatched explicitly. Dispatch manually on `revamp/backend-revamp` (an empty input `--ref revamp/backend-revamp` alone and an explicit same-branch `-f ref=` share one concurrency queue and lake-lineage key):
   ```sh
   gh workflow run nightly.yml --ref revamp/backend-revamp -f ref=revamp/backend-revamp
   ```
-  Local equivalent: `make verify-full` (not a PR prerequisite).
+  `make verify-full` is its local equivalent, not a PR prerequisite, and a nightly failure is a report rather than a merge gate.
 - **Manual profile dispatch (`verify.yml`):** Replace diff selection with the tracked duration profile (`backend/tests/test-durations.json`: 142 files / 1,530 tests, K=14 DB-free shards):
   ```sh
   gh workflow run verify.yml --repo dkhatod/thedailytea --ref <branch> -f base=<sha> -f selection=profile

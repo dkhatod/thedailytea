@@ -624,11 +624,19 @@ async def test_a_decode_pass_states_a_subject_and_a_cut_out_answer(tmp_path, mon
     states where the subject is, and either a cut-out or the closed reason it has none. RED
     before the fix: the payload stated neither.
     """
+    from app.core import subject_mask
+    from app.core.subject_mask import Subject
     from app.services.picture_passes import DecodePasses
 
     # An empty model directory: the matte states `model_absent` on every machine alike, and a
     # test never spends eleven gigabytes of the owner's memory (the models are 1.4 GB, not in git).
     monkeypatch.setenv("MATTE_MODEL_DIR", str(tmp_path / "no-models"))
+    monkeypatch.setattr(subject_mask, "available", lambda: True)
+    monkeypatch.setattr(
+        subject_mask,
+        "subject_of",
+        lambda body: Subject(box=(0.1, 0.1, 0.9, 0.9), coverage=0.5, mask="mask", figures=()),
+    )
 
     url = "https://example.test/lead.png"
     photos = Decoding({url: Decoded(figure_png())})
