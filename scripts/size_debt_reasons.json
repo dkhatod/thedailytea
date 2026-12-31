@@ -63,7 +63,7 @@
   "backend/app/curated/flow/draw.py": "post-#262 merged-tip refresh: record supplied-alpha source growth within existing 700/1900 ceilings",
   "backend/app/curated/flow/exhibit.py": "composer duplicate pictures: plate frame follows the whole-fit box and leaves body room (645 lines within 700 ceiling) | fix-composer-layout-followup-5: wide exhibit plate balances frame widths from picture height-per-width to remove the blank under a short anchor",
   "backend/app/curated/flow/feature_page.py": "fix-composer-layout-followup-1: optional tape toggle so a feature page does not repeat a sibling wall form pictures (F-004)",
-  "backend/app/curated/flow/feature_sections.py": "composer duplicate pictures: a tall head plate falls back to body-flow heads when no body room remains (685 lines within 700 ceiling)",
+  "backend/app/curated/flow/feature_sections.py": "fix-composer-layout-followup-10: a demoted lead picture asks first-use on the cover claim so the cover still prints once (691 lines within 700 ceiling)",
   "backend/app/curated/flow/fill_ladder.py": "why: stops later fill rungs once one exceeds the desk page cap · D128/D32",
   "backend/app/curated/flow/form_compose.py": "fix-composer-layout-followup-5: compose_recipe pours route features in section order instead of moving them ahead of the rest of the paper",
   "backend/app/curated/flow/form_primitives.py": "fix-composer-layout-followup-3: optional balanced title line breaking in shared text helper within the 700-line ceiling",

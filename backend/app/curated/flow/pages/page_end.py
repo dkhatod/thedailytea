@@ -27,9 +27,11 @@ from app.curated.contracts.style import Style
 
 from ..band_pool import desk_offer_ids
 from ..band_rows import more_offers, printed_elsewhere
-from ..page_end_band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from ..page_end_band import KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from .page_end_balance import balance_fill_pages
 from .page_end_column import column_holes
 from .page_end_field import _calm_field, _coda_parts, _rationed
+from .page_end_foot import foot_anchored
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
 from .page_end_mark import continuing_reads as continuing_reads
@@ -549,6 +551,9 @@ def fill_last_page(
                 params={"item": item_id, "from": "more", "to": page, "owner": "band"},
             )
         )
+    # why: a single-column story spreads its own blocks across its pages · blind-461-9 F-004/F-005
+    paper, balance_reasons = balance_fill_pages(paper, frame, style, holes, choices, sides, room)
+    reasons.extend(balance_reasons)
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
@@ -592,12 +597,8 @@ def fill_last_page(
                 )
                 for part in choice.parts
             ]
-            anchor = choice.anchor
-            if anchor == "foot":
-                bottom = max(part.y_px + part.h_px for part in parts)
-                free = max(0, (foot - FOOT_AIR_PX) - bottom)
-                slide = free // 2
-                parts = [part.model_copy(update={"y_px": part.y_px + slide}) for part in parts]
+            if choice.anchor == "foot":
+                parts = foot_anchored(parts, primitives, frame, style, top, foot)
             primitives.extend(parts)
         deepest = max(
             (one.y_px + one.h_px for one in primitives if one.role not in ("folio", "masthead")),
