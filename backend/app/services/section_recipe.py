@@ -89,6 +89,7 @@ def _stored_version(
     row: Mapping[str, Any],
     source: RecipeSource | None,
     declarations: Mapping[str, PluginDeclarations] | None = None,
+    frozen_picture_facts: Mapping[str, str] | None = None,
 ) -> StoredVersion:
     raw_payload = row.get("payload")
     payload: Mapping[str, Any] = raw_payload if isinstance(raw_payload, Mapping) else {}
@@ -101,7 +102,7 @@ def _stored_version(
         source_id=offer.source_id,
         plugin_id=plugin_id,
         type=offer.material_kind,
-        payload=with_stored_facts(payload),
+        payload=with_stored_facts(payload, frozen=frozen_picture_facts),
         title=row.get("title") if isinstance(row.get("title"), str) else None,
         url=row.get("url") if isinstance(row.get("url"), str) else None,
         published_at=published if isinstance(published, datetime) else None,
@@ -118,6 +119,7 @@ def build_section_input(
     rows: Mapping[str, Mapping[str, Any]],
     *,
     declarations: Mapping[str, PluginDeclarations] | None = None,
+    frozen_picture_facts: Mapping[str, str] | None = None,
 ) -> tuple[SectionInput | None, tuple[SectionMaterialIssue, ...]]:
     sources = {source.source_id: source for source in section.sources}
     issues: list[SectionMaterialIssue] = []
@@ -152,7 +154,7 @@ def build_section_input(
                 )
             )
             continue
-        versions.append(_stored_version(offer, row, source, declarations))
+        versions.append(_stored_version(offer, row, source, declarations, frozen_picture_facts))
     siblings = tuple(source.name for source in section.sources if source.name)
     source_pictures = source_picture_posts(versions)
     named_hosts = names_by_host(versions)

@@ -203,6 +203,24 @@ class Settings(
         default=Path("data/avatars"),
         description="Private local avatar directory. Persist this directory across API restarts.",
     )
+    data_dir: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices("TDT_DATA_DIR"),
+        description=(
+            "Application data root for derived stores (default: XDG data home / dailytea); "
+            "TDT_DATA_DIR is read directly from the process environment by "
+            "services/derived_root.py, never the process cwd. Declared for .env parity."
+        ),
+    )
+    derived_picture_dir: Path | None = Field(
+        default=None,
+        description=(
+            "Explicit derived picture-facts store root override, read directly from the process "
+            "environment (DERIVED_PICTURE_DIR) by services/derived_root.py; unset anchors to the "
+            "application data root (TDT_DATA_DIR or XDG data home / dailytea / derived-pictures). "
+            "Declared here for .env.example parity."
+        ),
+    )
     max_avatar_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
 
     # --- Environment --------------------------------------------------------
