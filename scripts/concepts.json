@@ -14195,7 +14195,7 @@
    "area": "frontend/reader",
    "purpose": "The reader's chrome: what just happened (the edge hint and the flash), how to move (the help line), and the print edition, which is a separate output rather than a style of the screen.",
    "consumers": 4,
-   "lines": 214
+   "lines": 230
   },
   {
    "name": "CommentCard",
