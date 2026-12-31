@@ -501,16 +501,17 @@ class ModuleGraph:
     def _index_selection_edges(self) -> SelectionIndex:
         if self._selection_index is None:
             behavior: dict[str, list[tuple[str, int]]] = {}
-            loads: dict[str, set[str]] = {}
+            loads: dict[str, dict[str, int]] = {}
             ancestors: dict[str, set[str]] = {}
             for rel_file in self.files():
                 edges = self.selection_edges(rel_file)
                 for target, weight in edges.symbols.items():
                     if target != rel_file:
                         behavior.setdefault(target, []).append((rel_file, weight))
-                for target in edges.loads:
+                for target, weight in edges.loads.items():
                     if target != rel_file and target not in edges.symbols:
-                        loads.setdefault(target, set()).add(rel_file)
+                        bucket = loads.setdefault(target, {})
+                        bucket[rel_file] = min(bucket.get(rel_file, weight), weight)
                 for target in edges.ancestors:
                     if target != rel_file and target not in edges.symbols:
                         ancestors.setdefault(target, set()).add(rel_file)
@@ -636,7 +637,10 @@ class ModuleGraph:
                 continue
             edges: list[tuple[str, int]] = list(behavior.get(current, ()))
             if depth == 0:
-                edges.extend((importer, 1) for importer in sorted(loads.get(current, ())))
+                edges.extend(
+                    (importer, weight)
+                    for importer, weight in sorted(loads.get(current, {}).items())
+                )
                 edges.extend((importer, 1) for importer in sorted(ancestors.get(current, ())))
             elif depth == 1 and current.endswith("/__init__.py"):
                 edges.extend((importer, 1) for importer in sorted(ancestors.get(current, ())))

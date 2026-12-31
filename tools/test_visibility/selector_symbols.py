@@ -35,13 +35,13 @@ class DependencyEdges:
     """One file's symbol edges, facade load edges and implicit package-init edges."""
 
     symbols: dict[str, int]
-    loads: frozenset[str]
+    loads: dict[str, int]
     ancestors: frozenset[str]
 
 
 SelectionIndex = tuple[
     dict[str, list[tuple[str, int]]],
-    dict[str, set[str]],
+    dict[str, dict[str, int]],
     dict[str, set[str]],
 ]
 
@@ -175,13 +175,13 @@ def resolve_export(
     symbols_of: Callable[[str], ModuleSymbols],
     resolve_module: Callable[[str, str], tuple[str, ...]],
     depth: int = 0,
-    facades: set[str] | None = None,
+    facades: dict[str, int] | None = None,
 ) -> tuple[tuple[str, int], ...]:
     """(defining module, raw import hops from rel_file) for one bound name.
 
-    Every re-exporting module visited on the way is added to `facades`, so the
-    importer records each intermediate facade as a load edge too: a change to
-    an intermediate module still reaches files that import a name through it.
+    Every re-exporting module visited on the way is recorded in `facades` with
+    its raw distance from the importing file, so each intermediate facade is a
+    load edge at the distance the unweighted import graph walked it.
     """
     if depth > 8:
         return ()
@@ -208,7 +208,10 @@ def resolve_export(
                     targets.append((target, 1 + hops))
             found = tuple(targets)
     if facades is not None and found:
-        facades.add(rel_file)
+        distance = 1 + depth
+        prior = facades.get(rel_file)
+        if prior is None or distance < prior:
+            facades[rel_file] = distance
     return found
 
 
@@ -225,7 +228,7 @@ def dependency_edges(
     except (SyntaxError, ValueError):
         return DependencyEdges({}, frozenset(), frozenset())
     symbols: dict[str, int] = {}
-    loads: set[str] = set()
+    loads: dict[str, int] = {}
     ancestors: set[str] = set()
 
     def add_symbol(target: str, weight: int) -> None:
@@ -233,8 +236,9 @@ def dependency_edges(
             symbols[target] = weight
         ancestors.update(package_ancestors(target))
 
-    def add_load(target: str) -> None:
-        loads.add(target)
+    def add_load(target: str, weight: int) -> None:
+        if target not in loads or weight < loads[target]:
+            loads[target] = weight
         ancestors.update(package_ancestors(target))
 
     for node in ast.walk(tree):
@@ -269,7 +273,7 @@ def dependency_edges(
                         continue
                     facade = base_file.endswith("/__init__.py") or base_symbols.has_code
                     if facade and alias.name in base_symbols.bindings:
-                        facades: set[str] = set()
+                        facades: dict[str, int] = {}
                         exported = resolve_export(
                             base_file,
                             alias.name,
@@ -280,10 +284,10 @@ def dependency_edges(
                         if exported:
                             for target, hops in exported:
                                 add_symbol(target, 1 + hops)
-                            for visited in facades:
-                                add_load(visited)
+                            for visited, weight in facades.items():
+                                add_load(visited, weight)
                             handled = True
                 if not handled:
                     for base_file in base_files:
                         add_symbol(base_file, 1)
-    return DependencyEdges(symbols, frozenset(loads), frozenset(ancestors))
+    return DependencyEdges(symbols, loads, frozenset(ancestors))
