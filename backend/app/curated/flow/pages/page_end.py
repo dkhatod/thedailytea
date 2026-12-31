@@ -75,6 +75,8 @@ class _Settled:
 #: How many holes' orders are measured whole (4! = 24); more keep the sorted order.
 POOL_ORDERS_MAX = 4
 
+POOL_NEAR_TIE_SHARE = 0.05
+
 
 def fill_last_page(
     paper: PagePlan,
@@ -538,10 +540,14 @@ def fill_last_page(
     orders = [base]
     if 1 < len(base) <= POOL_ORDERS_MAX:
         orders += [list(one) for one in permutations(base) if list(one) != base]
-    elif len(base) > POOL_ORDERS_MAX:
-        head = base[:POOL_ORDERS_MAX]
-        tail = base[POOL_ORDERS_MAX:]
-        orders += [list(one) + tail for one in permutations(head) if list(one) != head]
+    else:
+        for index in range(len(base) - 1):
+            near = candidates[base[index]][5]
+            other = candidates[base[index + 1]][5]
+            if near > 0 and abs(near - other) / near <= POOL_NEAR_TIE_SHARE:
+                swapped = base[:]
+                swapped[index], swapped[index + 1] = swapped[index + 1], swapped[index]
+                orders.append(swapped)
     _, best = min((settle(one) for one in orders), key=lambda one: one[0])
     choices, sides = best.choices, best.sides
     reasons.extend(best.reasons)
