@@ -538,6 +538,10 @@ def fill_last_page(
     orders = [base]
     if 1 < len(base) <= POOL_ORDERS_MAX:
         orders += [list(one) for one in permutations(base) if list(one) != base]
+    elif len(base) > POOL_ORDERS_MAX:
+        head = base[:POOL_ORDERS_MAX]
+        tail = base[POOL_ORDERS_MAX:]
+        orders += [list(one) + tail for one in permutations(head) if list(one) != head]
     _, best = min((settle(one) for one in orders), key=lambda one: one[0])
     choices, sides = best.choices, best.sides
     reasons.extend(best.reasons)
