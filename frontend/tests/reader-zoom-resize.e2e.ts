@@ -77,8 +77,8 @@ async function clickZoom(page: Page, name: string) {
 }
 
 const ZOOM_VIEWS = [
-	{ label: 'a4', viewport: { width: 794, height: 1123 }, index: 10, total: 12, frame: 'a4-11', marker: 'a4:11:story-11' },
-	{ label: 'phone', viewport: { width: 390, height: 844 }, index: 18, total: 20, frame: 'phone-19', marker: 'phone:19:story-11' }
+	{ label: 'a4', viewport: { width: 794, height: 1123 }, index: 10, total: 32, frame: 'a4-11', marker: 'a4:11:story-11' },
+	{ label: 'phone', viewport: { width: 390, height: 844 }, index: 18, total: 57, frame: 'phone-19', marker: 'phone:19:story-11' }
 ];
 
 for (const view of ZOOM_VIEWS) {
@@ -140,7 +140,7 @@ for (const view of ZOOM_VIEWS) {
 }
 
 test('live resize A4 to phone selects the phone frame, keeps the logical page, and back', async ({ page, baseURL }, testInfo) => {
-	await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 10, 12);
+	await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 10, 32);
 	const before = await active(page);
 	expect(before.frame).toBe('a4-11');
 	expect(before.text).toContain('a4:11:story-11');
@@ -171,7 +171,7 @@ test('live resize A4 to phone selects the phone frame, keeps the logical page, a
 });
 
 test('live resize maps a multi-story phone page to A4 and a multi-story A4 page to phone', async ({ page, baseURL }, testInfo) => {
-	await openNewspaperOnPage(page, baseURL, { width: 390, height: 844 }, 2, 20);
+	await openNewspaperOnPage(page, baseURL, { width: 390, height: 844 }, 2, 57);
 	const before = await active(page);
 	expect(before.frame).toBe('phone-3');
 	expect(before.text).toContain('phone:3:story-2b');
@@ -200,11 +200,97 @@ test('live resize maps a multi-story phone page to A4 and a multi-story A4 page 
 	expect(phone.notice).toBeNull();
 });
 
+test('live resize keeps a repeated story part across an A4 to phone to A4 round-trip', async ({ page, baseURL }, testInfo) => {
+	await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 12, 32);
+	const before = await active(page);
+	expect(before.frame).toBe('a4-13');
+	expect(before.text).toContain('a4:13:story-roundtrip');
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(async () => (await active(page)).frame).toBe('phone-24');
+	await page.waitForTimeout(520);
+	const phone = await active(page);
+	await page.screenshot({ path: testInfo.outputPath('resize-roundtrip-phone.png') });
+	expect(phone.key).toBe('P24');
+	expect(phone.text).toContain('phone:24:story-roundtrip');
+	expect(phone.readout).toBe('Fit');
+	expect(phone.within).toBe(true);
+	expect(phone.notice).toBeNull();
+
+	await page.setViewportSize({ width: 794, height: 1123 });
+	await expect.poll(async () => (await active(page)).frame).toBe('a4-13');
+	await page.waitForTimeout(520);
+	const a4 = await active(page);
+	await page.screenshot({ path: testInfo.outputPath('resize-roundtrip-a4.png') });
+	expect(a4.key).toBe('P13');
+	expect(a4.text).toContain('a4:13:story-roundtrip');
+	expect(a4.readout).toBe('Fit');
+	expect(a4.within).toBe(true);
+	expect(a4.notice).toBeNull();
+});
+
+test('live resize keeps the continuation story part across phone to A4 to phone', async ({ page, baseURL }, testInfo) => {
+	await openNewspaperOnPage(page, baseURL, { width: 390, height: 844 }, 24, 57);
+	const before = await active(page);
+	expect(before.frame).toBe('phone-25');
+	expect(before.text).toContain('phone:25:story-roundtrip');
+
+	await page.setViewportSize({ width: 794, height: 1123 });
+	await expect.poll(async () => (await active(page)).frame).toBe('a4-14');
+	await page.waitForTimeout(520);
+	const a4 = await active(page);
+	await page.screenshot({ path: testInfo.outputPath('resize-continuation-a4.png') });
+	expect(a4.key).toBe('P14');
+	expect(a4.text).toContain('a4:14:story-roundtrip');
+	expect(a4.readout).toBe('Fit');
+	expect(a4.within).toBe(true);
+	expect(a4.notice).toBeNull();
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(async () => (await active(page)).frame).toBe('phone-25');
+	await page.waitForTimeout(520);
+	const phone = await active(page);
+	expect(phone.key).toBe('P25');
+	expect(phone.text).toContain('phone:25:story-roundtrip');
+	expect(phone.readout).toBe('Fit');
+	expect(phone.within).toBe(true);
+	expect(phone.notice).toBeNull();
+});
+
+test('live resize keeps a multi-story page exact across A4 and phone', async ({ page, baseURL }, testInfo) => {
+	const markers = ['1', '2', '3', '4', '5'].map((n) => 'story-round-' + n);
+	await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 17, 32);
+	const before = await active(page);
+	expect(before.frame).toBe('a4-18');
+	for (const marker of markers) expect(before.text).toContain('a4:18:' + marker);
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(async () => (await active(page)).frame).toBe('phone-34');
+	await page.waitForTimeout(520);
+	const phone = await active(page);
+	await page.screenshot({ path: testInfo.outputPath('resize-multistory-phone.png') });
+	expect(phone.key).toBe('P34');
+	for (const marker of markers) expect(phone.text).toContain('phone:34:' + marker);
+	expect(phone.readout).toBe('Fit');
+	expect(phone.within).toBe(true);
+	expect(phone.notice).toBeNull();
+
+	await page.setViewportSize({ width: 794, height: 1123 });
+	await expect.poll(async () => (await active(page)).frame).toBe('a4-18');
+	await page.waitForTimeout(520);
+	const a4 = await active(page);
+	expect(a4.key).toBe('P18');
+	for (const marker of markers) expect(a4.text).toContain('a4:18:' + marker);
+	expect(a4.readout).toBe('Fit');
+	expect(a4.within).toBe(true);
+	expect(a4.notice).toBeNull();
+});
+
 test.describe('reduced motion zoom', () => {
 	test.use({ reducedMotion: 'reduce' });
 
 	test('max zoom keeps the page visible with no running transition', async ({ page, baseURL }) => {
-		await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 10, 12);
+		await openNewspaperOnPage(page, baseURL, { width: 794, height: 1123 }, 10, 32);
 		for (let step = 0; step < 5; step += 1) {
 			await page.getByRole('button', { name: 'Zoom in' }).click();
 		}
