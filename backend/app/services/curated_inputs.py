@@ -313,6 +313,7 @@ async def build_facts(
     *,
     plugin_ids: Mapping[uuid.UUID, str] | None = None,
     declarations: Mapping[str, PluginDeclarations] | None = None,
+    frozen_picture_facts: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
     outlets = {source.source_id: source.name for source in sources}
     stated_names = {source.source_id: source.stated_name for source in sources}
@@ -334,7 +335,13 @@ async def build_facts(
         )
         for candidate in candidates
     ]
-    versions = [replace(stored, payload=with_stored_facts(stored.payload)) for stored in versions]
+    versions = [
+        replace(
+            stored,
+            payload=with_stored_facts(stored.payload, frozen=frozen_picture_facts),
+        )
+        for stored in versions
+    ]
     source_pictures = source_picture_posts(versions)
     named = names_by_host(versions)
     siblings = tuple(name for name in outlets.values() if name)

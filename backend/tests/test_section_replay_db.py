@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -12,6 +13,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.curated.contracts.composition_identity import CompositionIdentity, identity_body_digest
 from app.db import Database
 from app.services.edition_replay import replay_edition
 from app.services.picture_bytes_store import PictureBytesStore, remember_origin
@@ -218,6 +220,61 @@ async def test_missing_only_picture_bindings_match_and_row_tamper_diverges(
         for check in receipt.checks
         if check.name in ("plan", "wire", "manifest", "materials")
     )
+
+
+async def test_section_recipe_replay_fails_closed_when_frozen_picture_facts_differ(
+    section_client: httpx.AsyncClient,
+    session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("DERIVED_PICTURE_DIR", str(tmp_path / "derived"))
+    monkeypatch.setenv("PICTURE_CACHE_DIR", str(tmp_path / "pictures"))
+    for target in (
+        "app.services.section_publication.engine_revision_for_publish",
+        "app.services.edition_replay_recipe.engine_revision_for_publish",
+    ):
+        monkeypatch.setattr(target, lambda: "rev-test")
+    remember_origin(PICTURE_URL, _png())
+    PictureBytesStore.at().path(PICTURE_URL).unlink()
+    user_id = await make_user(session)
+    paper_id = await _paper_with_item(
+        session, user_id=user_id, with_picture=True, allowed=["picture"]
+    )
+    await _auth(section_client, session, user_id)
+    response = await section_client.post(f"/v1/papers/{paper_id}/sections/night_out/publish")
+    assert response.status_code == 201, response.text
+    edition_id = uuid.UUID(response.json()["edition_id"])
+    recipe = cast(
+        "dict[str, Any]",
+        await session.scalar(
+            text("SELECT replay_recipe FROM editions WHERE id = :e"), {"e": edition_id}
+        ),
+    )
+    assert recipe["identity"]["materials"]["picture_facts"]
+
+    def mutate(cloned: dict[str, Any]) -> None:
+        facts = cloned["identity"]["materials"]["picture_facts"]
+        facts[0]["content_digest"] = "0" * 64
+        facts[0]["facts_digest"] = "sha256:" + "1" * 64
+        identity = CompositionIdentity.model_validate(cloned["identity"])
+        cloned["identity"]["identity_digest"] = identity_body_digest(identity)
+
+    clone = await _clone_edition(
+        session,
+        source_id=edition_id,
+        user_id=user_id,
+        paper_id=paper_id,
+        number=2,
+        recipe_mutation=mutate,
+    )
+    receipt = await replay_edition(session, user_id=user_id, edition_id=clone, level="recipe")
+    assert receipt is not None
+    assert receipt.status == "unavailable"
+    assert receipt.complete is False
+    assert receipt.scope.layout_ran == "none"
+    assert "picture_facts_differs" in {one.code for one in receipt.reasons}
+    assert next(one for one in receipt.checks if one.name == "picture_facts").state == "fail"
 
 
 async def test_picture_row_metadata_tamper_diverges_with_field_reason(

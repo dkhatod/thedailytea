@@ -26,6 +26,7 @@ from app.services.artifact_verify import verify_shipped_assets
 from app.services.curated_facts import load_plugin_declarations
 from app.services.curated_recipe import renditions_from_rows
 from app.services.edition_pictures import manifest_assets
+from app.services.picture_fact_identity import frozen_picture_facts
 from app.services.replay_finish import recipe_finish, stages_for, wire_rows_for_plans
 from app.services.replay_materials import (
     attach_recipe_renditions,
@@ -153,7 +154,13 @@ async def section_recipe_receipt(
         session, user_id=user_id, materials=[offer.material() for offer in section.offers]
     )
     declarations = await load_plugin_declarations(session)
-    input_, issues = build_section_input(section, stored_rows, declarations=declarations)
+    frozen_facts = frozen_picture_facts(recipe.identity.materials.picture_facts)
+    input_, issues = build_section_input(
+        section,
+        stored_rows,
+        declarations=declarations,
+        frozen_picture_facts=frozen_facts,
+    )
     blocking = [issue for issue in issues if issue.blocking]
     if input_ is None or blocking:
         states["materials"] = "fail"
@@ -196,6 +203,14 @@ async def section_recipe_receipt(
         renditions=stored_renditions,
     )
     compare_identity(recomputed_identity, recipe.identity, states, reasons)
+    if states.get("picture_facts") == "fail":
+        return unavailable_receipt(
+            level="recipe",
+            recipe_recorded=True,
+            identity_digest=identity_digest,
+            reasons=reasons,
+            states=states,
+        )
     now_sec = recomputed_identity.composition.section
     then_sec = recipe.identity.composition.section
     if now_sec is None or then_sec is None:

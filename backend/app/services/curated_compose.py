@@ -403,6 +403,7 @@ class CuratedComposeService:
         *,
         plugin_ids: Mapping[uuid.UUID, str] | None = None,
         declarations: Mapping[str, PluginDeclarations] | None = None,
+        frozen_picture_facts: Mapping[str, str] | None = None,
     ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
         """The pool as facts, by item id, in the pool's own order."""
         from app.services.curated_inputs import build_facts
@@ -413,6 +414,7 @@ class CuratedComposeService:
             sources,
             plugin_ids=plugin_ids,
             declarations=declarations,
+            frozen_picture_facts=frozen_picture_facts,
         )
 
     async def _edition(

@@ -42,6 +42,7 @@ from app.services.curated_recipe import (
 )
 from app.services.edition_pictures import manifest_assets
 from app.services.manifest_inclusions import inclusion_rows
+from app.services.picture_fact_identity import frozen_picture_facts
 from app.services.replay_finish import recipe_finish as _recipe_finish
 from app.services.replay_finish import stages_for as _stages_for
 from app.services.replay_finish import wire_rows_for_plans as _wire_rows
@@ -347,8 +348,13 @@ async def recipe_receipt(
         source.source_id: source.plugin_id for source in sources if source.plugin_id is not None
     }
     declarations = await load_plugin_declarations(session)
+    frozen_facts = frozen_picture_facts(recipe.identity.materials.picture_facts)
     facts, _left_out = await service.facts(
-        candidates, source_list, plugin_ids=plugin_ids, declarations=declarations
+        candidates,
+        source_list,
+        plugin_ids=plugin_ids,
+        declarations=declarations,
+        frozen_picture_facts=frozen_facts,
     )
     source_by_item = {
         str(material_candidate.ref.item_id): str(material_candidate.source_id)
@@ -359,7 +365,21 @@ async def recipe_receipt(
         source_id = source_by_item.get(str(entry["item_id"]))
         if source_id is not None:
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-    identity_args = editorial_identity_args(editorial, picture_facts_from_facts(facts))
+    recomputed_facts = picture_facts_from_facts(facts, only=frozen_facts.keys())
+    if recomputed_facts != recipe.identity.materials.picture_facts:
+        states["materials"] = "fail"
+        states["picture_facts"] = "fail"
+        reasons.append(
+            ReplayReason(code="picture_facts_differs", params={"scope": "derived_store"})
+        )
+        return unavailable_receipt(
+            level="recipe",
+            recipe_recorded=True,
+            identity_digest=identity_digest,
+            reasons=reasons,
+            states=states,
+        )
+    identity_args = editorial_identity_args(editorial, recomputed_facts)
     recomputed_identity = build_editorial_identity(
         style,
         **identity_args,

@@ -13,16 +13,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.services.derived_root import root_from_env
+
 TRANSFORMS = ("enlarge-v3",)
 
-DEFAULT_ROOT = ".cache/derived-pictures"
-
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
-
-
-def root_from_env() -> Path:
-    """The store the process writes and reads: one directory, configurable, disposable."""
-    return Path(os.environ.get("DERIVED_PICTURE_DIR") or DEFAULT_ROOT).expanduser()
 
 
 def key_for(source_digest: str, transform: str) -> str:
@@ -138,7 +133,6 @@ class Store:
 
 
 __all__ = [
-    "DEFAULT_ROOT",
     "TRANSFORMS",
     "Plate",
     "Store",

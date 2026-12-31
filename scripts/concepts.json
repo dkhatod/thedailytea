@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1598,
-  "inline": 1955,
-  "total": 3553
+  "shared": 1600,
+  "inline": 1954,
+  "total": 3554
  },
  "concepts": [
   {
@@ -15,7 +15,7 @@
    "area": "backend",
    "purpose": "Resolved instance configuration.",
    "consumers": 64,
-   "lines": 196
+   "lines": 214
   },
   {
    "name": "Database",
@@ -1954,7 +1954,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 257,
+   "consumers": 258,
    "lines": 210
   },
   {
@@ -2064,7 +2064,7 @@
    "symbol": "PictureCapacity",
    "area": "backend/curated",
    "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
-   "consumers": 51,
+   "consumers": 53,
    "lines": 90
   },
   {
@@ -2124,7 +2124,7 @@
    "symbol": "Picture",
    "area": "backend/curated",
    "purpose": "A picture's identity and the one fact record measured from its own pixels.",
-   "consumers": 34,
+   "consumers": 36,
    "lines": 85
   },
   {
@@ -2208,6 +2208,16 @@
    "lines": 272
   },
   {
+   "name": "facts_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "facts_for",
+   "area": "backend/curated",
+   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
+   "consumers": 27,
+   "lines": 51
+  },
+  {
    "name": "style_document",
    "kind": "function",
    "path": "backend/app/curated/styles/__init__.py",
@@ -2216,16 +2226,6 @@
    "purpose": "The named style as plain data, for a caller that breaks one field.",
    "consumers": 27,
    "lines": 8
-  },
-  {
-   "name": "facts_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "facts_for",
-   "area": "backend/curated",
-   "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
-   "consumers": 25,
-   "lines": 51
   },
   {
    "name": "FormDirection",
@@ -2678,6 +2678,16 @@
    "lines": 30
   },
   {
+   "name": "BodyBlock",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/blocks.py",
+   "symbol": "BodyBlock",
+   "area": "backend/curated",
+   "purpose": "One block of a source's body, in the source's order.",
+   "consumers": 11,
+   "lines": 102
+  },
+  {
    "name": "CutRule",
    "kind": "class",
    "path": "backend/app/curated/contracts/body_cut.py",
@@ -2736,16 +2746,6 @@
    "purpose": "A named block: what it needs, and its parts in reading order.",
    "consumers": 10,
    "lines": 51
-  },
-  {
-   "name": "BodyBlock",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/blocks.py",
-   "symbol": "BodyBlock",
-   "area": "backend/curated",
-   "purpose": "One block of a source's body, in the source's order.",
-   "consumers": 10,
-   "lines": 102
   },
   {
    "name": "Edition",
@@ -3338,6 +3338,16 @@
    "lines": 16
   },
   {
+   "name": "json_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "json_digest",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 3
+  },
+  {
    "name": "page_chrome",
    "kind": "function",
    "path": "backend/app/curated/facts/body_chrome.py",
@@ -3446,6 +3456,16 @@
    "purpose": "A style row's clip: what to cut by, and the shape when the row states one.",
    "consumers": 6,
    "lines": 15
+  },
+  {
+   "name": "CompositionIdentity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "CompositionIdentity",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 21
   },
   {
    "name": "EditError",
@@ -3618,6 +3638,16 @@
    "lines": 8
   },
   {
+   "name": "identity_body_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "identity_body_digest",
+   "area": "backend/curated",
+   "purpose": "Recompute the one digest a stranger checks without trusting the builder.",
+   "consumers": 6,
+   "lines": 3
+  },
+  {
    "name": "item_primitives",
    "kind": "function",
    "path": "backend/app/curated/flow/page_primitives.py",
@@ -3626,16 +3656,6 @@
    "purpose": "An unbreakable item's parts as primitives, named the way the plan names it.",
    "consumers": 6,
    "lines": 20
-  },
-  {
-   "name": "json_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/canonical.py",
-   "symbol": "json_digest",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 3
   },
   {
    "name": "negotiated",
@@ -3766,16 +3786,6 @@
    "purpose": "A paragraph the builder removed from a body, and which wrapper it repeated.",
    "consumers": 5,
    "lines": 18
-  },
-  {
-   "name": "CompositionIdentity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "CompositionIdentity",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 21
   },
   {
    "name": "ContractError",
@@ -4026,16 +4036,6 @@
    "purpose": "The style's own night: the ground a desk prints when its work states no usable art.",
    "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "identity_body_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "identity_body_digest",
-   "area": "backend/curated",
-   "purpose": "Recompute the one digest a stranger checks without trusting the builder.",
-   "consumers": 5,
-   "lines": 3
   },
   {
    "name": "jcs_bytes",
@@ -7186,6 +7186,16 @@
    "purpose": "The pack asset a supplied alpha ships as: its path, pinned digest and licence.",
    "consumers": 2,
    "lines": 14
+  },
+  {
+   "name": "PictureFactMaterial",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "PictureFactMaterial",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "PictureFloors",
@@ -11508,6 +11518,16 @@
    "lines": 82
   },
   {
+   "name": "PictureFactsStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_facts_store.py",
+   "symbol": "PictureFactsStore",
+   "area": "backend/services",
+   "purpose": "A directory of one JSON record per address.",
+   "consumers": 18,
+   "lines": 79
+  },
+  {
    "name": "run_ingest",
    "kind": "function",
    "path": "backend/app/services/ingest.py",
@@ -11516,16 +11536,6 @@
    "purpose": "Fetch one source and write what changed.",
    "consumers": 16,
    "lines": 225
-  },
-  {
-   "name": "PictureFactsStore",
-   "kind": "class",
-   "path": "backend/app/services/picture_facts_store.py",
-   "symbol": "PictureFactsStore",
-   "area": "backend/services",
-   "purpose": "A directory of one JSON record per address.",
-   "consumers": 15,
-   "lines": 79
   },
   {
    "name": "DecodePasses",
@@ -11588,6 +11598,16 @@
    "lines": 54
   },
   {
+   "name": "replay_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_replay.py",
+   "symbol": "replay_edition",
+   "area": "backend/services",
+   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
+   "consumers": 9,
+   "lines": 11
+  },
+  {
    "name": "Composed",
    "kind": "class",
    "path": "backend/app/services/composed.py",
@@ -11606,16 +11626,6 @@
    "purpose": "The manifest fails its v1 shape or digest contract.",
    "consumers": 8,
    "lines": 19
-  },
-  {
-   "name": "replay_edition",
-   "kind": "function",
-   "path": "backend/app/services/edition_replay.py",
-   "symbol": "replay_edition",
-   "area": "backend/services",
-   "purpose": "One owner-scoped read-only replay receipt, or None for an unknown/foreign edition.",
-   "consumers": 8,
-   "lines": 11
   },
   {
    "name": "ShippedAssets",
@@ -12128,6 +12138,16 @@
    "lines": 2
   },
   {
+   "name": "with_stored_facts",
+   "kind": "function",
+   "path": "backend/app/services/picture_facts_resolve.py",
+   "symbol": "with_stored_facts",
+   "area": "backend/services",
+   "purpose": "The payload with every unmeasured picture's facts filled in, or the payload itself.",
+   "consumers": 4,
+   "lines": 38
+  },
+  {
    "name": "ComposerBindingError",
    "kind": "class",
    "path": "backend/app/services/composer_record.py",
@@ -12145,7 +12165,7 @@
    "area": "backend/services",
    "purpose": "The curated run for one paper.",
    "consumers": 3,
-   "lines": 203
+   "lines": 205
   },
   {
    "name": "CuratedFailure",
@@ -12628,16 +12648,6 @@
    "lines": 42
   },
   {
-   "name": "with_stored_facts",
-   "kind": "function",
-   "path": "backend/app/services/picture_facts_resolve.py",
-   "symbol": "with_stored_facts",
-   "area": "backend/services",
-   "purpose": "The payload with every unmeasured picture's facts filled in, or the payload itself.",
-   "consumers": 3,
-   "lines": 32
-  },
-  {
    "name": "ArtifactUnavailable",
    "kind": "class",
    "path": "backend/app/services/artifact_contract.py",
@@ -13015,7 +13025,7 @@
    "area": "backend/services",
    "purpose": "",
    "consumers": 2,
-   "lines": 98
+   "lines": 99
   },
   {
    "name": "build_section_recipe",
@@ -13196,6 +13206,16 @@
    "purpose": "The facts attempt's params: the fact family's own version (the MEASURED_KEYS gate).",
    "consumers": 2,
    "lines": 3
+  },
+  {
+   "name": "frozen_picture_facts",
+   "kind": "function",
+   "path": "backend/app/services/picture_fact_identity.py",
+   "symbol": "frozen_picture_facts",
+   "area": "backend/services",
+   "purpose": "The frozen address -> content-digest map recipe replay resolves against.",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "get_paper",
