@@ -169,7 +169,7 @@ def test_plan_matrix_fallback_and_merge_wire_the_shard_contract() -> None:
     start_at = _step_names("backend-test").index("Start Postgres (DB shards)")
     assert pull_at < checkout_at < start_at
     run = _step("backend-test", "Run shard (observed)")
-    assert "--cap 140 --jobs 4" in str(run["run"])
+    assert "--cap 210 --jobs 4" in str(run["run"])
     assert "Upload shard report" in _step_names("backend-test")
     fallback = _job("backend-fallback")
     assert fallback["needs"] == "plan"
