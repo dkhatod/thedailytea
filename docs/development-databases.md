@@ -34,7 +34,7 @@ Back up Postgres, the `avatar-data` volume, the notebook directory and `.env` se
 
 Destructive reset runs only against a positively identified local development database, never an implicit remote, shared, test or production target. `scripts/reset_dev_db.py` uses the shared `app.db_targets` guard, refuses ambiguous/non-local/non-development targets, and its `--apply` path requires a verified backup manifest from `scripts/db_backup.py backup` (manifest shape, dump checksum, assets, expiry, matching `SECRETS_KEY`, code SHA, archive listing and target database) plus preflight of the target (owner, non-empty, no other client sessions) before dropping anything. Migrations run explicitly as a one-shot `compose --profile migrate` step or `scripts/migrate.py`, never on API/worker start; `/readyz` checks the migration head and gates the app profile. Production requires matching `DATABASE_URL` and direct/session-mode `DATABASE_DIRECT_URL`.
 
-Local Postgres backup and restore are explicit operator commands:
+Local Postgres backup and restore are explicit operator commands in `scripts/db_backup.py`:
 
 ```sh
 uv run python scripts/db_backup.py backup
@@ -68,6 +68,7 @@ Re-run setup with different flags; it rewrites the URLs in `.env`. Restart the A
 
 ```bash
 uv run python scripts/setup.py --db cloud --database-url postgresql://... --test-db docker
+uv run python scripts/setup.py --db local
 ```
 
 Next: [Run the app](development-setup.md) · [Self-host and operators](../README.md#self-host-with-docker) · [Migrations](migrations.md)
