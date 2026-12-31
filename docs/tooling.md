@@ -120,7 +120,7 @@ uv run python scripts/size_pins.py --write --why-row path.py="<reason>" # repeat
 | Command | Use |
 |---|---|
 | `make verify-changed BASE=<sha>` | Primary local check: the diff whitespace/EOF check (`git diff --check <base>` in the static stage, shared with CI and local `make verify-static-changed`), scoped linters, doc sweeps, source derived gate, and diff-owned tests (fast-suite fallback if unattributable). Supports `ARGS=--plan`, read-only `ARGS='--scope edit|domain|prepush|candidate|audit'`, and `ARGS='--shard-plan [--shards K] [--durations PATH]'`. |
-| `make prepush [BASE=<sha>]` | Local pre-push route: `git diff --check`, documented examples, and CI landing floor (exit `0` green / `1` red / `2` NOT MEASURED). `ARGS=--dry-run` audits CI triggers. |
+| `make prepush [BASE=<sha>]` | Local pre-push route: `git diff --check`, documented examples, and CI landing floor (exit `0` green / `1` red / `2` NOT MEASURED). CI-only work prints `not reproduced locally`; `ARGS=--dry-run` audits nightly/verify triggers and prints the CI jobs and aggregator plan. |
 | `make tests FILES="<path> [<path>]" WHY="<reason>"` | Run one pytest selection and record it in the [test-visibility lake](testing-visibility.md). |
 | `make verdict BASE=<sha>` | Merge gate from the lake: every touched module has an executed owner test at this SHA and no new red. |
 | `make verify-static-delta BASE=<sha>` | Fails only on static failures introduced by this tree. |

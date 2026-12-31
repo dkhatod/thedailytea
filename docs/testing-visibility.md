@@ -7,7 +7,7 @@ verified: 2026-12-31
 
 Query the recorded test lake before rerunning a suite. The DuckDB lake lives at `.cache/tdt-visibility/visibility.duckdb` (runs under `.cache/tdt-visibility/runs`); `VISIBILITY_HOME` overrides both. Reports read the lake and never run tests.
 
-For change-check commands, see [tooling](tooling.md). To judge whether a test earns its place, see [test value](test-value.md).
+For change-check commands, see [tooling](tooling.md): `make prepush` is the local pre-push route. To judge whether a test earns its place, see [test value](test-value.md).
 
 ## Query tasks
 
