@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_geometry import FOLIO_ROLE, measured_slack, page_content
 from app.curated.contracts.page_plan import Page, Primitive
 
@@ -180,7 +181,7 @@ def _title_policy(ctx: Context, findings: list[InvariantFinding]) -> None:
             size = float(primitive.size_px or 0)
             if size >= DISPLAY_WIDOW_PX and len(lines) > 1:
                 total_words = sum(len(line.split()) for line in lines)
-                single = [line for line in lines if len(line.split()) == 1]
+                single = [lines[-1]] if len(lines[-1].split()) == 1 else []
                 if total_words > 1 and single:
                     findings.append(
                         _finding(
@@ -350,7 +351,7 @@ def _space_fill(ctx: Context, findings: list[InvariantFinding]) -> None:
         page
         for page in ctx.plan.pages
         if page.role == "body"
-        and page.section not in ("more", "colophon", "contents", "cover")
+        and page.section not in BACK_MATTER_SECTIONS
         and not page.air
         and page.finding is None
     ]

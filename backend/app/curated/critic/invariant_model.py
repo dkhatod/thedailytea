@@ -43,9 +43,6 @@ INVARIANT_CODES = (
     "frames.parity",
 )
 
-FURNITURE_PAGE_SECTIONS = frozenset({"more", "contents", "cover"})
-MORE_SECTION = "more"
-
 REUSE_FAMILIES = frozenset(
     {
         "more",

@@ -5,11 +5,11 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.picture_address import src_key
 
 from .invariant_model import (
-    FURNITURE_PAGE_SECTIONS,
     REPEAT_MIN_WORDS,
     REUSE_FAMILIES,
     InvariantFinding,
@@ -66,7 +66,7 @@ def _text_repeat(ctx: Context, findings: list[InvariantFinding]) -> None:
     seen_sentences: dict[str, list[tuple[int, str]]] = defaultdict(list)
     seen_decks: dict[str, list[int]] = defaultdict(list)
     for page in ctx.plan.pages:
-        if page.role not in ("body", "colophon") or page.section in FURNITURE_PAGE_SECTIONS:
+        if page.role not in ("body", "colophon") or page.section in BACK_MATTER_SECTIONS:
             continue
         for primitive in page.primitives:
             if primitive.role == "body" and primitive.kind != "quote":

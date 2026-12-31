@@ -8,6 +8,7 @@ a check cannot silently stop firing or a clean page cannot start failing.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from app.curated.critic.invariants import (
     BLIND_COLUMN_BALANCE_RATIO,
@@ -155,3 +156,32 @@ def test_frame_parity_requires_every_declared_frame() -> None:
     missing = frame_parity(STYLE, frames[:1])
     assert [one.code for one in missing] == ["frames.parity"]
     assert missing[0].frame == frames[1]
+
+
+def test_the_invariant_modules_keep_section_names_in_the_contract_owner() -> None:
+    """The critic keeps section names in contracts/minutes, not local literals or constants."""
+    critic = Path(__file__).resolve().parents[1] / "app" / "curated" / "critic"
+    names = ("more", "contents", "colophon", "cover")
+    operators = ("==", "!=", "in", "not in")
+    literals = [
+        f"page.section {operator} {quote}{name}{quote}"
+        for operator in operators
+        for name in names
+        for quote in ('"', "'")
+    ]
+    local_constants = (
+        "FURNITURE_PAGE_SECTIONS",
+        "MORE_SECTION",
+        "COLOPHON_SECTION",
+        "BACK_MATTER_SECTIONS",
+    )
+    offenders = []
+    for path in sorted(critic.glob("invariant_*.py")):
+        source = path.read_text()
+        bad_literal = any(token in source for token in literals)
+        bad_constant = any(
+            line.strip().startswith(local_constants) and "=" in line for line in source.splitlines()
+        )
+        if bad_literal or bad_constant:
+            offenders.append(path.name)
+    assert not offenders, offenders

@@ -10,7 +10,7 @@ Three tiers, one judge (`app.curated.critic.invariants::check_invariants`):
   every declared frame through the engine, offline, and judge the fresh plans. A
   blocker makes the exit nonzero, so an unfixed owner shows as red rather than hidden.
 * `--bundle PATH`: read a stored station bundle (<day>.json with editorial, items and
-  per-frame plans), judge the recomposed/replayed plans without a DB, and report any
+  per-frame plans), judge the stored plans without a DB, and report any
   declared frame absent as `frames.parity`.
 
 Machine JSON carries `commit`, mode, per-frame verdict/findings (code, page, frame,
@@ -405,6 +405,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         except OSError as error:
             print(f"layout-invariants: cannot write {args.json_out}: {error}", file=sys.stderr)
+            payload["exit_code"] = 2
+            payload["verdict"] = "unmeasured"
+            payload["error"] = f"cannot write {args.json_out}: {error}"
             code = 2
     _print_summary(payload)
     return code

@@ -205,6 +205,13 @@ def clean_scenarios() -> list[Scenario]:
             _body_item_world("Building a better morning", printed="Building a better\u2026"),
         )
     )
+    second = _empty_world(
+        [
+            _filled_for("a4", 1).model_copy(update={"section": "exchange"}),
+            _last_page_fit(_filled_for("a4", 2), "a4"),
+        ]
+    )
+    out.append(Scenario("clean-second-section", second))
     out.append(Scenario("clean-truth", _contents_world()))
     out.append(Scenario("clean-colophon", _colophon_world()))
     out.append(Scenario("clean-gallery", _gallery_world()))

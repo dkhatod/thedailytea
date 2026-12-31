@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/verify_changed.py scripts/derive_manifest.py scripts/derive_gate.py scripts/rederive.py scripts/wave_materialize.py scripts/wave_source.py tools/openapi_codegen.py tools/schema_doc.py scripts/check_perf.py harness/perf/journeys.toml scripts/perf_baseline.json
-verified: 2026-12-31
+verified: 2026-12-30
 ---
 
 # Tooling and checks
@@ -68,7 +68,7 @@ A recorded row may rise only within its scope ceiling and only with a fresh writ
 | `make config KEY=<name> PROFILE=development|test|production` | Explain one setting, or show profile-resolved effective defaults. |
 | `uv run python scripts/config_explain.py --check-env-example` | Check `.env.example` is bootable and every declared setting is described. |
 
-Floor red rows are legible by construction: `scripts/land_rows.py` leads an `owner-tests` row with its NOT MEASURED refusal, derived red, static red or red receipt (never the `verify-changed: base …` line alone), and appends deduped `red:` FAILED/ERROR nodeids, bounded `assertion:` excerpts, at most two `static: <sub-check>: <diagnostic>` lines naming the failing `verify-static-changed` sub-check (census, doc headings/freshness/citations, vocab, reachable, ruff check/format, vulture, pyrefly, sizes, comments, contracts, or one bounded fallback diagnostic), and `derived:` lines naming the failing derived check command; `scripts/landing/red_rows.py` owns that bounded, sanitized formatting and the raw child log stays in CI.
+Floor red rows are legible by construction: `scripts/land_rows.py` leads an `owner-tests` row with its NOT MEASURED refusal, derived red, static red or red receipt (never the `verify-changed: base …` line alone), and appends deduped `red:` FAILED/ERROR nodeids, bounded `assertion:` excerpts, at most two `static: <sub-check>: <diagnostic>` lines naming the failing `verify-static-changed` sub-check (census, doc headings/freshness/citations, vocab, reachable, ruff check/format, vulture, pyrefly, sizes, comments, layout-invariants, contracts, or one bounded fallback diagnostic), and `derived:` lines naming the failing derived check command; `scripts/landing/red_rows.py` owns that bounded, sanitized formatting and the raw child log stays in CI.
 
 Test traps: printed-page geometry tests are local-only because Linux and macOS line boxes differ (`frontend/playwright.config.ts`); composer goldens are exact and reviewed, never self-updating. Tests never spend the machine's matte models: the autouse isolation clears ambient `MATTE_*` variables, points `MATTE_MODEL_DIR` at an empty directory and restores the product tools file; a test that needs a model states its own fake or path. Database and schedule traps: [development databases](development-databases.md).
 

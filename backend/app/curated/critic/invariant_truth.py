@@ -6,11 +6,11 @@ import re
 import urllib.parse
 from collections import defaultdict
 
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_geometry import FOLIO_ROLE
 from app.curated.contracts.page_plan import Primitive
 
 from .invariant_model import (
-    MORE_SECTION,
     InvariantFinding,
     _finding,
     _map_rows,
@@ -143,9 +143,7 @@ def _contents(ctx: Context, findings: list[InvariantFinding]) -> None:
     from .rules import membership
 
     _map_rows(findings, "contents.truth", ctx.plan.frame_id, membership.refs(ctx), check="refs")
-    contents_pages = [
-        page for page in ctx.plan.pages if page.role == "contents" or page.section == "contents"
-    ]
+    contents_pages = [page for page in ctx.plan.pages if page.role == "contents"]
     if not contents_pages:
         return
     where = {item: one.page for item, one in printed(ctx.plan).items()}
@@ -154,7 +152,8 @@ def _contents(ctx: Context, findings: list[InvariantFinding]) -> None:
         if page.role == "body" and page.desk and page.desk not in first_desk:
             first_desk[page.desk] = page.n
     more_prints = any(
-        page.section == MORE_SECTION
+        page.section in BACK_MATTER_SECTIONS
+        and not _colophon_markers(page)
         and any(one.item_id or _text_of(one).strip() for one in page.primitives)
         for page in ctx.plan.pages
     )
@@ -244,8 +243,19 @@ def _contents(ctx: Context, findings: list[InvariantFinding]) -> None:
             )
 
 
+def _colophon_markers(page: object) -> bool:
+    return any(
+        "pages in this frame" in _text_of(one) or (one.alt or "").startswith("Pages by desk")
+        for one in getattr(page, "primitives", ())
+    )
+
+
 def _colophon(ctx: Context, findings: list[InvariantFinding]) -> None:
-    colophon = [page for page in ctx.plan.pages if page.section == "colophon"]
+    colophon = [
+        page
+        for page in ctx.plan.pages
+        if page.section in BACK_MATTER_SECTIONS and _colophon_markers(page)
+    ]
     if not colophon:
         return
     total = len(ctx.plan.pages)
@@ -392,7 +402,7 @@ def _order(ctx: Context, findings: list[InvariantFinding]) -> None:
     body = [
         page
         for page in ctx.plan.pages
-        if page.role == "body" and page.section not in ("more", "colophon") and page.desk
+        if page.role == "body" and page.section not in BACK_MATTER_SECTIONS and page.desk
     ]
     compressed: list[str] = []
     for page in body:
