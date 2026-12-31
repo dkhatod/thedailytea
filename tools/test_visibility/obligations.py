@@ -300,6 +300,35 @@ def evaluate_changed(manifest: Manifest, root: Path, base: str) -> Evaluation:
     return evaluate(manifest, changed_paths(root, base))
 
 
+def is_doc_path(path: str) -> bool:
+    """A doc path: anything under docs/, or any markdown page anywhere in the tree."""
+    return path.startswith("docs/") or path.endswith(".md")
+
+
+def doc_owner_tests(root: Path, base: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Changed doc paths and the owner tests their declared edges and obligations name.
+
+    A doc edit has no import edge, so its owner doc-truth tests are selected from the same
+    artifact graph verify-changed reads: data_edges rows matching the changed doc plus any
+    obligations entry whose paths match. The pre-review capsule runs impact.py --doc-tests.
+    """
+    from .selector_closure import data_edges
+
+    docs = tuple(path for path in changed_paths(root, base) if is_doc_path(path))
+    if not docs:
+        return (), ()
+    edges = data_edges(root)
+    tests = {
+        test
+        for edge in edges
+        if edge.tests and any(Path(path).full_match(edge.glob) for path in docs)
+        for test in edge.tests
+    }
+    evaluation = evaluate(load(root), docs)
+    tests.update(evaluation.tests_for("pytest"))
+    return docs, tuple(sorted(tests))
+
+
 def apply(selection: Any, evaluation: Evaluation, runner: str, *, merge: bool = True) -> Any:
     """Attach the evaluation to a Selection and, when asked, union its witnesses by runner."""
     from dataclasses import replace

@@ -624,3 +624,20 @@ def test_verify_changed_a_signal_killed_enforced_check_is_red_never_green(
     out = capsys.readouterr().out
     assert "red, exit 137" in out
     assert "derived red" in out
+
+
+def test_doc_owner_tests_unions_declared_edges_and_obligation_witnesses(tmp_path: Path) -> None:
+    root = _repo(
+        tmp_path,
+        _entry(
+            "docs-static",
+            lane="docs-static",
+            globs=("docs/**", "**/*.md"),
+            tests=("scripts/tests/test_unit.py",),
+        ),
+        files={"docs/guide.md": "base\n"},
+    )
+    _write(root, "docs/guide.md", "changed\n")
+    docs, tests = obligations.doc_owner_tests(root, "HEAD")
+    assert docs == ("docs/guide.md",)
+    assert tests == ("scripts/tests/test_unit.py",)

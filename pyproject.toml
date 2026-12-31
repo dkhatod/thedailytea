@@ -768,11 +768,28 @@ tests = [
 ]
 why = "harness/harness.toml is the config these tests copy/read for seam doc triggers, capacity policy, product facts and seam domain rows"
 [[tool.tdt.visibility.data_edges]]
+glob = "**/*.md"
+tests = [
+  "scripts/tests/test_vocab.py",
+  "scripts/tests/test_agent_context_layers.py",
+  "harness/tests/test_product_boundary.py",
+]
+why = "every markdown page is scanned by the vocabulary gate, the CONTEXT.md template gate and the product-boundary sweep; a markdown edit must run those guards"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/**"
+tests = [
+  "harness/tests/test_product_boundary.py",
+]
+why = "the product-boundary sweep reads every tracked docs path, including mockup data files a markdown glob misses"
+[[tool.tdt.visibility.data_edges]]
 glob = "docs/tooling.md"
 tests = [
+  "harness/tests/test_docker_boot_build_cache.py",
   "harness/tests/test_nightly_jobs.py",
+  "scripts/tests/test_check_perf.py",
+  "scripts/tests/test_revamp_ci_audit.py",
 ]
-why = "test_the_docs_place_the_full_verification_in_nightly reads this page's prose directly; a docs edit must run the guard that pins it"
+why = "these tests read this page's prose directly: nightly workflow wording, docker-boot cache facts, the perf snapshot pin owner and the one local prepush route; a docs edit must run every guard that pins it"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/test-durations.json"
 tests = [
@@ -785,8 +802,9 @@ why = "the checked-in duration profile is read by path through shard_plan.load_d
 glob = "AGENTS.md"
 tests = [
   "harness/tests/test_nightly_jobs.py",
+  "scripts/tests/test_revamp_ci_audit.py",
 ]
-why = "test_the_docs_place_the_full_verification_in_nightly reads AGENTS.md prose directly alongside the workflow headers"
+why = "test_the_docs_place_the_full_verification_in_nightly reads AGENTS.md prose alongside the workflow headers and test_public_docs_name_one_local_prepush_route pins the prepush and land-check wording"
 [[tool.tdt.visibility.data_edges]]
 glob = "docs/agent-context/**"
 tests = [
@@ -797,15 +815,133 @@ why = "the layer table and CONTEXT.md convention are read by test_agent_context_
 [[tool.tdt.visibility.data_edges]]
 glob = "docs/schema.md"
 tests = [
+  "backend/tests/test_schema_doc_gate.py",
   "scripts/tests/test_gen_schema_doc.py",
 ]
-why = "the committed schema doc is opened by path in test_gen_schema_doc and compared with the generator's groups"
+why = "the committed schema doc is opened by path in both test_schema_doc_gate and test_gen_schema_doc, and compared with the generator's groups"
 [[tool.tdt.visibility.data_edges]]
 glob = "docs/mockups/curated-edition/**"
 tests = [
+  "backend/tests/test_curated_critic_mapping.py",
+  "backend/tests/test_curated_rundown_row.py",
   "backend/tests/test_curated_tokens.py",
 ]
-why = "test_curated_tokens reads every mockup html in this folder as its style-token corpus"
+why = "test_curated_tokens reads every mockup html as its style-token corpus; test_curated_critic_mapping reads check.mjs and test_curated_rundown_row reads the rundown-row json by path"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/art-direction.md"
+tests = [
+  "backend/tests/test_curated_critic_axes.py",
+]
+why = "test_curated_critic_axes reads the live art-direction rubric rows and fails when a doc rewrite drops an axis"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/procedural-sections.md"
+tests = [
+  "backend/tests/test_curated_procedural_section_coverage.py",
+]
+why = "test_curated_procedural_section_coverage reads the live procedural-sections page by path"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/composition-engine.md"
+tests = [
+  "backend/tests/test_reader_plan.py",
+]
+why = "test_only_the_composition_doc_states_the_plan_schema_version reads docs/composition-engine.md and fails when its schema_version token is lost"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/product.md"
+tests = [
+  "backend/tests/test_reader_plan.py",
+]
+why = "test_reader_plan forbids a second plan schema version owner in docs/product.md"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/terminology.md"
+tests = [
+  "backend/tests/test_reader_plan.py",
+]
+why = "test_reader_plan forbids a second plan schema version owner in docs/terminology.md"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/extension-seams.md"
+tests = [
+  "backend/tests/test_reader_plan.py",
+  "scripts/tests/test_ext.py",
+]
+why = "test_reader_plan pins the schema-version pointer and test_ext checks every finding code is documented on the live extension-seams page"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/plugins.md"
+tests = [
+  "backend/tests/test_fetch_stealth_optout.py",
+  "scripts/tests/test_ext.py",
+  "scripts/tests/test_source_api_doc_truth.py",
+]
+why = "the live plugins page is read by the stealth opt-out, extension seam and source-API doc-truth guards"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/auth-and-api.md"
+tests = [
+  "backend/tests/test_fetch_stealth_optout.py",
+]
+why = "test_fetch_stealth_optout reads the live auth-and-api page by path"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/data-model.md"
+tests = [
+  "backend/tests/test_fetch_stealth_optout.py",
+]
+why = "test_fetch_stealth_optout reads the live data-model page by path"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/third-party-assets.md"
+tests = [
+  "backend/tests/test_fetch_stealth_optout.py",
+]
+why = "test_fetch_stealth_optout reads the live third-party-assets page by path"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/testing-visibility.md"
+tests = [
+  "scripts/tests/test_revamp_ci_audit.py",
+  "scripts/tests/test_check_examples.py",
+]
+why = "test_public_docs_name_one_local_prepush_route reads docs/testing-visibility.md prose and test_check_examples sweeps its live examples"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/api-errors.md"
+tests = [
+  "scripts/tests/test_source_api_doc_truth.py",
+]
+why = "test_source_api_doc_truth reads the live api-errors page and pins its source-route claims"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/user-flows.md"
+tests = [
+  "scripts/tests/test_source_api_doc_truth.py",
+]
+why = "test_source_api_doc_truth reads the live user-flows page and pins its source-route claims"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/concepts.md"
+tests = [
+  "scripts/tests/test_concepts.py",
+]
+why = "test_the_committed_ledger_is_not_stale reads the live docs/concepts.md index by path"
+[[tool.tdt.visibility.data_edges]]
+glob = "docs/composition-packs.md"
+tests = [
+  "scripts/tests/test_compose_ext.py",
+  "scripts/tests/test_compose_ext_desk_scaffold.py",
+  "scripts/tests/test_compose_ext_sections.py",
+]
+why = "the compose-ext tests read the live composition-packs page and run its docs-drift check against rewritten copies"
+[[tool.tdt.visibility.data_edges]]
+glob = "README.md"
+tests = [
+  "backend/tests/test_fetch_stealth_optout.py",
+  "backend/tests/test_repo_metadata.py",
+]
+why = "test_repo_metadata pins the licence in README.md and test_fetch_stealth_optout reads its stealth/install prose"
+[[tool.tdt.visibility.data_edges]]
+glob = "CONTRIBUTING.md"
+tests = [
+  "backend/tests/test_repo_metadata.py",
+]
+why = "test_repo_metadata pins the licence in CONTRIBUTING.md"
+[[tool.tdt.visibility.data_edges]]
+glob = "harness/README.md"
+tests = [
+  "harness/tests/test_friction_instruction.py",
+]
+why = "test_friction_instruction reads the tracked harness/README.md friction section and trap list"
 [[tool.tdt.visibility.data_edges]]
 glob = "tools/openapi_codegen.py"
 tests = [
@@ -1044,10 +1180,10 @@ why = "The generated client is type-only, so vitest sees no runtime import edge 
 [[tool.tdt.obligations.entry]]
 id = "docs-static"
 lane = "docs-static"
-claim = "Docs and markdown edits keep the citation, freshness and heading guard witnesses and their checkers."
+claim = "Docs and markdown edits keep the citation, freshness and heading guard witnesses, their checkers and the doc-owner tests declared in data_edges."
 applies_to = [
   "docs/**",
-  "*.md",
+  "**/*.md",
 ]
 tests = [
   "scripts/tests/test_check_doc_citations.py",
@@ -1057,7 +1193,7 @@ tests = [
 ]
 checks = ["make verify-docs"]
 owner = "scripts/check_doc_citations.py"
-why = "A docs-only branch previously ran no tests; its citations, freshness dates and headings still need their guards."
+why = "A docs-only branch previously ran no tests; its citations, freshness dates and headings still need their guards, and every markdown page's owner doc-truth tests are selected through [[tool.tdt.visibility.data_edges]]."
 
 [[tool.tdt.obligations.entry]]
 id = "static-assets"

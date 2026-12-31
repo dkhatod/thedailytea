@@ -12,6 +12,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
@@ -178,14 +180,72 @@ def test_this_checkout_declares_the_global_config_and_docs_joins() -> None:
             "tools/test_visibility/tests/test_visibility_impact.py",
         },
         "harness/harness.toml": {"harness/tests/test_gate.py"},
-        "docs/tooling.md": {"harness/tests/test_nightly_jobs.py"},
-        "AGENTS.md": {"harness/tests/test_nightly_jobs.py"},
+        "**/*.md": {
+            "scripts/tests/test_vocab.py",
+            "scripts/tests/test_agent_context_layers.py",
+            "harness/tests/test_product_boundary.py",
+        },
+        "docs/**": {"harness/tests/test_product_boundary.py"},
+        "docs/tooling.md": {
+            "harness/tests/test_docker_boot_build_cache.py",
+            "harness/tests/test_nightly_jobs.py",
+            "scripts/tests/test_check_perf.py",
+            "scripts/tests/test_revamp_ci_audit.py",
+        },
+        "AGENTS.md": {
+            "harness/tests/test_nightly_jobs.py",
+            "scripts/tests/test_revamp_ci_audit.py",
+        },
         "docs/agent-context/**": {
             "scripts/tests/test_agent_context_layers.py",
             "backend/tests/test_curated_naming.py",
         },
-        "docs/schema.md": {"scripts/tests/test_gen_schema_doc.py"},
-        "docs/mockups/curated-edition/**": {"backend/tests/test_curated_tokens.py"},
+        "docs/schema.md": {
+            "backend/tests/test_schema_doc_gate.py",
+            "scripts/tests/test_gen_schema_doc.py",
+        },
+        "docs/mockups/curated-edition/**": {
+            "backend/tests/test_curated_critic_mapping.py",
+            "backend/tests/test_curated_rundown_row.py",
+            "backend/tests/test_curated_tokens.py",
+        },
+        "docs/art-direction.md": {"backend/tests/test_curated_critic_axes.py"},
+        "docs/procedural-sections.md": {
+            "backend/tests/test_curated_procedural_section_coverage.py"
+        },
+        "docs/composition-engine.md": {"backend/tests/test_reader_plan.py"},
+        "docs/product.md": {"backend/tests/test_reader_plan.py"},
+        "docs/terminology.md": {"backend/tests/test_reader_plan.py"},
+        "docs/extension-seams.md": {
+            "backend/tests/test_reader_plan.py",
+            "scripts/tests/test_ext.py",
+        },
+        "docs/plugins.md": {
+            "backend/tests/test_fetch_stealth_optout.py",
+            "scripts/tests/test_ext.py",
+            "scripts/tests/test_source_api_doc_truth.py",
+        },
+        "docs/auth-and-api.md": {"backend/tests/test_fetch_stealth_optout.py"},
+        "docs/data-model.md": {"backend/tests/test_fetch_stealth_optout.py"},
+        "docs/third-party-assets.md": {"backend/tests/test_fetch_stealth_optout.py"},
+        "docs/testing-visibility.md": {
+            "scripts/tests/test_revamp_ci_audit.py",
+            "scripts/tests/test_check_examples.py",
+        },
+        "docs/api-errors.md": {"scripts/tests/test_source_api_doc_truth.py"},
+        "docs/user-flows.md": {"scripts/tests/test_source_api_doc_truth.py"},
+        "docs/concepts.md": {"scripts/tests/test_concepts.py"},
+        "docs/composition-packs.md": {
+            "scripts/tests/test_compose_ext.py",
+            "scripts/tests/test_compose_ext_desk_scaffold.py",
+            "scripts/tests/test_compose_ext_sections.py",
+        },
+        "README.md": {
+            "backend/tests/test_fetch_stealth_optout.py",
+            "backend/tests/test_repo_metadata.py",
+        },
+        "CONTRIBUTING.md": {"backend/tests/test_repo_metadata.py"},
+        "harness/README.md": {"harness/tests/test_friction_instruction.py"},
     }
     for glob, required in expected.items():
         assert glob in rows, f"missing declared row {glob}"
@@ -354,3 +414,54 @@ def test_library_guard_row_does_not_place_an_unimported_library_file(tmp_path: P
     assert found.fallback.startswith("no importer:"), found.fallback
     assert "tools/test_visibility/new_blind.py" in found.fallback, found.fallback
     assert verify_changed.route(found) == verify_changed.WHOLE_SUITE
+
+
+def test_a_doc_rewrite_selects_and_fails_its_owner_test_before_landing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Red/green: dropping a pinned doc phrase selects its owner and fails without the suite."""
+    root = _base_repo(tmp_path)
+    _write(
+        root,
+        "pyproject.toml",
+        VISIBILITY + '\n[[tool.tdt.visibility.data_edges]]\nglob = "docs/composition-engine.md"\n'
+        'tests = ["scripts/tests/test_doc_owner.py"]\n'
+        'why = "the owner test reads the doc phrase directly"\n',
+    )
+    _write(root, "docs/composition-engine.md", "schema_version is 16\n")
+    _write(
+        root,
+        "scripts/tests/test_doc_owner.py",
+        "from pathlib import Path\n"
+        "ROOT = Path(__file__).resolve().parents[2]\n"
+        "def test_owner_phrase():\n"
+        "    assert 'schema_version is 16' in (ROOT / 'docs/composition-engine.md').read_text()\n",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "doc owner base")
+    _write(root, "docs/composition-engine.md", "schema_version is 17\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == (), found.changed
+    assert found.data == ("docs/composition-engine.md",), found.data
+    assert found.tests == ("scripts/tests/test_doc_owner.py",), found.tests
+    assert found.fallback == "", found.fallback
+    assert verify_changed.route(found) == verify_changed.SELECTED
+    assert impact.main(["--base", "HEAD", "--root", str(root), "--doc-tests"]) == 0
+    out = capsys.readouterr().out
+    assert "doc-owner-tests: 1 test file(s) for 1 changed doc(s)" in out, out
+    assert "  - scripts/tests/test_doc_owner.py" in out, out
+    red = proc.run(
+        [sys.executable, "-m", "pytest", "scripts/tests/test_doc_owner.py", "-q"],
+        cwd=root,
+        timeout=60,
+    )
+    assert red.code == 1, (red.stdout, red.stderr)
+    assert "schema_version is 16" in red.stdout + red.stderr
+    _write(root, "docs/composition-engine.md", "schema_version is 16\n")
+    green = proc.run(
+        [sys.executable, "-m", "pytest", "scripts/tests/test_doc_owner.py", "-q"],
+        cwd=root,
+        timeout=60,
+    )
+    assert green.code == 0, (green.stdout, green.stderr)
+    assert "1 passed" in green.stdout + green.stderr
