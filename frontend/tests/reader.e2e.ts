@@ -125,7 +125,7 @@ test('the momentum that closes the reader does not turn a page behind it', async
 
 	// Open a story from the spread on screen; off-screen sheets stay mounted
 	// but are not clickable.
-	await page.locator('.curated-sheet:not(.is-off) [data-article-control]').first().click();
+	await page.locator('.curated-sheet:not(.is-off) [data-article-control="story-10"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -220,17 +220,21 @@ test('a vertical scroll reads the story, and never leaves it', async ({ page, ba
 test('an in-app reader close pops its own history entry', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	const editionUrl = page.url();
+	const before = await page.evaluate(() => ({
+		state: JSON.stringify(window.history.state),
+		length: window.history.length
+	}));
 	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
-	// Opening the reader pushed one history entry, preserving the router's state.
-	await expect
-		.poll(() => page.evaluate(() => window.history.state?.article))
-		.toBe(true);
+	await expect.poll(() => page.evaluate(() => window.history.length)).toBe(before.length + 1);
+	expect(await page.evaluate(() => JSON.stringify(window.history.state))).not.toBe(before.state);
 
 	await page.keyboard.press('Escape');
 	await expect(surface).toHaveCount(0);
-	await page.waitForFunction(() => window.history.state?.article !== true);
+	await expect
+		.poll(() => page.evaluate(() => JSON.stringify(window.history.state)))
+		.toBe(before.state);
 
 	// The entry is already popped, so the next back leaves the page.
 	await page.goBack();

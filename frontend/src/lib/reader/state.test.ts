@@ -575,6 +575,47 @@ describe('the split page plan (ADR-0197)', () => {
 		vi.unstubAllGlobals();
 	});
 
+	it('restores the remembered page once the split plan has all its pages', async () => {
+		const FIVE: ReaderPagePlan = {
+			...PLAN,
+			page_count: 5,
+			pages: [1, 2, 3, 4, 5].map((n) => ({ n, role: 'body' as const, primitives: [] }))
+		};
+		const key = `${PLACED.paperName}|${PLACED.localDate}`;
+		const saved: Record<string, string> = {
+			'tdt-reader-pos-v1': JSON.stringify({ [key]: { frames: { a4: 2 } } })
+		};
+		vi.stubGlobal('localStorage', {
+			getItem: (name: string) => saved[name] ?? null,
+			setItem: (name: string, value: string) => {
+				saved[name] = value;
+			}
+		});
+		let releasePageTwo!: () => void;
+		vi.stubGlobal('fetch', (url: string) => {
+			const n = Number(pageOf(url).value);
+			const sliceN = { ...FIVE, pages: [FIVE.pages[n - 1]], reading_order: [] };
+			if (n === 2) {
+				return new Promise<Response>((resolve) => {
+					releasePageTwo = () => resolve(new Response(JSON.stringify(sliceN)));
+				});
+			}
+			return Promise.resolve(new Response(JSON.stringify(sliceN)));
+		});
+		const r = curated();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		r.gi = r.groupFor(r.currentPageIndex());
+		r.remember();
+		expect(JSON.parse(saved['tdt-reader-pos-v1'])[key]).toEqual({ frames: { a4: 2 } });
+		releasePageTwo();
+		await r.planRead;
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3, 4, 5]);
+		expect(r.currentPageIndex()).toBe(2);
+		expect(r.rangeLabel).toBe('P3–P4');
+		vi.unstubAllGlobals();
+	});
+
 	it('draws the first sheet before the rest of the pages arrive', async () => {
 		let release!: (response: Response) => void;
 		vi.stubGlobal('fetch', (url: string) => {

@@ -997,9 +997,12 @@ export class ReaderState {
     ? Math.max(1, this.peekResizeZoomRatio() ?? this.cam.s / Math.max(1e-6, this.frameCurrent().s))
     : null;
    this.source.edition.pagePlan = plan;
-   this.awaitingInitialPlan = false;
-   if (index !== null) this.gi = this.groupFor(index);
-   if (old || plan.pages.length >= pages) return;
+   if (old || plan.pages.length >= pages) {
+    this.awaitingInitialPlan = false;
+    if (index !== null) this.gi = this.groupFor(index);
+    return;
+   }
+   // why: the desk holds only page 1 until every slice lands, so remembering now would overwrite the saved place with 0 · docs/reader.md
    let loaded = plan;
    for (let n = loaded.pages.length + 1; n <= pages; n++) {
     if (intent !== this.frameIntent) return;
@@ -1009,6 +1012,7 @@ export class ReaderState {
     if (!page) {
      this.requestedFrame = null;
      this.frameNotice = 'The edition could not be loaded. Try again.';
+     this.awaitingInitialPlan = false;
      return;
     }
     const order = next.plan?.reading_order ?? [];
@@ -1022,6 +1026,8 @@ export class ReaderState {
     this.source.edition.pagePlan = loaded;
     if (loaded.frame_id === PRINT_FRAME_ID) this.printPlan = loaded;
    }
+   this.awaitingInitialPlan = false;
+   if (index !== null) this.gi = this.groupFor(index);
   } catch {
    if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
   }
