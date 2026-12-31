@@ -129,7 +129,16 @@ def dedeck_with_edits(
         if len(said) < len(wanted):
             return (without, ()) if said == wanted[: len(said)] else (blocks, ())
         if said[: len(wanted)] != wanted:
-            return blocks, ()
+            said_text, wanted_text = " ".join(said), " ".join(wanted)
+            if not wanted_text or not said_text.startswith(wanted_text) or said_text == wanted_text:
+                return blocks, ()
+            rest = _after_prefix(first.text, wanted_text)
+            if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
+                return without, ()
+            remainder = BodyBlock(
+                kind="paragraph", text=rest, words=block_words("paragraph", rest, [])
+            )
+            return [*blocks[:position], remainder, *blocks[position + 1 :]], ()
         rest = _after_words(first.text, len(wanted))
         if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
             # What is left after the deck is the page's own line ("… share it in our newsletter"):
@@ -156,6 +165,25 @@ def _first_text_index(blocks: list[BodyBlock]) -> int | None:
 def dedeck(blocks: list[BodyBlock], deck_text: str | None) -> list[BodyBlock]:
     """The body with the deck's opening words removed (the builder reads the edits)."""
     return dedeck_with_edits(blocks, deck_text)[0]
+
+
+def _after_prefix(text: str, wanted: str) -> str:
+    """The text after the words covering a comparable prefix.
+
+    A source summary clipped at a character limit can end mid-word ("platform, an") while
+    the copy carries the full word ("platform, and"). Comparing comparable words alone calls
+    those different; comparing the comparable text finds the copy opens the deck and skips
+    the whole word the clipped deck ended inside.
+    """
+    words = text.split()
+    seen = ""
+    consumed = len(words)
+    for index, word in enumerate(words):
+        seen = f"{seen} {comparable_words(word)}".strip()
+        if len(seen) >= len(wanted):
+            consumed = index + 1
+            break
+    return " ".join(words[consumed:]).lstrip(" \t,;:-\u2013\u2014|")
 
 
 def _after_words(text: str, count: int) -> str:
@@ -282,13 +310,3 @@ def summary_of(payload: Any) -> str:
     """`payload.summary` as a string: the source's own card copy, or nothing."""
     value = payload.get("summary") if isinstance(payload, dict) else None
     return value if isinstance(value, str) else ""
-
-
-def _opening(blocks: list[BodyBlock]) -> str:
-    """The first words the body prints, normalised the way a deck is."""
-    for block in blocks:
-        if block.kind in _PROSE and block.text.strip():
-            return " ".join(block.text.split())
-        if block.kind == "list" and block.items:
-            return " ".join(" ".join(block.items).split())
-    return ""

@@ -21,10 +21,14 @@ from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.title_key import display_title, title_key
 from app.curated.typeset import Cut
+from app.curated.typeset.lines import balance_lines, break_lines
 
+from .column_items import src_key
 from .film_words import fact_line_short
-from .form_primitives import _text
+from .form_primitives import _text, line_px_for
+from .furniture.head import folio_band, inset
 from .screen_picture import at as screen_at
 from .stills import still_of, survives
 
@@ -93,7 +97,9 @@ def _earns_bleed(item: ItemFacts) -> bool:
     return survives((0, 0, 794, 696), still, 2.2)
 
 
-def _fitted_lines(text: str, width: int, size: int, cut: str, *, limit: int) -> list:
+def _fitted_lines(
+    text: str, width: int, size: int, cut: str, *, limit: int, balance: bool = False
+) -> list:
     """A display title's lines, each with its TRUE drawn width, at most `limit` of them.
 
     `form_primitives._lines` clamps a line's recorded width to the measure, so a fit loop that
@@ -101,11 +107,14 @@ def _fitted_lines(text: str, width: int, size: int, cut: str, *, limit: int) -> 
     test. This measures with the same metrics the reader draws and keeps the width honest; the
     falsifier reads the same function.
     """
-    from app.curated.typeset import break_lines
 
     from .form_primitives import _cut
 
-    rows = break_lines(text, _cut(cut), size, width)
+    rows = (
+        balance_lines(text, _cut(cut), size, width)
+        if balance
+        else break_lines(text, _cut(cut), size, width)
+    )
     if len(rows) > limit:
         rows = rows[:limit]
     return [TextLine(text=row.text, width_px=round(row.width_px)) for row in rows]
@@ -120,17 +129,30 @@ def feature_page(
     spec: FeatureSpec,
     cuts: Mapping[str, Cut],
     desk_id: str = "",
+    tape: bool = True,
+    avoid_keys: frozenset[str] = frozenset(),
 ) -> Feature:
     """The desk's page: the strongest frame full bleed, its title, and the tape as a strip."""
     items = [facts[one] for one in ids if one in facts and facts[one].picture is not None]
     if not items:
         return Feature()
+    safe = [
+        one
+        for one in items
+        if not (
+            one.picture is not None
+            and bool(one.picture.url)
+            and src_key(one.picture.url) in avoid_keys
+        )
+    ]
+    pool = safe or items
+    drawable_picture = bool(safe)
     # The bleed ask: a still that survives four-edge bleed, and never a title card, a logo or a
     # picture whose words are its subject (art-direction §5: a title card is framed as an object).
-    bleedable = [one for one in items if _earns_bleed(one)]
-    refused = [one for one in items if one not in bleedable]
-    chosen, fields = strongest(bleedable or items)
-    type_led = not bleedable
+    bleedable = [one for one in pool if drawable_picture and _earns_bleed(one)]
+    refused = [one for one in pool if one not in bleedable]
+    chosen, fields = strongest(bleedable or pool)
+    type_led = not bleedable or not drawable_picture
     box_left = frame.margin_left_px
     box_top = frame.margin_top_px
     width = frame.content_px
@@ -176,7 +198,7 @@ def feature_page(
     # the row's share is its ceiling, the frames are its floor. A strip that reserves a fixed
     # share of the page and prints a 70 px row inside it leaves the page's foot empty — measured
     # on 1 Dec, 167 px of dark under the tape.
-    rests = [one for one in items if one.item_id != chosen.item_id]
+    rests = [one for one in safe if one.item_id != chosen.item_id]
     floor = spec.strip_floor_px.get(frame.frame_id, 120)
     frames = min(len(rests), max(1, width // (floor + 6)))
     frame_w = (width - (frames - 1) * 6) // frames if frames else width
@@ -197,19 +219,46 @@ def feature_page(
     osd_cut = _cut_of(style, spec.osd_type, fallback="label")
     meta_cut = _cut_of(style, spec.meta_type, fallback="label")
     usable = max(1, int(width * spec.title_fit_share))
-    wanted = " ".join((chosen.title or "").split())
+    title_text = display_title(chosen.title or "")
+    wanted = " ".join(title_text.split())
     floor = spec.title_floor_px
+    deck_text = " ".join((chosen.deck or chosen.brief or "").split())
+    if deck_text and title_key(deck_text) == title_key(chosen.title):
+        deck_text = ""
+    deck_lines: list[TextLine] = []
+    deck_size = 0
+    deck_cut = ""
+    deck_line_px = 0
+    if deck_text:
+        type_row = style.types.get("meta") or style.types["body"]
+        deck_spec = frame.type_scale.spec("meta", type_row)
+        deck_size = round(deck_spec.size_px or getattr(type_row, "size_px", 14) or 14)
+        deck_line_px = round(line_px_for("deck", deck_size))
+        deck_cut = deck_spec.cut or getattr(type_row, "cut", "")
+        deck_lines = _fitted_lines(deck_text, width, deck_size, deck_cut, limit=99, balance=True)
+        if not deck_lines:
+            deck_text = ""
+    deck_h = deck_line_px * len(deck_lines) if deck_lines else 0
+    deck_space = deck_h + 8 if deck_lines else 0
 
     def band_of(size: int, count: int) -> int:
-        return KICKER_PX + 10 + int(size * 1.05) * max(1, count) + 8 + OSD_PX + 20
+        return (
+            KICKER_PX
+            + 10
+            + round(line_px_for("title", size)) * max(1, count)
+            + 8
+            + deck_space
+            + OSD_PX
+            + 20
+        )
 
-    def fit_title(room: int | None) -> tuple[int, list]:
-        """The largest title that holds its whole phrase and, when asked, a band of `room`."""
+    def fit_title(room: int | None, *, below_floor: bool = False) -> tuple[int, list, bool]:
+        """The largest title that holds its whole phrase and, when asked, a band of room."""
         size = TITLE_CEIL_PX
-        lines: list = []
-        while size > floor:
+        low = 24 if below_floor else max(24, min(floor, TITLE_FLOOR_PX))
+        while size >= low:
             lines = _fitted_lines(
-                chosen.title or "", usable, size, title_cut, limit=spec.title_max_lines
+                title_text, usable, size, title_cut, limit=spec.title_max_lines, balance=True
             )
             if (
                 lines
@@ -217,12 +266,27 @@ def feature_page(
                 and " ".join(one.text for one in lines) == wanted
                 and (room is None or band_of(size, len(lines)) <= room)
             ):
-                return size, lines
+                return size, lines, True
             size -= 2
-        # A title never prints a prefix of itself (art-direction poster rule): if the floor and
-        # the line cap cannot hold the whole phrase, the title takes the lines it needs.
-        return floor, _fitted_lines(
-            chosen.title or "", usable, floor, title_cut, limit=spec.title_max_lines + 3
+        if room is not None and not below_floor:
+            return fit_title(room, below_floor=True)
+        line_cap = spec.title_max_lines + 3
+        for candidate in range(low, 23, -2):
+            rows = _fitted_lines(
+                title_text, usable, candidate, title_cut, limit=line_cap, balance=True
+            )
+            if (
+                rows
+                and all(one.width_px <= usable for one in rows)
+                and " ".join(one.text for one in rows) == wanted
+                and len(rows) <= line_cap
+                and not any(len(one.text.split()) == 1 for one in rows)
+            ):
+                return candidate, rows, False
+        return (
+            low,
+            _fitted_lines(title_text, usable, low, title_cut, limit=line_cap, balance=True),
+            False,
         )
 
     # **The cinema card** (`FeatureSpec.card_trim_bleed`): a type-led page whose still has to be
@@ -231,14 +295,15 @@ def feature_page(
     # When the title cannot hold even there, the page keeps the card it always printed.
     # The floor fit every page takes unless the card's room earns a tighter band.
     # Computed first so `size` and `lines` are always set for the band below.
-    size, lines = fit_title(None)
+    size, lines, _fitted = fit_title(None)
     trim_card = 0
-    if type_led and spec.card_trim_bleed:
+    if type_led and spec.card_trim_bleed and drawable_picture:
         card_h = round(frame.width_px * native_h / native)
         room_left = strip_top - card_h - 12
-        card_size, card_lines = fit_title(room_left)
+        card_size, card_lines, card_ok = fit_title(room_left)
         card_holds = (
-            band_of(card_size, len(card_lines)) <= room_left
+            card_ok
+            and band_of(card_size, len(card_lines)) <= room_left
             and " ".join(one.text for one in card_lines) == wanted
         )
         if card_holds:
@@ -252,81 +317,121 @@ def feature_page(
                     params={"card_h_px": card_h, "room_px": room_left, "floor_px": floor},
                 )
             )
-    title_h = int(size * 1.05) * max(1, len(lines))
+    title_h = round(line_px_for("title", size)) * max(1, len(lines))
     band_h = band_of(size, len(lines))
     band_top = strip_top - band_h
+    density = spec.density or _house_density(style)
+    share = round(width * spec.card_max_share)
+    no_tape = not tape
+    folio_top = min(
+        frame.height_px - folio_band(style, frame), inset(style, frame, "body").bottom_px
+    )
+
+    def refit(room: int) -> None:
+        nonlocal size, lines, title_h, band_h, deck_text, deck_lines, deck_h, deck_space
+        if band_of(size, len(lines)) <= room:
+            return
+        new_size, new_lines, ok = fit_title(room)
+        if not ok or band_of(new_size, len(new_lines)) > room:
+            if deck_lines:
+                deck_text = ""
+                deck_lines = []
+                deck_h = 0
+                deck_space = 0
+                new_size, new_lines, ok = fit_title(room)
+            if not ok or band_of(new_size, len(new_lines)) > room:
+                new_size, new_lines, _ = fit_title(room, below_floor=True)
+        size, lines = new_size, new_lines
+        title_h = round(line_px_for("title", size)) * max(1, len(lines))
+        band_h = band_of(size, len(lines))
+
+    screen = None
+    for _ in range(4):
+        title_h = round(line_px_for("title", size)) * max(1, len(lines))
+        band_h = band_of(size, len(lines))
+        band_top = strip_top - band_h
+        if drawable_picture:
+            if trim_card:
+                cell = (0, 0, frame.width_px, trim_card)
+            elif type_led:
+                room_h = max(80, band_top - box_top - 24)
+                wide = max(80, min(share, round(room_h * native / native_h)))
+                tall = max(1, round(wide * native_h / native))
+                cell = (
+                    box_left + (width - wide) // 2,
+                    box_top + max(0, (room_h - tall) // 2),
+                    wide,
+                    tall,
+                )
+            else:
+                cell = (0, 0, width, max(int(height * 0.62), round(width * native_h / native)))
+            screen = screen_at(style, chosen, cell, density=density)
+            if screen is None:
+                return Feature(reasons=reasons)
+        if not no_tape:
+            break
+        picture_bottom = screen.y + screen.h if screen is not None else box_top
+        room = max(0, folio_top - picture_bottom - 16)
+        before = (size, tuple(one.text for one in lines), len(deck_lines))
+        refit(room)
+        after = (size, tuple(one.text for one in lines), len(deck_lines))
+        if before == after:
+            break
+
     reasons.append(
         Reason(
             kind="layout",
             code="feature.title_fit",
-            params={"size": size, "lines": len(lines), "chars": len(chosen.title or "")},
+            params={"size": size, "lines": len(lines), "chars": len(title_text)},
         )
     )
-    # The still: a bleed when the bleed is earned, and otherwise an OBJECT framed whole at its
-    # own aspect in the room above the band — never a slice of a card whose words are its art.
-    density = spec.density or _house_density(style)
-    share = round(width * spec.card_max_share)
-    if trim_card:
-        cell = (0, 0, frame.width_px, trim_card)
-    elif type_led:
-        # The card: the widest box the room above the band and the row's share allow, at the
-        # still's own shape, drawn from the form that holds it (`screen_picture.at`).
-        room_h = max(80, band_top - box_top - 24)
-        wide = max(80, min(share, round(room_h * native / native_h)))
-        tall = max(1, round(wide * native_h / native))
-        # The card stands in the middle of the room the band leaves it: a plate printed above a
-        # title card, not a picture pushed against either edge (the slack is split above and
-        # below, which reads as air the page meant).
-        cell = (
-            box_left + (width - wide) // 2,
-            box_top + max(0, (room_h - tall) // 2),
-            wide,
-            tall,
+    outer_h = band_h
+    content_shift = 0
+    if screen is not None:
+        reasons.extend(screen.reasons)
+        still_x, still_y, still_w, still_h = screen.x, screen.y, screen.w, screen.h
+        drawn = screen.scale.native_px or (native, native_h)
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="feature.card_fit",
+                params={
+                    "px": still_w,
+                    "bleed": not type_led,
+                    "rendition": drawn[0],
+                    "density": density,
+                    "share": share,
+                    "native_px": native,
+                    "native_h_px": native_h,
+                    "file": screen.src.rsplit("/", 1)[-1],
+                },
+            )
         )
-    else:
-        cell = (0, 0, width, max(int(height * 0.62), round(width * native_h / native)))
-    screen = screen_at(style, chosen, cell, density=density)
-    if screen is None:
-        return Feature(reasons=reasons)
-    reasons.extend(screen.reasons)
-    still_x, still_y, still_w, still_h = screen.x, screen.y, screen.w, screen.h
-    drawn = screen.scale.native_px or (native, native_h)
-    reasons.append(
-        Reason(
-            kind="layout",
-            code="feature.card_fit",
-            params={
-                "px": still_w,
-                "bleed": not type_led,
-                "rendition": drawn[0],
-                "density": density,
-                "share": share,
-                "native_px": native,
-                "native_h_px": native_h,
-                "file": screen.src.rsplit("/", 1)[-1],
-            },
+        out.append(
+            Primitive(
+                type="picture",
+                role="picture",
+                x_px=still_x,
+                y_px=still_y,
+                w_px=still_w,
+                h_px=still_h,
+                src=screen.src,
+                credit=picture.credit,
+                picture_digest=source_digest(screen.src, picture),
+                alt=picture.label or title_text,
+                picture_item_id=chosen.item_id,
+                item_id=chosen.item_id,
+                group_id=f"feature:{chosen.item_id}",
+                picture_scale=screen.scale,
+                picture_focal=screen.focal,
+            )
         )
-    )
-    out.append(
-        Primitive(
-            type="picture",
-            role="picture",
-            x_px=still_x,
-            y_px=still_y,
-            w_px=still_w,
-            h_px=still_h,
-            src=screen.src,
-            credit=picture.credit,
-            picture_digest=source_digest(screen.src, picture),
-            alt=picture.label or chosen.title,
-            picture_item_id=chosen.item_id,
-            item_id=chosen.item_id,
-            group_id=f"feature:{chosen.item_id}",
-            picture_scale=screen.scale,
-            picture_focal=screen.focal,
-        )
-    )
-    # The band: the dark the title card stands on, and the words it carries.
+    if no_tape:
+        picture_bottom = (screen.y + screen.h) if screen is not None else box_top
+        room = max(0, folio_top - picture_bottom - 16)
+        outer_h = max(band_h, room)
+        band_top = picture_bottom + 8
+        content_shift = max(0, (outer_h - band_h) // 2)
     out.append(
         Primitive(
             type="rule",
@@ -334,11 +439,12 @@ def feature_page(
             x_px=0,
             y_px=band_top,
             w_px=frame.width_px,
-            h_px=band_h + 8,
+            h_px=outer_h if no_tape else band_h + 8,
             tone="stock",
         )
     )
-    cursor = band_top + 10
+    base = band_top + content_shift
+    cursor = base + 10
     out.append(
         _place(
             _text(
@@ -375,17 +481,43 @@ def feature_page(
                 lines=list(lines),
                 tone="chalk",
                 caps=True,
-            ).model_copy(update={"open_item_id": chosen.item_id}),
+            ).model_copy(
+                update={
+                    "open_item_id": chosen.item_id,
+                    "group_id": f"feature:{chosen.item_id}",
+                }
+            ),
             x=box_left,
             y=cursor,
         )
     )
-    cursor = band_top + band_h - OSD_PX - 12
+    if deck_lines:
+        out.append(
+            _place(
+                _text(
+                    "deck",
+                    deck_text,
+                    x=0,
+                    y=0,
+                    w=width,
+                    h=deck_line_px * len(deck_lines),
+                    size=deck_size,
+                    cut=deck_cut,
+                    lines=list(deck_lines),
+                    tone="chalk",
+                ),
+                x=box_left,
+                y=base + 18 + KICKER_PX + title_h + 4,
+            )
+        )
+    cursor = base + band_h - OSD_PX - 12
     # The on-screen display and the channel: in the band, under the title, never over the art.
     # The on-screen display's box is its own word's width: a display that claimed the whole
     # measure printed over the channel line beside it (the critic's `overlap` row, 2 per page).
     clock = fact_line_short(chosen)
-    clock_lines = _fitted_lines(clock, width, OSD_PX, osd_cut, limit=1) if clock else []
+    clock_lines = (
+        _fitted_lines(clock, width, OSD_PX, osd_cut, limit=1, balance=True) if clock else []
+    )
     clock_w = max(1, clock_lines[0].width_px + 4) if clock_lines else 0
     if clock_lines:
         out.append(
@@ -429,7 +561,7 @@ def feature_page(
     )
     # The tape: one strip at the page's foot, its frames fitted to the measure, each label on
     # its own frame's foot inside the measure.
-    if frames:
+    if frames and tape:
         frame_w = (width - (frames - 1) * 6) // frames
         for index, item in enumerate(rests[:frames]):
             out.extend(

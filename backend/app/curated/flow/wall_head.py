@@ -11,7 +11,7 @@ from .film_words import total_word
 from .form_primitives import _text
 from .screen_furniture import cut_of, size_of
 
-HAIRLINE_GAP_PX = 12
+HAIRLINE_GAP_PX = 8
 
 
 def _head(
@@ -35,8 +35,15 @@ def _head(
     size = size_of(style, spec.head_type, fallback="label") or 10
     lines = int(share[0])
     total = total_word(minutes)
-    key = "wall.head" if minutes > 0 else "wall.head.untimed"
-    default = "{screens} screens · {total} to watch" if minutes > 0 else "{screens} screens"
+    one = screens == 1
+    if minutes > 0:
+        key = "wall.head.one" if one else "wall.head"
+        default = (
+            "{screens} screen · {total} to watch" if one else "{screens} screens · {total} to watch"
+        )
+    else:
+        key = "wall.head.untimed.one" if one else "wall.head.untimed"
+        default = "{screens} screen" if one else "{screens} screens"
     words = style.labels.get(key, default).format(screens=screens, total=total)
     if lines > 1:
         words = f"{words} · {share[1]}/{lines}"

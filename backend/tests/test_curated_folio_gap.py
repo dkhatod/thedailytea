@@ -34,3 +34,28 @@ def test_the_folio_slots_have_room_between_them() -> None:
                 ink = max((line.width_px for line in first.lines), default=0)
                 gap = second.x_px - (first.x_px + ink)
                 assert gap >= MIN_GAP_PX, (frame_id, page.n, gap)
+
+
+def test_the_phone_folio_section_label_stays_on_one_line() -> None:
+    """Space Exploration is one word in the foot, not two stacked lines (blind F-012)."""
+    from app.curated.flow.book import cuts_for
+    from app.curated.flow.furniture.head import folio
+    from app.curated.probes.fixture_inputs import fixture_editions
+
+    style = load_style()
+    phone = next(one for one in style.frames if one.frame_id == "phone")
+    primitives = folio(
+        style,
+        fixture_editions()[0],
+        phone,
+        8,
+        cuts=cuts_for(style),
+        section="Space Exploration",
+    )
+    label = next(
+        one
+        for one in primitives
+        if one.type == "text"
+        and " ".join(line.text for line in one.lines).upper().startswith("SPACE")
+    )
+    assert len(label.lines) == 1, [line.text for line in label.lines]

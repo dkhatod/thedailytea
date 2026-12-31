@@ -12,7 +12,7 @@ from app.curated.contracts.desk_records import RoomSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_draw import ShapeGeometry
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Frame, Style
 
 from .form_primitives import _text, _width
 from .room_support import _day, _row, _shape, weight_of
@@ -27,12 +27,13 @@ def _axis(
     x0: int,
     w: int,
     y: int,
+    frame: Frame,
 ) -> None:
     """The dated axis: each story a dot on the day it was published, larger as more filed it."""
     dated = [(one, one.when.at) for one in items if one.when is not None]
     if len(dated) < 2:
         return
-    l_size, _, l_cut = _row(style, spec.label_type, "label")
+    l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)
     first = min(at for _, at in dated)
     last = max(at for _, at in dated)
     span = max((last - first).total_seconds(), 86400.0)

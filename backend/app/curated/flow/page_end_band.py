@@ -330,7 +330,7 @@ def _spotlight(
         ]
         if rest:
             rows_grid = rows_grid.model_copy(update={"columns": min(rows_grid.columns, len(rest))})
-            kept = rows_grid.columns
+            kept = len(rest)
             rows = _grid(
                 style,
                 cuts,

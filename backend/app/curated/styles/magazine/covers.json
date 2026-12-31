@@ -666,16 +666,35 @@
       ]
     },
     {
+      "id": "head-compact",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "head-label",
+          "text": "{section.name}",
+          "tone": "ink"
+        }
+      ]
+    },
+    {
       "id": "folio",
       "needs": [],
       "primitives": [
         {
           "type": "row",
-          "shares": [
-            "fit",
-            0,
-            0
-          ],
+          "shares": {
+            "a4": [
+              "fit",
+              0,
+              0
+            ],
+            "phone": [
+              "fit",
+              0,
+              "fit"
+            ]
+          },
           "gap_px": 12,
           "children": [
             {
