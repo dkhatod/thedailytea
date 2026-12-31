@@ -597,7 +597,7 @@ def fill_last_page(
                 )
                 for part in choice.parts
             ]
-            if choice.anchor == "foot":
+            if choice.anchor == "foot" and page.n not in sides:
                 parts = foot_anchored(parts, primitives, frame, style, top, foot)
             primitives.extend(parts)
         deepest = max(

@@ -130,3 +130,41 @@ def test_a_foot_anchored_band_closes_the_gap_above_the_folio() -> None:
     assert FOOT - deepest <= 0.15 * A4.height_px, (
         f"foot gap {FOOT - deepest}px exceeds 15% of {A4.height_px}px"
     )
+
+
+def test_a_foot_anchored_band_is_refused_when_no_room_stands_above_the_foot() -> None:
+    """A band is never slid past the content foot to satisfy the deepest-ink clamp."""
+    from app.curated.flow.pages.page_end_foot import foot_anchored
+
+    foot = A4.height_px - A4.margin_bottom_px
+    cut = STYLE.fonts[STYLE.types["body"].cut].metrics_id
+    lines = [_line("band")]
+    band = [
+        Primitive(
+            type="text",
+            role="label",
+            x_px=74,
+            y_px=0,
+            w_px=306,
+            h_px=180,
+            cut=cut,
+            size_px=18.0,
+            line_px=27.0,
+            lines=lines,
+        )
+    ]
+    ink = [
+        Primitive(
+            type="text",
+            role="body",
+            x_px=74,
+            y_px=foot - 54,
+            w_px=306,
+            h_px=54,
+            cut=cut,
+            size_px=18.0,
+            line_px=27.0,
+            lines=lines,
+        )
+    ]
+    assert foot_anchored(band, ink, A4, STYLE, foot - 300, foot) == []
