@@ -37,8 +37,7 @@
 	import { ReaderState } from './state.svelte';
 	import ReadMeasure from './ReadMeasure.svelte';
 	import type { ReaderPrefsPayload } from './settings';
-	import { clampCamera, isMagnified } from './camera';
-	import { land, openAtDefault, setCamera } from './commands/camera';
+	import { land, frameViewport } from './commands/camera';
 	import {
 		cancelPreview,
 		chooseMode,
@@ -157,24 +156,10 @@
 	$effect(() => {
 		const width = reader.viewport.w;
 		const height = reader.viewport.h;
+		const ratio = reader.takeResizeZoomRatio();
 		if (width === 0 || height === 0) return;
-		if (!reader.mounted || reader.pages.length === 0 || reader.grid === null) return;
-		untrackReader(() => {
-			if (!reader.interacted) {
-				openAtDefault(reader);
-				return;
-			}
-			if (reader.flip) return;
-			if (isMagnified(reader.cam, reader.frameCurrent())) {
-				setCamera(
-					reader,
-					clampCamera(reader.cam, reader.currentBox(), reader.viewport, { x: 24, y: 24 }),
-					false
-				);
-			} else {
-				land(reader, false);
-			}
-		});
+		if (!reader.mounted || reader.pages.length === 0) return;
+		untrackReader(() => frameViewport(reader, ratio));
 	});
 
 	$effect(() => {
@@ -182,7 +167,9 @@
 		const host = reader.host;
 		if (!host) return;
 		untrackReader(() => {
-			if (reader.mounted && reader.pages.length > 0) land(reader, reader.interacted, 1, true);
+			if (!reader.mounted || reader.pages.length === 0) return;
+			const ratio = reader.takeFrameZoomRatio();
+			land(reader, ratio === null ? reader.interacted : false, 1, true, ratio);
 		});
 	});
 
