@@ -77,7 +77,7 @@ def load_one(root: Path, plugin_id: str) -> Any:
 
 def copy_example(dest: Path) -> Path:
     target = dest / EXAMPLE.name
-    shutil.copytree(EXAMPLE, target)
+    shutil.copytree(EXAMPLE, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     return target
 
 
