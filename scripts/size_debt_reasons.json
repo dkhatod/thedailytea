@@ -431,7 +431,7 @@
   "scripts/explain_gates.py": "existing over-ceiling debt recorded before reasons were required; split by responsibility when next changed",
   "scripts/explain_non_gates.py": "compose cache retention: declare cache-prune and cache-clear as explicit local maintenance non-gates within the 700-line ceiling",
   "scripts/explain_provenance_rows.py": "compose cache retention: add provenance rows for cache-prune and cache-clear naming their cache readers and manual invoker within the 700-line ceiling",
-  "scripts/explain_setup_prerequisites.py": "CI critical path 5: declare the new pre-pull Postgres setup steps and drop the removed plan Install prerequisite; declare the 11 pinned-uv setup script steps as blocking prerequisites; within the 700-line ceiling",
+  "scripts/explain_setup_prerequisites.py": "CI model fetch prerequisite: declare Fetch pinned core picture models as allowed blocking setup for verify backend-test/backend-fallback/drills within 700-line ceiling (117 lines)",
   "scripts/explain_shape_ci.py": "CI critical path 6: classify static non-PR report page drift check as verify-static; within 700 ceiling",
   "scripts/explain_shape_setup.py": "CI critical path 5: classify docker pull postgres:17 as a setup pre-pull alongside docker run postgres startup; CI setup script classified as non-gating setup; within the 700-line ceiling",
   "scripts/explain_shape_steps.py": "ci-test-speedup-3: classify the land-suite merged-tree precheck step under ci-land-suite within the 700-line ceiling",

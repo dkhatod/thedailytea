@@ -2107,7 +2107,7 @@
   "scripts/explain_provenance.py": 54,
   "scripts/explain_provenance_rows.py": 525,
   "scripts/explain_queue.py": 130,
-  "scripts/explain_setup_prerequisites.py": 114,
+  "scripts/explain_setup_prerequisites.py": 117,
   "scripts/explain_shape_ci.py": 79,
   "scripts/explain_shape_setup.py": 92,
   "scripts/explain_shape_steps.py": 79,

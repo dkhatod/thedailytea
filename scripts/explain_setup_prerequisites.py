@@ -71,6 +71,7 @@ ALLOWED_BLOCKING = frozenset(
         ),
         ("verify", "backend-test", "Verify verify-changed selection install witness"),
         ("verify", "backend-test", "Install ripgrep"),
+        ("verify", "backend-test", "Fetch pinned core picture models"),
         ("verify", "backend-fallback", "Install"),
         ("verify", "backend-fallback", "Create disposable test database"),
         ("verify", "backend-fallback", "Apply migrations to the disposable test database"),
@@ -86,6 +87,7 @@ ALLOWED_BLOCKING = frozenset(
         ),
         ("verify", "backend-fallback", "Verify verify-changed selection install witness"),
         ("verify", "backend-fallback", "Install ripgrep"),
+        ("verify", "backend-fallback", "Fetch pinned core picture models"),
         ("verify", "backend-fallback", "Record fallback shard manifest"),
         ("verify", "telemetry", "Merge shard reports"),
         ("verify", "backend-floor", "Pull Postgres image (integration mode)"),
@@ -109,6 +111,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "land-suite", "Create disposable test database"),
         ("verify", "land-suite", "Apply migrations to the disposable test database"),
         ("verify", "land-suite", "Install ripgrep"),
+        ("verify", "drills", "Fetch pinned core picture models"),
         ("verify", "docker-boot", "Stack logs (on failure)"),
     }
 )
