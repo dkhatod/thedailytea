@@ -48,7 +48,7 @@ SETUP_RULES: tuple[StepRule, ...] = (
         SETUP,
         "installs the pinned uv binary and selects the runner's Python 3.13; judges no fact",
     ),
-    StepRule(r"\buv sync\b", SETUP, "installs the locked python environment"),
+    StepRule(r"uv sync|scripts/fetch_core_models\.py", SETUP, "locks env or fetches pinned models"),
     StepRule(
         r"docker run -d --name tdt-postgres|docker pull postgres:17",
         SETUP,
