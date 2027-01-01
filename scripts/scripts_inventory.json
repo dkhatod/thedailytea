@@ -1588,7 +1588,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 114,
+      "lines": 117,
       "callers": {
         "make": [],
         "scripts": [],
