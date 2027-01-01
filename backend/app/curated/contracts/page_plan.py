@@ -29,7 +29,7 @@ from .common import (
 )
 from .editorial import Ledger, LedgerNumber
 from .form_marks import FormMarks
-from .native_face import NativeFace
+from .native_face_model import NativeFace
 from .page_draw import Blend, Clip, Filter, ShapeGeometry, Share, Transform
 from .page_plan_parts import EndMark as EndMark
 from .page_plan_parts import PictureRendition as PictureRendition

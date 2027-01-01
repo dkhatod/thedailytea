@@ -160,6 +160,8 @@ def test_the_projection_is_pinned_to_the_reader_wire_types() -> None:
 def test_the_projection_drops_the_judge_view_fields() -> None:
     """The ledger, findings, score and fit records stay on the server's judge view."""
     full = load_lead()
+    full.pop("frame_box", None)
+    full.pop("style_id", None)
     full["ledger"] = {"entries": [{"key": "value"}]}
     full["findings"] = [{"kind": "fit", "code": "hole", "params": {}}]
     full["score"] = {"flatplan": {"badness": 1.0}}

@@ -17,8 +17,8 @@ from app.services import reader_plan
 from tests.compose_pack_cache import compose_plans
 
 ROOT = Path(__file__).resolve().parents[2]
-LEAD = ROOT / "frontend/src/lib/curated/fixtures/lead.json"
-READER_FIXTURE = ROOT / "frontend/src/lib/curated/fixtures/lead-reader.json"
+LEAD = ROOT / "backend/tests/curated_fixture/lead-frozen.json"
+READER_FIXTURE = ROOT / "backend/tests/curated_fixture/lead-frozen-reader.json"
 
 
 def _edition(preset: str, day: date) -> Edition:
