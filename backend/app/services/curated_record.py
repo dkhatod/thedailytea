@@ -17,7 +17,7 @@ if TYPE_CHECKING:  # the composed result names this module's inputs, so it canno
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.editor import GROUP_ORDER, RUNDOWN_GROUPS
+from app.curated.contracts.sections import DEFAULT_RUNDOWN_GROUPS, group_of_kind
 from app.curated.flow.printed import printed_order
 
 
@@ -111,9 +111,7 @@ def _sections(facts: Mapping[str, ItemFacts]) -> dict[str, str]:
     """
     sections: dict[str, str] = {}
     for item_id, item in facts.items():
-        sections[item_id] = next(
-            (group for group in GROUP_ORDER if item.kind in RUNDOWN_GROUPS[group]), _terms().AHEAD
-        )
+        sections[item_id] = group_of_kind(DEFAULT_RUNDOWN_GROUPS, item.kind) or _terms().AHEAD
     return sections
 
 

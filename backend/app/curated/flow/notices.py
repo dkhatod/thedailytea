@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.ordered_rows import OrderedRow
+from app.curated.contracts.sections import SectionDef, section_by_role
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
@@ -32,10 +33,6 @@ from .leadhead import Note, note_item, rail_beside
 from .measure.block_layout import render
 from .picture_width import aspect_of
 from .placement_errors import FlowError
-
-#: The section a wide notice opens, and the one an album opens (page kit §7.2).
-SECTION_NOTICES = "notices"
-SECTION_ALBUM = "album"
 
 #: One feature and the notice it prints: what a run holds until it is placed.
 Entry = tuple[Feature, ItemFacts, list[Note]]
@@ -55,6 +52,7 @@ class NoticeSection:
     head: tuple[Part, ...] = ()
     features: tuple[str, ...] = ()
     label: str = ""
+    role: str = ""
 
 
 @dataclass
@@ -141,13 +139,15 @@ class Notices:
             else [note_item(self.style, self.cuts, self.column_width, one) for one in notes]
         )
         items = (*columns, *self.pairing(feature))
+        section = _notice_section(self.style, album)
         return NoticeSection(
-            name=SECTION_ALBUM if album else SECTION_NOTICES,
-            section_id=SECTION_ALBUM if album else SECTION_NOTICES,
+            name=section.section_id,
+            section_id=section.section_id,
             items=tuple(items),
             head=tuple(placed),
             features=(item.item_id,),
             label=str(length_label(self.style, item, self.ledger)),
+            role=section.role or "",
         )
 
     def _pair(self, pair: Sequence[Entry]) -> NoticeSection:
@@ -169,11 +169,13 @@ class Notices:
             self._record_drawn(head.parts)
             columns = [note_item(self.style, self.cuts, self.column_width, one) for one in notes]
             items.extend([head, *columns, *self.pairing(feature)])
+        section = _notice_section(self.style, False)
         return NoticeSection(
-            name=SECTION_NOTICES,
-            section_id=SECTION_NOTICES,
+            name=section.section_id,
+            section_id=section.section_id,
             items=tuple(items),
             features=tuple(entry[1].item_id for entry in pair),
+            role=section.role or "",
         )
 
     def _values(self, item: ItemFacts, feature: Feature) -> Slots:
@@ -246,11 +248,17 @@ def _is_album(item: ItemFacts) -> bool:
     return bool(item.rows)
 
 
-def _block(style: Style, item: ItemFacts) -> str:
-    """The style block that prints a notice of this kind (a section's head_blocks, §7.2)."""
-    section = style.sections.get(SECTION_ALBUM if _is_album(item) else SECTION_NOTICES)
+def _notice_section(style: Style, album: bool) -> SectionDef:
+    """The style's notice or album section, found by its policy role (page kit §7.2)."""
+    section = section_by_role(style.sections, "album" if album else "notices")
     if section is None:
         raise FlowError("the style has no section that prints notices")
+    return section
+
+
+def _block(style: Style, item: ItemFacts) -> str:
+    """The style block that prints a notice of this kind (a section's head_blocks, §7.2)."""
+    section = _notice_section(style, _is_album(item))
     # A kind the style names no notice for prints the plain notice: a title, a credit line
     # and its notes (page kit §5, "a notice with no picture prints the same parts without
     # one"). The style's notice blocks per kind are the furniture lane's data.

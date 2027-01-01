@@ -63,10 +63,12 @@ def test_tempo_never_yields_across_a_desk_boundary() -> None:
     from app.curated.flow.section_types import Section
     from app.curated.flow.tempo import waiting_after
 
-    notices = Section(name="news", section_id="notices", items=(), desk_id="news")
+    notices = Section(name="news", section_id="notices", items=(), desk_id="news", role="notices")
     same = Section(name="more news", section_id="mixed", items=(), desk_id="news")
     other = Section(name="local", section_id="mixed", items=(), desk_id="local")
-    other_notices = Section(name="local", section_id="notices", items=(), desk_id="local")
+    other_notices = Section(
+        name="local", section_id="notices", items=(), desk_id="local", role="notices"
+    )
     assert waiting_after(notices, [same]) == 0
     assert waiting_after(notices, [other]) is None
     assert waiting_after(notices, [other_notices, same]) is None

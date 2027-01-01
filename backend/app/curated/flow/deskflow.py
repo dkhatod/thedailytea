@@ -29,8 +29,6 @@ from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
 from .desk_format import (
-    DESK_BLOCK_PX,
-    GROUP_GAP_PX,
     DeskPlan,
     format_spec,
     has_still,
@@ -62,7 +60,7 @@ def build_desks(state: Built) -> None:
     no page: the contents says its one line (DK0382's brief).
     """
     plan = state.plan
-    width = min(DESK_BLOCK_PX, state.frame_width)
+    width = min(state.style.tokens.block_px, state.frame_width)
     after_listing = False
     for desk in plan.desks:
         state.desk_id = desk.desk_id
@@ -363,7 +361,7 @@ def _across(state: Built, desk: DeskPlan) -> int:
     A row of one takes the page, so the phone prints every cell at its own width.
     """
     wanted = format_spec(state.style, desk).rows_across
-    if state.frame_width < 520:
+    if state.frame_width < state.style.tokens.block_px:
         return 1
     return min(wanted, max(len(state.column_widths), 1))
 
@@ -390,7 +388,11 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
         if capacity is None or capacity.px_w is None or capacity.px_h is None:
             continue
         spec = format_spec(state.style, desk)
-        block = spec.module_block if state.frame_width >= 520 else spec.module_block_narrow
+        block = (
+            spec.module_block
+            if state.frame_width >= state.style.tokens.block_px
+            else spec.module_block_narrow
+        )
         values = {**item_words(state.style, item), "item.meta": meta_words(item)}
         module = block_item(
             state.style,
@@ -445,7 +447,7 @@ def _listing_offers(state: Built, desk: DeskPlan, width: int) -> Offers | None:
     if not desk.offers or spec.listing_days is None or spec.listing_reach_days is None:
         return None
     days = tuple(
-        (gap(GROUP_GAP_PX), *items)
+        (gap(state.style.tokens.spacing_px[1]), *items)
         for group in listed(state.style, desk, state.facts, desk.offers)
         if (
             items := desk_rows(
