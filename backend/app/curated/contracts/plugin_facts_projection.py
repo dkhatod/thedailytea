@@ -5,15 +5,17 @@ from __future__ import annotations
 import json
 import sys
 import types
+from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Literal, Union, get_args, get_origin
+from typing import Annotated, Literal, TypeAliasType, Union, get_args, get_origin
 
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel
 from pydantic.fields import FieldInfo
 
 from . import plugin_facts
 from .ordered_rows import OrderedRow
 from .procedural_section import SectionEvent
+from .shapes import Makes, Metric, Score
 
 TARGET = Path(__file__).resolve().parents[2] / "plugins" / "sdk_facts.py"
 HEADER = (
@@ -26,7 +28,11 @@ MODEL_NAMES = {
     OrderedRow: "OrderedRowFact",
     plugin_facts.ProseBlock: "ProseBlockFact",
     plugin_facts.PictureBlock: "PictureBlockFact",
+    plugin_facts.ProcedureBlock: "ProcedureBlockFact",
     SectionEvent: "SectionEventFact",
+    Makes: "MakesFact",
+    Score: "ScoreFact",
+    Metric: "MetricFact",
     plugin_facts.DeclaredFacts: "DeclaredFactsFact",
 }
 
@@ -51,6 +57,10 @@ def annotation_text(annotation: object) -> str:
         return "bool"
     if annotation is bytes:
         return "bytes"
+    if annotation in (datetime, AwareDatetime):
+        return "str"
+    if isinstance(annotation, TypeAliasType):
+        return annotation_text(annotation.__value__)
     origin = get_origin(annotation)
     args = get_args(annotation)
     if origin is Annotated:
@@ -103,10 +113,16 @@ def _field_lines(field_name: str, field: FieldInfo) -> tuple[list[str], set[str]
     args = get_args(annotation)
     if not required and len(args) == 2 and type(None) in args:
         other = next(one for one in args if one is not type(None))
+        if isinstance(other, TypeAliasType):
+            other = other.__value__
         if get_origin(other) is Literal:
+            literal = "Literal[" + ", ".join(json.dumps(part) for part in get_args(other)) + "]"
             lines = [f"    {field_name}: NotRequired["]
-            lines.extend(_literal_annotation(get_args(other), "        "))
-            lines.append("        | None")
+            if len("        " + literal + " | None") <= 100:
+                lines.append("        " + literal + " | None")
+            else:
+                lines.extend(_literal_annotation(get_args(other), "        "))
+                lines.append("        | None")
             lines.append("    ]")
             return lines, needs
     return [candidate], needs
@@ -124,6 +140,16 @@ def render_model(name: str, model: type[BaseModel]) -> tuple[str, set[str]]:
     return f"class {name}(TypedDict):\n{body}\n", imports
 
 
+def _constant(name: str, values: tuple[str, ...]) -> str:
+    inline = f"{name}: tuple[str, ...] = {_tuple_literal(values)}"
+    if len(inline) <= 100:
+        return inline + "\n"
+    lines = [f"{name}: tuple[str, ...] = ("]
+    lines.extend(f"    {json.dumps(value)}," for value in values)
+    lines.append(")")
+    return "\n".join(lines) + "\n"
+
+
 def render_sdk_facts() -> str:
     """The committed SDK facts projection text."""
     classes: list[str] = []
@@ -135,10 +161,9 @@ def render_sdk_facts() -> str:
     names = ", ".join(sorted(imports))
     constants = (
         f"FACTS_CONTRACT_VERSION = {json.dumps(plugin_facts.FACTS_CONTRACT_VERSION)}\n"
-        f"FACT_CAPABILITIES: tuple[str, ...] = {_tuple_literal(plugin_facts.FACT_CAPABILITIES)}\n"
-        f"FACT_CAPABILITY_ORDER: tuple[str, ...] = "
-        f"{_tuple_literal(plugin_facts.FACT_CAPABILITY_ORDER)}\n"
-        f"BEHAVIOURS: tuple[str, ...] = {_tuple_literal(plugin_facts.BEHAVIOURS)}\n"
+        + _constant("FACT_CAPABILITIES", plugin_facts.FACT_CAPABILITIES)
+        + _constant("FACT_CAPABILITY_ORDER", plugin_facts.FACT_CAPABILITY_ORDER)
+        + _constant("BEHAVIOURS", plugin_facts.BEHAVIOURS)
     )
     doc = (
         '"""Generated stdlib-only projection of the canonical plugin facts contract.\n\n'
