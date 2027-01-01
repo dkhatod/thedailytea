@@ -13,7 +13,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from .columns import Item
-from .notices import SECTION_NOTICES
 from .section_types import Section
 
 #: The page fit record a yielding run leaves (`Page.fit`).
@@ -26,12 +25,12 @@ def waiting_after(section: Section, after: Sequence[Section]) -> int | None:
     A notice run is several consecutive notice sections. It yields only to a section of another
     kind that is not the rundown, which has to stay last (the end panel closes on it).
     """
-    if section.section_id != SECTION_NOTICES:
+    if section.role != "notices":
         return None
     for index, following in enumerate(after):
         if following.desk_id != section.desk_id:
             return None
-        if following.section_id == SECTION_NOTICES:
+        if following.role == "notices":
             continue
         return None if following.groups else index
     return None

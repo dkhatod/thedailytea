@@ -11,24 +11,17 @@ from collections.abc import Mapping, Sequence
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature, RundownGroup
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.sections import default_group_id, group_of_kind
+from app.curated.contracts.style import Style
 
 from .section_types import Built
 
-#: The rundown group each item kind sits in (the editor's `RUNDOWN_GROUPS`, which flow may not
-#: import; `test_curated_cover_pairing` holds the two equal).
-GROUP_OF_KIND = {
-    "article": "read",
-    "video": "watch",
-    "episode": "watch",
-    "album": "listen",
-    "track": "listen",
-    "podcast": "listen",
-    "event": "read",
-}
-
 
 def with_returned(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], returned: Sequence[str]
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    returned: Sequence[str],
 ) -> list[RundownGroup]:
     """The plan's rundown groups, and the items the cover could not hold as rows in them.
 
@@ -41,7 +34,10 @@ def with_returned(
     for item_id in returned:
         if item_id not in listed:
             kind = facts[item_id].kind
-            groups.setdefault(GROUP_OF_KIND.get(kind, "read"), []).append(item_id)
+            group = group_of_kind(style.rundown_groups, kind) or default_group_id(
+                style.rundown_groups
+            )
+            groups.setdefault(group, []).append(item_id)
     by_id = {group.group_id: group for group in plan.rundown}
     order = [*(g.group_id for g in plan.rundown), *(g for g in groups if g not in by_id)]
     return [

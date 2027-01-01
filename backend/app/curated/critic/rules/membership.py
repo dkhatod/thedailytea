@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from app.curated.contracts.common import PROSE_KINDS
 from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.sections import section_by_role
 from app.curated.contracts.title_key import title_key
 
 from ..geometry import TOLERANCE_PX, Box, cell_px, column_index
@@ -185,7 +186,8 @@ def numbers(ctx: Context) -> list[RuleRow]:
                 continue
             key = (box.primitive.group_id or "").split(":", 1)[1]
             lines[key] = f"{lines.get(key, '')} {words_of(box.primitive)}".strip()
-    ends = any(page.section == "end" for page in ctx.plan.pages)
+    end = section_by_role(ctx.style.sections, "end")
+    ends = end is not None and any(page.section == end.section_id for page in ctx.plan.pages)
     if not lines and not ends:
         return []
     wanted = computed_numbers(ctx.editorial, ctx.facts)

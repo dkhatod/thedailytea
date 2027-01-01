@@ -47,8 +47,6 @@ from .section_types import (
     make_section,
 )
 
-RUNDOWN_BLOCK_PX = 520
-
 
 def lead_on_cover(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> bool:
     """Whether the lead prints on the cover alone: the style gives its kind a head of its own."""
@@ -211,6 +209,7 @@ def _place(state: Built, drawn: Sequence[NoticeSection]) -> None:
                 head=one.head,
                 features=one.features,
                 label=one.label,
+                role=one.role,
             )
         )
 
@@ -223,10 +222,10 @@ def _rundown(state: Built) -> None:
     and the counts its heads print are only known when the pour gets here.
     """
     style = state.style
-    width = min(RUNDOWN_BLOCK_PX, state.frame_width)
+    width = min(state.style.tokens.block_px, state.frame_width)
     groups: list[SectionGroup] = []
     feature_groups: dict[str, str] = {}
-    for group in with_returned(state.plan, state.facts, state.returned):
+    for group in with_returned(state.style, state.plan, state.facts, state.returned):
         label = _label(style, f"sections.{group.group_id}", group.group_id)
         for item_id in group.item_ids:
             feature_groups[item_id] = label

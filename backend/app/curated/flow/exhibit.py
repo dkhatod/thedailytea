@@ -57,9 +57,6 @@ FRAMES = 3
 ANCHOR_PX = 422
 GUTTER_PX = 12
 
-#: A frame narrower than this is a phone: the plate linearizes instead of standing as a row.
-WIDE_MIN_PX = 520
-
 #: The least and most a plate may stand: the anchor's own shape sets its height, and a very
 #: tall or very wide picture is cropped to a frame a page can hold (the reader draws `cover`).
 PLATE_MIN_PX = 220
@@ -238,7 +235,7 @@ def plate(
             inner_h = _shot_height(style, anchor, inner_w, inner_h)
             height = inner_h + 2 * pad
             return (PlateFrame(anchor, anchor_w, height, 0, 0, pad, inner_w, inner_h),), height
-        if width_px >= WIDE_MIN_PX:
+        if width_px >= style.tokens.block_px:
             anchor_base = min(ANCHOR_PX, width_px - gutter - 1)
             # why: the wide plate columns end level from picture heights · ADR-0121
             matted_any = any(matted(p) for p in (anchor, *details))
@@ -451,8 +448,8 @@ def story_head(
     body_allowance = (
         frame.line_px + style.tokens.spacing_px[2] + style.tokens.spacing_px[0] if frame else 0
     )
-    reserve = opener_allowance + body_allowance if width_px < WIDE_MIN_PX else 0
-    budget = natural - key_gap if width_px >= WIDE_MIN_PX else natural
+    reserve = opener_allowance + body_allowance if width_px < style.tokens.block_px else 0
+    budget = natural - key_gap if width_px >= style.tokens.block_px else natural
     if room is not None:
         budget = min(budget, room - top - key_gap - reserve)
         if mode == "lead" and budget < PLATE_MIN_PX:

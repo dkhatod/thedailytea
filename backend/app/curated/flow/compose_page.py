@@ -237,7 +237,9 @@ class PageFiller:
         return out, taken
 
     def resolve_zone(self, zone: Zone) -> Zone:
-        """Bind a template zone's declared row or module slot to this desk format's block."""
+        """Bind a template zone's declared width and row or module slot to this style."""
+        if zone.min_block_px:
+            zone = replace(zone, min_px=self.style.tokens.block_px)
         if self.format is None or zone.slot is None:
             return zone
         block = {

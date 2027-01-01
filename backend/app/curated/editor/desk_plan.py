@@ -345,7 +345,7 @@ def make_desk_plan(
         desk_features = [p for p in features if membership[p.item.item_id] == desk]
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
-    full = rundown(kept_pool, features, pairs, coming)
+    full = rundown(kept_pool, features, pairs, coming, groups=style.rundown_groups)
     groups, raw_more = capped_rows(
         full,
         kept_pool,
