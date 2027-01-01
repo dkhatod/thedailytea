@@ -23,6 +23,7 @@ _JUDGE_PARAM_TO_FACT = {
     "platform": "source_id",
     "length": "length",
     "url": "url",
+    "declared_form": "form",
 }
 
 
@@ -36,8 +37,23 @@ def _changed(item: ItemFacts, field: str) -> ItemFacts:
         "source_id": item.source_id + "-probe",
         "length": Length(value=99, unit="watch", source="counted"),
         "url": (item.url or "https://example.test/") + "?probe",
+        "form": "event" if item.form != "event" else "article",
     }
     return item.model_copy(update={field: changes[field]})
+
+
+def _judged(item: ItemFacts) -> Any:
+    """The form judge over one item's judged fields, declared form included."""
+    return judge_form(
+        title=item.title,
+        deck=item.deck,
+        body=item.body,
+        kind=item.kind,
+        platform=item.source_id,
+        length=item.length,
+        url=item.url,
+        declared_form=item.form,
+    ).form
 
 
 def test_form_key_covers_every_judge_parameter() -> None:
@@ -53,31 +69,11 @@ def test_form_key_covers_every_judge_parameter() -> None:
 
 def test_a_form_memo_reads_the_fields_the_rule_reads(monkeypatch: Any) -> None:
     """Repeat hits; the same version id with a changed judged field misses."""
-    facts = load_facts()
     # A new version id keeps this probe independent of earlier tests in the same process.
     item = next(
-        one
-        for one in facts.values()
-        if judge_form(
-            title=one.title,
-            deck=one.deck,
-            body=one.body,
-            kind=one.kind,
-            platform=one.source_id,
-            length=one.length,
-            url=one.url,
-        ).form
-        == "article"
+        one for one in load_facts().values() if one.body and _judged(one) == "article"
     ).model_copy(update={"version_id": "perf-form-probe-v1"})
-    expected = judge_form(
-        title=item.title,
-        deck=item.deck,
-        body=item.body,
-        kind=item.kind,
-        platform=item.source_id,
-        length=item.length,
-        url=item.url,
-    ).form
+    expected = _judged(item)
     calls: list[Any] = []
     original = form_contract.judge_form
 

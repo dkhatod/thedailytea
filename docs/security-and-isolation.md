@@ -1,6 +1,6 @@
 ---
 governs: backend/app/fetch/address.py backend/app/fetch/guard.py backend/app/fetch/client.py backend/app/fetch/render.py backend/app/fetch/scope.py pyproject.toml
-verified: 2026-12-31
+verified: 2027-01-01
 ---
 
 # Security and isolation

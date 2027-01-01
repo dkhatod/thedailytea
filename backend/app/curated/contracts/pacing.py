@@ -26,6 +26,7 @@ def is_commerce(item: ItemFacts) -> bool:
             deck=item.deck,
             body=item.body,
             kind=item.kind,
+            declared_form=item.form,
         ).form
         == "commerce"
     )

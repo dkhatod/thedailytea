@@ -17,6 +17,11 @@ class Tokens(CuratedModel):
 
     colours: dict[str, HexColour] = Field(default_factory=dict)
     spacing_px: list[Px] = Field(min_length=1)
+    block_px: Px = Field(
+        default=520,
+        gt=0,
+        description="The one block width a rundown or desk pours in, and its wide-frame floor.",
+    )
     floor_px: Px = Field(default=11, description="Nothing a reader reads is smaller.")
     furniture_floor_px: TypePx = Field(
         default=10.5,

@@ -101,7 +101,15 @@ from .presentation import Presentation
 from .reason_text import ReasonText
 from .release_batches import ReleaseRules
 from .score import ScoreSpec
-from .sections import ColumnItem, Notices, SectionDef, SectionRule
+from .sections import (
+    DEFAULT_RUNDOWN_GROUPS,
+    ColumnItem,
+    Notices,
+    RundownGroupRow,
+    SectionDef,
+    SectionRule,
+    check_section_roles,
+)
 from .shots import ShotRules
 from .style_checks import (
     check_block_type_roles,
@@ -146,6 +154,10 @@ class Style(CuratedModel):
         min_length=1, description="The block that prints each kind of body block."
     )
     sections: dict[str, SectionDef] = Field(min_length=1)
+    # why: style rows override the shared default, so groups are data · C1 dedupe
+    rundown_groups: tuple[RundownGroupRow, ...] = Field(
+        default_factory=lambda: DEFAULT_RUNDOWN_GROUPS, min_length=1
+    )
     section_rules: list[SectionRule] = Field(min_length=1)
     column_items: list[ColumnItem] = Field(min_length=1)
     notices: Notices
@@ -293,6 +305,7 @@ class Style(CuratedModel):
             labels=self.labels,
         )
         check_block_type_roles(self)
+        check_section_roles(self.sections)
         return self
 
     @property

@@ -18,8 +18,11 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from app.curated.contracts.shapes import (
+    MAX_DURATION_S,
+    SHAPE_NAMES,
     Ingredient,
     Makes,
     Metric,
@@ -31,13 +34,11 @@ from app.curated.contracts.shapes import (
 
 from .values import mapping, positive, text
 
-#: The closed shape vocabulary (`contracts.shapes.Shape`).
-SHAPES: frozenset[str] = frozenset(
-    {"story", "programme", "listing", "ranking", "offer", "procedure", "data"}
-)
+if TYPE_CHECKING:
+    from app.curated.contracts.plugin_facts import ProcedureBlock
 
-#: The largest stated total the engine keeps: the same bound as every length.
-MAX_DURATION_S = 360 * 60
+#: The closed shape vocabulary (`contracts.shapes.Shape`).
+SHAPES: frozenset[str] = frozenset(SHAPE_NAMES)
 
 #: A stated amount at the head of a text: `200 g`, `1,5 l`, `2 tbsp`.
 _QUANTITY = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([A-Za-z][A-Za-z.]*)\b")
@@ -100,6 +101,19 @@ def metrics(payload: Mapping[str, object]) -> list[Metric]:
                 continue
             kept.append(Metric(metric=name, value=stated, unit=unit, as_of=as_of))
     return kept
+
+
+def declared_procedure(
+    block: ProcedureBlock,
+) -> tuple[list[Step], list[Ingredient], list[str], Makes | None, int | None]:
+    """Type one declared ProcedureBlock with the same quantity parser as a recipe payload."""
+    return (
+        [Step(text=prose, quantity=quantity_in(prose)) for prose in block.steps],
+        [Ingredient(text=prose, quantity=quantity_in(prose)) for prose in block.ingredients],
+        list(block.tools),
+        block.makes,
+        block.duration_s,
+    )
 
 
 def procedure(

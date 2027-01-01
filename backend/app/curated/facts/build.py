@@ -221,6 +221,9 @@ def build_facts(
         source_id=version.source_id,
         source_plugin=version.plugin_id or None,
         kind=draft.kind,
+        form=draft.form,
+        meta=draft.meta,
+        credits=draft.credits,
         group_rows="group_rows" in version.behaviours,
         topics=draft.topics or _topics(version.payload),
         coverage=draft.coverage or _coverage(version.payload),
@@ -461,6 +464,8 @@ def _length(
     stream artefact, and the record says so (`LengthIssue`) so the editor can print the
     item as a row that explains itself instead of a length nobody can use.
     """
+    if draft.stated_reading_minutes is not None:
+        return Length(value=draft.stated_reading_minutes, unit="read", source="stated"), None
     if draft.stated_seconds is not None:
         stated = stated_minutes(draft.stated_seconds)
         if stated is None:

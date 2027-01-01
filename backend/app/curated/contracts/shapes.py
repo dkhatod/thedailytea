@@ -12,7 +12,7 @@ is a Python keyword and the contract models forbid field aliases (ADR-0097 amend
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import AwareDatetime, Field, model_validator
 
@@ -28,6 +28,12 @@ type Shape = Literal[
     "procedure",
     "data",
 ]
+
+# why: one ordered shape vocabulary for declared facts · ADR-0097
+SHAPE_NAMES: tuple[str, ...] = get_args(Shape.__value__)
+
+# why: one stated-duration bound for parsed and declared methods · ADR-0097
+MAX_DURATION_S = 360 * 60
 
 #: The number of a stated amount. A whole or a fractional measure, never a bool.
 type Number = int | float

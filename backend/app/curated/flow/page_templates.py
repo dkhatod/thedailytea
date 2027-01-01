@@ -51,6 +51,8 @@ class Zone:
     not offered the band. `second-module` states a 300 px picture and a 24 px gap; with the
     frame's 306 px column beside it that is 630 px, and a one-column page (the phone) is not
     a page that can hold it."""
+    min_block_px: bool = False
+    """Whether the least width is the style's one block-width token (`tokens.block_px`)."""
     sentences: int = 0
     """The least whole sentences the item's own deck must state for this zone's block to print
     a piece. `display-piece` prints the deck as a display statement, so a one-clause summary is
@@ -186,7 +188,7 @@ DISPLAY = Band((Zone("display-piece", span=2, needs="text", min_px=560, sentence
 #: pull-quote is the strongest poster a day of type owns - 100% source words, framed by rules -
 #: and the display statement is the fallback when the lead states no quote.
 QUOTE = Band((Zone("quote-block", span=2, needs="text", min_px=560, quote=True),))
-TRACKLIST = Band((Zone("display-tracklist", span=2, needs="text", min_px=520, tracks=True),))
+TRACKLIST = Band((Zone("display-tracklist", span=2, needs="text", min_block_px=True, tracks=True),))
 
 TEMPLATES: tuple[Template, ...] = (
     Template(

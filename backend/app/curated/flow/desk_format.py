@@ -29,14 +29,6 @@ from .keyed import Keyed
 from .measure.fits import fit_words
 from .placement_errors import FlowError
 
-#: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
-#: of words with a count or a time at its right, and a frame column would wrap it.
-DESK_BLOCK_PX = 520
-
-
-#: The space between two groups of a desk's rows, in px (§7.1's 12).
-GROUP_GAP_PX = 12
-
 
 def format_spec(style: Style, desk: DeskPlan) -> FormatSpec:
     """The style's row for this desk's format, or a refusal that names the fix."""
@@ -246,7 +238,7 @@ def rows(
         if not present:
             continue
         if items:
-            items.append(gap(GROUP_GAP_PX))
+            items.append(gap(style.tokens.spacing_px[1]))
         if head_block is not None:
             items.append(
                 _group_head(

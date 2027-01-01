@@ -28,6 +28,7 @@ from .common import (
     Reason,
     SchemaVersion,
 )
+from .form_names import Form
 from .ordered_rows import OrderedRow
 from .picture_facts import (
     AUTHOR_IMAGE as AUTHOR_IMAGE,
@@ -479,6 +480,24 @@ class ItemFacts(ShapeFacts):
         default=None, description="The edition colour computed when the item was ingested."
     )
     synthetic: bool = Field(default=False, description="Prints the `sample` label (page kit §4).")
+    form: Form | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "The printed form the source declared. Absent means the form judge's one "
+            "heuristic fallback owns it; a stated form wins over the heuristics."
+        ),
+    )
+    meta: tuple[str, ...] = Field(
+        default=(),
+        exclude_if=lambda value: not value,
+        description="The meta words the source declared in prose; absent for legacy payloads.",
+    )
+    credits: tuple[str, ...] = Field(
+        default=(),
+        exclude_if=lambda value: not value,
+        description="The credit words the source declared in prose; absent for legacy payloads.",
+    )
 
     @model_validator(mode="after")
     def _episode_fields_agree(self) -> Self:

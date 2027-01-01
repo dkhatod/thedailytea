@@ -17,9 +17,7 @@ from __future__ import annotations
 from .constants import (
     DEFAULT_PRESET,
     FEATURES_PER_SITTING,
-    GROUP_ORDER,
     PRESETS,
-    RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
 from .edition_plan import make_plan
@@ -31,9 +29,7 @@ edit = make_plan
 __all__ = [
     "DEFAULT_PRESET",
     "FEATURES_PER_SITTING",
-    "GROUP_ORDER",
     "PRESETS",
-    "RUNDOWN_GROUPS",
     "SITTING_MINUTES",
     "EditError",
     "Edition",

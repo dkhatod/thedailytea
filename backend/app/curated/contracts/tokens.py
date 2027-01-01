@@ -467,6 +467,7 @@ class TokenSheet(CuratedModel):
         document["tokens"] = {
             "colours": self.colours(),
             "spacing_px": [_whole(value) for value in self.space.scale_px],
+            "block_px": _whole(self.space.block_px),
             "floor_px": _whole(self.space.read_floor_px),
             "furniture_floor_px": self.space.furniture_floor_px,
             "cap_height_px": _whole(self.space.cap_height_px),
