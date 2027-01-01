@@ -1008,7 +1008,7 @@
     "derive_gate": {
       "role": "gate",
       "owner": "landing",
-      "lines": 687,
+      "lines": 692,
       "callers": {
         "make": [
           "check-sizes",
