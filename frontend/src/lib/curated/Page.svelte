@@ -8,7 +8,7 @@
 	import Primitive from './Primitive.svelte';
 	import { PRINTED_PASSAGE_CONTEXT, highlightsForPrimitive, type PrintedPassage } from '../reader/printedPassage';
 	import Filters from './primitives/Filters.svelte';
-	import { faceVar } from './faces';
+	import { faceVar, PAGE_FACE_ROLES } from './faces';
 	import { ensureNativeFace, nativeStack } from './native-face';
 	import {
 		orderedPrimitives,
@@ -48,6 +48,16 @@ function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean
 	const paint = $derived(resolvePagePaint(base, Boolean(page.stock), paperTone?.()));
 	const background = $derived(paint.background);
 	const palette = $derived(paint.palette);
+	const faceStyles = $derived(
+		PAGE_FACE_ROLES.map((role) =>
+			role === 'native'
+				? `--curated-face-native: ${nativeStack(plan.native_face, page.section)};`
+				: `--curated-face-${role}: ${faceVar(role, page.section)};`
+		).join(' ')
+	);
+	const pageStyle = $derived(
+		`width: ${frame.width_px}px; height: ${frame.height_px}px; background: ${background}; --curated-accent: ${palette.accent}; ${faceStyles}`
+	);
 </script>
 
 <section
@@ -55,16 +65,10 @@ function pressable(primitive: Planned, sheet: boolean, items: string[]): boolean
 	data-frame={`${plan.frame_id}-${page.n}`}
 	data-page={page.n}
 	data-role={page.role}
+	data-style={plan.style_id}
 	class:curated-page--stock={page.stock}
-	style:width="{frame.width_px}px"
-	style:height="{frame.height_px}px"
-	style:background={background}
-	style:--curated-accent={palette.accent}
-	style:--curated-face-display={faceVar('display', page.section)}
-	style:--curated-face-numeral={faceVar('numeral', page.section)}
-	style:--curated-face-billing={faceVar('billing', page.section)}
-	style:--curated-face-native={nativeStack(plan.native_face, page.section)}
 	aria-label={`Page ${page.n}`}
+	style={pageStyle}
 >
 	<Filters {filters} />
 	{#each primitives as primitive, index (index)}

@@ -148,6 +148,14 @@
   },
   "faces": {
     "fallback": "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'Noto Serif JP', 'Songti SC', 'SimSun', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', 'Microsoft YaHei', serif",
+    "role_names": [
+      "display",
+      "numeral",
+      "billing",
+      "native",
+      "body",
+      "furniture"
+    ],
     "roles": {
       "house": {
         "display": "fraunces-600-opsz44",

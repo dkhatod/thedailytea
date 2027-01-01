@@ -12,7 +12,10 @@
  * never resolved per page: a movement cannot reach them.
  */
 
-export type FaceRole = 'display' | 'numeral' | 'billing' | 'native' | 'body' | 'furniture';
+import { FACE_ROLES, PAGE_FACE_ROLES, type FaceRole } from './faces-wire';
+
+export { FACE_ROLES, PAGE_FACE_ROLES };
+export type { FaceRole };
 
 /**
  * The scopes a page's section resolves through, narrowest first.

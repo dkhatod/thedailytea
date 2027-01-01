@@ -17,6 +17,7 @@ from app.curated.contracts.minutes import clock_text
 from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.contracts.page_draw import Filter
 from app.curated.contracts.page_plan import (
+    FrameBox,
     Page,
     PagePlan,
     Primitive,
@@ -628,6 +629,8 @@ def compose_sheet_section(
         schema_version=SCHEMA_VERSION,
         edition_id=edition_id or page_id or style.name,
         frame_id=frame.frame_id,
+        frame_box=FrameBox(width_px=frame.width_px, height_px=frame.height_px),
+        style_id=style.name,
         provenance=Provenance(
             engine="curated",
             engine_version="1",

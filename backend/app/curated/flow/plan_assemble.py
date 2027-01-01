@@ -18,6 +18,7 @@ from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.faces import HOUSE_SCOPE, face_cut
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import (
+    FrameBox,
     NativeFace,
     Page,
     PagePlan,
@@ -72,6 +73,8 @@ def page_plan(
         schema_version=SCHEMA_VERSION,
         edition_id=edition.edition_id,
         frame_id=frame.frame_id,
+        frame_box=FrameBox(width_px=frame.width_px, height_px=frame.height_px),
+        style_id=style.name,
         provenance=Provenance(
             engine=ENGINE,
             engine_version=ENGINE_VERSION,

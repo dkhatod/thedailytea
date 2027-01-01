@@ -27,7 +27,6 @@ from pydantic import ValidationError
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.faces import (
-    FACE_ROLES,
     HOUSE_SCOPE,
     PINNED_ROLES,
     FaceError,
@@ -56,6 +55,7 @@ EXPORTER = ROOT / "scripts" / "export_faces.py"
 
 #: A movement id no style states, so the fixture cannot pass by naming something real.
 FIXTURE_SCOPE = "fixture-movement"
+HOUSE_FACE_ROLES = ("display", "numeral", "billing", "native", "body", "furniture")
 
 
 def _exporter() -> Any:
@@ -446,7 +446,8 @@ def test_a_movement_names_its_own_face_or_the_house_hand() -> None:
 def test_the_house_hand_states_every_role() -> None:
     """A page always resolves a role, so the house scope states one answer per role."""
     style = load_style()
-    assert set(style.faces.roles[HOUSE_SCOPE]) == set(FACE_ROLES)
+    assert style.faces.role_names == HOUSE_FACE_ROLES
+    assert set(style.faces.roles[HOUSE_SCOPE]) == set(style.faces.role_names)
     document = _document()
     del document["faces"]["roles"][HOUSE_SCOPE]["numeral"]
     with pytest.raises(ValidationError) as raised:
@@ -524,3 +525,30 @@ def test_a_day_can_state_a_loud_mood_and_its_reason_carries_the_numbers() -> Non
     reason = mood.reason()
     assert reason.kind == "mood" and reason.code == "mood.premiere"
     assert reason.params["playfulness"] == 1.0
+
+
+def test_the_committed_face_role_wire_matches_the_style_rows() -> None:
+    """The reader's FaceRole union and page role list are generated from faces.role_names."""
+    wire = ROOT / "frontend/src/lib/curated/faces-wire.ts"
+    assert wire.read_text() == export.export_wire(load_style())
+    assert "PAGE_FACE_ROLES" in wire.read_text()
+
+
+def test_a_face_role_is_data_and_an_undeclared_role_refuses_with_fix() -> None:
+    """A style adds a face role by extending role_names, its font rows and its mapping."""
+    document = _document()
+    document["faces"]["role_names"].append("caption")
+    document["fonts"]["fraunces-600-opsz44"]["roles"].append("caption")
+    document["faces"]["roles"][HOUSE_SCOPE]["caption"] = "fraunces-600-opsz44"
+    style = Style.model_validate(document)
+    assert "--curated-face-caption:" in export.export(style)
+    wire = export.export_wire(style)
+    assert '"caption"' in wire.split("PAGE_FACE_ROLES")[1]
+    bad = _document()
+    bad["faces"]["roles"]["watching"]["caption"] = "archivo-narrow-600"
+    with pytest.raises(ValidationError) as raised:
+        Style.model_validate(bad)
+    message = str(raised.value)
+    assert "faces.role_unknown" in message
+    assert "caption" in message
+    assert "Fix:" in message

@@ -105,13 +105,21 @@ onto the composed `Style` together with a deterministic pack digest (`pack_diges
 and all declared row bytes, including `tokens.json`).
 
 A `kind: style` pack provides exactly `style:<id>` and lists `tokens.json` in its rows. That
-file is a partial override of existing leaves in the `colour`, `type` and `space` namespaces,
-validated and merged by `app.curated.contracts.tokens.TokenSheet`: a leaf the base sheet does not
-state is `token_override_unknown`, a namespace outside those three or an empty override is
-`token_override_refused`, a wrong shape, changed list length or non-`#rrggbb` colour is
-`token_override_shape`, and a value the token sheet model refuses is `token_override_invalid`;
-a style pack without `tokens.json` is `style_tokens_missing`. A `kind: desk` pack provides
-`desk:<added-id>` and cannot carry `tokens.json`. A `kind: section` pack may carry `tokens.json` (additive generic type roles and overrides) and `presentation.json` (additive named quiet-sheet recipes and per-frame slot boxes; restating a base recipe name is refused). All kinds require `style:<base>@<schema>`.
+file may override existing leaves in the `colour`, `type` and `space` namespaces, add new `type`
+role rows (a new role states its cut and A4/phone cells), and add new `grid` rows for new frame
+ids; it never restates a base frame's grid. `paper.json` adds a frame row (`frames` with a new
+`frame_id`, e.g. `tabloid`) and `presentation.json` adds named recipes, sheets and sheet slots.
+The merged sheet is validated by `app.curated.contracts.tokens.TokenSheet`: a leaf the base sheet
+does not state is `token_override_unknown`, a namespace outside colour/type/space or an existing
+frame's grid is `token_override_refused`, a wrong shape, changed list length or non-`#rrggbb`
+colour is `token_override_shape`, and a value the token sheet model refuses is
+`token_override_invalid`; a style pack without `tokens.json` is `style_tokens_missing`. A
+`kind: desk` pack provides `desk:<added-id>` and cannot carry `tokens.json`. A `kind: section`
+pack may carry `tokens.json` (additive type roles, new frame grid rows and overrides) and
+`presentation.json` (additive named quiet-sheet recipes, sheet slots and per-frame slot boxes;
+restating a base recipe/slot name is refused). Sheet frames must be the style's own frame rows;
+an unknown slot, frame or missing frame grid refuses with its file, key, allowed values and fix.
+All kinds require `style:<base>@<schema>`.
 
 A `kind: section` pack provides `section:<id>` and ships `section.json` (`SectionContract`),
 additive style rows such as `words.json`, a self-doc and a `SectionPreview` fixture; its
@@ -137,9 +145,11 @@ Seven real packs are installed, each data-only and each its own style over the m
   the desk.
 - `backend/app/curated/packs/evening_paper` — a style pack providing `style:evening_paper`.
   Its `tokens.json` overrides the house palette (`colour.paper`, `colour.ink`, the paper Look's
-  six colours), the body type cell on A4 and phone, and the spacing scale. `load_style`,
-  `check evening_paper`, `preview evening_paper` and `--render` change the paper from data
-  alone, while the house style and the two desk packs stay byte-identical.
+  six colours), the body type cell on A4 and phone, the spacing scale, adds the `evening-deck`
+  type role and the `grid.tabloid` frame row; `paper.json` adds the `tabloid` frame row and
+  `preview.json` measures A4, phone and tabloid. `load_style`, `check evening_paper`,
+  `preview evening_paper` and `--render` change the paper from data alone, while the house style
+  and the two desk packs stay byte-identical.
 - `backend/app/curated/packs/release_room` and `backend/app/curated/packs/festival_programme` —
   schema16 Slice A quiet cut-paper sheet packs sharing the same presentation procedure and
   differing by data alone (`presentation.json`, additive `tokens.json` roles, `words.json`,
@@ -186,7 +196,10 @@ name a type role the style states; `check` stops both mistakes before `preview` 
 
 Published editions store their plans, wire, frozen layout and manifest. A pack style carries
 `Style.pack` (id, version, schema_version, digest); `frozen_style` records it for new
-editions only. Adding or upgrading a pack (including adding a second desk pack, a style pack, or
+editions only. A new plan carries its frame box and style id (`frame_box`, `style_id`); a frozen
+plan stored before those optional fields validates and projects unchanged, and the reader keeps
+its style frame box from the generated legacy frame boxes (`scripts/gen_reader_wire.py`), never a
+hardcoded table. Adding or upgrading a pack (including adding a second desk pack, a style pack, or
 bumping a version, floor or token override) changes new compositions, never an old edition's
 stored plan, wire or frozen snapshot; the house style directory stays unchanged, and no pack row
 needs a hand edit in source, TypeScript or CSS. `backend/tests/test_curated_style_packs.py`
@@ -208,8 +221,8 @@ stateful calls compose fresh (`backend/tests/test_pack_compose_cache.py`).
 - `id_house_vocabulary` — a pack id or provided desk id appears in the base style vocabulary; the finding names the base role/key and asks for a unique id.
 - `style_tokens_missing` — a `kind: style` pack does not list `tokens.json` in its rows.
 - `token_override_unknown` — `tokens.json` names a leaf the base token sheet does not state.
-- `token_override_refused` — `tokens.json` overrides outside `colour`, `type` and `space`, or states no leaf.
-- `token_override_shape` — a token override changes a value's JSON shape or list length, or states a colour that is not `#rrggbb`.
+- `token_override_refused` — `tokens.json` overrides outside `colour`, `type` and `space`, restates an existing frame grid, or states no leaf.
+- `token_override_shape` — a token override changes a value's JSON shape or list length, states a colour that is not `#rrggbb`, or states a malformed new frame grid row.
 - `token_override_invalid` — the merged token sheet refuses an overridden value.
 - `forbidden_core_name` — engine or service code quotes a pack or provided desk id; accepted ids are unique to the pack, so any quoted mention is a dependency on it.
 - `hand_mirror` — frontend code quotes a pack or provided desk id or the pack ships code files.
@@ -254,9 +267,11 @@ code. A section pack is data only too: its `section.json` contract and `preview.
 drive shared procedures, with no executable template bundle or layout DSL; the composer emits
 a standard `PagePlan` and does not add a database table, publish route or new primitive. A pack
 that needs a new layout procedure waits for a second real need. A style pack's `tokens.json` may
-only override existing leaves in the `colour`, `type` and `space` namespaces: it cannot add
-token keys or aliases, restate base style rows, or own `grid`, `rule`, `export`, `poster`,
-`motion` or `form` values. `preview --render` draws through the real SvelteKit reader with npm,
+override existing leaves in `colour`, `type` and `space`, add new `type` role rows, and add a
+new `grid` row for a new frame id paired with a frame row in `paper.json`; it cannot restate base
+style rows, edit an existing frame's grid, or own `rule`, `export`, `poster`, `motion` or
+`form` values. Pack-local font bytes, licences and faces stay owner-gated; frame, slot and role
+rows are data. `preview --render` draws through the real SvelteKit reader with npm,
 Chromium/Playwright and the offline picture cache; it is a manual preview path, not a gate, and
 the geometry judge is the composer's own measured space plus the real reader's picture tally,
 not an outside human visual verdict. The core-name scan is exact: pack ids that appear in the

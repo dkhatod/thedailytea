@@ -26,6 +26,9 @@ PY_ROLES = ROOT / CONTRACTS / "page_roles.py"
 TS_ROLES = ROOT / "frontend/src/lib/curated/page-roles.ts"
 TS_WIRE = ROOT / "frontend/src/lib/curated/page-plan-wire.ts"
 
+SOURCE_PAPER = ROOT / "backend/app/curated/styles/magazine/paper.json"
+SOURCE_TOKENS = ROOT / "backend/app/curated/styles/magazine/tokens.json"
+
 RENAMES = {
     ("app.curated.contracts.form_marks", "FormMarks"): "FormPrimitiveMarks",
     ("app.curated.contracts.common", "Reason"): "StructuredReason",
@@ -305,6 +308,30 @@ class WireRenderer:
         return "\n".join(lines)
 
 
+def legacy_frame_boxes() -> str:
+    """The base style's frame boxes as a generated compatibility table for frozen plans.
+
+    A plan composed now carries its own frame_box; a frozen plan stored before that field
+    keeps drawing at its style's frame box through this generated export, never a hardcoded
+    table in page-plan.ts.
+    """
+    frames = json.loads(SOURCE_PAPER.read_text())["frames"]
+    grid = json.loads(SOURCE_TOKENS.read_text())["grid"]
+    rows = []
+    for frame in frames:
+        frame_id = str(frame["frame_id"])
+        box = grid[frame_id]
+        rows.append(
+            f"  {json.dumps(frame_id)}: {{ width_px: {int(box['width_px'])}, "
+            f"height_px: {int(box['height_px'])} }}"
+        )
+    return (
+        "export const LEGACY_FRAME_BOXES: Record<string, FrameBox> = {\n"
+        + ",\n".join(rows)
+        + "\n};"
+    )
+
+
 def wire_document() -> str:
     base_model, common, page_plan, page_roles, reader_plan = _contract_modules()
     renderer = WireRenderer(base_model, page_plan, common, page_roles)
@@ -317,7 +344,7 @@ def wire_document() -> str:
         if name in special:
             continue
         blocks.append(renderer.render_interface(name, renderer.fields_of(model)))
-    parts = [renderer.documents(), *reader_blocks, *stored_blocks, *blocks]
+    parts = [renderer.documents(), *reader_blocks, *stored_blocks, *blocks, legacy_frame_boxes()]
     return "\n\n".join(parts) + "\n"
 
 

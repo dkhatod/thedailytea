@@ -1,6 +1,19 @@
 {
   "schema_version": "16",
   "presentation": {
+    "slots": [
+      "surface",
+      "masthead",
+      "title",
+      "meta",
+      "deck",
+      "plate",
+      "palette",
+      "rows",
+      "stats",
+      "colophon",
+      "folio"
+    ],
     "recipes": {
       "surface": {
         "house_quiet_surface": {

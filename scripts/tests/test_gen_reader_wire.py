@@ -73,6 +73,8 @@ def projection_tree(tmp_path: Path) -> Path:
         "backend/app/services/reader_plan.py",
         "frontend/src/lib/curated/page-plan-wire.ts",
         "frontend/src/lib/curated/page-roles.ts",
+        "backend/app/curated/styles/magazine/paper.json",
+        "backend/app/curated/styles/magazine/tokens.json",
     )
     for rel in copies:
         target = root / rel

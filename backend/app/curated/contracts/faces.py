@@ -20,24 +20,17 @@ Two shapes live here, and one refusal:
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from .common import CuratedModel, JsonScalar, Reason
 
-#: The six roles a face fills. `display` is a title or a nameplate, `numeral` a figure set
-#: as an object, `billing` the small credits a poster sets, `native` a title in its own
-#: script (a Japanese title in a Mincho), `body` the text a reader reads, `furniture` the
-#: paper's own marks: running head, folio, section label, rule label. The house prints its
-#: marks in the display serif at the small size (`faces.json`), because a text face's stroke
-#: thins to grey at eleven pixels; a movement may not change either (art-direction §1).
-FACE_ROLES: tuple[FaceRole, ...] = ("display", "numeral", "billing", "native", "body", "furniture")
-
-FaceRole = Literal["display", "numeral", "billing", "native", "body", "furniture"]
+FACE_ROLE_NAME = r"^[a-z][a-z0-9_-]*$"
+type FaceRole = Annotated[str, Field(pattern=FACE_ROLE_NAME)]
 
 #: The roles the house hand owns. A movement that remaps one is refused (art-direction §1).
-PINNED_ROLES: tuple[FaceRole, ...] = ("body", "furniture")
+PINNED_ROLES: tuple[str, ...] = ("body", "furniture")
 
 #: The scope that states the house hand. Every other scope names a movement or a section.
 HOUSE_SCOPE = "house"
@@ -108,7 +101,10 @@ class Font(CuratedModel):
     )
     roles: tuple[FaceRole, ...] = Field(
         default=(),
-        description="The face roles this cut may fill. A mapping may name only a stated role.",
+        description=(
+            "The face roles this cut may fill. A mapping may name only a role the style "
+            "declares in faces.role_names."
+        ),
     )
     scope: str = Field(
         default=HOUSE_SCOPE,
@@ -140,13 +136,27 @@ class Faces(CuratedModel):
         min_length=1,
         description="The tail of every stack: the system faces for a character no cut has.",
     )
+    role_names: tuple[FaceRole, ...] = Field(
+        default=(),
+        description=(
+            "The face roles the style states, in export order. A pack may add a role by "
+            "extending this row and mapping it under roles."
+        ),
+    )
     roles: dict[str, dict[FaceRole, str]] = Field(
         default_factory=dict,
         description=(
-            "`scope -> role -> cut id`. `house` states every role; a movement states its own, "
-            "and the empty cut id means no face ships for the role there."
+            "`scope -> role -> cut id`. `house` states every declared role; a movement "
+            "states its own, and the empty cut id means no face ships for the role there."
         ),
     )
+
+    @field_validator("role_names")
+    @classmethod
+    def _roles_are_named_once(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len(set(value)) != len(value):
+            raise ValueError("faces.role_names names each role once")
+        return value
 
 
 class FaceError(ValueError):
@@ -172,17 +182,31 @@ def check_faces(fonts: dict[str, Font], faces: Faces) -> None:
     Read at style load, before any page composes. Each refusal names the file, the key, the
     allowed set and the fix, because that sentence is the designer's whole contact with it.
     """
+    declared = tuple(faces.role_names)
+    if not declared and not faces.roles:
+        return
+    allowed = ", ".join(declared) or "none"
     house = faces.roles.get(HOUSE_SCOPE, {})
-    for role in FACE_ROLES:
+    for role in declared:
         if role not in house:
             raise _refuse(
                 "faces.role_unmapped",
                 {"scope": HOUSE_SCOPE, "role": role},
                 f"styles/magazine/faces.json: faces.roles.house.{role} is missing; "
-                f"allowed: {', '.join(FACE_ROLES)}; "
-                f"Fix: state the cut the house hand fills `{role}` with.",
+                f"allowed: {allowed}; "
+                f"Fix: state the cut the house hand fills `{role}` with, or add `{role}` to "
+                "faces.role_names.",
             )
     for scope, mapping in sorted(faces.roles.items()):
+        for role in sorted(mapping):
+            if role not in declared:
+                raise _refuse(
+                    "faces.role_unknown",
+                    {"scope": scope, "role": role},
+                    f"styles/magazine/faces.json: faces.roles.{scope}.{role} names an undeclared "
+                    f"face role; declared: {allowed}; Fix: add `{role}` to faces.role_names or "
+                    f"spell a declared role.",
+                )
         if scope == HOUSE_SCOPE:
             continue
         for role in sorted(mapping):
@@ -193,9 +217,19 @@ def check_faces(fonts: dict[str, Font], faces: Faces) -> None:
                     f"styles/magazine/faces.json: faces.roles.{scope}.{role} names "
                     f"{mapping[role]!r}; the house hand fixes `{role}` to the house scope "
                     f"(art-direction §1, §8); allowed in a movement: "
-                    f"{', '.join(one for one in FACE_ROLES if one not in PINNED_ROLES)}; "
+                    f"{', '.join(one for one in declared if one not in PINNED_ROLES)}; "
                     "Fix: move the cut to faces.roles.house, or give the movement a display, "
                     "numeral or billing role.",
+                )
+    for cut, font in sorted(fonts.items()):
+        for role in font.roles:
+            if role not in declared:
+                raise _refuse(
+                    "faces.role_unknown",
+                    {"cut": cut, "role": role},
+                    f"styles/magazine/faces.json: fonts.{cut}.roles names undeclared face role "
+                    f"{role!r}; declared: {allowed}; Fix: add `{role}` to faces.role_names or "
+                    f"drop it from fonts.{cut}.roles.",
                 )
     for scope, mapping in sorted(faces.roles.items()):
         for role, cut in sorted(mapping.items()):
@@ -253,7 +287,7 @@ def face_cut(faces: Faces, role: FaceRole, scope: str = HOUSE_SCOPE) -> str | No
 
 
 __all__ = [
-    "FACE_ROLES",
+    "FACE_ROLE_NAME",
     "HOUSE_SCOPE",
     "PINNED_ROLES",
     "FaceError",

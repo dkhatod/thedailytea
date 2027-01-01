@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.page_plan import (
+    FrameBox,
     Page,
     PagePlan,
     Primitive,
@@ -276,6 +277,8 @@ def _plan_from_attempt(
         schema_version=SCHEMA_VERSION,
         edition_id=edition_id,
         frame_id=frame.frame_id,
+        frame_box=FrameBox(width_px=frame.width_px, height_px=frame.height_px),
+        style_id=style.name,
         provenance=Provenance(
             engine="curated",
             engine_version="1",

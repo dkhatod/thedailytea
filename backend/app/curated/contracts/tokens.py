@@ -295,6 +295,7 @@ class TokenSheet(CuratedModel):
         overrides: Mapping[str, Any] | None = None,
         where: str = "tokens.json",
         allow_new_type_roles: bool = False,
+        allow_new_frames: bool = False,
     ) -> TokenSheet:
         """Read and validate the sheet. A malformed sheet raises, naming the file."""
         source = Path(path) if path is not None else DEFAULT_SHEET
@@ -305,7 +306,13 @@ class TokenSheet(CuratedModel):
         except json.JSONDecodeError as error:
             raise TokenError(f"{source} is not JSON: {error}") from error
         if overrides is not None:
-            apply_overrides(data, overrides, where, allow_new_type_roles=allow_new_type_roles)
+            apply_overrides(
+                data,
+                overrides,
+                where,
+                allow_new_type_roles=allow_new_type_roles,
+                allow_new_frames=allow_new_frames,
+            )
         try:
             return cls.model_validate(data)
         except ValidationError as error:
@@ -437,7 +444,13 @@ class TokenSheet(CuratedModel):
             frame_id = str(raw["frame_id"])
             grid = self.grid.get(frame_id)
             if grid is None:
-                raise TokenError(f"frame `{frame_id}` names no grid column on the sheet")
+                raise TokenError(
+                    f"frame `{frame_id}` names no grid column on the sheet",
+                    code="frame_grid_missing",
+                    fix=f"Add a grid.{frame_id} row to tokens.json for that frame, or drop "
+                    f"the frame row from paper.json; allowed frame ids: "
+                    f"{', '.join(sorted(self.grid))}.",
+                )
             frame: dict[str, Any] = {
                 "frame_id": frame_id,
                 "dpi": raw.get("dpi", 96),
@@ -477,6 +490,7 @@ def sheet_for(
     overrides: Mapping[str, Any] | None = None,
     where: str = "tokens.json",
     allow_new_type_roles: bool = False,
+    allow_new_frames: bool = False,
 ) -> dict[str, Any]:
     """Resolve a merged style document's references and apply the sheet."""
     sheet = TokenSheet.load(
@@ -484,5 +498,6 @@ def sheet_for(
         overrides=overrides,
         where=where,
         allow_new_type_roles=allow_new_type_roles,
+        allow_new_frames=allow_new_frames,
     )
     return sheet.apply(sheet.resolve(document, where="style"))

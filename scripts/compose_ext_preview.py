@@ -245,8 +245,13 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
     comparison = None
     if style_pack:
         house = load_style(manifest.base_style)
+        house_frames = {frame.frame_id for frame in house.frames}
+        house_fixture = {
+            **fixture,
+            "frames": [frame for frame in fixture["frames"] if frame in house_frames],
+        }
         _house_source, house_measures, _house_edit, _house_compose = _measures(
-            house, fixture, day, []
+            house, house_fixture, day, []
         )
         comparison = _comparison(manifest.base_style, house, style, house_measures, measures)
     result = {

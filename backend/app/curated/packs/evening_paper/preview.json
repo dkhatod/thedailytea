@@ -4,6 +4,7 @@
   "preset": "Weekend",
   "frames": [
     "a4",
-    "phone"
+    "phone",
+    "tabloid"
   ]
 }

@@ -17,19 +17,7 @@ from .common import SCHEMA_VERSION, CuratedModel, Px, Tone
 PRESENTATION_FILE = "presentation.json"
 RECIPE_NAME = r"^[a-z][a-z0-9_]*$"
 ROLE_NAME = r"^[a-z][a-z0-9_-]*$"
-SLOT_NAMES = (
-    "surface",
-    "masthead",
-    "title",
-    "meta",
-    "deck",
-    "plate",
-    "palette",
-    "rows",
-    "stats",
-    "colophon",
-    "folio",
-)
+type SlotName = Annotated[str, Field(pattern=ROLE_NAME)]
 
 
 def _check_names(mapping: dict[str, Any], where: str) -> None:
@@ -50,10 +38,8 @@ class SheetFrame(CuratedModel):
 
     @field_validator("slots")
     @classmethod
-    def _slots_are_closed(cls, value: dict[str, SheetBox]) -> dict[str, SheetBox]:
-        unknown = sorted(set(value) - set(SLOT_NAMES))
-        if unknown:
-            raise ValueError(f"sheet slot(s) {', '.join(unknown)} are not closed slots")
+    def _slots_are_named(cls, value: dict[str, SheetBox]) -> dict[str, SheetBox]:
+        _check_names(value, "sheet slot")
         if not value:
             raise ValueError("a sheet frame states at least one slot box")
         return value
@@ -66,20 +52,15 @@ class SheetRecipe(CuratedModel):
 
     @field_validator("frames")
     @classmethod
-    def _frames_are_closed(cls, value: dict[str, SheetFrame]) -> dict[str, SheetFrame]:
-        unknown = sorted(set(value) - {"a4", "phone"})
-        if unknown:
-            raise ValueError(f"sheet frame(s) {', '.join(unknown)} are not closed frames")
+    def _frames_are_named(cls, value: dict[str, SheetFrame]) -> dict[str, SheetFrame]:
+        _check_names(value, "sheet frame")
         return value
 
     @field_validator("z_order")
     @classmethod
-    def _z_order_is_closed(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+    def _z_order_names_each_slot_once(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if len(set(value)) != len(value):
             raise ValueError("a sheet z_order names each slot once")
-        unknown = sorted(set(value) - set(SLOT_NAMES))
-        if unknown:
-            raise ValueError(f"z_order names unknown slot(s) {', '.join(unknown)}")
         return value
 
 
@@ -197,6 +178,7 @@ class PresentationRecipes(CuratedModel):
 
 class Presentation(CuratedModel):
     schema_version: str = SCHEMA_VERSION
+    slots: tuple[SlotName, ...] = ()
     recipes: PresentationRecipes = Field(default_factory=PresentationRecipes)
     sheets: dict[str, SheetRecipe] = Field(default_factory=dict)
 
@@ -207,11 +189,41 @@ class Presentation(CuratedModel):
             raise ValueError(f"presentation schema_version must be {SCHEMA_VERSION!r}")
         return value
 
+    @field_validator("slots")
+    @classmethod
+    def _slots_are_declared_once(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len(set(value)) != len(value):
+            raise ValueError("presentation slots names each slot once")
+        return value
+
     @field_validator("sheets")
     @classmethod
     def _sheet_names(cls, value: dict[str, SheetRecipe]) -> dict[str, SheetRecipe]:
         _check_names(value, "sheet")
         return value
+
+    @model_validator(mode="after")
+    def _sheet_slots_are_declared(self) -> Presentation:
+        declared = set(self.slots)
+        for sheet_name, sheet in sorted(self.sheets.items()):
+            for frame_name, frame in sorted(sheet.frames.items()):
+                unknown = sorted(set(frame.slots) - declared)
+                if unknown:
+                    raise ValueError(
+                        f"presentation sheet {sheet_name!r} frame {frame_name!r} names "
+                        f"unknown slot(s) {', '.join(unknown)}; declared: "
+                        f"{', '.join(self.slots) or 'none'}; "
+                        "Fix: spell a declared slot or add the slot name to "
+                        "presentation.json slots in the style or pack."
+                    )
+            unknown_order = sorted(set(sheet.z_order) - declared)
+            if unknown_order:
+                raise ValueError(
+                    f"presentation sheet {sheet_name!r} z_order names unknown slot(s) "
+                    f"{', '.join(unknown_order)}; declared: {', '.join(self.slots) or 'none'}; "
+                    "Fix: name each z_order slot in presentation.json slots or use a declared one."
+                )
+        return self
 
 
 class SectionPresentationRoles(CuratedModel):
@@ -244,14 +256,11 @@ class SectionPresentation(CuratedModel):
     timeline: str = Field(default="house_quiet_timeline", pattern=RECIPE_NAME)
     shelf: str = Field(default="house_shelf_absent", pattern=RECIPE_NAME)
     roles: SectionPresentationRoles = Field(default_factory=SectionPresentationRoles)
-    seed_slots: tuple[str, ...] = ()
+    seed_slots: tuple[SlotName, ...] = ()
 
     @field_validator("seed_slots")
     @classmethod
-    def _seed_slots_are_closed(cls, value: tuple[str, ...]) -> tuple[str, ...]:
-        unknown = sorted(set(value) - set(SLOT_NAMES))
-        if unknown:
-            raise ValueError(f"seed_slots names unknown slot(s) {', '.join(unknown)}")
+    def _seed_slots_name_each_slot_once(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if len(set(value)) != len(value):
             raise ValueError("seed_slots names each slot once")
         return value
@@ -281,6 +290,12 @@ def unsupported_presentation_features(
     for family, rows, name in checks:
         if name not in rows:
             found.append(("missing_recipe", f"{family}:{name}"))
+    if found:
+        return tuple(found)
+    declared_slots = set(presentation.slots)
+    unknown_seed = sorted(set(selected.seed_slots) - declared_slots)
+    if unknown_seed:
+        found.append(("slot", "seed_slots:" + ",".join(unknown_seed)))
     if found:
         return tuple(found)
     sheet = presentation.sheets[selected.sheet]
@@ -321,12 +336,20 @@ def merge_presentation_row(base: dict[str, Any], fragment: dict[str, Any]) -> di
     if not isinstance(payload, dict):
         raise ValueError("presentation.json states a presentation object")
     merged = {
+        "slots": list(base.get("slots", [])),
         "recipes": {family: dict(rows) for family, rows in base.get("recipes", {}).items()},
         "sheets": dict(base.get("sheets", {})),
     }
     for key in payload:
-        if key not in ("recipes", "sheets"):
+        if key not in ("slots", "recipes", "sheets"):
             raise ValueError(f"presentation.json states unknown key {key!r}")
+    slots = payload.get("slots", [])
+    if not isinstance(slots, list) or any(not isinstance(one, str) for one in slots):
+        raise ValueError("presentation.json slots must be a list of slot names")
+    for name in slots:
+        if name in merged["slots"]:
+            raise ValueError(f"presentation slot {name} already exists")
+        merged["slots"].append(name)
     recipes = payload.get("recipes", {})
     if not isinstance(recipes, dict):
         raise ValueError("presentation.json recipes must be an object")
@@ -365,7 +388,6 @@ def words_digest(labels: dict[str, str]) -> str:
 
 __all__ = [
     "PRESENTATION_FILE",
-    "SLOT_NAMES",
     "FurnitureRecipe",
     "PaletteRailRecipe",
     "PlateRecipe",
@@ -378,6 +400,7 @@ __all__ = [
     "SheetFrame",
     "SheetRecipe",
     "ShelfRecipe",
+    "SlotName",
     "SurfaceRecipe",
     "TimelineRow",
     "TitleRecipe",
