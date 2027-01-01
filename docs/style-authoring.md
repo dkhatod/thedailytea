@@ -9,7 +9,7 @@ You do not write Python to extend a paper. Edit files in `backend/app/curated/st
 - `bid_terms.json` — what the editor pays for one measured quality. Seven measures: favourite, continuity, rarity, freshness, fit, art and breadth (`backend/app/curated/editor/signals.py`).
 - `words.json` — every reader-facing word. A row naming a `name_key`, `detail_key` or `label` absent here is refused at load. Each section's settings line lives at `labels.desk.how.<desk id>`. Section packs print generic `section.rows` (no music word in engine) and `section.event.undated` when the O-U tail policy is used.
 - `presentation.json` — the schema16 presentation rows (`contracts/presentation.py`): the declared sheet `slots` (data, not a closed Python list), named quiet-sheet `surface`, `plate`, `title`, `rows`, `palette_rail`, `furniture`, `timeline` and `shelf` recipes plus per-frame `sheets` slot boxes and z-order. Base rows live once; packs add new names/slots and cannot restate a base name; sheet frames come from the style's `paper.json` frame rows. Slice A binds the quiet subset and refuses enabled loud field/rail/overprint/fragments rows with `presentation_recipe_unsupported`; the O-U `TimelineRow.undated {mode, word_key}` policy defaults to `refuse` and lives inside `presentation_digest`. All type sizes stay on the house floors (10.5 furniture / 11 read).
-- `faces.json` — shipped typefaces, the declared face `role_names` (data), the role each cut fills, its licence; a pack may add a face role by extending `role_names` and the mappings, while pack-local font bytes/licences stay owner-gated. An edition's native
+- `faces.json` — shipped typefaces, the declared face `role_names` (data), the role each cut fills, its licence. Face `role_names` and role mappings are base-style data (`styles/magazine/faces.json`) in this slice: a style pack cannot extend them, because a pack `faces.json` row restates the base `faces` keys and is refused `row_restates_base`; pack-additive face roles are an explicit owner/design gap, and pack-local font bytes/licences stay owner-gated. An edition's native
   Mincho subset is struck through bounded process-local content-keyed caches
   (`backend/app/curated/typeset/face_cache.py`, `face_subset.py`): the source digest re-hashes
   when its stat changes, each cmap and struck face is keyed by source content and glyph
@@ -45,7 +45,9 @@ provided desk ids must not appear in the base style vocabulary, so choose a uniq
 override existing `colour`, `type` and `space` leaves and add new `type` role rows and new
 `grid` frame rows through `TokenSheet`; a frame row pairs a new `paper.json` frame with its new
 `grid.<frame_id>` row, and `preview` compares the house and pack pages on shared frames while
-still composing the pack's new frame. See [composition packs](composition-packs.md). The
+still composing the pack's new frame. A style pack cannot add a face role: face `role_names` and
+mappings are base-style data only in this slice, and a pack `faces.json` row restates the base
+`faces` keys and is refused `row_restates_base`. See [composition packs](composition-packs.md). The
 installed packs are `backend/app/curated/packs/essays` (articles from ten minutes on a briefing
 desk), `backend/app/curated/packs/longform` (articles from twenty minutes on a feature desk)
 and `backend/app/curated/packs/evening_paper` (a style pack overriding palette, body type and
@@ -66,7 +68,7 @@ The tests under `backend/tests/test_curated_*` prove each extension path; the sh
 2. **A Look** — add a Look row in `looks.json` (colours may name `tokens.json` entries); run `uv run python scripts/export_style_rows.py`; `backend/tests/test_curated_looks.py` and the settings render test prove it draws.
 3. **A cover family** — add a cover row in `covers.json` with its format and eligibility.
 4. **A bid term** — price one of the seven measures in `bid_terms.json`; a signal whose needed fact is absent cannot claim it.
-5. **A face** — add a face role to `faces.role_names` when it is new, add a face row in `faces.json` with family, role, licence and file, and map its role under `faces.roles`; ship the woff2 and licence notice beside the fonts; run `uv run python scripts/export_faces.py` (or `FACES_WRITE=1 make faces-check`); verify with `make faces-check` and `backend/tests/test_curated_faces.py`.
+5. **A face (base style only)** — add a face role to `faces.role_names` in the base `styles/magazine/faces.json` when it is new, add a face row in `faces.json` with family, role, licence and file, and map its role under `faces.roles`; a pack cannot do this (`row_restates_base`; pack-additive face roles are an owner/design gap); ship the woff2 and licence notice beside the fonts; run `uv run python scripts/export_faces.py` (or `FACES_WRITE=1 make faces-check`); verify with `make faces-check` and `backend/tests/test_curated_faces.py`.
 6. **A mood** — edit `mood.json`; no implicit measurement exists, so an authored row is the value.
 7. **A page part** — add the part row and the style data it reads; the plan records a structured reason.
 

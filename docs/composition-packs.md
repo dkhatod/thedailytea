@@ -109,6 +109,8 @@ file may override existing leaves in the `colour`, `type` and `space` namespaces
 role rows (a new role states its cut and A4/phone cells), and add new `grid` rows for new frame
 ids; it never restates a base frame's grid. `paper.json` adds a frame row (`frames` with a new
 `frame_id`, e.g. `tabloid`) and `presentation.json` adds named recipes, sheets and sheet slots.
+It cannot add a face role: face `role_names` and mappings are base-style data here, and a pack
+`faces.json` row restates the base `faces` keys and is refused `row_restates_base`.
 The merged sheet is validated by `app.curated.contracts.tokens.TokenSheet`: a leaf the base sheet
 does not state is `token_override_unknown`, a namespace outside colour/type/space or an existing
 frame's grid is `token_override_refused`, a wrong shape, changed list length or non-`#rrggbb`
@@ -270,8 +272,10 @@ that needs a new layout procedure waits for a second real need. A style pack's `
 override existing leaves in `colour`, `type` and `space`, add new `type` role rows, and add a
 new `grid` row for a new frame id paired with a frame row in `paper.json`; it cannot restate base
 style rows, edit an existing frame's grid, or own `rule`, `export`, `poster`, `motion` or
-`form` values. Pack-local font bytes, licences and faces stay owner-gated; frame, slot and role
-rows are data. `preview --render` draws through the real SvelteKit reader with npm,
+`form` values. Pack-local font bytes, licences and faces stay owner-gated; frame, slot and type-role
+rows are data, while face `role_names`/mappings are base-style data only in this slice (a pack
+`faces.json` row is refused `row_restates_base`; pack-additive face roles are an explicit
+owner/design gap). `preview --render` draws through the real SvelteKit reader with npm,
 Chromium/Playwright and the offline picture cache; it is a manual preview path, not a gate, and
 the geometry judge is the composer's own measured space plus the real reader's picture tally,
 not an outside human visual verdict. The core-name scan is exact: pack ids that appear in the
