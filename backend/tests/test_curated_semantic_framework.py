@@ -11,7 +11,6 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.quote_display import QuoteDisplay
 from app.curated.critic.printed_policy import group_of
 from tests.curated_fixture.semantic import (
-    SlackMismatch,
     duplicate_primary_homes,
     has_reason,
     observe,
@@ -31,20 +30,6 @@ from tests.curated_fixture.synthetic import (
     quiet_night,
     synthetic_night,
 )
-
-KNOWN_SLACK_MISMATCHES: dict[str, tuple[SlackMismatch, ...]] = {
-    "desk": (),
-    "media": (),
-    "quiet": (SlackMismatch(page="news#2", page_n=3, recorded_px=0, measured_px=48),),
-    "phone": (
-        SlackMismatch(page="body#1", page_n=4, recorded_px=427, measured_px=469),
-        SlackMismatch(page="news#2", page_n=5, recorded_px=505, measured_px=547),
-        SlackMismatch(page="listening#1", page_n=7, recorded_px=647, measured_px=689),
-        SlackMismatch(page="body#2", page_n=8, recorded_px=54, measured_px=96),
-        SlackMismatch(page="colophon#1", page_n=9, recorded_px=21, measured_px=63),
-        SlackMismatch(page="colophon#2", page_n=10, recorded_px=41, measured_px=83),
-    ),
-}
 
 
 def _shifted(plan: PagePlan) -> PagePlan:
@@ -170,18 +155,17 @@ def _hidden_band_leak(plan: PagePlan, item_id: str) -> PagePlan:
 def test_synthetic_nights_compose_all_scenes_without_private_corpus(
     monkeypatch,
 ) -> None:
-    """Recorded-slack discrepancies are exact and named, not hidden behind a tuple check."""
+    """Every synthetic night records the slack its flow geometry measures."""
     from app.curated.probes import review
 
     monkeypatch.setattr(review, "CORPUS", Path("/nonexistent/tdt-corpus"))
     monkeypatch.setattr(review, "REFETCHED", Path("/nonexistent/tdt-refetched"))
-    assert set(KNOWN_SLACK_MISMATCHES) == set(SCENES)
     for scene in SCENES:
         night = synthetic_night(scene)
         assert night.page_plan.pages
         assert night.page_plan.frame_id == night.frame_id
         assert night.facts
-        assert slack_mismatches(night.page_plan, night.style) == KNOWN_SLACK_MISMATCHES[scene]
+        assert not slack_mismatches(night.page_plan, night.style)
         observation = observe(night.page_plan, night.facts)
         assert not duplicate_primary_homes(observation)
         assert not reference_problems(night.page_plan, night.facts)

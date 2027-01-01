@@ -33,7 +33,7 @@ from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.title_key import title_key
 from app.curated.typeset import Cut
 
-from .block_parts import BlockContext, Part, Slots
+from .block_parts import BlockContext, ListRows, Part, Slots
 from .columns import Item
 
 # Re-exported: existing flow modules read the length labels from `pieces`.
@@ -377,7 +377,7 @@ def box_of(
     note_n: int | None = None,
     block_index: int | None = None,
     block_kind: BlockKind | None = None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
 ) -> Item:
     """One unbreakable item: a heading, a quote, a card, a note, a pairing."""
     first = parts[0]
@@ -423,7 +423,7 @@ def block_item(
     group_id: str | None = None,
     note_n: int | None = None,
     block_index: int | None = None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
     scale: float = 0.0,
     type_scale: TypeScale | None = None,
     part_group: str | None = None,
@@ -526,7 +526,7 @@ def _lines(
             line_px=printed.line_px,
             tone=printed.tone,
             item_id=facts.item_id,
-            group_id=f"body:{index}",
+            group_id=facts.body[index].source_group(index),
             glyphs=printed.glyphs,
         )
         for number, line in enumerate(printed.lines)
@@ -615,7 +615,7 @@ def _divider_item(
     return box_of(
         parts,
         item_id=facts.item_id,
-        group_id=f"body:{index}",
+        group_id=facts.body[index].source_group(index),
         block_index=index,
     )
 
@@ -650,11 +650,11 @@ def _block_item(
         item=facts,
         keep_with=rule.keep_with,
         item_id=facts.item_id,
-        group_id=group or f"body:{index}",
+        group_id=group or block.source_group(index),
         block_index=index,
         block_kind=block.kind,
         type_scale=type_scale,
-        part_group=group or f"body:{index}",
+        part_group=group or block.source_group(index),
         credit_group=f"quote-by:{index}" if block.kind == "quote" else None,
     )
 
@@ -686,4 +686,4 @@ def quote_of(item: ItemFacts):
     item's own quote block, attribution and all: the page never composes a line it was not
     given (100% source words).
     """
-    return next((block for block in item.body if block.kind == "quote"), None)
+    return next((block for block in item.body if block.kind == "quote" and block.by), None)

@@ -8,7 +8,7 @@ must stand in the same group on the same page. A valid story card is the positiv
 from __future__ import annotations
 
 from app.curated.critic import rules as critic
-from tests.test_curated_critic_fixture import LEFT, TOP, page, picture, plenty, text, world_of
+from tests.curated_critic_fixture import LEFT, TOP, page, picture, plenty, text, world_of
 
 
 def test_an_orphan_picture_fails_with_a_structured_reason() -> None:

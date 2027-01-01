@@ -1,9 +1,8 @@
 """Edition reads: the compose loads and the API list (docs/data-model.md invariants).
 
 `EditionReadRepo` is the compose loads (whose `FOR UPDATE` and `DISTINCT ON`
-read best as raw SQL) and the API list query. The compose's writes live in
-`app.repositories.edition_writes`, re-exported here so every existing import
-(`from app.repositories.editions import EditionWriteRepo`) keeps working.
+read best as raw SQL) and the API list query; writes live in
+`app.repositories.edition_writes`, re-exported here for existing imports.
 
 Nothing here commits: the caller owns the transaction. Every read is scoped by
 `user_id`; another user's row is simply not found (404, never 403).
@@ -15,15 +14,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.item_ref import ItemRef
 from app.core.itemtime import is_current, parse_event_time
 from app.core.paywall import Tally, Verdict, classify, verdict
-from app.models import edition_cuts, edition_items, editions
 from app.repositories.edition_pool import PoolCandidate as PoolCandidate
 from app.repositories.edition_pool import PoolRead as PoolRead
+from app.repositories.edition_source_rows import EditionSourceRepo
 from app.repositories.edition_sources import Source
 from app.repositories.edition_writes import EditionWriteRepo
 
@@ -37,13 +36,9 @@ __all__ = [
 ]
 
 
-_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
-_PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
-
-
 @dataclass(frozen=True)
 class Profile:
-    """The profile row as the composer needs it, locked."""
+    """The profile row as the composer needs it."""
 
     id: uuid.UUID
     user_id: uuid.UUID
@@ -55,59 +50,22 @@ class EditionReadRepo:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def lock_profile(self, profile_id: uuid.UUID) -> Profile:
-        """The profile row, locked (`FOR UPDATE`): serialises composes of one
-        paper, so edition numbers stay sequential and never reused."""
-        return await self._profile(profile_id, for_update=True)
-
-    async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
-        statement = _PROFILE_SQL_LOCKED if for_update else _PROFILE_SQL
-        row = await self._session.execute(text(statement), {"p": profile_id})
-        record = row.mappings().first()
-        if record is None:
-            raise KeyError(f"profile not found: {profile_id}")
-        return Profile(
-            id=record["id"],
-            user_id=record["user_id"],
-            name=record["name"],
-            schedule=record["schedule"],
-        )
-
-    async def next_edition_number(self, profile_id: uuid.UUID) -> int:
+    async def next_edition_number(self, profile_id: uuid.UUID, *, user_id: uuid.UUID) -> int:
         """The next sequential edition number (rule E: never reused)."""
         number = await self._session.scalar(
-            text("SELECT COALESCE(MAX(number), 0) + 1 FROM editions WHERE profile_id = :p"),
-            {"p": profile_id},
+            text(
+                "SELECT COALESCE(MAX(number), 0) + 1 FROM editions"
+                " WHERE paper_id = :p AND user_id = :u"
+            ),
+            {"p": profile_id, "u": user_id},
         )
         return int(number)
 
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
-        rows = await self._session.execute(
-            text(
-                "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
-                " ps.desk, ps.treatment, st.next_fetch_at"
-                " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
-                " LEFT JOIN source_state st ON st.source_id = ps.source_id"
-                " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
-                "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
-                " ORDER BY ps.alias"
-            ),
-            {"p": profile_id, "u": user_id},
+        """The paper's live sources and their latest run, scoped to the owner."""
+        return await EditionSourceRepo(self._session).load_sources(
+            profile_id=profile_id, user_id=user_id
         )
-        return [
-            Source(
-                source_id=r["source_id"],
-                name=r["name"],
-                stated_name=r["stated_name"],
-                alias=r["alias"],
-                priority=r["priority"],
-                tags=tuple(r["tags"] or ()),
-                desk=r["desk"],
-                treatment=r["treatment"],
-                next_fetch_at=r["next_fetch_at"],
-            )
-            for r in rows.mappings()
-        ]
 
     async def load_pool(
         self,
@@ -128,7 +86,7 @@ class EditionReadRepo:
 
         An item whose body the paper cannot prove is whole is not in the pool
         either, for the same reason: `app.core.paywall` owns that rule,
-        and this read is the one place it is applied (docs/adr/0070).
+        and this read is the one place it is applied (docs/composition-engine-decisions.md).
         """
         if not source_ids:
             return PoolRead([], [], {})
@@ -137,11 +95,12 @@ class EditionReadRepo:
                 "SELECT DISTINCT ON (i.id)"
                 " v.id, i.id AS item_id, v.canonical_url, v.published_at,"
                 " i.created_at, v.type, v.title, v.url, v.fetched_at, v.payload,"
+                " v.content_hash, v.content_hash_version,"
                 " ps.source_id, ps.alias"
                 " FROM item_versions v"
                 " JOIN items i ON i.id = v.item_id"
-                " JOIN profile_sources ps ON ps.source_id = i.source_id AND ps.profile_id = :p"
-                " WHERE i.user_id = :u AND ps.source_id = ANY(:ids)"
+                " JOIN paper_sources ps ON ps.source_id = i.source_id AND ps.paper_id = :p"
+                " WHERE i.user_id = :u AND ps.user_id = :u AND ps.source_id = ANY(:ids)"
                 " ORDER BY i.id, v.revision DESC"
             ),
             {"p": profile_id, "u": user_id, "ids": source_ids},
@@ -175,6 +134,8 @@ class EditionReadRepo:
                 title=r["title"],
                 url=r["url"],
                 payload=payload,
+                content_hash=bytes(r["content_hash"]),
+                content_hash_version=int(r["content_hash_version"]),
             )
             if verdict(facts) is not Verdict.PRINTABLE:
                 refused.append(candidate)
@@ -182,49 +143,3 @@ class EditionReadRepo:
             pool.append(candidate)
         counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
         return PoolRead(pool, refused, counts)
-
-    async def list_for_profile(
-        self,
-        *,
-        profile_id: uuid.UUID,
-        user_id: uuid.UUID,
-        limit: int,
-        cursor: tuple[datetime, uuid.UUID] | None,
-    ) -> list[RowMapping]:
-        """One page of the editions list, newest first (keyset cursor)."""
-        item_count = (
-            select(func.count(distinct(edition_items.c.item_version_id)))
-            .where(edition_items.c.edition_id == editions.c.id)
-            .correlate(editions)
-            .scalar_subquery()
-        )
-        cut_count = (
-            select(func.count())
-            .where(edition_cuts.c.edition_id == editions.c.id)
-            .correlate(editions)
-            .scalar_subquery()
-        )
-        stmt = (
-            select(
-                editions.c.id,
-                editions.c.number,
-                editions.c.composed_at,
-                editions.c.status,
-                item_count.label("item_count"),
-                editions.c.cut_window_count,
-                editions.c.cut_seen_count,
-                cut_count.label("cut_count"),
-            )
-            .where(
-                editions.c.profile_id == profile_id,
-                editions.c.user_id == user_id,
-            )
-            .order_by(editions.c.composed_at.desc(), editions.c.id.desc())
-            .limit(limit)
-        )
-        if cursor is not None:
-            composed_at, last_id = cursor
-            stmt = stmt.where(
-                tuple_(editions.c.composed_at, editions.c.id) < tuple_(composed_at, last_id)
-            )
-        return list((await self._session.execute(stmt)).mappings())

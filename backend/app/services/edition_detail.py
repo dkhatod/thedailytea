@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.edition_entries import item_entry
 from app.repositories.edition_detail import EditionDetailReadRepo
 from app.schemas.editions import EditionDetailResponse, EditionNote
-from app.services.composer_record import CURRENT_VERSION
+from app.services.edition_artifacts import open_edition
 from app.services.editions import quiet_sections
 from app.services.picture_page_need import owed_from_pictures, printed_pictures
 
@@ -20,10 +20,11 @@ async def read_edition_detail(
     session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID
 ) -> EditionDetailResponse | None:
     repo = EditionDetailReadRepo(session)
-    edition = await repo.read_edition(
-        user_id=user_id, edition_id=edition_id, version=CURRENT_VERSION
-    )
+    edition = await repo.read_openable_edition(user_id=user_id, edition_id=edition_id)
     if edition is None:
+        return None
+    opened = await open_edition(session, user_id=user_id, edition_id=edition_id, row=edition)
+    if opened is None:
         return None
     rows = await repo.read_items(user_id=user_id, edition_id=edition_id)
     entries = [
@@ -31,22 +32,20 @@ async def read_edition_detail(
             {
                 **cast("Mapping[str, Any]", r),
                 "payload": cast("Mapping[str, Any]", r).get("payload", {}),
-                "display": cast("Mapping[str, Any]", r).get("display"),
                 "frozen_sources": edition["frozen_sources"],
             }
         )
         for r in rows
     ]
-    plan_pictures = await repo.read_printed_pictures(
-        user_id=user_id, edition_id=edition_id, version=CURRENT_VERSION
-    )
+    plan_pictures = await repo.read_printed_pictures(user_id=user_id, edition_id=edition_id)
     entry_pictures = printed_pictures(
         *({"picture": entry.image} for entry in entries if entry.image)
     )
     return EditionDetailResponse(
         id=str(edition_id),
-        profile_id=str(edition["profile_id"]),
+        paper_id=str(edition["paper_id"]),
         number=edition["number"],
+        local_date=edition["local_date"],
         composed_at=edition["composed_at"],
         status=edition["status"],
         frozen_layout=edition["frozen_layout"],
@@ -64,6 +63,5 @@ async def read_edition_detail(
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
         owed_pictures=owed_from_pictures([*plan_pictures, *entry_pictures]),
-        read_generation=edition["read_generation"],
         paper_generation=edition["paper_generation"],
     )

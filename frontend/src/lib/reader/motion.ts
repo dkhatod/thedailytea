@@ -1,5 +1,5 @@
 /**
- * The reader's motion contract (docs/reader-rebuild-design.md (Camera and movement)).
+ * The reader's motion contract (docs/reader.md (Camera and movement)).
  *
  * One curve, one family of beats. The camera and the desk reflow *must* ride the
  * same beat: when the sheets glide on a different duration than the zoom, the

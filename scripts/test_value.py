@@ -593,7 +593,7 @@ def _refuse_zero(report: Report, lake: Path, memory: Path) -> None:
             "cost",
             f"{lake} holds {cost['rows']} test_results row(s) and none carries total_ms, so no"
             " test has a measured duration — every cost is unknown, not zero",
-            "uv run python harness/bin/observe run <stage> -- uv run pytest <files>\n"
+            "uv run python tools/observe run <stage> -- uv run pytest <files>\n"
             "      and, for peak MB per file:\n"
             f"      scripts/mem_profile.py --globs backend/tests   # writes {memory.name}",
         )

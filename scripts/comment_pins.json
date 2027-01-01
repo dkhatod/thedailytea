@@ -1,7 +1,8 @@
 {
   "backend": 9124,
   "scripts": 4344,
-  "harness": 2426,
+  "harness": 930,
+  "tools": 1313,
   "evidence": 0,
   "frontend": 4665,
   "other": 477

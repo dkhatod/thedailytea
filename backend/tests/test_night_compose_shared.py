@@ -1,4 +1,4 @@
-"""Focused proofs for the run-private night shared-production store (pilot 1)."""
+"""Focused proofs for the content-addressed night shared-production store."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app.curated.probes import real_cache
 from app.curated.probes.day_source import MEASURED as CORPUS
 from tests import night_compose_shared as store
 
@@ -237,7 +238,32 @@ def test_callers_receive_defensive_copies(tmp_path: Path) -> None:
     assert second == _payload()
 
 
-def test_ci_or_the_pilot_flag_disables_the_store(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reset_runtime_state_keeps_the_content_addressed_entry(tmp_path: Path) -> None:
+    key = "key-persists"
+    calls: list[int] = []
+    store.produce_shared(key, lambda: calls.append(1) or _payload(), validate=_valid, root=tmp_path)
+    store.reset_runtime_state()
+    fresh = store.produce_shared(
+        key, lambda: calls.append(1) or _payload(2), validate=_valid, root=tmp_path
+    )
+    assert calls == [1]
+    assert fresh == _payload()
+
+
+def test_the_default_root_is_the_local_fixture_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("NIGHTPILOT_STORE_DIR", raising=False)
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setenv("NIGHTPILOT_SHARED", "1")
+    assert store.PERSISTENT_ROOT == real_cache.COMPOSE_CACHE / "nights"
+    monkeypatch.setattr(store, "PERSISTENT_ROOT", tmp_path / "nights")
+    root = store._root()
+    assert root == tmp_path / "nights"
+    assert root is not None and root.is_dir()
+
+
+def test_ci_or_the_flag_disables_the_store(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NIGHTPILOT_SHARED", "0")
     assert store._root() is None
     monkeypatch.delenv("NIGHTPILOT_SHARED")
@@ -257,15 +283,6 @@ def test_ci_or_the_pilot_flag_disables_the_store(monkeypatch: pytest.MonkeyPatch
         == _payload()
     )
     assert calls == [1, 1]
-
-
-def test_release_removes_the_run_directory_after_its_last_worker(tmp_path: Path) -> None:
-    root = tmp_path / "run"
-    workers = root / "workers"
-    workers.mkdir(parents=True)
-    (workers / f"{os.getpid()}").touch()
-    store._release(root)
-    assert not root.exists()
 
 
 def test_missing_or_reordered_frames_fail_night_validation() -> None:

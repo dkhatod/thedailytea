@@ -47,10 +47,6 @@ schema = ["pkg/schema/"]
 enabled = true
 warn_paths = ["pkg/plugins/", "pkg/schema/", "pkg/unmapped/"]
 
-[seam_checks]
-"pkg/plugins/" = ["true"]
-"pkg/schema/" = ["check-schema"]
-
 [doc_triggers]
 [[doc_triggers.rule]]
 paths = ["pkg/auto/"]
@@ -77,8 +73,10 @@ note = "spec note"
 def _write_config(root: Path) -> Path:
     harness_dir = root / "harness"
     harness_dir.mkdir(parents=True, exist_ok=True)
-    config = harness_dir / "harness.toml"
-    config.write_text(SYNTHETIC_TOML)
+    (harness_dir / "harness.toml").write_text(SYNTHETIC_TOML)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.seam_checks]\n"pkg/plugins/" = ["true"]\n"pkg/schema/" = ["check-schema"]\n'
+    )
     return root
 
 

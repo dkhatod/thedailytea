@@ -28,6 +28,7 @@ from app.curated.flow import cut_trace
 from app.curated.styles import load_style
 from app.services.curated_compose import CuratedFailure
 from tests.curated_editor_fixtures import edit, edition, make_plan
+from tests.curated_picture_fixtures import stated_picture
 
 #: The retired 4-6 minute window, kept only for tests of the historical boundary.
 LEGACY_WINDOW_RULE = HOUSE_RULE.model_copy(
@@ -549,7 +550,7 @@ def test_illegal_tails_and_boundaries_are_refused() -> None:
             kind="image",
             text="",
             words=0,
-            picture={"url": "https://example.test/p.jpg", "kind": "photograph"},  # type: ignore[arg-type]
+            picture=stated_picture(url="https://example.test/p.jpg", kind="photograph"),
         ),
     ]
     breaks = state_breaks(blocks, words_per_minute=238)

@@ -7,7 +7,7 @@ import {
 	ruleTone,
 	textTone,
 	type Palette,
-	type Primitive
+	type ReaderPrimitive
 } from './page-plan';
 
 /**
@@ -16,11 +16,11 @@ import {
  * component, so a shot and a test read the same rule.
  */
 
-function primitive(role: Primitive['role'], tone?: Primitive['tone']): Primitive {
+function primitive(role: ReaderPrimitive['role'], tone?: ReaderPrimitive['tone']): ReaderPrimitive {
 	return { type: 'text', x_px: 0, y_px: 0, w_px: 10, h_px: 10, role, tone };
 }
 
-function drawn(role: Primitive['role'], tone?: Primitive['tone']): Primitive {
+function drawn(role: ReaderPrimitive['role'], tone?: ReaderPrimitive['tone']): ReaderPrimitive {
 	return { type: 'rule', x_px: 0, y_px: 0, w_px: 300, h_px: 1, role, tone };
 }
 

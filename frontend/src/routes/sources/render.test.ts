@@ -1,7 +1,10 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { Source, StarterSource } from '../../lib/paper/types';
+import type { components } from '../../lib/api/generated/client';
+import type { JobStatus, Source, StarterSource } from '../../lib/paper/types';
 import Home from './+page.svelte';
+
+type EditionSummary = components['schemas']['EditionSummary'];
 
 const PAPER = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
@@ -35,16 +38,16 @@ const SOURCE: Source = {
 
 /** The server-rendered HTML of home: what a reader without JavaScript gets. */
 function html(
-	latest: { id: string; number: number; item_count: number } | null,
+	latest: EditionSummary | null,
 	sources: Source[] = [],
 	form: object | null = null,
-	job: { status: string; error: string | null } | null = null,
+	job: JobStatus | null = null,
 	pageLimitFailure = false
 ): string {
 	return render(Home, {
 		props: {
 			data: {
-				paper: { id: PAPER, name: 'My Tea' },
+				paper: { id: PAPER, name: 'My Tea', timezone: 'UTC', as_of: '2026-10-23T10:00:00Z', today: '2026-10-23' },
 				sources,
 				tags: [],
 				catalog: CATALOG,
@@ -72,7 +75,7 @@ describe('the sources overview', () => {
 	});
 
 	it('explains a page-limit failure and how to recover', () => {
-		const body = html(null, [], null, { status: 'failed', error: 'edition_page_limit' });
+		const body = html(null, [], null, { status: 'failed', error: { code: 'edition_page_limit', category: 'validation', retryable: false } });
 		expect(body).toContain('page limit');
 		expect(body).toContain('Reduce the number of stories');
 	});
@@ -106,7 +109,7 @@ describe('the sources overview', () => {
 		}
 	});
 	it('links the edition to its reader page', () => {
-		const body = html({ id: 'e-1', number: 3, item_count: 5 });
+		const body = html({ id: 'e-1', number: 3, local_date: '2026-10-23', composed_at: '2026-10-23T10:00:00Z', status: 'ready', item_count: 5, cut_window_count: 0, cut_seen_count: 0, cut_count: 0 });
 		expect(body).toContain(`href="/papers/${PAPER}/editions/3"`);
 	});
 });

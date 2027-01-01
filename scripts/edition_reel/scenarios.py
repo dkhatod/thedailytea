@@ -77,14 +77,7 @@ def _scenario(
 
 def _study_path(corpus: Path) -> Path:
     main = corpus.resolve().parent.parent.parent
-    return (
-        main
-        / "harness-local"
-        / "agent-workflow"
-        / "evidence"
-        / "anilist-art"
-        / "round5-source.json"
-    )
+    return main / "harness-local" / "evidence" / "anilist-art" / "round5-source.json"
 
 
 def _binge_items(corpus: Path) -> list[dict[str, Any]]:

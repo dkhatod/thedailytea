@@ -9,16 +9,21 @@ from __future__ import annotations
 
 import copy
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any, cast
+
+import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, EntryRelation
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor.dedup import catalog_key
 from app.curated.editor.edition_plan import make_plan
 from app.curated.facts.franchise import canonical_id
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edition, facts
+from tests.curated_picture_fixtures import stated_picture
 
 PARENT = 195516
 CHILD = 218532
@@ -42,19 +47,15 @@ def _entries() -> tuple[Entry, ...]:
             episode=episode,
             of=None,
             airs_at=datetime(2026, 11, 1, 9, 0, tzinfo=UTC) + timedelta(days=episode),
-            picture=legacy_picture(
+            picture=stated_picture(
                 url=f"asset://anilist/{media}-cover.jpg",
                 credit="AniList",
-                px_w=460,
-                px_h=652,
-                focus_x=0.38,
-                focus_y=0.28,
+                capacity=PictureCapacity(px_w=460, px_h=652, focus=(0.38, 0.28)),
             ),
-            banner=legacy_picture(
+            banner=stated_picture(
                 url=f"asset://anilist/{media}-banner.jpg",
                 credit="AniList",
-                px_w=1900,
-                px_h=400,
+                capacity=PictureCapacity(px_w=1900, px_h=400),
             ),
             colour=hues[media],
             relations=relations,
@@ -74,10 +75,8 @@ def _entries() -> tuple[Entry, ...]:
     )
 
 
+@cache
 def _compose() -> Any:
-    # B1a's desk split: `episode` claims the Anime room, `video` claims YouTube. The adapter
-    # makes an AniList airing row an `episode` item (facts/adapters/anilist.py:111), so the
-    # fixture states the series and the episode the real pair carries.
     item = facts(
         "i1",
         kind="episode",
@@ -220,8 +219,6 @@ def test_the_masthead_and_type_ladder_match_r7() -> None:
     mastheads = [p for p in a4 if p.role == "masthead"]
     assert len(mastheads) == 1, "a movement's first page states its section once"
     flag = mastheads[0]
-    # The section flag, set in the style's own flag row and standing in the page's head,
-    # left of the measure: the movement's opening statement, not the paper's nameplate.
     row = style.types["marquee.flag"]
     assert flag.cut == row.cut, "the section flag is not set in the style's flag row"
     assert flag.size_px == row.size_px
@@ -240,8 +237,6 @@ def test_the_masthead_and_type_ladder_match_r7() -> None:
     phone = _primitives(_compose(), "phone", first_page=True)
     phone_titles = [p for p in phone if p.role == "title" and p.slot == "lead"]
     assert phone_titles and all(p.x_px == 16 for p in phone_titles)
-    # The marquee's hero is one wide sky with no cover plate: its title stands at the art's
-    # foot (the align_anchor the layer reads), so it never rides the head at the top.
     assert phone_titles[0].y_px >= 200, "the phone title sits at the hero's foot"
 
 
@@ -292,10 +287,12 @@ def test_the_atelier_takes_one_night_from_the_show_s_own_art() -> None:
     so its marks carry ONE night, and the art still decides which. What survives is the property
     the old test was protecting: no mark prints without a night taken from the picture.
     """
-    # The lane's own oracle module: one night's a4 plan, composed once and copied per reader.
-    from tests.test_curated_page_compositions import _night as compose_real_night
+    from app.curated.probes.day_source import MEASURED
+    from tests.night_compose_shared import night_frames
 
-    plan = compose_real_night("day-2026-12-01-refetched")
+    if not (MEASURED / "day-2026-12-01-refetched.json").is_file():
+        pytest.skip("the measured corpus is absent")
+    plan = night_frames("day-2026-12-01-refetched")[0]["a4"]
     page = next(one for one in plan.pages if one.desk == "anime")
     marked = [one.form for one in page.primitives if one.form is not None]
     assert marked, "the atelier page carries no form marks at all"

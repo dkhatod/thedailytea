@@ -32,9 +32,10 @@ denominator, so `tried` no longer names the declined offer. Only that `findings`
 re-pinned; the page assertions are unchanged.
 
 **Re-pinned 19 December 2026** (lane `curated-phone-layout-truth-1-pass2`):
-`COLOPHON_FOOT_AIR_PX` 26 -> 12 in `furniture/colophon.py` (`docs/decisions.md`) let the
-colophon's next owners row fit column 1 instead of spilling onto a nearly empty page. Three of
-six plans moved: `quiet-2026-11-10` a4 `pages[2]` colophon (4 -> 3 pages, `reading_order`),
+`COLOPHON_FOOT_AIR_PX` 26 -> 12 in `furniture/colophon.py`
+(`docs/composition-engine-decisions.md`) let the colophon's next owners row fit column 1
+instead of spilling onto a nearly empty page. Three of six plans moved:
+`quiet-2026-11-10` a4 `pages[2]` colophon (4 -> 3 pages, `reading_order`),
 `watching-2026-11-15` a4 `pages[6]` colophon, and `watching-2026-11-15` phone `pages[8]` and
 `pages[9]` colophon (`reading_order`). Every moved primitive sits on a colophon page; the
 oracles repin's findings-only `tried` digests are unchanged.

@@ -17,8 +17,8 @@ from app.core.item_kinds import KIND_WORDS
 
 # A converted label keeps the reader's word where possible, so a section that
 # used it still finds the source. This suffix marks the label as the reader's.
-LEGACY_SUFFIX = "-label"
-LEGACY_TRIES = 20
+LABEL_SUFFIX = "-label"
+LABEL_TRIES = 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,11 +84,11 @@ def plan_tag_changes(
 
 def _free_label(tag: str, taken: set[str]) -> str:
     """A label that keeps the reader's word and is not already on the source."""
-    for index in range(LEGACY_TRIES):
-        candidate = f"{tag}{LEGACY_SUFFIX}" if index == 0 else f"{tag}{LEGACY_SUFFIX}-{index}"
+    for index in range(LABEL_TRIES):
+        candidate = f"{tag}{LABEL_SUFFIX}" if index == 0 else f"{tag}{LABEL_SUFFIX}-{index}"
         if candidate not in taken:
             return candidate
     raise ValueError(f"no free label for {tag!r}")
 
 
-__all__ = ["LEGACY_SUFFIX", "TagChange", "plan_tag_changes"]
+__all__ = ["LABEL_SUFFIX", "TagChange", "plan_tag_changes"]

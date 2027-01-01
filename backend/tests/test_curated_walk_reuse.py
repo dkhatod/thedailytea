@@ -11,8 +11,8 @@ Study curated-prune-2026-12-16 re-run on the templates-pruned tree (five warm 16
   and prints the same papers. Pruning the offer is style data (`score.desk_options.news`).
 
 Both prunes leave the editorial allowance where it was: the declined incumbent scale walk still
-counts in `composed_calls` (docs/decisions.md, 14 December 2026: a budget is an input, never a
-percentage of work performed).
+counts in `composed_calls` (docs/composition-engine-decisions.md, 14 December 2026: a budget
+is an input, never a percentage of work performed).
 """
 
 from __future__ import annotations
@@ -27,9 +27,9 @@ from app.curated.contracts.common import Reason
 from app.curated.flow import axes, candidate_walk, settle
 from app.curated.flow.page_templates import CROWNED_CAST
 from app.curated.styles import load_style
+from tests.curated_critic_fixture import FRAME, page, plan_of, text
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
-from tests.test_curated_critic_fixture import FRAME, page, plan_of, text
 
 STEPS = (0.0, 0.5, 1.0)
 TIE_STEPS = (0.0, 0.5)

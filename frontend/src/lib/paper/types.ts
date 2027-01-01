@@ -22,26 +22,6 @@ export type ProviderStatus = Schemas["ProviderOut"];
 /** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
 export type JobStatus = Schemas["JobStatusResponse"];
 
-/*
- * `POST /v1/profiles/{id}/editions` and `GET /v1/profiles/{id}/editions`
- * return untyped JSON (no response model), so openapi.json does not describe
- * them. These mirror `app.schemas.editions`; switch to `Schemas[...]` if those
- * routes gain a `response_model`.
- */
-
-/** `POST /v1/profiles/{id}/editions` → 202 (or 200 when one is already queued). */
-export interface GenerateResponse {
-  job_id: number;
-}
-
-/** One row of `GET /v1/profiles/{id}/editions`, newest first. */
-export interface EditionSummary {
-  id: string;
-  number: number;
-  composed_at?: string;
-  item_count?: number;
-}
-
 /** What the home page renders: the paper, its sources, the compose job and the
  * newest edition. The route `load` composes it; the view reads it. */
 export interface PaperOverview {
@@ -64,19 +44,19 @@ export interface PaperOverview {
   job: JobStatus | null;
   /** A page-limit failure not followed by a successful compose. */
   pageLimitFailure?: boolean;
-  latest: EditionSummary | null;
+  latest: Schemas["EditionSummary"] | null;
   error: string | null;
 }
 
 /** The list endpoint may return a bare array or a cursor page `{items}`. */
-export function editionRows(body: unknown): EditionSummary[] {
-  if (Array.isArray(body)) return body as EditionSummary[];
+export function editionRows(body: unknown): Schemas["EditionSummary"][] {
+  if (Array.isArray(body)) return body as Schemas["EditionSummary"][];
   if (
     body &&
     typeof body === "object" &&
     Array.isArray((body as { items?: unknown }).items)
   ) {
-    return (body as { items: EditionSummary[] }).items;
+    return (body as { items: Schemas["EditionSummary"][] }).items;
   }
   return [];
 }

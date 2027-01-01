@@ -38,12 +38,12 @@ export interface LibraryPage {
 	total: number;
 	next_name: string | null;
 	next_id: string | null;
-	summary: LibrarySummary;
+	summary: LibrarySummary | null;
 }
 
 export interface PaperSource {
 	source_id: string;
-	profile_id: string;
+	paper_id: string;
 	alias: string;
 	desk: string | null;
 	treatment: Treatment;
@@ -63,7 +63,7 @@ export interface PaperSettingsData {
 	time: string;
 	timezone: string;
 	sources: LibrarySource[];
-	deskRows: import('./deskChoices').DeskApi[];
+	sectionsConfig: import('../api/generated/client').components['schemas']['SectionsOut'];
 	summary: LibrarySummary;
 	memory: MemoryReport;
 	view: 'paper' | 'library';

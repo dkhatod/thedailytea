@@ -25,7 +25,7 @@ from app.curated.critic.badness import (
     with_badness,
 )
 from app.curated.critic.rules import RULES, check
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     LEFT,
     PLENTY,
     TOP,

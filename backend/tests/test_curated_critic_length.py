@@ -1,6 +1,6 @@
 """The critic measures emitted text, not the editor's estimate of its contents."""
 
-from tests.test_curated_critic_fixture import LEFT, TOP, editorial_of, page, text, world_of
+from tests.curated_critic_fixture import LEFT, TOP, editorial_of, page, text, world_of
 
 
 def test_length_checks_printed_words_against_sitting() -> None:
@@ -44,7 +44,7 @@ def test_the_back_and_the_colophon_are_not_priced_into_the_sitting() -> None:
 
 
 def test_picture_must_not_sit_left_of_its_title() -> None:
-    from tests.test_curated_critic_fixture import picture
+    from tests.curated_critic_fixture import picture
 
     title = text(LEFT + 150, TOP, w=100, role="title", item_id="a1", group_id="notice:a1")
     image = picture(LEFT, TOP, 100, 100).model_copy(

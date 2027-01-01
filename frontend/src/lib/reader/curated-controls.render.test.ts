@@ -2,11 +2,11 @@ import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 import Sheet from "./Sheet.svelte";
 import Page from "../curated/Page.svelte";
-import { frameOf, type PagePlan } from "../curated/page-plan";
+import { frameOf, type ReaderPagePlan } from "../curated/page-plan";
 import { PLACED } from "../server/fixtures";
 import type { DrawnPage } from "../layout/page";
 
-const plan: PagePlan = {
+const plan: ReaderPagePlan = {
   schema_version: "1",
   edition_id: "edition",
   frame_id: "a4",
@@ -22,7 +22,6 @@ const plan: PagePlan = {
     {
       n: 1,
       role: "body",
-      slack_px: 0,
       primitives: [
         {
           type: "text",
@@ -86,13 +85,12 @@ describe("curated article controls", () => {
  * plan's data; the reader only draws the control.
  */
 describe("a title that opens a story, and a row that turns to a page", () => {
-  const headPlan: PagePlan = {
+  const headPlan: ReaderPagePlan = {
     ...plan,
     pages: [
       {
         n: 1,
         role: "body",
-        slack_px: 0,
         primitives: [
           {
             type: "text",
@@ -109,7 +107,6 @@ describe("a title that opens a story, and a row that turns to a page", () => {
       {
         n: 2,
         role: "contents",
-        slack_px: 0,
         primitives: [
           {
             type: "text",

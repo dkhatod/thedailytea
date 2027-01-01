@@ -7,14 +7,38 @@ trip; the paper is composed by the one curated engine (ADR-0088 am.38).
 from __future__ import annotations
 
 import asyncio
+import uuid
 from typing import Any
 
 import httpx
+from sqlalchemy import text
 
 from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.worker import work_tick
 from tests.feeds import FakeWeb
+
+
+async def _quarantine_other_users(api: httpx.AsyncClient, database: Database) -> None:
+    me = await api.get("/v1/me")
+    if me.status_code != 200:
+        return
+    uid = uuid.UUID(me.json()["id"])
+    async with database.session_factory() as session:
+        await session.execute(
+            text(
+                "UPDATE papers SET archived_at = now() WHERE user_id <> :u AND archived_at IS NULL"
+            ),
+            {"u": uid},
+        )
+        await session.execute(
+            text(
+                "UPDATE jobs SET state = 'cancelled', locked_by = NULL, locked_at = NULL"
+                " WHERE user_id <> :u AND state IN ('pending', 'running')"
+            ),
+            {"u": uid},
+        )
+        await session.commit()
 
 
 async def _post_with_worker(
@@ -23,14 +47,25 @@ async def _post_with_worker(
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     render: Any,
-    body: dict,
+    body: dict | None = None,
+    *,
+    route: str = "/v1/sources/plugin",
+    secrets_key: str | None = None,
 ) -> httpx.Response:
-    """Send the add request and run the worker until it is answered."""
-    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
+    """Send a request and run the worker until it is answered."""
+    await _quarantine_other_users(api, database)
+    request = asyncio.create_task(
+        api.post(route, json=body) if body is not None else api.post(route)
+    )
     async with web.client() as http:
         for _ in range(80):
             await work_tick(
-                database.session_factory, "test-worker", plugins=plugins, http=http, render=render
+                database.session_factory,
+                "test-worker",
+                plugins=plugins,
+                http=http,
+                render=render,
+                secrets_key=secrets_key,
             )
             if request.done():
                 break
@@ -39,8 +74,8 @@ async def _post_with_worker(
 
 
 async def _listed(api: httpx.AsyncClient) -> list[dict]:
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    return (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    return (await api.get(f"/v1/papers/{paper}/sources")).json()
 
 
 def _cover_png() -> bytes:

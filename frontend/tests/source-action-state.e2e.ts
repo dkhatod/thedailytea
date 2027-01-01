@@ -7,7 +7,6 @@ test('source actions are exclusive per source and independent across sources', a
 	expect(await rows.count()).toBeGreaterThanOrEqual(2);
 	const first = rows.nth(0);
 	const second = rows.nth(1);
-	await first.locator('summary').click();
 
 	const releases: (() => void)[] = [];
 	await page.route('**/sources?/**', async (route) => {
@@ -18,6 +17,7 @@ test('source actions are exclusive per source and independent across sources', a
 
 	await first.getByRole('button', { name: 'Fetch now' }).click({ noWaitAfter: true });
 	await expect(first.getByRole('button', { name: 'Fetching…' })).toBeDisabled();
+	await first.locator('summary').click();
 	await expect(first.getByRole('button', { name: 'Remove', exact: true })).toBeDisabled();
 	await expect(second.getByRole('button', { name: 'Fetch now' })).toBeEnabled();
 	await first.locator('summary').click();

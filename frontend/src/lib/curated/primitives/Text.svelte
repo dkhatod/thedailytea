@@ -1,35 +1,29 @@
 <script lang="ts">
-	/**
-	 * One text primitive, drawn exactly as the plan states it (plan §2.1, §2.2): its lines are
-	 * already broken and measured, so the reader stacks them at `y_px + i * line_px`, never
-	 * re-breaks (`white-space: pre`), and the reader measures nothing.
-	 *
-	 * The drawing vocabulary adds two things to type, and both are the plan's own statement:
-	 * a **writing mode** (a vertical run's lines are one glyph each, measured by the composer)
-	 * and an **outline** (`stroke_only`: the atelier's numeral between the art and the figure).
-	 * The art fill of a numeral stays one background image clipped to the glyphs.
-	 */
-	import { headingLevel, textTone, type Palette, type Primitive } from '../page-plan';
+	import { headingLevel, textTone, type Palette, type ReaderPrimitive } from '../page-plan';
+	import { highlightLineRuns, initialIsMarked, type PrintedLineRange } from '../../reader/printedPassage';
 	import { drawingStyle, outlineStyle } from '../drawing';
+	import Cap from './Cap.svelte';
+	import EndMark from './EndMark.svelte';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 		interactive?: boolean;
+		highlight?: PrintedLineRange[] | null;
 	}
 
-	let { primitive, palette, interactive = false }: Props = $props();
+	let { primitive, palette, interactive = false, highlight = null }: Props = $props();
+	function runs(text: string, index: number) {
+		return highlightLineRuns(text, highlight?.filter((range) => range.lineIndex === index));
+	}
 
+	const initialMarked = $derived(initialIsMarked(primitive.initial_text, highlight));
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
-	// What a press on this primitive does, from the plan's own two statements: it opens an item
-	// (a title's `open_item_id`, or the item a heading names) or it turns to a page (a contents
-	// row's `page_ref`). The reader decides neither.
 	const opens = $derived(primitive.open_item_id ?? (level !== null ? primitive.item_id : null));
 	const pressed = $derived(interactive && (!!opens || !!primitive.page_ref));
 	const cut = $derived(primitive.cut ?? '');
-	// A refused numeral fill prints the ink the composer measured; every other part its slot.
-	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)]);
+	const colour = $derived(primitive.form?.fill_ink ?? palette[textTone(primitive)] ?? palette.ink);
 	const drawn = $derived(drawingStyle(primitive));
 	const outlined = $derived(
 		outlineStyle(primitive, palette[primitive.stroke_tone ?? 'ink'] ?? palette.ink)
@@ -46,8 +40,6 @@
 		if (!glyphFill || !primitive.src) return {};
 		const [fx, fy] = glyphFill.fill_focal ?? [0.5, 0.5];
 		const colour = glyphFill.fill_colour;
-		// The cut numeral takes its hero's own colour as a soft multiply over the sky: a warm
-		// film-title fill, not a second invented palette (method §10).
 		const tint = primitive.role === 'numeral' && colour && /^#[0-9a-f]{6}$/i.test(colour)
 			? `${colour}dd`
 			: null;
@@ -56,7 +48,6 @@
 				? `linear-gradient(${tint}, ${tint}), url(${JSON.stringify(primitive.src)})`
 				: `url(${JSON.stringify(primitive.src)})`,
 			'background-blend-mode': tint ? 'multiply' : 'normal',
-			// A numeral is one cut from the show's own sky: the glyphs take one unbroken crop.
 			'background-size': primitive.role === 'numeral' ? 'auto 100%' : 'cover',
 			'background-repeat': 'no-repeat',
 			'background-position': `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`,
@@ -67,14 +58,11 @@
 		};
 	});
 	const elementBackground = $derived(glyphFill ? fillStyle['background-image'] : null);
-	// A numeral's edge is legibility, not a spectacle: the width is the fill's stated fallback
-	// edge (style data), and the colour is the chord's ink over art.
 	const strokePx = $derived(
 		primitive.role === 'numeral' && glyphFill ? (marks?.fill_fallback?.edge_px ?? 0) : 0
 	);
 	const strokeColour = $derived(glyphFill ? (marks?.ink ?? palette.accent) : palette.ink);
 
-	// The one control a reader has on a piece in the paper: "Not this one" (amendment 1 Q1).
 	const LONG_PRESS_MS = 500;
 	let revealed = $state(false);
 	let pressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -102,39 +90,10 @@
 	}
 </script>
 
-<!-- A drop cap is its own box (NR1d): a sibling of the text block, never a floated glyph. -->
 {#if primitive.initial_text && primitive.initial_lines}
-	<span
-		class="curated-cap"
-		aria-hidden="true"
-		style:left={box.left}
-		style:top={box.top}
-		style:font-size="{(primitive.initial_font_px ??
-			(primitive.size_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
-		style:line-height="{(primitive.initial_font_px ??
-			(primitive.line_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
-		style:height="{(primitive.initial_font_px ??
-			(primitive.line_px ?? 0) * (primitive.initial_lines ?? 1)).toFixed(2)}px"
-		style:color="var(--curated-accent, {colour})"
-	>{primitive.initial_text}</span
-	>
+	<Cap {primitive} {colour} {highlight} />
 {/if}
-{#if primitive.end_mark}
-	<!-- A cut story's end mark rides its last line: one box of ink, never a glyph. -->
-	<span
-		class="curated-end-mark"
-		class:curated-end-mark-circle={primitive.end_mark.shape === 'circle'}
-		class:curated-end-mark-diamond={primitive.end_mark.shape === 'diamond'}
-		aria-hidden="true"
-		style:left="{primitive.x_px +
-			(primitive.lines?.[primitive.lines.length - 1]?.width_px ?? 0) +
-			(primitive.end_mark.gap_px ?? 8)}px"
-		style:top="{primitive.y_px + primitive.h_px - (primitive.line_px ?? 0)}px"
-		style:width="{primitive.end_mark.size_px}px"
-		style:height="{primitive.end_mark.size_px}px"
-		style:background="var(--curated-{primitive.end_mark.tone ?? 'accent'}, {colour})"
-	></span>
-{/if}
+<EndMark {primitive} {colour} />
 
 <svelte:element
 	this={tag}
@@ -213,7 +172,7 @@
 				style:color={primitive.stroke_only ? 'transparent' : (fillStyle.color ?? colour)}
 				style:height="{primitive.line_px ?? 0}px"
 				style:line-height="{primitive.line_px ?? 0}px"
-			>{line.text}</span>
+			>{#if index === 0 && !!primitive.initial_text && !!primitive.initial_lines && !initialMarked}<span class="curated-a11y">{primitive.initial_text}</span>{/if}{#each runs(line.text, index) as run, i (i)}{#if run.marked}<mark class="printed-passage" tabindex="-1">{run.text}</mark>{:else}{run.text}{/if}{/each}</span>
 		{/each}
 	{/snippet}
 	{#if pressed}

@@ -10,7 +10,7 @@
  * Reasons follow the repository contract: `{kind, code, params}`, never prose.
  */
 
-export type Reason = { kind: string; code: string; params: Record<string, string | number> };
+export type Reason = { kind: string; code: string; params: Record<string, unknown> };
 
 export interface Shelf {
 	id: string;

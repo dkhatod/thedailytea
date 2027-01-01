@@ -21,7 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import edition_cuts, edition_items, editions, profile_item_seen
+from app.models import edition_cuts, edition_items, editions
 
 
 class EditionWriteRepo:
@@ -46,8 +46,11 @@ class EditionWriteRepo:
         cut_window_count: int,
         cut_seen_count: int,
         page_count: int,
-        geometry: Mapping[str, object],
-        type_spec: Mapping[str, object],
+        scheduled_slot: datetime | None = None,
+        plan_schema_version: int = 15,
+        renderer_version: str = "page-plan/15",
+        artifact_manifest: Mapping[str, object] | None = None,
+        replay_recipe: Mapping[str, object] | None = None,
     ) -> uuid.UUID:
         """Insert the edition row the plan already named.
 
@@ -60,23 +63,25 @@ class EditionWriteRepo:
             insert(editions)
             .values(
                 id=edition_id,
-                profile_id=profile_id,
+                paper_id=profile_id,
                 number=number,
                 local_date=local_date,
                 composed_at=composed_at,
                 trigger=trigger,
-                status="ready",
-                frozen_layout=frozen_layout,
-                frozen_sources=frozen_sources,
-                composer_version=composer_version,
+                scheduled_slot=scheduled_slot,
+                style_snapshot=frozen_layout,
+                source_snapshot=frozen_sources,
+                composition_plan=composer_plan or {},
+                composition_version=composer_version,
+                plan_schema_version=plan_schema_version,
+                renderer_version=renderer_version,
+                artifact_manifest=artifact_manifest or {},
+                replay_recipe=dict(replay_recipe) if replay_recipe is not None else None,
                 user_id=user_id,
                 notes=list(notes) if notes else None,
-                composer_plan=composer_plan,
                 cut_window_count=cut_window_count,
                 cut_seen_count=cut_seen_count,
                 page_count=page_count,
-                geometry=geometry,
-                type_spec=type_spec,
             )
             .returning(editions.c.id)
         )
@@ -95,7 +100,7 @@ class EditionWriteRepo:
         found = await self._session.scalar(
             text(
                 "SELECT edition_id FROM publication_requests"
-                " WHERE user_id = :u AND profile_id = :p AND request_key = :k"
+                " WHERE user_id = :u AND paper_id = :p AND request_key = :k"
             ),
             {"u": user_id, "p": profile_id, "k": request_key},
         )
@@ -112,7 +117,7 @@ class EditionWriteRepo:
         """Bind this act's request key to its edition, in the same transaction."""
         await self._session.execute(
             text(
-                "INSERT INTO publication_requests (user_id, profile_id, request_key, edition_id)"
+                "INSERT INTO publication_requests (user_id, paper_id, request_key, edition_id)"
                 " VALUES (:u, :p, :k, :e)"
             ),
             {"u": user_id, "p": profile_id, "k": request_key, "e": edition_id},
@@ -169,7 +174,7 @@ class EditionWriteRepo:
         decisions = [
             {
                 "user_id": user_id,
-                "profile_id": profile_id,
+                "paper_id": profile_id,
                 "source_id": resolved[vid][1],
                 "item_id": resolved[vid][0],
                 "item_version_id": vid,
@@ -183,18 +188,18 @@ class EditionWriteRepo:
             return
         await self._session.execute(
             text(
-                "INSERT INTO qualifications (user_id, profile_id, source_id, item_id,"
+                "INSERT INTO qualifications (user_id, paper_id, source_id, item_id,"
                 " item_version_id, evidence_key, edition_id)"
-                " VALUES (:user_id, :profile_id, :source_id, :item_id, :item_version_id,"
+                " VALUES (:user_id, :paper_id, :source_id, :item_id, :item_version_id,"
                 " :evidence_key, :edition_id)"
-                " ON CONFLICT (user_id, profile_id, item_version_id, evidence_key) DO NOTHING"
+                " ON CONFLICT (user_id, paper_id, item_version_id, evidence_key) DO NOTHING"
             ),
             decisions,
         )
         stored = await self._session.execute(
             text(
                 "SELECT id, item_version_id FROM qualifications"
-                " WHERE user_id = :u AND profile_id = :p AND evidence_key = :k"
+                " WHERE user_id = :u AND paper_id = :p AND evidence_key = :k"
                 " AND item_version_id = ANY(:ids)"
             ),
             {"u": user_id, "p": profile_id, "k": evidence_key, "ids": list(by_version)},
@@ -239,12 +244,3 @@ class EditionWriteRepo:
         """One executemany for every cut row of the edition."""
         if rows:
             await self._session.execute(insert(edition_cuts), rows)
-
-    async def mark_seen(self, rows: Sequence[Mapping[str, object]]) -> None:
-        """Seen rows are idempotent per (profile, item): the PK carries it."""
-        if not rows:
-            return
-        stmt = insert(profile_item_seen).on_conflict_do_nothing(
-            index_elements=[profile_item_seen.c.profile_id, profile_item_seen.c.item_id]
-        )
-        await self._session.execute(stmt, rows)

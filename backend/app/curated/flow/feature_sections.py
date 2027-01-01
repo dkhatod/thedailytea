@@ -22,8 +22,9 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .block_parts import BlockContext, is_video
+from .block_parts import BlockContext, Part, is_video
 from .column_items import (
+    _first_use,
     _image_item,
     block_item,
     box_of,
@@ -38,7 +39,7 @@ from .column_items import (
 from .columns import Item
 from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
-from .exhibit import FRAMES, story_exhibit, story_head
+from .exhibit import FRAMES, WIDE_MIN_PX, leaves_body, story_exhibit, story_head
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .makeup_row import preview_grid
@@ -93,6 +94,9 @@ def _column_figure(state: Built, item: ItemFacts) -> list[Item]:
     picture = item.picture
     if picture is None or of(picture).affordance.refusal is not None:
         # A picture the facts refused (a missing file) draws nothing: no figure, no gap.
+        return []
+    if not _first_use(state.drawn, picture):
+        # why: the cover claims its still first so no interior figure repeats it · owner rule 16 Nov
         return []
     block = BodyBlock(kind="image", picture=picture, text="")
     try:
@@ -204,8 +208,6 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         state.opener_refused[item.item_id] = "plate"
         exhibit = None
     if exhibit is not None:
-        # A story with three undrawn pictures prints one plate under its words: the body
-        # never stacks the same files down the column (§15 rule 3, the exhibit).
         head = story_head(
             state.style,
             state.cuts,
@@ -222,34 +224,39 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )
-        record_drawn(state, head)
-        items = _stream_of(
-            state,
-            feature,
-            item,
-            notes,
-            card=None,
-            tail="cut-tail",
-            notes_first=True,
-            pull=pull,
-        )
-        state.sections.append(
-            make_section(
+        if state.frame_width >= WIDE_MIN_PX and not leaves_body(
+            state.style, state.frame_width, head
+        ):
+            exhibit = None
+        else:
+            record_drawn(state, head)
+            items = _stream_of(
                 state,
-                name=SECTION_LEAD,
-                section_id=SECTION_LEAD,
-                items=tuple(items),
-                head=tuple(head),
-                features=(item.item_id,),
-                label=str(length_label(state.style, item, state.plan.ledger)),
-                starts_page=section.starts_page,
-                stock=section.starts_page,
-                stream=section.stream,
-                head_below_px=state.style.tokens.spacing_px[2],
-                finding=opener_reason(state, feature, item) or exhibit.reason(),
+                feature,
+                item,
+                notes,
+                card=None,
+                tail="cut-tail",
+                notes_first=True,
+                pull=pull,
             )
-        )
-        return
+            state.sections.append(
+                make_section(
+                    state,
+                    name=SECTION_LEAD,
+                    section_id=SECTION_LEAD,
+                    items=tuple(items),
+                    head=tuple(head),
+                    features=(item.item_id,),
+                    label=str(length_label(state.style, item, state.plan.ledger)),
+                    starts_page=section.starts_page,
+                    stock=section.starts_page,
+                    stream=section.stream,
+                    head_below_px=state.style.tokens.spacing_px[2],
+                    finding=opener_reason(state, feature, item) or exhibit.reason(),
+                )
+            )
+            return
     demoted = _plate_refused(state, feature, item) and item.picture is not None
     head, railed = lead_head(
         style,
@@ -326,8 +333,9 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     section = lede(style, SECTION_ARTICLE)
     pull = feature.pull
     exhibit = story_exhibit(item, state.drawn, frames=1 if feature.paced else FRAMES)
+    head: list[Part] | None = None
     if exhibit is not None:
-        head = story_head(
+        candidate = story_head(
             style,
             state.cuts,
             item,
@@ -344,11 +352,17 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )
-    else:
+        if state.frame_width >= WIDE_MIN_PX and not leaves_body(
+            state.style, state.frame_width, candidate
+        ):
+            exhibit = None
+        else:
+            head = candidate
+    if head is None:
         head = head_parts(
             state.style,
             state.cuts,
-            head_name(state.style, section, item),
+            head_name(style, section, item),
             item,
             width_px=state.frame_width,
             feature=feature,
@@ -399,8 +413,8 @@ def _stream_of(
     prints none: the length over its still already names the time (plan §8.0).
 
     `pairing=False` is a main: the pairing block is another item's words, and a main's page
-    takes none (curated-edition-design §13). Its items return to the rundown instead, where
-    they print as rows, so the block is not lost and never shares the piece's page.
+    takes none (docs/composition-engine-decisions.md). Its items return to the rundown instead,
+    where they print as rows, so the block is not lost and never shares the piece's page.
     """
     style = state.style
     items: list[Item] = []

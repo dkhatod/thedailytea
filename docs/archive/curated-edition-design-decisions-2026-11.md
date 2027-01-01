@@ -1,4 +1,4 @@
-**TL;DR:** archived 17 December 2026 from `docs/curated-edition-design.md` §13: the owner's November 2026 build decisions, history not contract — [amendment 10](../adr/0088-amendment-10-the-edited-paper.md) and [amendment 12](../adr/0088-amendment-12-what-the-paper-printed.md) own today's edited-paper rules.
+**TL;DR:** archived 17 December 2026 from `docs/archive/curated-edition-design-2026-11.md` §13: the owner's November 2026 build decisions, history not contract — [amendment 10](../adr/0088-amendment-10-the-edited-paper.md) and [amendment 12](../adr/0088-amendment-12-what-the-paper-printed.md) own today's edited-paper rules.
 
 # Curated edition design — §13 Decisions for the build (archived)
 
@@ -6,7 +6,7 @@
 Made by the owner on 13 November 2026, after approving `magazine.html` as the target.
 **(owner)**
 
-- **The mockup is the target.** `docs/curated-edition-page-kit.md` specifies it.
+- **The mockup is the target.** `docs/archive/curated-edition-page-kit-2026-11.md` specifies it.
 - **Start afresh, beside the old engines.** The new engine is built beside the two existing
   composers so that nothing existing forces its shape.
 - **The legacy is expired.** The old layouts, the old composers and today's structural
@@ -300,7 +300,7 @@ list above after the first real mornings. Where they differ, they win.
     YouTube) before new ones; Spotify follows when its plugin exists. TV series, films and sport
     fixtures are later sources, and the composition must accept them as data when they come.
   - *The evening of 1 December (owner).* Edition 1 comes first and its scope is fixed
-    ([curated design](../curated-edition-design.md#16-the-edition-1-milestone-owner-1-december-2026));
+    ([curated design](curated-edition-design-2026-11.md#16-the-edition-1-milestone-owner-1-december-2026));
     YouTube and the Local agenda print in it even
     when plain. News is one structure per page and a different shape across pages; the v7 read is
     the target for a picture-led feature, not a template. Foundations come before features: a

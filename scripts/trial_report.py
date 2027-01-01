@@ -1,6 +1,6 @@
 """`make trial-report`: turn the receipts lake into the blind trial's two pre-registered rates.
 
-`harness-local/agent-workflow/ADOPTION-TRIAL.md` pre-registered **C2** (at least 3 of 12 blind
+The blind adoption trial pre-registered **C2** (at least 3 of 12 blind
 sessions discover and invoke the scoped tool without being told) and **C3** (the largest class of
 lane wall time is `B1`, waiting on a long command, not `B6`, the capacity queue). Nothing scored
 them: the design named the numerators and the denominators, and no command turned the lake into
@@ -16,9 +16,9 @@ it is the only place this module invents a boundary.
 **Nothing is guessed into a denominator.** Every lane is classified blind or routed from the tree,
 by the trial's own rule -- a lane is *blind* when its brief exists and names no tool **at all**: no
 `make` target, no `pytest`, no `uv run`, no `git grep`, no `harness.py`. That is the rule
-`briefs/BLIND-TEMPLATE.md` must pass, and its first half (`git grep -n 'make ' BLIND-TEMPLATE.md`
+the blind brief template must pass, and its first half (`git grep -n 'make ' BLIND-TEMPLATE.md`
 returning nothing) is the check a stranger repeats. A lane with no brief, or with a brief that
-names a tool, is routed and reported as such -- `briefs/cli-isolation.md` names no `make` and is
+names a tool, is routed and reported as such -- a brief that names no `make` and is
 still not blind, because line 16 hands the lane a `uv run ... pytest` command. A lake with no blind
 session prints `0 of 0 measured`, never `0 of 12`: an empty arm is a missing experiment, not a
 failed one.
@@ -65,10 +65,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility.home import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.home import (  # noqa: E402  # pyrefly: ignore[missing-import]
     run_root,
 )
-from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.lake_receipts import (  # noqa: E402  # pyrefly: ignore[missing-import]
     receipts_path,
 )
 
@@ -92,6 +92,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("reachable", ("make reachable",)),
     ("fact", ("make fact", "make facts")),
     ("explain", ("make explain",)),
+    ("ext", ("make ext",)),
     ("config", ("make config",)),
     ("view", ("make view",)),
     ("escapes", ("make escapes",)),
@@ -148,6 +149,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "land-gate",
         "land-train",
         "lane-finish",
+        "prepush",
         "sabotage",
         "search-selftest",
         "tests",
@@ -160,6 +162,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "walls-refresh",
         # Setup, rendering and experiment harnesses.
         "bench",
+        "compose-ext",
         "cover",
         "engine-ab",
         "eval",
@@ -178,6 +181,8 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "setup-check",
         "showcase-png",
         # Lane and process commands: they record or route work, not answer a question about it.
+        "cache-clear",
+        "cache-prune",
         "concepts",
         "evidence",
         "flake-quarantine",
@@ -209,13 +214,9 @@ COARSE: tuple[str, ...] = (
 #: from a crash.
 REFUSAL = "NOT MEASURED"
 
-#: What a brief names when it hands its lane a tool. The template's test (`git grep -n 'make '`)
-#: is the first entry; the rest are the same fact in the spellings a brief actually uses, because
-#: `briefs/cli-isolation.md` names no `make` target and still tells its lane to run `uv run ...
-#: pytest`. A rule that only checked `make ` would call that lane blind and inflate the arm.
 TOOL_WORDS: tuple[str, ...] = ("make ", "pytest", "uv run ", "python -m ", "git grep", "harness.py")
 
-BRIEFS = ROOT / "harness-local" / "agent-workflow" / "briefs"
+BRIEFS = ROOT / "harness-local" / "briefs"
 
 
 @dataclass(frozen=True)
@@ -445,9 +446,7 @@ def blind(lane: str, briefs: Path = BRIEFS) -> tuple[bool, str]:
     # reads "no brief" (measured 16 Dec: blind-13, the arm's first scorable session). The shared
     # checkout is the owner of `harness-local/`, so it is asked second, never instead.
     if not page.is_file():
-        shared = (
-            run_root().parents[2] / "harness-local" / "agent-workflow" / "briefs" / f"{stem}.md"
-        )
+        shared = run_root().parents[2] / "harness-local" / "briefs" / f"{stem}.md"
         page = shared if shared.is_file() else page
     if not page.is_file():
         return False, "no brief"

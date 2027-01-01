@@ -38,7 +38,6 @@ import hashlib
 import math
 from collections import Counter
 from dataclasses import dataclass
-from io import BytesIO
 
 from .picture_frame import _bands
 from .picture_text import text_boxes
@@ -73,13 +72,6 @@ SHARPNESS_REF = 600.0
 CONTRAST_FULL_AT = 64.0
 
 #: The grey spread below which a frame reads as a void: one tone, no range, nothing to see.
-#: Calibrated on the private corpus (live and fullstory 2026-11-16, plain and `-refetched`,
-#: 256 unique pictures measured with this desk): three read below the floor — a pale terminal
-#: screenshot at 0.120, a flat map capture at 0.217 and a dark rocket still at 0.240 — and
-#: every one of the other 253 reads 0.304 or more. The floor sits in that gap. A void is not
-#: a missing picture: the file is there and decodes, so the fact is its contrast, and the
-#: consumer decides whether it may lead. (The owner's rule, 17 November: a box drawn empty is
-#: a defect; the survey is `harness-local/agent-workflow/evidence/dk0402/void-survey.txt`.)
 VOID_CONTRAST_AT = 0.28
 
 #: The side of the colour thumbnail; the dominant colour is a fact about the whole frame.
@@ -200,14 +192,14 @@ class Quality:
 
 def measure(body: bytes) -> Quality | None:
     """The picture's measurements, or `None` for bytes that are not a picture Pillow reads."""
-    from PIL import Image, UnidentifiedImageError
+    from .image_decode import ImageDecodeError, decode_image
 
     try:
-        with Image.open(BytesIO(body)) as opened:
+        with decode_image(body) as opened:
             animated = int(getattr(opened, "n_frames", 1) or 1) > 1
             opened.load()
             image = opened.convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+    except ImageDecodeError:
         return None
     width, height = image.size
     if width <= 0 or height <= 0:

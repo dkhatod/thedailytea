@@ -1,9 +1,9 @@
 <script lang="ts">
 	/** A primitive type this reader does not know: the plan's words stand in its box. */
-	import type { Palette, Primitive } from '../page-plan';
+	import type { Palette, ReaderPrimitive } from '../page-plan';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 	}
 

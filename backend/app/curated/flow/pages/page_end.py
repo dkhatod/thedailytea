@@ -27,8 +27,11 @@ from app.curated.contracts.style import Style
 
 from ..band_pool import desk_offer_ids
 from ..band_rows import more_offers, printed_elsewhere
-from ..page_end_band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from ..page_end_band import KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from .page_end_balance import balance_fill_pages
+from .page_end_column import column_holes
 from .page_end_field import _calm_field, _coda_parts, _rationed
+from .page_end_foot import foot_anchored
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
 from .page_end_mark import continuing_reads as continuing_reads
@@ -36,8 +39,9 @@ from .page_end_mark import look as look
 from .page_end_mark import mark_cut_stories as mark_cut_stories
 from .page_end_mark import page_end_marks as page_end_marks
 from .page_end_mark import printed_cut_ends as printed_cut_ends
+from .page_end_pool import MoreWords as MoreWords
+from .page_end_pool import more_pool as more_pool
 from .page_end_words import BLURB_POLICY as BLURB_POLICY
-from .page_end_words import _blurb_key as _blurb_key
 from .page_end_words import blurb_of as blurb_of
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 from .page_side_offer import side_picture
@@ -71,84 +75,7 @@ class _Settled:
 #: How many holes' orders are measured whole (4! = 24); more keep the sorted order.
 POOL_ORDERS_MAX = 4
 
-
-@dataclass
-class MoreWords:
-    """One compose's blurb verdicts, each read once for the material that earns it.
-
-    The page end asks `blurb_of` for every candidate on every hole of every re-compose: 25,632
-    times for one real night, against 72 distinct inputs. The verdict depends only on the item's
-    own words (the key above), so one reading per key is the same answer. The object is created
-    by the caller that owns the compose and never shared between requests.
-    """
-
-    min_chars: int
-    """The threshold the compose that owns this cache stated; `more_pool` refuses another."""
-    verdicts: dict[bytes, str] = field(default_factory=dict)
-    #: The material's own digest, read once per item: a real ask is 25,632 for one night and
-    #: hashing every paragraph on each would spend more than the verdict costs. The entry holds
-    #: the item itself, so its `id` cannot be reused while the digest is here to answer with.
-    digests: dict[int, tuple[object, bytes]] = field(default_factory=dict)
-
-    def of(self, item: object) -> str:
-        """The item's blurb, or the empty string when its own words do not state one."""
-        token = id(item)
-        seen = self.digests.get(token)
-        if seen is None or seen[0] is not item:
-            seen = (item, _blurb_key(item, self.min_chars))
-            self.digests[token] = seen
-        key = seen[1]
-        found = self.verdicts.get(key)
-        if found is None:
-            found = blurb_of(item, self.min_chars)
-            self.verdicts[key] = found
-        return found
-
-
-def more_pool(
-    plan: EditorialPlan,
-    printed: frozenset[str] | set[str],
-    limit: int,
-    facts: Mapping[str, object] | None = None,
-    *,
-    min_blurb_chars: int = 0,
-    kinship: frozenset[str] | set[str] = frozenset(),
-    words: MoreWords | None = None,
-    eligible_ids: set[str] | None = None,
-) -> list[str]:
-    """The stories a band may spotlight: More's pool, in the editor's own rank (D172).
-
-    The caller can restrict offers to the reading story's own desk. `plan.order` is the editor's
-    rank: every item the paper placed,
-    feature or row. A story prints once: anything already printed (a read, a row, a brief, an
-    earlier band) is out. Kinship to the read's topic breaks a NEAR tie — a related story may pass
-    one a single rank above it, never a rank gap.
-
-    The eligibility gate and a cached verdict must read one threshold: a cache made for another
-    is refused, never read under this call's number.
-    """
-    from ..more_entries import unprinted_pool
-
-    ranked: list[tuple[int, int, str]] = []
-    for rank, item_id in enumerate(unprinted_pool(plan)):
-        if item_id in printed or (eligible_ids is not None and item_id not in eligible_ids):
-            continue
-        if facts is not None and item_id in facts and min_blurb_chars:
-            if words is None:
-                earned = blurb_of(facts[item_id], min_blurb_chars)
-            else:
-                if words.min_chars != min_blurb_chars:
-                    raise ValueError(
-                        "the blurb cache answers a different threshold: "
-                        f"made for {words.min_chars} characters, asked for {min_blurb_chars}"
-                    )
-                earned = words.of(facts[item_id])
-            if not earned:
-                continue
-        near = 1 if item_id in kinship else 0
-        ranked.append((rank - near, rank, item_id))
-    ranked.sort()
-    return [item_id for _, _, item_id in ranked[:limit]]
+POOL_NEAR_TIE_SHARE = 0.05
 
 
 def fill_last_page(
@@ -177,9 +104,13 @@ def fill_last_page(
     # answers "is there anything to do at all"; `page_hole_entries` below measures again on the
     # balanced paper, which is the one the ladder serves.
     offered = page_holes(paper, frame, shape.band_min_share)
-    if not offered and not page_end_marks(paper):
-        return paper
     foot = frame.height_px - frame.margin_bottom_px
+    if (
+        not offered
+        and not column_holes(paper, plan, frame, foot, set(), shape)
+        and not page_end_marks(paper)
+    ):
+        return paper
     width = frame.width_px - frame.margin_left_px - frame.margin_right_px
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
     paper, balance_reasons = balance_last_spread(paper, frame, shape)
@@ -338,6 +269,9 @@ def fill_last_page(
     by_number = {one.n: one for one in paper.pages}
     for number, hole in page_hole_entries(paper, plan, frame, shape.band_min_share, foot).items():
         holes.setdefault(number, hole)
+    for number, (hole, column) in column_holes(paper, plan, frame, foot, set(holes), shape).items():
+        holes[number] = hole
+        room[number] = column
     # 4. The ration: every hole that can take a band is measured first, and the offers that
     #    make their page legal are spent before the ones that only shrink a hole; then the
     #    edition cap and the spread gap decide. The largest hole is not automatically first:
@@ -365,6 +299,7 @@ def fill_last_page(
             words=words,
             eligible_ids=holes[number]["offers"],
         )
+        eligible = holes[number]["offers"]
         if len(available) < shape.band_pool:
             extra = more_offers(
                 plan,
@@ -372,33 +307,85 @@ def fill_last_page(
                 blocked,
                 facts,
                 owner,
-                holes[number]["offers"],
+                eligible,
                 avoid,
                 shape.band_pool - len(available),
                 set(available),
             )
             available = [*available, *extra]
+        if not available and eligible is not None:
+            available = more_pool(
+                plan,
+                blocked,
+                shape.band_pool,
+                facts,
+                min_blurb_chars=shape.blurb_min_chars,
+                words=words,
+                eligible_ids=None,
+            )
+            if len(available) < shape.band_pool:
+                extra = more_offers(
+                    plan,
+                    paper.pages,
+                    blocked,
+                    facts,
+                    owner,
+                    None,
+                    avoid,
+                    shape.band_pool - len(available),
+                    set(available),
+                )
+                available = [*available, *extra]
         pool = [item_id for item_id in available if item_id in facts and item_id not in avoid]
         has_picture = column is not None or holes[number]["picture"]
-        return choose_band(
-            style,
-            shape,
-            paper.frame_id,
-            cuts,  # type: ignore[arg-type]
-            facts,  # type: ignore[arg-type]
-            pool,
-            story=owner,
-            page=number,
-            page_has_picture=has_picture,
-            share=share,
-            hole_px=column.px if column else foot - top,
-            width=column.width if column else width,
-            type_scale=type_scale,  # type: ignore[arg-type]
-            used=used_forms if forms is None else forms,
-        )
+
+        def ask(pool_ids: list[str]) -> tuple[BandChoice | None, list[Reason]]:
+            return choose_band(
+                style,
+                shape,
+                paper.frame_id,
+                cuts,  # type: ignore[arg-type]
+                facts,  # type: ignore[arg-type]
+                pool_ids,
+                story=owner,
+                page=number,
+                page_has_picture=has_picture,
+                share=share,
+                hole_px=column.px if column else foot - top,
+                width=column.width if column else width,
+                type_scale=type_scale,  # type: ignore[arg-type]
+                used=used_forms if forms is None else forms,
+            )
+
+        choice, causes = ask(pool)
+        if choice is not None and eligible is not None and len(pool) > 1:
+            gap = (
+                column.px - choice.height_px
+                if column is not None
+                else foot - (top + KICKER_AIR_PX + choice.height_px)
+            )
+            if gap > 0.12 * frame.height_px:
+                wider = more_pool(
+                    plan,
+                    blocked,
+                    max(shape.band_pool, shape.band_max * 4),
+                    facts,
+                    min_blurb_chars=shape.blurb_min_chars,
+                    words=words,
+                    eligible_ids=None,
+                )
+                merged = [
+                    one
+                    for one in dict.fromkeys([*pool, *wider])
+                    if one in facts and one not in avoid
+                ]
+                alt, alt_causes = ask(merged)
+                if alt is not None and alt.height_px > choice.height_px:
+                    choice, causes = alt, alt_causes
+        return choice, causes
 
     for number in sorted(holes, key=lambda one: -holes[one]["share"]):
-        if by_number[number].air:
+        if by_number[number].air or number in room:
             continue
         owner = str(holes[number]["owner"])
         share = holes[number]["share"]
@@ -482,6 +469,28 @@ def fill_last_page(
             if state.taken.intersection(choice.stories):
                 # **A story prints once.** Two holes were offered the same stories before
                 # either band was chosen; the later one chooses again from what is left.
+                for item_id in sorted(state.taken.intersection(choice.stories)):
+                    placed_page = next(
+                        (
+                            page_n
+                            for page_n, picked in state.choices.items()
+                            if item_id in picked.stories
+                        ),
+                        0,
+                    )
+                    state.reasons.append(
+                        Reason(
+                            kind="layout",
+                            code="once.already_placed",
+                            params={
+                                "item": item_id,
+                                "owner": "band",
+                                "attempt": "band",
+                                "page": number,
+                                "placed_page": placed_page,
+                            },
+                        )
+                    )
                 choice, again = again_for(number, column, state.taken, state.forms)
                 causes = [*causes, *again]
                 if choice is None:
@@ -531,11 +540,30 @@ def fill_last_page(
     orders = [base]
     if 1 < len(base) <= POOL_ORDERS_MAX:
         orders += [list(one) for one in permutations(base) if list(one) != base]
+    else:
+        for index in range(len(base) - 1):
+            near = candidates[base[index]][5]
+            other = candidates[base[index + 1]][5]
+            if near > 0 and abs(near - other) / near <= POOL_NEAR_TIE_SHARE:
+                swapped = base[:]
+                swapped[index], swapped[index + 1] = swapped[index + 1], swapped[index]
+                orders.append(swapped)
     _, best = min((settle(one) for one in orders), key=lambda one: one[0])
     choices, sides = best.choices, best.sides
     reasons.extend(best.reasons)
     used_forms.update(best.forms)
     moved = {item_id: page for page, choice in choices.items() for item_id in choice.stories}
+    for item_id, page in sorted(moved.items()):
+        reasons.append(
+            Reason(
+                kind="layout",
+                code="once.moved",
+                params={"item": item_id, "from": "more", "to": page, "owner": "band"},
+            )
+        )
+    # why: a single-column story spreads its own blocks across its pages · blind-461-9 F-004/F-005
+    paper, balance_reasons = balance_fill_pages(paper, frame, style, holes, choices, sides, room)
+    reasons.extend(balance_reasons)
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
@@ -579,11 +607,8 @@ def fill_last_page(
                 )
                 for part in choice.parts
             ]
-            anchor = choice.anchor
-            if anchor == "foot":
-                bottom = max(part.y_px + part.h_px for part in parts)
-                slide = max(0, (foot - FOOT_AIR_PX) - bottom)
-                parts = [part.model_copy(update={"y_px": part.y_px + slide}) for part in parts]
+            if choice.anchor == "foot" and page.n not in sides:
+                parts = foot_anchored(parts, primitives, frame, style, top, foot)
             primitives.extend(parts)
         deepest = max(
             (one.y_px + one.h_px for one in primitives if one.role not in ("folio", "masthead")),

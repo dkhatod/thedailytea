@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .block_parts import BlockContext, Part, Slots
+from .block_parts import BlockContext, ListRows, Part, Slots, copy_part
 from .column_items import src_key
 from .measure.block_layout import render
 
@@ -22,7 +21,7 @@ def render_block(
     item: ItemFacts,
     width: int,
     type_scale: TypeScale | None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
 ) -> list[Part] | None:
     """One block's parts at `width`, or None when the style has no such block."""
     if block not in style.blocks:
@@ -41,7 +40,7 @@ def _context(
     values: Slots,
     item: ItemFacts,
     type_scale: TypeScale | None,
-    rows: Sequence[str] = (),
+    rows: ListRows = (),
 ) -> BlockContext:
     """A block's render context: the words, the item, the list it prints, the type factors."""
     return BlockContext(
@@ -57,4 +56,4 @@ def already_on_a_page(drawn: set[str], item: ItemFacts) -> bool:
 
 def shift(parts: Sequence[Part], dy: int) -> list[Part]:
     """The same parts, moved down the page; each keeps the item and group it names."""
-    return [replace(part, y_px=part.y_px + dy) for part in parts]
+    return [copy_part(part, y_px=part.y_px + dy) for part in parts]

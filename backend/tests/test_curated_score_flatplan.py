@@ -23,8 +23,8 @@ from app.curated.editor.types import Placement
 from app.curated.flow import candidate_walk
 from app.curated.flow.flatplan_predict import candidates, predict
 from app.curated.styles import load_style
+from tests.curated_critic_fixture import page, plan_of
 from tests.curated_editor_fixtures import edit, edition, facts
-from tests.test_curated_critic_fixture import page, plan_of
 from tests.test_curated_editor_corpus import requires_corpus
 from tests.test_curated_emitters import _programme_item
 
@@ -230,7 +230,7 @@ def _alcove():
 def test_reason_codes_have_sentences_and_a_schema_row() -> None:
     """S6: every typed reason a reader can meet can be printed in the house style."""
     style = load_style()
-    assert SCHEMA_VERSION == "13"
+    assert SCHEMA_VERSION == "16"
     assert style.schema_version == SCHEMA_VERSION
     for code in SCORE_CODES:
         assert code in style.reason_text, code

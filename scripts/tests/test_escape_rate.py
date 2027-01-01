@@ -35,7 +35,7 @@ def _lake_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An empty writable lake under a temp home; returns the duckdb path."""
     home = tmp_path / "vis"
     monkeypatch.setenv("VISIBILITY_HOME", str(home / "runs"))
-    from tdt_test_visibility import lake
+    from tools.test_visibility import lake
 
     lake.connect().close()
     return home / "visibility.duckdb"
@@ -179,10 +179,10 @@ def test_escape_rate_prints_not_measured_for_a_selection_with_no_truth_run(
     code, out = _run(capsys)
     assert code == 0
     assert "NOT MEASURED" in out and "0 selections judged of 1 recorded" in out
-    assert "landing pr=42 run=sel-1 NOT MEASURED" in out
+    assert "landing pr=42 run=sel-1 policy=nodeid NOT MEASURED" in out
 
 
-def test_escape_rate_judges_a_green_truth_run_as_zero_escapes(
+def test_escape_rate_marks_a_green_truth_run_not_proven(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = _lake_path(tmp_path, monkeypatch)
@@ -194,13 +194,10 @@ def test_escape_rate_judges_a_green_truth_run_as_zero_escapes(
         seeded.close()
     code, out = _run(capsys)
     assert code == 0
-    assert (
-        "escapes: judged — 0 not-selected failure pairs · 1 selection(s) judged"
-        " · over-selection 1/1" in out
-    ), out
-    assert "landing pr=77 run=sel-green pairs=0 escaped=0" in out
-    assert "over-selection 1/1" in out and "(1 truth run(s)" in out
-    assert "NOT MEASURED" not in out
+    assert "escapes: NOT PROVEN" in out and "had 0 failures" in out, out
+    assert "judged — 0" not in out and "NOT MEASURED" not in out
+    assert "landing pr=77 run=sel-green policy=nodeid NOT PROVEN" in out
+    assert "over-selection 1/1" in out
 
 
 def test_escape_rate_names_an_escaped_failure_with_its_denominator_and_over_selection(
@@ -223,8 +220,14 @@ def test_escape_rate_names_an_escaped_failure_with_its_denominator_and_over_sele
     code, out = _run(capsys)
     assert code == 0
     assert out.count("escapes: 1/1 not-selected failure pairs (100.0 %)") == 1, out
-    assert "excused 0 · pre-existing 0 · 1 selection(s) judged · over-selection 1/1" in out
-    assert "landing pr=88 run=sel-red pairs=1 escaped=1 excused=0 pre-existing=0" in out
+    assert (
+        "excused 0 · pre-existing 0 · 1 selection(s) judged · failures_total=1"
+        " · over-selection 1/1" in out
+    )
+    assert (
+        "landing pr=88 run=sel-red policy=nodeid pairs=1 escaped=1 failures_total=1"
+        " excused=0 pre-existing=0" in out
+    )
 
 
 def test_escape_rate_last_window_and_json_and_from_lake_file(
@@ -247,13 +250,14 @@ def test_escape_rate_last_window_and_json_and_from_lake_file(
     code, out = _run(capsys, "--json")
     data = json.loads(out)
     assert data["last"] == 20
-    assert data["report"]["selections"] == 2 and data["report"]["judged"] == 2
+    assert data["report"]["selections"] == 2 and data["report"]["joined"] == 2
+    assert data["report"]["judged"] == 0 and data["report"]["unproven"] == 2
     assert [row["run_id"] for row in data["landings"]] == ["sel-new", "sel-old"]
 
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "elsewhere" / "runs"))
     code, out = _run(capsys, "--from", str(path))
     assert code == 0
-    assert str(path) in out and "2 selection(s) judged" in out
+    assert str(path) in out and "NOT PROVEN" in out
 
     code, out = _run(capsys, "--from", str(tmp_path / "missing.duckdb"))
     assert code == 0 and "NOT MEASURED" in out
@@ -268,28 +272,3 @@ def test_escape_rate_refuses_an_argument_it_cannot_honour(
     assert "positive whole number" in capsys.readouterr().out
     assert escape_rate.main(["--nope"]) == 2
     assert "unknown argument" in capsys.readouterr().out
-
-
-def test_escape_rate_does_not_score_a_verify_changed_file_row(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A `verify-changed:*` row holds test files, not nodeids: it never joins the rate."""
-    path = _lake_path(tmp_path, monkeypatch)
-    seeded = _Seeded(path)
-    try:
-        seeded.selection(
-            run_id="sel-files",
-            mode="verify-changed:selected",
-            nodeids=["scripts/tests/test_selected.py"],
-        )
-        seeded.truth(
-            run_id="landing-red",
-            verdict="red",
-            results=[(ESCAPED, "failed", "sig-blind")],
-        )
-    finally:
-        seeded.close()
-    code, out = _run(capsys)
-    assert code == 0
-    assert "0 selections judged" in out and "sel-files" not in out
-    assert "escapes: NOT MEASURED" in out

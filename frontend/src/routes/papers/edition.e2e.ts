@@ -52,6 +52,15 @@ test.describe('without JavaScript', () => {
 		const edition = await visibleEdition(page);
 		await expect(edition.getByRole('button', { name: 'Finish issue' })).toBeVisible();
 	});
+
+	test('the back page links to the static print route', async ({ page }) => {
+		await page.goto(EDITION);
+		const edition = await visibleEdition(page);
+		await expect(edition.getByRole('link', { name: 'Print this edition' })).toHaveAttribute(
+			'href',
+			`${EDITION}/print`
+		);
+	});
 });
 
 test('stories do not link out', async ({ page }) => {
@@ -151,10 +160,6 @@ test('a story opens from the keyboard', async ({ page }) => {
 });
 
 test('every story has a control that opens it', async ({ page }) => {
-	// This spec's edition is the stored API fixture, which prints two stories: the >10 the
-	// deleted demo fixture allowed cannot be kept here. The 14-story fixtures (`placed` etc.)
-	// render the placed Sheet (`.placed-sheet`), not this EditionPage's `article.story` shell
-	// (measured 0), so a stronger count needs a >10-story EditionPage fixture, not a retarget.
 	await page.goto(EDITION);
 	const edition = await visibleEdition(page);
 	const stories = await edition.locator('article.story').count();

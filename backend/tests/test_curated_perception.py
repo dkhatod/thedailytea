@@ -21,7 +21,7 @@ from __future__ import annotations
 from app.curated.contracts.page_plan import Primitive
 from app.curated.critic.piece import COMPOUND_STEMS, blocks_of, entry_of
 from app.curated.critic.rhythm import CELL_HOLE_PX, COUNTER_CODE, score, spreads_of
-from tests.test_curated_critic_fixture import page, picture, plan_of, rule, text
+from tests.curated_critic_fixture import page, picture, plan_of, rule, text
 from tests.test_curated_rhythm import FRAME, _prose
 
 

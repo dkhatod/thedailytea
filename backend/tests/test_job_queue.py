@@ -29,7 +29,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -58,7 +57,7 @@ async def _enqueue(
 async def _jobs(session: AsyncSession, user_id: uuid.UUID) -> list[dict]:
     result = await session.execute(
         text(
-            "SELECT id, kind, state, dedupe_key, locked_by, attempts, last_error, result"
+            "SELECT id, kind, state, dedupe_key, locked_by, attempts, error, result"
             " FROM jobs WHERE user_id = :u ORDER BY id"
         ),
         {"u": user_id},
@@ -83,7 +82,7 @@ async def test_claim_source_uses_partial_index_with_generic_plan(session: AsyncS
     literal the partial index is reachable; with a bound parameter it is not.
 
     What this test does **not** claim is that the planner prefers the partial index for the
-    per-user claim query. It does not, and it need not: `claim_next` filters by `user_id`, and
+    per-user claim query. It does not, and it need not: the claim filters by `user_id`, and
     `jobs_user_id_idx` is selective for that shape (measured: 5.2 tuples per scan over 78k rows,
     17k users). Asserting a cost choice made the test depend on row distribution and failed on any
     database with different data.
@@ -246,10 +245,10 @@ async def test_enqueue_is_scoped_per_user(session: AsyncSession) -> None:
 
 
 async def _claim(session: AsyncSession, worker: str, user: uuid.UUID) -> int | None:
-    from app.services.jobs import claim_next
+    from app.services.job_claims import claim_batch
 
-    claim = await claim_next(session, user_id=user, worker=worker, now=NOW)
-    return claim.id if claim else None
+    claims = await claim_batch(session, worker=worker, now=NOW, limit=1, per_user_limit=1)
+    return claims[0].id if claims else None
 
 
 async def test_claim_flips_pending_to_running(session: AsyncSession) -> None:
@@ -267,7 +266,7 @@ async def test_claim_flips_pending_to_running(session: AsyncSession) -> None:
 
 
 async def test_claim_dead_letters_exhausted_jobs_and_runs_next(session: AsyncSession) -> None:
-    from app.services.jobs import claim_next
+    from app.services.job_claims import claim_batch
 
     user = await make_user(session)
     profile = await _profile(session, user)
@@ -279,16 +278,16 @@ async def test_claim_dead_letters_exhausted_jobs_and_runs_next(session: AsyncSes
     )
     await session.commit()
 
-    claim = await claim_next(session, user_id=user, worker=WORKER_A, now=NOW)
-    assert claim is not None and claim.id == eligible
+    claims = await claim_batch(session, worker=WORKER_A, now=NOW, limit=1, per_user_limit=1)
+    assert [claim.id for claim in claims] == [eligible]
     rows = {row["id"]: row for row in await _jobs(session, user)}
     assert rows[exhausted]["state"] == "dead"
-    assert rows[exhausted]["last_error"] == "attempts_exhausted"
+    assert rows[exhausted]["error"]["code"] == "attempts_exhausted"
     assert rows[eligible]["state"] == "running"
 
 
-async def test_exhausted_repair_is_user_scoped_and_releases_dedupe(session: AsyncSession) -> None:
-    from app.services.jobs import claim_next
+async def test_exhausted_repair_dead_letters_and_releases_dedupe(session: AsyncSession) -> None:
+    from app.services.job_claims import claim_batch
 
     user = await make_user(session)
     other_user = await make_user(session)
@@ -302,10 +301,10 @@ async def test_exhausted_repair_is_user_scoped_and_releases_dedupe(session: Asyn
     )
     await session.commit()
 
-    assert await claim_next(session, user_id=user, worker=WORKER_A, now=NOW) is None
+    assert await claim_batch(session, worker=WORKER_A, now=NOW, limit=1, per_user_limit=1) == []
     await session.commit()
     assert (await _jobs(session, user))[0]["state"] == "dead"
-    assert (await _jobs(session, other_user))[0]["state"] == "pending"
+    assert (await _jobs(session, other_user))[0]["state"] == "dead"
     assert await _enqueue(session, user_id=user, profile_id=profile) != exhausted
 
 
@@ -330,32 +329,16 @@ async def test_two_concurrent_claimers_exactly_one_wins(
     profile = await _profile(session, user)
     job_id = await _enqueue(session, user_id=user, profile_id=profile)
 
-    async def claim_as(worker: str) -> int | None:
+    async def claim_as(worker: str) -> list[int]:
         async with database.session_factory() as s:
-            from app.services.jobs import claim_next
+            from app.services.job_claims import claim_batch
 
-            result = await claim_next(s, user_id=user, worker=worker, now=NOW)
+            result = await claim_batch(s, worker=worker, now=NOW, limit=1, per_user_limit=1)
             await s.commit()
-            return result.id if result else None
+            return [claim.id for claim in result]
 
     a, b = await asyncio.gather(claim_as(WORKER_A), claim_as(WORKER_B))
-    assert sorted(x for x in (a, b) if x is not None) == [job_id]
-
-
-async def test_claim_is_scoped_per_user(session: AsyncSession) -> None:
-    """Worker claiming for user B must not take user A's job."""
-    user_a = await make_user(session)
-    user_b = await make_user(session)
-    profile_a = await _profile(session, user_a)
-    profile_b = await _profile(session, user_b)
-    await _enqueue(session, user_id=user_a, profile_id=profile_a)
-    await _enqueue(session, user_id=user_b, profile_id=profile_b)
-
-    claimed = await _claim(session, WORKER_A, user_b)
-    await session.commit()
-    rows_b = [r for r in await _jobs(session, user_b) if r["state"] == "running"]
-    assert len(rows_b) == 1
-    assert claimed == rows_b[0]["id"]
+    assert sorted(a + b) == [job_id]
 
 
 # --- Finish ----------------------------------------------------------------------
@@ -397,27 +380,29 @@ async def test_finish_failure_records_an_error_code(session: AsyncSession) -> No
 
     row = (await _jobs(session, user))[0]
     assert row["state"] == "failed"
-    assert row["last_error"] == "compose_failed"
+    assert row["error"]["code"] == "compose_failed"
 
 
 async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
     session: AsyncSession,
 ) -> None:
     """Worker identity alone cannot distinguish a stale claim from a later attempt."""
-    from app.services.jobs import claim_next, finish_job, reap_stale_running
+    from app.services.job_claims import claim_batch
+    from app.services.jobs import finish_job, reap_stale_running
 
     user = await make_user(session)
     profile = await _profile(session, user)
     job_id = await _enqueue(session, user_id=user, profile_id=profile)
-    old_claim = await claim_next(session, user_id=user, worker=WORKER_A, now=NOW)
-    assert old_claim is not None
+    old_claims = await claim_batch(session, worker=WORKER_A, now=NOW, limit=1, per_user_limit=1)
+    assert len(old_claims) == 1
+    old_claim = old_claims[0]
     await session.commit()
     await reap_stale_running(session, now=NOW + timedelta(minutes=20))
     await session.commit()
-    new_claim = await claim_next(
-        session, user_id=user, worker=WORKER_A, now=NOW + timedelta(minutes=20)
-    )
-    assert new_claim is not None
+    later = NOW + timedelta(minutes=30)
+    new_claims = await claim_batch(session, worker=WORKER_A, now=later, limit=1, per_user_limit=1)
+    assert len(new_claims) == 1
+    new_claim = new_claims[0]
     await session.commit()
 
     finished = await finish_job(
@@ -427,7 +412,7 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
         worker=WORKER_A,
         user_id=user,
         attempt=old_claim.attempt,
-        now=NOW + timedelta(minutes=21),
+        now=later,
     )
     row = next(r for r in await _jobs(session, user) if r["id"] == job_id)
     assert not finished
@@ -440,7 +425,7 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
         worker=WORKER_A,
         user_id=user,
         attempt=new_claim.attempt,
-        now=NOW + timedelta(minutes=21),
+        now=later,
     )
     assert not await finish_job(
         session,
@@ -449,7 +434,7 @@ async def test_old_claim_cannot_finish_a_new_attempt_from_same_worker(
         worker=WORKER_A,
         user_id=user,
         attempt=new_claim.attempt,
-        now=NOW + timedelta(minutes=21),
+        now=later,
     )
     row = next(r for r in await _jobs(session, user) if r["id"] == job_id)
     assert row["state"] == "succeeded"
@@ -460,13 +445,15 @@ async def test_finish_and_reaper_race_has_one_winner(
 ) -> None:
     import asyncio
 
-    from app.services.jobs import claim_next, finish_job, reap_stale_running
+    from app.services.job_claims import claim_batch
+    from app.services.jobs import finish_job, reap_stale_running
 
     user = await make_user(session)
     profile = await _profile(session, user)
     job_id = await _enqueue(session, user_id=user, profile_id=profile)
-    claim = await claim_next(session, user_id=user, worker=WORKER_A, now=NOW)
-    assert claim is not None
+    claims = await claim_batch(session, worker=WORKER_A, now=NOW, limit=1, per_user_limit=1)
+    assert len(claims) == 1
+    claim = claims[0]
     await session.commit()
 
     async def finish() -> bool:
@@ -496,14 +483,16 @@ async def test_finish_and_reaper_race_has_one_winner(
 
 
 async def test_finish_cannot_update_another_users_job(session: AsyncSession) -> None:
-    from app.services.jobs import claim_next, finish_job
+    from app.services.job_claims import claim_batch
+    from app.services.jobs import finish_job
 
     user = await make_user(session)
     other_user = await make_user(session)
     profile = await _profile(session, user)
     job_id = await _enqueue(session, user_id=user, profile_id=profile)
-    claim = await claim_next(session, user_id=user, worker=WORKER_A, now=NOW)
-    assert claim is not None
+    claims = await claim_batch(session, worker=WORKER_A, now=NOW, limit=1, per_user_limit=1)
+    assert len(claims) == 1
+    claim = claims[0]
     assert not await finish_job(
         session,
         job_id,
@@ -547,14 +536,17 @@ async def test_reaper_skips_locked_jobs_and_recovers_other_stale_work(
 ) -> None:
     import asyncio
 
+    from app.services.job_claims import claim_batch
     from app.services.jobs import reap_stale_running
 
     user = await make_user(session)
     profile = await _profile(session, user)
+    other = await make_user(session)
+    other_profile = await _profile(session, other)
     locked = await _enqueue(session, user_id=user, profile_id=profile, slot="locked")
-    available = await _enqueue(session, user_id=user, profile_id=profile, slot="available")
-    assert await _claim(session, WORKER_A, user) == locked
-    assert await _claim(session, WORKER_B, user) == available
+    available = await _enqueue(session, user_id=other, profile_id=other_profile, slot="available")
+    claims = await claim_batch(session, worker=WORKER_A, now=NOW, limit=2, per_user_limit=1)
+    assert {claim.id for claim in claims} == {locked, available}
     await session.commit()
 
     async with database.session_factory() as locker, database.session_factory() as reaper:

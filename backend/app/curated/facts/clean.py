@@ -8,8 +8,7 @@ Two cleanups live here, and both remove only what is not the publisher's prose:
   than keeping a second one.
 - **Feed chrome.** A paragraph that is a link label — "Comments", "Read full
   article" — is navigation furniture the publisher prints around the article, not
-  a sentence the publisher wrote (`harness-local/agent-workflow/evidence/
-  manager-review-real-heavy.md`, item 2). It is matched as a **whole paragraph**,
+  a sentence the publisher wrote. It is matched as a **whole paragraph**,
   case-insensitively: "Read more about the harbour board" is the source's own
   wording and stays.
 
@@ -22,8 +21,7 @@ one is an **excerpt** and never prints as the article (`facts.body.extent`, desi
 items end in "Read full article" then "Comments" — the source's own word that it
 withheld the text — and no other item carries chrome.
 
-A **promotion** is the second table, and it is the description's, not the feed's
-(`harness-local/agent-workflow/evidence/manager-review-real-2.md`, item 2). Three
+A **promotion** is the second table, and it is the description's, not the feed's. Three
 shapes make a paragraph a promotion, because one is not enough: the paragraph
 **opens with a call to action** ("Subscribe to our channel…", "Watch the full
 episode…"), it **asks the reader to install the publisher's app** ("Download the CNN
@@ -260,14 +258,6 @@ def promotion_kind(text: str) -> PromotionKind | None:
 
 
 # --- the fetched page's widgets --------------------------------------------------
-#
-# A label can be the writer's own word (`share` in a paragraph about sharing power).
-# Every rule below therefore needs a second fact that shares no source with the first:
-# a heading beside its form, a run of link labels, a title-case shape with no sentence,
-# or a caption's credit boundary. The thresholds were measured on every stored body
-# (1,980 items, 45,376 text blocks, 16 November 2026); the survivor sweep that named
-# them is in `harness-local/agent-workflow/evidence/body-clean/`.
-
 #: The phrases a page prints inside an ad-feedback form.
 FEEDBACK_PHRASES: tuple[str, ...] = (
     "feedback",

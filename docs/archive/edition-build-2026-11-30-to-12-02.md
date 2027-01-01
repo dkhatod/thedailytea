@@ -1,6 +1,6 @@
 # Edition build notes, 30 November to 2 December 2026
 
-> **Expired as guidance.** These snapshots record the build on the dates shown. See the [current direction](../README.md#current-direction) for active guidance.
+> **Expired as guidance.** These snapshots record the build on the dates shown. See [product](../product.md) for active guidance.
 
 **Where the build stands (30 November 2026, night).** Landed: the house palette, the More
 catalogue, release facts, the cover with one lead, a shared compose cache keyed per stage, sections
@@ -11,7 +11,7 @@ the show's own colour, the two-show page and the marquee's building blocks as st
 an edition is about 5× faster. In progress: the Watching marquee and koma grid, the picture supply
 (the right picture, at full size, with its kind known), filling the main article's last page, and a
 green test suite. The owner's decisions of 30 November (the PRINT bar, length, the Watching window,
-Sunday) are in `curated-edition-design.md` §13. Since then (1 December, night): the art direction (`art-direction.md`, approved), pictures that
+Sunday) are in `curated-edition-design-2026-11.md` §13. Since then (1 December, night): the art direction (`art-direction.md`, approved), pictures that
 state their kind, true frame, subjects and an anime enlargement stored for print, readable type on
 art under every glyph, pick-and-crop by subject, and the failing tests down from 176 to 94. On 1 December
 (day) the foundations landed: typefaces and the day's mood are style rows (ADR-0088 amendments 31 and 33), a

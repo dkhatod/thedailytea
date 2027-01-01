@@ -18,11 +18,6 @@
 		<p role="alert">{owner.state.error}</p>
 		<button type="button" onclick={() => owner.refresh()}>Retry</button>
 	{/if}
-	{#if owner?.state.candidate}
-		<p>This browser has a previous appearance choice. Use it for this account?</p>
-		<button type="button" disabled={!owner.state.ready || owner.state.busy} onclick={() => owner.migrate(true)}>Use previous choice</button>
-		<button type="button" disabled={!owner.state.ready || owner.state.busy} onclick={() => owner.migrate(false)}>Keep Auto</button>
-	{/if}
 </div>
 
 <style>

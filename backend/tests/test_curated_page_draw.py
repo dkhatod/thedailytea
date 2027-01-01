@@ -38,9 +38,7 @@ NIGHTS = (
 )
 
 #: Where the byte oracle's plans live: one directory per night, both frames in `plan.json`.
-BASELINE = Path(__file__).resolve().parents[2] / (
-    "harness-local/agent-workflow/evidence/foundation/baseline"
-)
+BASELINE = Path(__file__).resolve().parents[2] / ("harness-local/evidence/foundation/baseline")
 
 #: The fields this decision adds: a stored plan from before them states none of them.
 NEW_FIELDS = (

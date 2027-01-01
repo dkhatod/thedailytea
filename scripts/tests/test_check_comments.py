@@ -539,6 +539,18 @@ def test_vendor_and_config_and_docs_are_excluded(tmp_path: Path) -> None:
     assert check_comments.main([], root=root) == 0
 
 
+def test_generated_build_output_is_excluded_but_source_still_counts(tmp_path: Path) -> None:
+    """A gitignored frontend production build is generated output, not hand-written prose."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "frontend/build/server/entry.js", "// generated prose\n")
+    write(root, "frontend/build/client/chunk.js", "/* bundled prose */\n")
+    write(root, "frontend/src/a.ts", "export const x = 1;\n")
+    assert check_comments.files_of(root, "frontend") == [root / "frontend/src/a.ts"]
+    assert check_comments.main([], root=root) == 0
+    write(root, "frontend/src/a.ts", "// source prose\nexport const x = 1;\n")
+    assert check_comments.main([], root=root) == 1
+
+
 def test_why_template_placeholders_are_not_proof(tmp_path: Path) -> None:
     """A why marker must name a real reason and owner, never the copied template."""
     root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))

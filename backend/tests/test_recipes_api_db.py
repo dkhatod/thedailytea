@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.host import PluginHost
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from tests.feeds import REPO_ROOT, sign_up
 
 pytestmark = pytest.mark.slow
@@ -127,7 +127,7 @@ async def test_a_recipe_can_be_previewed_without_storing_it(
 ) -> None:
     await sign_up(api, users)
 
-    async def fake_preview(recipe: dict) -> dict:
+    async def fake_preview(recipe: dict, *, allow_stealth_render: bool = False) -> dict:
         assert recipe == RECIPE
         return {
             "page_url": "https://example.com/list",

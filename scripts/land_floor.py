@@ -1,18 +1,15 @@
-"""The base a landing floor diffs against: the last landed floor, not `main` or a push's before sha.
+"""The landing floor base: PR base, workflow_dispatch base input, or bounded push before sha.
 
-Owner rulings (18 Dec for PR runs, 21 Dec for push runs): PR #129 at 746ebe584 diffed against
-`db5085eb` (`main`) and redded `check_comments` on 8 389 unmarked comments that predate the
-why-marker rule, while the land-77 receipt `8b4a44baa` was green; main push run 50850064662
-diffed against its before sha `a66d9d7d5` and reported 7,973 unmarked comments added since it,
-while the merged tree equalled green `2765`. One owner for the derivation: the newest
-`chore(receipt): land-suite green at this tree` commit that is a strict ancestor of the
-checked-out head, so a head that is itself a receipt compares with the receipt below it. The
-walk is `git log --topo-order` from `head^@` — every strict ancestor, all parents of a merge
-head included — so a receipt merged in from a side branch is a candidate too. No such ancestor (a
-shallow clone, or a branch with one receipt) or a failed git log (a bad ref, not a repository)
-reads as no receipt: a PR run falls back to the PR base and a push run to its before sha, and each
-says why. The seam gate and the selector shadow row keep the PR base / compare base: they ask
-what *this* diff changed.
+A pull-request floor diffs `github.event.pull_request.base.sha` (`--pr-base`), never a landed
+receipt from its ancestry. A push uses its `before` sha as the same bounded base; the newest
+`chore(receipt): land-suite green at this tree` strict ancestor of head replaces it only when
+that receipt is at or after the before sha (a green floor inside the pushed range). A receipt
+behind the before sha is stale and ignored, so a push never selects history its base did not
+change. A before sha that is absent from the checkout, not an ancestor of head, or paired with a
+bad head refuses exit 2 with the reason on stderr, never a guessed base. PR_BASE is
+returned first, so a stale receipt in a PR's ancestry can never override it. Lane pushes no
+longer run verify (a lane's PR is its single run), so the receipt path is reached only by
+pushes to main and land/**.
 """
 
 from __future__ import annotations
@@ -25,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
-# why: the lander's receipt is a commit subject, not an API we can rename · docs/harness/LANDING.md
+# why: the lander's receipt is a commit subject, not an API we can rename · docs/tooling.md
 RECEIPT = "chore(receipt): land-suite green at this tree"
 
 
@@ -43,23 +40,47 @@ def floor(head: str, repo: Path) -> str:
     return ""
 
 
+def _is_commit(ref: str, repo: Path) -> bool:
+    if not ref:
+        return False
+    done = proc.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+        timeout=30,
+    )
+    return done.code == 0
+
+
+def _is_ancestor(ancestor: str, head: str, repo: Path) -> bool:
+    done = proc.run(
+        ["git", "-C", str(repo), "merge-base", "--is-ancestor", ancestor, head], timeout=30
+    )
+    return done.code == 0
+
+
 def resolve(
     compare_base: str, pr_base: str, head: str = "HEAD", root: Path | None = None
 ) -> tuple[str, str]:
     """(the base, the one line the job log prints so a reader can check the choice)."""
-    found = floor(head, root or Path.cwd())
-    if not found:
-        if not pr_base:
+    if pr_base:
+        return pr_base, f"land-check base: {pr_base} (PR base; push floor uses the push before sha)"
+    repo = root or Path.cwd()
+    receipt = floor(head, repo)
+    if _is_commit(compare_base, repo) and _is_ancestor(compare_base, head, repo):
+        if receipt and _is_ancestor(compare_base, receipt, repo):
+            return receipt, (
+                f"land-check base: {receipt} (landed floor at or after push before {compare_base})"
+            )
+        if receipt:
             return compare_base, (
                 f"land-check base: {compare_base} "
-                f"(no land-suite receipt before {head}, push before sha fallback)"
+                f"(push before sha; stale landed floor {receipt} predates it)"
             )
-        return (
-            pr_base,
-            f"land-check base: {pr_base} (no land-suite receipt before {head}, PR base fallback)",
-        )
-    kept = f"push before {compare_base}" if not pr_base else f"PR base {pr_base}"
-    return found, f"land-check base: {found} (last landed floor; {kept} reserved for the seam gate)"
+        return compare_base, f"land-check base: {compare_base} (push before sha)"
+    landed = f"; landed floor {receipt} is not a bounded push base" if receipt else ""
+    return "", (
+        f"land-check base: refused — {compare_base!r} is not a commit behind {head} in this "
+        f"checkout; workflow_dispatch needs the non-empty base input{landed}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -70,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     base, line = resolve(args.compare_base, args.pr_base, args.head)
     print(line, file=sys.stderr)
+    if not base:
+        return 2
     print(base)
     return 0
 

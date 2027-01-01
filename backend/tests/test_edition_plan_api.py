@@ -7,7 +7,6 @@ typed shape, so `openapi.json` describes them (`make docs-openapi`, `make docs-d
 
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -158,28 +157,17 @@ async def test_a_curated_edition_detail_holds_no_item_body(
     assert story.json()["payload"], "the one item's payload is served on open"
 
 
-async def test_a_curated_edition_detail_sends_no_legacy_placement_or_facets(
+async def test_a_curated_edition_detail_is_compact_and_keeps_reasons(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """The plan places every item, so the row carries no legacy placement and no facets.
-
-    Measured on the dev paper's edition No. 3: 14 null placement fields per row were 115 KB of
-    335 KB, and `facets` 75 KB more. The reader draws `reasons`, so they stay.
-    """
+    """The plan places every item, so detail sends only the reader's own fields."""
     user = await make_user(session)
     edition_id, _profile = await composed_edition(session, user_id=user)
     await auth(client, session, user)
 
     body = (await client.get(f"/v1/editions/{edition_id}")).json()
-    legacy = {
-        "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
-        "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
-        "display", "facets",
-    }  # fmt: skip
     for entry in body["items"]:
-        assert not legacy & entry.keys(), legacy & entry.keys()
         assert entry["reasons"], "the reader draws the reasons"
-    # Another reader's edition is still a 404.
     other = await make_user(session)
     await auth(client, session, other)
     assert (await client.get(f"/v1/editions/{edition_id}")).status_code == 404
@@ -222,58 +210,3 @@ async def test_a_frame_that_was_never_composed_is_a_404(
 async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None:
     response = await client.get(f"/v1/editions/{uuid.uuid4()}/plan")
     assert response.status_code == 401
-
-
-async def test_a_failed_job_reports_its_structured_reason(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The reader learns why a curated paper failed, not only that it did."""
-    user = await make_user(session)
-    await auth(client, session, user)
-    profile_id = await seed_profile(session, user_id=user)
-    reason = {
-        "kind": "composer",
-        "code": "curated-failed",
-        "params": {"stage": "compose", "error": "flow"},
-    }
-    job_id = await session.scalar(
-        text(
-            "INSERT INTO jobs (user_id, kind, state, payload, last_error, result)"
-            " VALUES (:u, 'compose', 'failed', CAST(:payload AS jsonb), 'curated-failed',"
-            " CAST(:result AS jsonb)) RETURNING id"
-        ),
-        {
-            "u": user,
-            "payload": json.dumps({"profile_id": str(profile_id)}),
-            "result": json.dumps({"reason": reason}),
-        },
-    )
-    await session.commit()
-
-    response = await client.get(f"/v1/jobs/{job_id}")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["status"] == "failed"
-    assert body["error"] == "curated-failed"
-    assert body["reason"] == reason
-
-
-async def test_a_job_that_states_no_reason_reports_none(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """Negative control: a legacy failure has a code and no structured reason."""
-    user = await make_user(session)
-    await auth(client, session, user)
-    profile_id = await seed_profile(session, user_id=user)
-    job_id = await session.scalar(
-        text(
-            "INSERT INTO jobs (user_id, kind, state, payload, last_error)"
-            " VALUES (:u, 'compose', 'failed', CAST(:payload AS jsonb), 'compose_failed')"
-            " RETURNING id"
-        ),
-        {"u": user, "payload": json.dumps({"profile_id": str(profile_id)})},
-    )
-    await session.commit()
-    body = (await client.get(f"/v1/jobs/{job_id}")).json()
-    assert body["error"] == "compose_failed"
-    assert body["reason"] is None

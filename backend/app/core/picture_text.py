@@ -16,8 +16,7 @@ and an empty tuple means "no lettering measured", never "none exists".
 
 from __future__ import annotations
 
-import io
-
+from .image_decode import decode_rgb
 from .text_detect import boxes_of
 
 
@@ -33,10 +32,5 @@ def boxes_in(body: bytes) -> tuple[tuple[float, float, float, float], ...]:
     so this opens the file once and states the same boxes. Bytes that are not a picture state
     none, which is also what a frame with no lettering states.
     """
-    from PIL import Image
-
-    try:
-        with Image.open(io.BytesIO(body)) as opened:
-            return boxes_of(opened.convert("RGB"))
-    except (OSError, ValueError):
-        return ()
+    picture = decode_rgb(body)
+    return boxes_of(picture) if picture is not None else ()

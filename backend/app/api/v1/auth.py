@@ -53,7 +53,6 @@ class SignupRequest(BaseModel):
 
     username: str
     password: SecretStr
-    email: str | None = Field(default=None, max_length=320)
     timezone: str | None = Field(default=None, max_length=64)
 
 
@@ -88,7 +87,6 @@ async def post_signup(
         settings,
         username=body.username,
         password=body.password.get_secret_value(),
-        email=body.email,
         timezone=body.timezone,
     )
     await session.commit()

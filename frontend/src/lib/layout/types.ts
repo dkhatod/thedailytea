@@ -1,13 +1,12 @@
-import type { PagePlan } from "../curated/page-plan";
+import type { ReaderPagePlan } from "../curated/page-plan";
+import type { Credit } from "./credits";
+import type { FrameSelection } from "./frames";
+import type { EditionStampView } from "./editionStamp";
 
 /**
- * The shape the edition page renders (docs/schema.md §3.4,
- * docs/composition-engine.md).
- *
- * TEMPORARY: this is written by hand to mirror the schema. ARCHITECTURE.md §4
- * says the frontend uses a TS client generated from OpenAPI; that pipeline does
- * not exist yet. When the read endpoint and generated client land, replace this
- * file with the generated types and change only `lib/server/editions.ts`.
+ * The reader's normalized page model, not the API wire: wire types are
+ * `components["schemas"][...]`, mapped onto this model in `adapt.ts`
+ * (docs/schema.md §3.4, docs/composition-engine.md).
  *
  * Media, bylines and platform names are optional: the docs do not define their
  * payload keys yet, so the page draws them only when an item carries them.
@@ -187,6 +186,7 @@ export interface EditionItem {
   publishedAt: string | null;
   /** The source's own display name, from the edition's frozen source snapshot. */
   source: string;
+  credit?: Credit;
   /** The platform the source lives on ("Substack", "YouTube"), when known. */
   platform?: string;
   /** The creator or author, when the source gives one. */
@@ -433,13 +433,14 @@ export interface Edition {
    * `null`/absent: the edition draws from its placements, as it always has. One field
    * decides which page source the reader draws, and it is read once.
    */
-  pagePlan?: PagePlan | null;
+  pagePlan?: ReaderPagePlan | null;
   /**
    * Where the reader fetches that plan, when the server kept it out of the payload (ADR-0089 §7).
    * The plan is 1.36 MB; a real edition names a url and the reader reads it after it mounts.
    * A fixture may still carry `pagePlan` inline, and then there is no url.
    */
   planUrl?: string | null;
+  frames?: FrameSelection;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
   /**
@@ -448,7 +449,7 @@ export interface Edition {
    * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
    */
   planIndexRows?: number;
-  /** `profiles.name`, e.g. "My paper". */
+  /** `papers.name`, e.g. "My paper". */
   paperName: string;
   number: number;
   /** `YYYY-MM-DD` in the owner's timezone. */
@@ -459,6 +460,7 @@ export interface Edition {
   status: "ready" | "partial";
   layout: FrozenLayout;
   items: EditionItem[];
+  credits?: Credit[];
   /** Sources that were unavailable for this edition. */
   notices?: SourceNotice[];
   /** Sections that printed nothing, so the page can say so. */
@@ -467,8 +469,6 @@ export interface Edition {
   notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
-  /** Clearing generations this detail was read under; act writes present them back. */
-  readGeneration?: number;
   paperGeneration?: number;
   geometry?: PageGeometry;
   typeSpec?: TypeSpec;
@@ -489,6 +489,7 @@ export interface EditionPageData {
    */
   editionId?: string;
   edition: Edition;
+  editionStamp?: EditionStampView | null;
   previous: EditionLink | null;
   next: EditionLink | null;
   /** Every past edition, newest first, for the reader's sidebar. */

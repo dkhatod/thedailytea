@@ -5,7 +5,7 @@ The engine half of the A/B instrument (`scripts/probes/engine_ab.py` is the comm
 
 - **the pin** — a style copy whose ladder is one step (`pin_style`), or any style parameter at all
   (`restyle_style`). Both copy; neither edits the style it is handed, because `Style` is frozen
-  but its lists are not (`styles/__init__.py:117`).
+  but its lists are not (`styles/__init__.py:47`).
 - **the safety wall** — a pinned paper is never written under the shipped style's cache key. The
   ladder run may read `cached_compose` (it *is* the shipped paper); every pinned run calls
   `compose_one(restyle=…)`, which takes no cache directory.
@@ -130,7 +130,7 @@ def pin_style(step: float) -> Callable[[Style], Style]:
     One owner of the copy rule (`restyle_style`), so a pin and any other parameter can never
     disagree
     about whether they mutate the style they were handed. `Style` is frozen and its lists are not
-    (`styles/__init__.py:117`), so a pin written as `style.fit.scale_steps[:] = [step]` would
+    (`styles/__init__.py:47`), so a pin written as `style.fit.scale_steps[:] = [step]` would
     repin every composition after it in this process and the second engine would be measured
     against the first engine's pin, silently.
     """

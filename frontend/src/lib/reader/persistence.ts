@@ -1,5 +1,5 @@
 /**
- * The reader's device memory (docs/reader-rebuild-design.md).
+ * The reader's device memory (docs/reader.md).
  *
  * The database keeps the reader's saved settings; the device keeps everything
  * else: the reading view, and where the reader stopped in each edition.

@@ -48,7 +48,7 @@ for (const { name, engine } of [{ name: 'Chromium', engine: chromium }, { name: 
 		let failForecast = false;
 		/** @type {{ release?: () => void }} */
 				const pending = {};
-		let preferences = { location: null, unit: 'F' };
+		let preferences = { location: null, unit: 'F', mode: 'manual' };
 		await page.route('https://dailytea.test/**', route => route.fulfill({ contentType: 'text/html', body: '<button id="outside">Outside weather</button><div id="panel"></div><div id="backdrop"></div>' }));
 		await page.route('https://dailytea.test/api/weather/prefs', route => {
 			if (route.request().method() === 'PUT') preferences = route.request().postDataJSON();

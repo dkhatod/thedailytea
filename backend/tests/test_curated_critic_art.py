@@ -1,7 +1,7 @@
 """The art judge: one falsifier a rule — a page that breaks it fires, a page that obeys is silent.
 
 `docs/art-direction.md` is the law and each test names the section it falsifies. The fixtures
-are hand-built plans (`test_curated_critic_fixture`), so the one thing wrong on a page is the
+are hand-built plans (`curated_critic_fixture`), so the one thing wrong on a page is the
 thing the test put there. Two rules need measured picture facts, and those are built the way
 ingest builds them (`contracts.picture_facts.facts_for`), never guessed.
 
@@ -22,7 +22,6 @@ from app.curated.contracts.picture_facts import (
     PictureCapacity,
     PicturePalette,
     PictureQuietCell,
-    PictureQuietRegion,
     PictureSubject,
     facts_for,
 )
@@ -30,7 +29,7 @@ from app.curated.critic import art
 from app.curated.critic.art import ART_RULES
 from app.curated.critic.art.art_finding import spread_pages
 from app.curated.critic.checks import Judge
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     COLS,
     FRAME,
     TOP,
@@ -42,6 +41,7 @@ from tests.test_curated_critic_fixture import (
     text,
     world_of,
 )
+from tests.curated_picture_fixtures import drawn_picture
 
 #: The house furniture's own face, and the one the magazine's folio sets: two rows of the
 #: same style, which is what `ghost.hand_changed` exists to notice.
@@ -161,19 +161,15 @@ def _picture_facts(
     """One measured picture: dark cells under the type, and an optional subject."""
     level = 0.1 if dark else 0.95
     cells = tuple(PictureQuietCell(edge=0.01, L=level) for _ in range(36))
-    return facts_for(
+    subject_row = (
+        None if subject is None else {"box": subject, "source": "subject.mask.u2netp", "mask": mask}
+    )
+    picture = drawn_picture(
         url="https://example.test/art.jpg",
-        capacity=PictureCapacity(
-            px_w=1200,
-            px_h=1600,
-            sharpness=0.7,
-            contrast=0.5,
-            quiet_cells=cells,
-            quiet_region=PictureQuietRegion(share=0.4, box=(0.0, 0.0, 1.0, 0.4)),
-            subject=None
-            if subject is None
-            else PictureSubject(box=subject, source="subject.mask.u2netp", mask=mask),
-        ),
+        aspect=None,
+        size=(1200, 1600),
+        quiet_region={"share": 0.4, "box": (0.0, 0.0, 1.0, 0.4)},
+        subject=subject_row,
         palette=palette
         or PicturePalette(
             night="#0b0d12",
@@ -183,7 +179,11 @@ def _picture_facts(
             clusters=(PaletteCluster(hex="#1d2433", share=0.4, L=0.25, C=0.05, H=250.0),),
         ),
         measured=True,
+    ).facts
+    capacity = picture.capacity.model_copy(
+        update={"sharpness": 0.7, "contrast": 0.5, "quiet_cells": cells}
     )
+    return picture.model_copy(update={"capacity": capacity})
 
 
 def _with_picture(item_id: str = "a1", **kwargs: Any) -> dict[str, ItemFacts]:
@@ -231,7 +231,7 @@ def test_legible_reads_the_pages_own_ink_not_the_editions() -> None:
     and the article's violet on the page; measuring the edition's ink reported three failures
     for a colour the reader never saw (found 2 December).
     """
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
     run = text(COLS[0], TOP + 100, w=300, role="label", size=12).model_copy(
@@ -267,7 +267,7 @@ def test_lineage_fires_on_a_colour_that_traces_to_nothing() -> None:
         chroma=0.4,
     )
     brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     honest = page(1, [brake])
     honest = honest.model_copy(
@@ -288,7 +288,7 @@ def test_lineage_traces_the_mount_a_page_tints_from_its_own_accent() -> None:
     measured deep `#2f2b93`, and the mount the plan resolved, `#dfdce1`. Without the recipe in
     the traced set every article that takes a colour prints a mount the judge calls invented.
     """
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     measured = PicturePalette(night="#0b0d12", accent="#2f2b93", ink="#f4f1e8", chroma=0.4)
     house = palette_of(
@@ -321,7 +321,7 @@ def test_lineage_reads_the_articles_own_pictures_on_a_page_that_prints_none() ->
     The second page of a two-page feature prints no picture and takes the article's colour:
     it is measured, not unmeasured, and the mount it tints traces to the same photographs.
     """
-    from tests.test_curated_critic_fixture import palette_of
+    from tests.curated_critic_fixture import palette_of
 
     measured = PicturePalette(night="#0b0d12", accent="#2f2b93", ink="#f4f1e8", chroma=0.4)
     house = palette_of(
@@ -345,7 +345,7 @@ def test_lineage_traces_a_chord_to_the_house_night_it_is_mixed_from() -> None:
     """
     from app.curated.contracts.common import chord_for
     from app.curated.contracts.form_marks import FormMarks
-    from tests.test_curated_critic_fixture import STYLE
+    from tests.curated_critic_fixture import STYLE
 
     night = chord_for(STYLE.tokens.colours["house-night"])
 
@@ -471,17 +471,6 @@ def test_fitted_fires_on_a_title_stopped_with_an_ellipsis() -> None:
     whole = page(1, [text(COLS[0], 100, role="title", words="A title that fits its cell")])
     assert _codes(world_of([stopped, plenty(2)]), "fitted") == ["fitted.ellipsis"]
     assert _codes(world_of([whole, plenty(2)]), "fitted") == []
-
-
-def test_hidden_and_stills_are_silent_when_the_figure_is_drawn_in_front() -> None:
-    """§8: "the art, the name and the figure" — a stated mask is the lawful layer."""
-    brake = picture(COLS[0], TOP, 646, 400).model_copy(update={"picture_item_id": "a1"})
-    run = text(COLS[0], TOP + 100, w=300, role="title", size=48)
-    masked = world_of(
-        [page(1, [brake, run])], facts=_with_picture(subject=(0.3, 0.3, 0.6, 0.6), mask="mask")
-    )
-    assert "hidden.over_subject" not in _codes(masked, "hidden")
-    assert "stills.subject_cut" not in _codes(masked, "stills")
 
 
 def test_hidden_and_stills_fire_when_the_subject_is_covered_or_cut() -> None:

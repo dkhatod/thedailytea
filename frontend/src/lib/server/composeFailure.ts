@@ -1,4 +1,7 @@
 import type { ComposeFailureReason } from '../paper/composeErrors';
+import type { components } from '../api/generated/client';
+
+type Schemas = components['schemas'];
 
 /**
  * Why this paper's newest compose did not print (ADR-0089 §2, step 5 exit proof).
@@ -23,13 +26,7 @@ interface Reader {
 
 interface FailedJob {
 	id: number;
-	error: string | null;
-}
-
-interface JobStatus {
-	status: string;
-	error: string | null;
-	reason: ComposeFailureReason | null;
+	error: Schemas['JobErrorResponse'] | null;
 }
 
 const SESSION_COOKIE = 'tdt_session';
@@ -58,12 +55,17 @@ export async function loadComposeFailure(
 ): Promise<ComposeFailure | null> {
 	const list = await getJson<{ items: FailedJob[] }>(
 		reader,
-		`/v1/jobs/failures?profile_id=${paperId}&unresolved=true&limit=1`
+		`/v1/jobs/failures?paper_id=${paperId}&unresolved=true&limit=1`
 	);
 	const job = list?.items?.[0];
 	if (!job) return null;
 	// The list names the job and its code; the reason is on the status, which is also what a
 	// retry surface polls. One extra read, and only when a compose failed.
-	const status = await getJson<JobStatus>(reader, `/v1/jobs/${job.id}`);
-	return { error: job.error ?? status?.error ?? null, reason: status?.reason ?? null };
+	const status = await getJson<Schemas['JobStatusResponse']>(reader, `/v1/jobs/${job.id}`);
+	const error = job.error ?? status?.error ?? null;
+	const reason = error?.reason ?? null;
+	return {
+		error: error?.code ?? null,
+		reason: reason ? { kind: reason.kind, code: reason.code, params: reason.params ?? {} } : null
+	};
 }

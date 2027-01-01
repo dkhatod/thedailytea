@@ -1,114 +1,65 @@
 ---
 governs: backend/app/curated/editor/ backend/app/curated/contracts/breaks.py backend/app/curated/facts/body_text.py backend/app/services/curated_compose.py
-verified: 2026-12-20
+verified: 2026-12-31
 ---
 
 # Composition decisions: inputs, stories, cuts and pictures
 
-| | |
-|---|---|
-| **Status** | As built on 2 December 2026. Recheck the named callers when the code changes. |
-| **Audience** | Contributors who need to trace an editorial or picture decision to the reader. |
-| **Source of truth for** | The current boundaries described below. An accepted ADR records a decision; it does not by itself prove a later caller uses it. |
-
-Start with [`composition-engine.md`](composition-engine.md) for the full pipeline. Use
-[`composition-engine-operating.md`](composition-engine-operating.md) to choose an end-to-end probe and
-[`composition-engine-gaps.md`](composition-engine-gaps.md) for recorded limitations. Code paths below
-are relative to `backend/app/` unless stated otherwise.
+Boundaries of the live engine; start with [composition-engine.md](composition-engine.md). Callers in code and passing tests prove current behaviour; historical decisions live in Git history. Paths are relative to `backend/app/`.
 
 ## What reaches the editor
 
-`repositories/editions.py` loads stored versions and applies availability rules, including the
-whole-body/paywall verdict and past events. `services/curated_compose.py` caps each source's pool and
-builds facts; an item that cannot produce facts is left out with a reason. The editor cannot select an
-item excluded before its pool. These checks establish availability and printability, not source
-credibility or factual accuracy.
+`repositories/editions.py` loads stored versions and applies availability rules, including the whole-body/paywall verdict and past events. `services/curated_compose.py` builds facts and calls `services/source_cap.py::cap_source_pool` to keep each source's newest versions, recording overflow as `pool.source_cap` before facts are built; an item that cannot produce facts is left out with a reason. The editor cannot select an item excluded before its pool. These checks establish availability and printability, not source credibility or factual accuracy.
 
-The editor's `Edition` supports a preset, favourites, desk-room choices, source treatments and history
-(`curated/editor/types.py`). The production service's `_edition` currently supplies the default preset,
-no favourites or desk-room choices, source desks and treatments, and featured/opened history. The
-editor's supported inputs are not all wired to this caller. A `list_only` source remains eligible for
-rows but not features; `always_feature` prioritizes eligible candidates without overriding the other
-gates or the budget (`curated/editor/treatment.py`, `curated/editor/select.py`).
+The production service supplies the default preset, no favourites, the paper's chosen desk rooms/hidden/order from `paper_sections`, source desks and treatments, and featured/opened history; the editor's wider inputs are not all wired to this caller. A `list_only` source remains eligible for rows but not features; `always_feature` prioritizes eligible candidates without overriding gates or budget (`curated/editor/treatment.py`, `select.py`). The service passes the worker's `trigger`, `slot` and pinned schedule zone to `services/edition_header.py::edition_header`, whose `services/edition_day.py::local_date` decides the stored paper-local day ([Time and the press clock](composition-engine.md#time-and-the-press-clock)).
 
-The five editorial signals are favourite, continuity, rarity, freshness and sitting fit
-(`curated/editor/signals.py`). Style rows price them; a signal without the fact needed for its reason
-cannot claim it. Feature selection, the lead and page form are distinct: the lead's rank is the editor's weight
-alone (`curated/editor/lead.py`, re-exported by `order.py`), and a plate chooses the form the page
-draws, never admits or demotes a candidate (ADR-0123 decision 3) — picture capacity is recorded
-beside the rank as a form fact, and is not one of the five feature signals. Source and kind
-penalties encourage variety; they are not a guarantee of it.
+## Signals, stories, desks, pairing
 
-## Duplicate, story, desk and pairing are different relationships
-
-| Relationship | Owner | Decision |
-|---|---|---|
-| Duplicate | `curated/editor/dedup.py` | Merge matching records under its title/summary, catalogue or event rules. |
-| Story | `curated/editor/stories.py`, `curated/editor/story_assembly.py` | Group cross-source coverage around a principal using lexical overlap and time/identity guards. Keep each member's own headline. |
-| Desk | `curated/editor/desks.py` | Route material to a reader-facing section using source, shape and style rules. A shared desk does not establish a shared event. |
-| Pairing | `curated/editor/order.py` | Put eligible related items with a feature, preferring a creator or series match before the same-kind/day fallback. |
-| Exhibit | `curated/flow/section_exhibits.py` | Stage a qualifying pictured suite in a desk. This is not the story matcher. |
-
-The story matcher uses weighted title/deck tokens and pool document frequency. Candidates must match
-the principal directly; matching a member alone does not extend the group. It is not an embedding
-model and can miss paraphrases. The desk-plan integration is in `curated/editor/desk_plan.py`. See
-`backend/tests/test_curated_stories.py` for examples, not a production accuracy guarantee.
-
-Under the one-home rule (#129)
-a story is not a second home: no cross-source story/event synthesis is added in this PR, and
-continuations are typed labelled pointers, not another selection.
+- **Seven bid measures** (`curated/styles/magazine/bid_terms.json`, `curated/editor/signals.py`): favourite, continuity, rarity, freshness, fit, art and breadth. Style rows price them; a signal without the fact needed for its reason cannot claim it. Lead rank is editorial weight alone (`curated/editor/lead.py`); a plate chooses a form and never admits or demotes a candidate. Source/kind penalties encourage variety, not guarantee it.
+- **Duplicate** (`curated/editor/dedup.py`): merge matching records under title/summary, title/source wrapper, catalogue, event or address rules.
+- **Story** (`curated/editor/stories.py`, `story_assembly.py`): group cross-source coverage around a principal with lexical overlap and time/identity guards; each member keeps its own headline. It is not an embedding model and can miss paraphrases. No cross-source story synthesis: under the one-home rule (#129) a story is not a second home; continuations are typed labelled pointers.
+- **Desk** (`curated/editor/desks.py`): route material by source, shape and style claims. A shared desk does not establish a shared event.
+- **Pairing** (`curated/editor/order.py`): place eligible related items with a feature, preferring creator/series then same-kind/day. An exhibit (`curated/flow/section_exhibits.py`) stages a pictured suite and is not the story matcher.
 
 ## How an article ends
 
-The editorial cut and a physical page break answer different questions. A cut chooses the printed
-prefix; column and page flow place that prefix. An article can span pages before its printed end.
+1. `curated/facts/body_text.py` identifies body start; `curated/editor/cut.py` checks text and length facts before offering an editorial cut.
+2. `curated/contracts/breaks.py` states legal paragraph-end boundaries and signals (rejects a colon ending; requires a later word-bearing paragraph; topic shift uses lexical overlap).
+3. `cut.py` applies style floors, limits and good-ending signals, latest first; if none qualifies it may refuse with a reason.
+4. `curated/flow/main_article.py` estimates fit among offered endings; `compose_settle.py` can lower a cut to a legal paragraph end outside the editor's list when settling page constraints.
+5. `cut_trace.py` records printed body and reasons. The first frame supplies ending decisions to later frames; each frame has its own layout. The active style owns policy values (`styles/magazine/rules.json`); the settle code is the fallback authority.
 
-1. `curated/facts/body_text.py` identifies a body start. `curated/editor/cut.py` checks the item's text
-   and length facts before offering an editorial cut.
-2. `curated/contracts/breaks.py` states legal **paragraph-end** boundaries and their signals. It
-   rejects a colon ending and requires a later word-bearing paragraph. A sentence end is a signal at a
-   paragraph boundary, not a general sentence splitter. Topic shift uses lexical overlap.
-3. `curated/editor/cut.py` applies the style's floors, limits and good-ending signals. It orders the
-   surviving offered endings latest first. If none qualifies, it can refuse the cut with a reason.
-4. `curated/flow/main_article.py` estimates fit among offered endings. The compose/settle pass then
-   considers actual page results. `curated/flow/compose_settle.py` can lower a cut to a legal paragraph
-   end outside the editor's offered list when settling page constraints. Do not assume every settled
-   end has all the editor's preferred signals.
-5. `curated/flow/cut_trace.py` records the printed body and reasons. The first frame supplies ending
-   decisions to later frames; each frame has its own layout. A More continuation is a typed pointer,
-   not a second home; the article reader does not promise a boundary-aware jump.
+## Pictures
 
-The active style owns the policy values; read `curated/styles/magazine/rules.json` rather than an older
-ADR for current numbers. The accepted ADRs explain the design, but the settle code is the authority for
-the current fallback.
+Picture handling is not one required sequence: adapters state pictures/renditions (`facts/picture_sizes.py`, `flow/picture_width.py`); `core/subject_mask.py` measures subjects while `core/matte.py` handles cut-outs; `contracts/windows.py` and `facts/picture_crop.py` choose crop windows (`flow/pick_and_crop.py`); `core/upscale.py` is a budgeted 4× path. Model availability, budgets and source facts decide which passes run; a plan or doc is not proof a derived picture was produced. Refusals use a structured closed-code reason and the [picture facts](picture-facts.md) owners.
 
-## How pictures inform the page
+## Accepted coverage, boards and placement conservation
 
-The picture path is not a single model or a required sequence for every item:
+Item-based composition replacement consumes negotiated accepted cells only when every required leaf emits (`ShapeResult.accepted` / `coverage_refused`), never the occurrence of a picture primitive. An unavailable or incomplete required cell abandons the whole desk replacement with `board.unplaced`; malformed, foreign, duplicate or non-progress accepted steps state `shape.unplaced`. This closes the accepted-coverage gap recorded in the archived gaps register; the archive remains history.
 
-- Source adapters state available pictures and renditions. `curated/facts/picture_sizes.py` and
-  `curated/flow/picture_width.py` help choose a file that can hold the requested placement.
-- `core/subject_mask.py` can measure a subject. `core/matte.py` handles a separate cut-out/matte
-  operation. A subject location and a clean alpha plate are different facts.
-- `curated/contracts/windows.py` and `curated/facts/picture_crop.py` choose crop windows using the
-  picture's available facts; `curated/flow/pick_and_crop.py` evaluates candidates for a placement.
-  When a crop cannot preserve required material, a whole-frame fit is one possible outcome.
-- `core/upscale.py` provides a budgeted 4× enlargement path for eligible inputs. The current
-  `_state_enlargement` in `services/picture_passes.py` can store derived bytes, and
-  `services/pictures.py` can serve them. The older enlargement ADR documents a prior approach; use the
-  code for the current threshold and storage behavior. Larger dimensions do not alone prove quality.
-
-Model availability, budgets and source facts determine which passes run. A plan or an ADR is not proof
-that a derived picture was produced or rendered in a particular edition. ADR-0125 states the
-cut-out's item-scoped delivery boundary and the browser verification deferred by that work.
-
-Picture selection refusals are structured reasons owned by these steps and ADR-0121; the refusal
-catalogue lives in [`picture-facts.md`](picture-facts.md).
+One accepted placement authority (the `flow/printed.py` projection) governs body, competing band and More: each item has one logical placement with class, form, page and continuation in emitted reading order; cover, contents, notes, counts and air references are excluded. Band transfers state `once.moved` for accepted More-to-band moves and `once.already_placed` for competing-band refusals, and remove displaced items from More source counts and ids; losing settle permutations spend nothing. `critic/rules/membership.py` checks occurrences and continuation links, and publication membership follows the accepted placement projection.
 
 ## What confirms the result
 
-The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and
-reasons. The reader draws the stored plan through the signed-in SvelteKit/internal API path. The critic
-reads the plan and style and reports findings; a finding is not itself a repair or proof that a bad
-edition was blocked. A plan test, a stored-plan API check and an authenticated reader check prove
-different boundaries. The operating guide names the commands and their limits.
+The composer stores a frame-specific `PagePlan` with measured primitives, reading order, provenance and reasons. Publish also stores the strict v1 `artifact_manifest` (JCS digest, OCI-shaped plan/wire descriptors, pinned shipped font/CSS/licence descriptors, embedded native-face digests, picture locators and optional stored-rendition descriptors, compact inclusion anchors and the retention promise). Publish verifies it inside the publication transaction and fails closed; reopen verifies owned artifacts and answers typed 503 on corruption while foreign editions stay 404. The reader draws the projected wire (`services/reader_plan.py`); the critic reads the stored plan and style and reports findings. A plan test, stored-plan API check and authenticated reader check prove different boundaries; [operating](composition-engine-operating.md) names the commands and their limits.
+
+## Page end, crown and style rulings
+
+- **Followup 8 blind-retest rulings:** every wall tile keeps its title and channel kicker at the readable floor, including the short-clips strip, and a long title is cut only with an explicit ellipsis recorded by the colophon; a preview grid shares the full measure among an incomplete last row, grows to the room it is offered with each meta pinned to its row foot, and prints a repeated source standfirst once while keeping both headlines; a one-cell band on a two-column page spans the measure, and a picture zone that fell back to a brief row may span too; a suite row's short column is centred against its tall lead; a foot-anchored From More band centers in the hole it is offered instead of stranding air above it; the colophon's TITLES CUT sentence states both causes truthfully (the source cut the headline or it did not fit).
+
+- **Followup 9 blind-retest ruling:** the colophon closing sheet's `beat.closing_plate_min_share` gate measures the last page's own free share (the beat row's stated law), not the room left after the caption and foot air; the sheet's tile ceiling still reads the room after the caption, so a continuation page that keeps the stated share prints the tile map and its caption exactly once and leaves no blank hole, while a page below the share prints neither.
+
+- **Followup 10 blind-retest rulings:** the cover's claimed picture prints once (`flow/book_furniture.py::_cover_claim`); a demoted lead picture whose file the cover already claimed prints no interior column figure (`flow/feature_sections.py::_column_figure` asks `column_items._first_use` on `state.drawn`), so cover p1 and lead p3 never carry the same asset; a single-column story re-pours across its own consecutive pages at one measured depth (`flow/pages/page_balance.py::balance_story_pages`, stated as `layout.story_balanced`), keeping every line and leaving band/own-picture pages protected, while two-column frames keep their column balance; a foot-anchored From More band centres in the visible gap between the page's deepest ink and the folio (`flow/pages/page_end.py::fill_last_page`) rather than in the space below where the band first sat; the magazine weekday shape states `band_max_per_edition` 3 and spotlight `anchor` foot (`curated/styles/magazine/rules.json`) so a third section-end hole fills and the band closes the foot gap (provisional style values pending owner confirmation of D183's cap).
+
+- **Followup 12 blind-retest rulings:** a heading keeps its two body lines through a following heading keep chain (flow/columns.py::need) and through single-column story balancing (flow/pages/page_balance.py::_keep_need, _units), so consecutive headings keep their spacing and no rubric heading strands with one line; band settlement measures near-tied adjacent hole orders when more holes than the permutation cap stand (flow/pages/page_end.py), so a legal hole is not starved by earlier bands taking its pool; a body subhead balances its wrapped lines (flow/measure/block_text.py) so a two-line subhead never leaves one word alone; the colophon desk headline uses the plural Other pages label (colophon.desks.headline.other) when the fallback pages bar wins.
+- **From More band (owner D183):** a reading page prints the accepted "From More" band, rationed by `band_max_per_edition` (default 2 in `curated/contracts/edition_shape.py`; the magazine shape states 3 in `curated/styles/magazine/rules.json`); page-end offers are `flow/pages/page_offers.py` and `backend/app/curated/flow/pages/page_end.py::fill_last_page` (D221: balance, own material, band); More repeats an item only as a cut story's one continuation (`flow/more_cuts.py`, D128/D130), never an uncut feature, pairing or rundown row. Provisional until a tracked owner record exists; a one-print ruling fixes the one placer, not pairing tests.
+- **Walk and crown floor:** the walk reuses the crown step and declines tie arrangements; a type front sets the display step; the crown floor keeps a crown only when the judged cast clears, cast charge does not rise and pass share does not fall (owner ruling in `backend/tests/test_curated_crown.py`); a hole is a page whose run ended (`flow/pages/page_end_hole.py`). Changes on a new owner ruling or counterexample.
+- **Followup 2 page-fit rulings:** a page the pour opens by overflow carries its section id and desk (running head, folio, page-end holes and colophon counts read the same ids); a page-end hole whose own desk has no unprinted story left draws its From More band from the edition's unprinted pool; a bottom column hole (30%+ of the page with the other column deeper by 120 px+) is offered the band in that column; a feature page whose tape strip would repeat already-drawn pictures centres its band with the item's own standfirst; a short last ledger page shares its excess height between rows; the contents prints a More row and the quiet line only when More prints no rows.
+- **Followup 3 page-fit and furniture rulings:** the cover names the lead's headline (never swaps it for the brief); the cover's picture stays reserved and interior forms pick non-duplicate pictures/tape without dropping an item from its desk; a feature page without its tape fits its title and deck to the folio room, fills the available band height and sets balanced display lines; ledger spill pages split their remaining rows evenly so a last page never carries one stranded row; a decorative ground word is not content when measuring a page hole; a column-hole page has one column band candidate, never a full-width band sharing its page; the colophon page count iterates to convergence, its press sheet includes the colophon pages and the desk chart adds an Other pages bar so the bars sum to the paper's page count; More is identified from the style's fallback desk row and back matter from BACK_MATTER_SECTIONS; a stored title whose last word opens a quote it never closes prints an ellipsis instead of the cut fragment; contents weight rows read each desk's settled desk.<id>.read when nonzero; a one-screen wall prints 1 screen; a narrow suite sub-headline steps its display size down (style row suite.sub.title_floor_px) and balances lines to avoid single-word lines.
+- **Followup 4 sync repair rulings:** the From More band's first ask honours the style's `band_pool` offer depth, with the wider pool only re-asked to fill an already-chosen band's page gap; `_fitted_lines` keeps greedy measured widths by default while a display title opts into balanced lines within that count; a phone spotlight band claims every row story it prints; the colophon press sheet caps its height at the content measure so a longer paper prints more, smaller tiles rather than a taller sheet; the size-reason ledger rejects duplicate keys so an auto-merge cannot shadow a reason.
+- **Followup 5 shared-owner rulings:** the body repeat owner removes an adjacent paragraph that is a whole sentence/semicolon or colon clause (>=8 words) of the paragraph before it, preserving refrains, separated repeats and styled quote blocks; flow/story_flow.py is the one story-run owner for story-bearing group families (body, tail, pull, card, exhibit, feature) and both item ids, consumed by page-end holes/bands and the continuation marker; flow/feature_page.py takes its title line box from form_primitives.line_px_for and prints the whole standfirst; flow/wall.py strip cells follow the picture content aspect, keep the style channel prefix wrapped, and separate labels by WallSpec.label_gap_px; flow/form_compose.compose_recipe preserves section order around route features; colophon desk counts and contents row minutes read the settled edition.desks and desk.<id>.read ledger keys; the wide exhibit plate balances its columns from picture heights, a sparse page whose story continues states the continue.on label in its spare field, and a colophon sheet centres in its free field.
+- **Followup 7 shared-owner ruling:** a suite's poster arrangement negotiates its printed story count with the cast column before it builds the lead, so the kicker counts the stories the poster actually draws (lay and poster share the same printed-count rule); a poster that cannot seat its cast falls back to the row.
+- **Followup 7 blind-retest rulings:** a spilled ledger page's head counts every story still remaining at that page's start; an unattributed quote is not a poster anchor (the page prints the item's complete brief row instead); a wall caption keeps the clip title at the readable floor, dropping to the title alone before channel/timecode alone; a contents desk line restates the items its desk pages actually print, and the colophon's front source list excludes an item printed only on the cover.
+- **Followup 6 shared-owner rulings:** flow/wall.py strip negotiation honours WallSpec.strip_px, wraps labels in WallSpec.strip_label_lines (default 2) and shares spare width across cells; line_px_for is the declared line-box owner in room support, room rows, topic-room headlines, room numerals and wall/screen furniture; room row titles use fit_lines so the whole title prints and a word never breaks mid-token; suite kicker counts the cells the plate prints (not the suite it sheds); furniture/colophon_pour.py is the one pour owner and a page break splits the unit list without dropping or repeating a unit; colophon More stat reads ledger more.items and source labels state the front-only scope; spare screens a strip cannot seat at its floor stay stated as overflow rather than printed below the floor.
+- **Colophon foot air:** `COLOPHON_FOOT_AIR_PX` is 12 px (`curated/flow/furniture/colophon.py`), not 26, so the owners row fits above the folio. Provisional until a rendered 100 % review; a back-page red needing more air moves the owners row, not the constant.
+- **Watching/Anime visual rulings:** Watching owns numbered episodes while Anime keeps show cards (`styles/magazine/desks.json`); `watch_grid` with episode cover art prints a card grid; undirected Anime falls back to a cover wall; a composition drawing nothing keeps desk content; a composed desk folio names its owning desk. Provisional until art review of rendered pages; a judged rule changes the style row, never a desk branch.

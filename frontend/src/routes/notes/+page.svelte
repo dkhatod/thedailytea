@@ -8,15 +8,13 @@
 	 */
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
-	import { readReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
+	import { readReadingContext, writeReadingContext, type ReadingContext } from '../../lib/notes/readingContext';
 	import { loadKept, keepMark, unkeepMark, keepSource, unkeepSource, setAside, clearAside } from '../../lib/api/notes';
 	import type { KeptMaterial } from '../../lib/api/notes';
 	import { loadSource } from '../../lib/api/itemVersions';
 	import { keptByNote, once, sourceByIdentity } from '../../lib/notes/readingCache';
 	import { ReadingController } from '../../lib/notes/readingController.svelte';
 	import NotebookPanel from '../../lib/notes/NotebookSurface.svelte';
-	// The study's own stylesheet: the notebook's design lives there, and a second
-	// copy of it would drift the moment either changed.
 	import '../../lib/studies/notebook/study.css';
 	import type { PageProps } from './$types';
 	import { NotebookStore } from '../../lib/notes/store.svelte';
@@ -24,10 +22,16 @@
 	import { NotebookPreferences } from '../../lib/notes/preferencesStore.svelte';
 	import { retargetLinks } from '../../lib/studies/notebook/noteLinks';
 	import { sameTitle } from '../../lib/studies/notebook/model';
-
 	let { data }: PageProps = $props();
 	let readingContext = $state<ReadingContext | null>(null);
 	onMount(() => { try { readingContext = readReadingContext(sessionStorage); } catch { /* Storage is optional. */ } });
+	function rememberPassage(target: { versionId: string; blockIndex: number; startOffset: number; endOffset: number }): void {
+		const current = readingContext;
+		if (!current || current.versionId !== target.versionId) return;
+		const next: ReadingContext = { ...current, passage: { blockIndex: target.blockIndex, startOffset: target.startOffset, endOffset: target.endOffset } };
+		readingContext = next;
+		try { writeReadingContext(sessionStorage, next); } catch {}
+	}
 
 	const store = new NotebookStore();
 	const preferences = new NotebookPreferences(untrack(() => data.preferences));
@@ -41,14 +45,8 @@
 		}
 	}
 	$effect(() => {
-		// Recovery follows authenticated identity, including a later explicit retry.
 		if (preferences.userId) untrack(() => { void prepareDeletions(); });
 	});
-	// The server already read the reader's notes, so the first paint is the real
-	// notebook. `data.problem` says the API did not answer; the page can say so
-	// without pretending the notebook is empty.
-	// `untrack`: the first paint takes the server's list once. Later reads are the
-	// queue's business, so a navigation must not quietly replace a draft.
 	store.adopt(
 		untrack(() =>
 			data.notes.map((row) => ({
@@ -64,8 +62,6 @@
 	);
 
 	let activeKey = $state<string | null>(null);
-	// One owner for the note's kept reading and the reader's unconfirmed intents
-	// (ADR-0031): the page renders what it says, and nothing else writes it.
 	const reading = new ReadingController({
 		loadKept: (id) => loadKept(id),
 		keepMark: (id, highlightId) => keepMark(id, highlightId),
@@ -79,8 +75,6 @@
 	let titleDirty = false;
 	beforeNavigate((navigation) => {
 		if (store.unsaved === 0 && !titleDirty) return;
-		// For unload, cancel invokes the browser's confirmation. Async saving is
-		// not reliable during unload; keep the current document when cancelled.
 		if (navigation.willUnload) { navigation.cancel(); return; }
 		navigation.cancel();
 		if (titleDirty) {
@@ -96,8 +90,6 @@
 		});
 	});
 
-	// Open the newest note once there is one, and keep the selection valid after a
-	// delete moves the list.
 	$effect(() => {
 		const keys = store.notes.map((note) => note.key);
 		if (keys.length === 0) {
@@ -107,16 +99,11 @@
 		if (activeKey === null || !keys.includes(activeKey)) activeKey = keys[0];
 	});
 
-	// One owner (ADR-0031): `show` seeds the first paint from the session cache, orders
-	// every read behind the latest mutation, and keeps the last reading on screen while
-	// it reconciles. The page never writes kept state itself.
 	$effect(() => {
 		reading.show(selectedServerId);
 		warmSources(reading.kept);
 	});
 
-	/** Warm each attached source before the margin asks, so its comments appear with
-	 *  the kept material rather than a beat later. Shares the margin's cache keys. */
 	function warmSources(material: KeptMaterial | null): void {
 		for (const source of material?.sources ?? []) {
 			void once(`source:item:${source.itemId}`, sourceByIdentity, () =>
@@ -125,7 +112,6 @@
 		}
 	}
 
-	/** Warm a note the reader is about to open, so switching reads as instant. */
 	function prefetchKept(id: string | null): void {
 		if (!id) return;
 		void once(`kept:${id}`, keptByNote, () => loadKept(id)).then(warmSources);
@@ -150,22 +136,14 @@
 
 	function change(key: string, patch: { title?: string; body?: string; properties?: Record<string, unknown>[] }): void {
 		navigationNotice = '';
-		// Read the old title before the edit: the draft is mutated in place.
 		const oldTitle = patch.title === undefined ? '' : (store.notes.find((note) => note.key === key)?.title ?? '');
-		// Also decide, before the edit, whether that title named exactly one note. After
-		// the edit this note carries the new title, so counting then would find none and
-		// silently drop every reference to it.
 		const soleOwner = !!oldTitle.trim() && store.notes.filter((note) => sameTitle(note.title, oldTitle)).length === 1;
 		store.edit(key, patch);
 		if (patch.title !== undefined && oldTitle !== patch.title && soleOwner) retargetReferences(oldTitle, patch.title);
-		// One save per pause in typing; the queue merges whatever arrives together.
 		clearTimeout(timer);
 		timer = setTimeout(() => void store.save(), 400);
 	}
 
-	/** A rename keeps its inbound links, like Obsidian. The caller has already checked
-	 *  that the old title named exactly one note; rewriting otherwise would hijack
-	 *  another note's links. */
 	function retargetReferences(oldTitle: string, newTitle: string): void {
 		for (const note of store.notes) {
 			const body = retargetLinks(note.body, oldTitle, newTitle);
@@ -235,6 +213,7 @@
 	onKeepSource={attachSource}
 	onPrefetchNote={prefetchKept}
 	{readingContext}
+	onPassage={rememberPassage}
 	backHref={readingContext ? `${readingContext.path}${readingContext.versionId ? '?resumeReading=1' : ''}` : '/home'}
 />
 

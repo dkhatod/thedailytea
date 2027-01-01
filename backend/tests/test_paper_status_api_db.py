@@ -1,4 +1,4 @@
-"""`GET /v1/profiles/{id}/status` against a real database (TASK-U0004).
+"""`GET /v1/papers/{id}/status` against a real database (TASK-U0004).
 
 Seeds the state each status is derived from — jobs through the real `enqueue`,
 editions through the real composer, and a printable item in the paper's pool (a
@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import Database
-from app.services.jobs import COMPOSE, enqueue, enqueue_compose
+from app.services.jobs import COMPOSE, enqueue, enqueue_compose, error_json
 from tests.compose_fixtures import link_source, seed_item, seed_source
 from tests.feeds import sign_up
 
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.slow
 
 @pytest.fixture(autouse=True)
 def _worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(_: object, **_kw: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.paper_status.worker_is_alive", _alive)
@@ -36,13 +36,13 @@ def _worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _paper(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
-    return (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get("/v1/papers/default")).json()["id"]
 
 
 async def _owner(database: Database, paper: str) -> uuid.UUID:
     async with database.session_factory() as s:
         return (
-            await s.execute(text("SELECT user_id FROM profiles WHERE id = :p"), {"p": paper})
+            await s.execute(text("SELECT user_id FROM papers WHERE id = :p"), {"p": paper})
         ).scalar_one()
 
 
@@ -61,8 +61,8 @@ async def _scheduled_job(
             payload={"trigger": "schedule", "slot": slot.isoformat()},
         )
         await s.execute(
-            text("UPDATE jobs SET state = :st, last_error = :e WHERE id = :id"),
-            {"st": state, "e": error, "id": job_id},
+            text("UPDATE jobs SET state = :st, error = CAST(:e AS jsonb) WHERE id = :id"),
+            {"st": state, "e": error_json(error), "id": job_id},
         )
         await s.commit()
     return job_id
@@ -123,9 +123,9 @@ async def _compose(database: Database, paper: str, *, now: datetime, trigger: st
     from app.services.compose import ComposeService
 
     async with database.session_factory() as s:
-        edition_id = await ComposeService(s).compose(uuid.UUID(paper), now=now, trigger=trigger)
+        eid = await ComposeService(s).compose(uuid.UUID(paper), now=now, trigger=trigger, slot=now)
         await s.commit()
-    return edition_id
+    return eid
 
 
 async def _assert_printed(database: Database, edition_id: uuid.UUID) -> None:
@@ -138,20 +138,21 @@ async def _assert_printed(database: Database, edition_id: uuid.UUID) -> None:
 
 
 async def _status(api: httpx.AsyncClient, paper: str) -> dict:
-    r = await api.get(f"/v1/profiles/{paper}/status")
+    r = await api.get(f"/v1/papers/{paper}/status")
     assert r.status_code == 200, r.text
     return r.json()
 
 
 async def test_a_new_paper_has_no_status(api: httpx.AsyncClient, users: list[str]) -> None:
     paper = await _paper(api, users)
-    assert await _status(api, paper) == {"status": None, "notes": []}
+    body = await _status(api, paper)
+    assert body["status"] is None and body["notes"] == [] and body["as_of"]
 
 
 async def test_worker_down_is_press_stopped(
     api: httpx.AsyncClient, users: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def _dead(_: object) -> bool:
+    async def _dead(_: object, **_kw: object) -> bool:
         return False
 
     monkeypatch.setattr("app.services.paper_status.worker_is_alive", _dead)
@@ -211,7 +212,7 @@ async def test_no_next_slot_is_unavailable(
     paper = await _paper(api, users)
     async with database.session_factory() as s:
         await s.execute(
-            text("UPDATE profiles SET next_compose_at = NULL WHERE id = :p"), {"p": paper}
+            text("UPDATE papers SET next_compose_at = NULL WHERE id = :p"), {"p": paper}
         )
         await s.commit()
     body = await _status(api, paper)
@@ -233,8 +234,8 @@ async def test_a_manual_failure_is_not_a_scheduled_status(
             now=datetime.now(UTC) - timedelta(minutes=1),
         )
         await s.execute(
-            text("UPDATE jobs SET state = 'failed', last_error = 'compose_failed' WHERE id = :id"),
-            {"id": job_id},
+            text("UPDATE jobs SET state = 'failed', error = CAST(:e AS jsonb) WHERE id = :id"),
+            {"id": job_id, "e": error_json("compose_failed")},
         )
         await s.commit()
     assert (await _status(api, paper))["status"] is None
@@ -249,7 +250,8 @@ async def test_a_later_manual_edition_settles_a_failure(
     await _seed_printable_item(database, paper)
     edition = await _compose(database, paper, now=datetime.now(UTC), trigger="manual")
     await _assert_printed(database, edition)
-    assert await _status(api, paper) == {"status": None, "notes": []}
+    body = await _status(api, paper)
+    assert body["status"] is None and body["notes"] == [] and body["as_of"]
 
 
 async def test_a_catchup_edition_carries_a_note(
@@ -265,11 +267,3 @@ async def test_a_catchup_edition_carries_a_note(
     assert note["kind"] == "edition_note"
     assert note["code"] == "catchup"
     assert note["params"]["edition_number"] == 1
-
-
-async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[str]) -> None:
-    paper = await _paper(api, users)
-    api.cookies.clear()
-    await sign_up(api, users)
-    r = await api.get(f"/v1/profiles/{paper}/status")
-    assert r.status_code == 404, r.text

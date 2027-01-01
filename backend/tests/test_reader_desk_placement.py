@@ -20,7 +20,7 @@ from app.curated.editor.desks import desk_for, desk_items
 from app.curated.editor.types import EditError
 from app.repositories.edition_pool import PoolCandidate
 from app.repositories.edition_sources import Source
-from app.services.curated_compose import SOURCE_POOL_CAP, cap_source_pool
+from app.services.source_cap import SOURCE_POOL_CAP, cap_source_pool
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_reader_desk_choices import STYLE
 from tests.test_reader_desk_choices import topic_story as _topic_story
@@ -190,7 +190,7 @@ def test_plan_keeps_a_capped_excluded_item_out_of_every_desk_including_more() ->
 
     def candidate(item_id: uuid.UUID, age: timedelta) -> PoolCandidate:
         ref = ItemRef(item_id, uuid.uuid4(), None, now - age, now, "a", "article")
-        return PoolCandidate(ref, source_id, "x", None, {})
+        return PoolCandidate(ref, source_id, "x", None, {}, content_hash=b"\x03" * 32)
 
     candidates = [
         candidate(ids["excluded"], timedelta(days=2)),

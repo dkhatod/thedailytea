@@ -1,10 +1,8 @@
 """Where the harness runs, and what its config says. THE ONE PLACE.
 
 The harness resolves its root from its own location, once — the entry point does
-that and hands it here. Everything else asks this module; a second `parents[2]`
-anywhere is the bug this file exists to stop. `configure` is also how a test points
-a copy of the harness at a fixture repo, so nothing has to thread a root and a
-config through forty functions.
+that and hands it here; a second `parents[2]` is the bug this file exists to stop.
+`configure` is also how a test points a copy of the harness at a fixture repo.
 """
 
 from __future__ import annotations
@@ -12,6 +10,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from typing import Any
+
+from seam_config import with_seam_checks
 
 ROOT = Path()  # set by `configure`, before any command runs
 CFG: dict[str, Any] = {}
@@ -66,4 +66,4 @@ def load_toml(root: Path) -> dict[str, Any]:
             merged[k] = {**merged[k], **v}
         else:
             merged[k] = v
-    return merged
+    return with_seam_checks(merged, root)

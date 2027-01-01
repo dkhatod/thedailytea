@@ -86,8 +86,7 @@ class RecipeRepository(BaseRepository):
     async def update(self, recipe_id: uuid.UUID, *, name: str, recipe: dict[str, Any]) -> RecipeRow:
         row = await self._session.execute(
             text(
-                "UPDATE recipes SET name = :name, recipe = CAST(:recipe AS jsonb),"
-                " updated_at = now()"
+                "UPDATE recipes SET name = :name, recipe = CAST(:recipe AS jsonb)"
                 " WHERE id = :id AND user_id = :user_id"
                 " RETURNING id, name, recipe, created_at, updated_at"
             ),

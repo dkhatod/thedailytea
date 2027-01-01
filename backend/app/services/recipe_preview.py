@@ -24,6 +24,7 @@ import httpx
 
 from app.core.errors import AppError
 from app.fetch import build_client
+from app.fetch.policy import SAFE, STEALTH
 from app.fetch.scrape import (
     FetchedPage,
     ScrapeError,
@@ -96,21 +97,30 @@ def preview_items(resolved: ScrapedPage, page_url: str, *, limit: int) -> list[d
     return [preview_item(dict(item.fields), page_url) for item in resolved.items[:limit]]
 
 
-def _renderer(recipe: ScrapeRecipe) -> Callable[[str], Awaitable[RenderedPage]] | None:
-    if recipe.mode != "render":
+def _renderer(
+    recipe: ScrapeRecipe, *, allow_stealth_render: bool
+) -> Callable[[str], Awaitable[RenderedPage]] | None:
+    if recipe.mode != "render" or not allow_stealth_render:
         return None
     # A render is a browser launch, so this import stays lazy. The normal API
     # boot never pays for Scrapling; only an explicit render does.
     from app.fetch.render import RenderService
 
-    return RenderService(timeout_ms=RENDER_TIMEOUT_MS).render
+    service = RenderService(timeout_ms=RENDER_TIMEOUT_MS)
+
+    async def render(url: str) -> RenderedPage:
+        return await service.render(url, solve_cloudflare=True)
+
+    return render
 
 
-async def fetch_page(recipe: ScrapeRecipe) -> FetchedPage:
+async def fetch_page(recipe: ScrapeRecipe, *, allow_stealth_render: bool = False) -> FetchedPage:
     """Read the page once, through the host's guarded client. No selectors yet."""
     try:
-        async with build_client(timeout_s=PREVIEW_TIMEOUT_S) as http:
-            return await ScrapeService(http=http, render=_renderer(recipe)).read(recipe)
+        mode = STEALTH if allow_stealth_render else SAFE
+        async with build_client(timeout_s=PREVIEW_TIMEOUT_S, mode=mode) as http:
+            renderer = _renderer(recipe, allow_stealth_render=allow_stealth_render)
+            return await ScrapeService(http=http, render=renderer).read(recipe)
     except ScrapeError as exc:
         raise RecipePreviewError(f"{exc.kind}: {exc.detail}") from exc
     except httpx.HTTPError as exc:
@@ -134,14 +144,16 @@ def resolve_page(page: FetchedPage, recipe: ScrapeRecipe) -> ScrapedPage:
         raise RecipePreviewError(f"{exc.kind}: {exc.detail}") from exc
 
 
-async def preview_recipe(recipe: dict[str, Any]) -> dict[str, Any]:
+async def preview_recipe(
+    recipe: dict[str, Any], *, allow_stealth_render: bool = False
+) -> dict[str, Any]:
     """Fetch a recipe once and return its first items, or raise PreviewError."""
     checked = checked_recipe(recipe)
     # A preview is an inspection, not a full ingest. Three items are enough to
     # show whether the item selector and the title/link fields work.
     preview = dataclasses.replace(checked, limit=min(checked.limit, PREVIEW_LIMIT))
     started = time.monotonic()
-    page = await fetch_page(preview)
+    page = await fetch_page(preview, allow_stealth_render=allow_stealth_render)
     items = preview_items(resolve_page(page, preview), page.url, limit=PREVIEW_LIMIT)
     return {
         "page_url": page.url,

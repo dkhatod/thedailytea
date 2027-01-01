@@ -34,7 +34,7 @@ from app.services.picture_page_need import (
     printed_pictures,
 )
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -225,7 +225,7 @@ async def test_compose_calls_the_hook_with_the_decided_plan_and_writes_that_plan
     assert len(seen) == 1
     stored = (
         await session.execute(
-            text("SELECT composer_plan FROM editions WHERE id = :e"), {"e": edition}
+            text("SELECT composition_plan FROM editions WHERE id = :e"), {"e": edition}
         )
     ).scalar_one()
     assert json.dumps(stored, sort_keys=True) == json.dumps(seen[0].composer_plan, sort_keys=True)
@@ -279,10 +279,11 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " :version, :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+            " :version, 14, 'page-plan/14', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
@@ -291,6 +292,15 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
             "now": NOW,
             "u": user,
             "version": CURRENT_VERSION,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version=CURRENT_VERSION,
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
+            ),
         },
     )
     plan = {

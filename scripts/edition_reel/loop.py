@@ -31,6 +31,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "backend"))
 
 from compose_days import engine_key, style_sha256  # noqa: E402
+from day_input import resolve_days  # noqa: E402
 from reel import FRAMES, free_port, reuse_or_compose  # noqa: E402
 from release_checks import release_rows  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
@@ -854,16 +855,6 @@ def handler_for(out: Path) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def resolve_days(days: list[str], corpora: list[Path]) -> dict[Path, list[str]]:
-    groups: dict[Path, list[str]] = {}
-    for day in days:
-        found = next((corpus for corpus in corpora if (corpus / f"{day}.json").is_file()), None)
-        if found is None:
-            raise FileNotFoundError(f"no day {day!r} in {', '.join(str(c) for c in corpora)}")
-        groups.setdefault(found, []).append(day)
-    return groups
-
-
 def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, Any]:
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -872,17 +863,18 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
     errors: list[dict[str, str]] = []
     # The watcher is long-lived: the style loader's cache would hide a saved bad key.
     _style_document.cache_clear()
+    groups = resolve_days(args.days, [Path(c).resolve() for c in args.corpus])
     try:
         style_hash = style_sha256()
     except (ValueError, OSError) as error:
         errors.append(style_error(error, error_file(error)))
         style_hash = "invalid"
-        # Keep the last good frames on the page; a bad key must not blank the wall.
-        for day in args.days:
-            previous = out / f"{day}.json"
-            if previous.is_file():
-                bundles[day] = json.loads(previous.read_text())
-    for corpus, days in resolve_days(args.days, [Path(c).resolve() for c in args.corpus]).items():
+        for days in groups.values():
+            for day in days:
+                previous = out / f"{day}.json"
+                if previous.is_file():
+                    bundles[day] = json.loads(previous.read_text())
+    for corpus, days in groups.items():
         if style_hash == "invalid":
             break
         try:

@@ -1,38 +1,29 @@
 """Is a repo-wide search's silence an answer, or a blind spot? Three halves, each able to go red.
 
-On 15 Dec 2026 a blind lane ran `rg 'reading.?time|readingTime|min read|words_per_min' .`, got no
-output, and spent five minutes re-running it with different flags before it started returning
-hits. It never learned why the first run was empty — and could not, because an empty result and a
-broken search print the same nothing. Two facts made that undecidable:
-
-* **The invocation hides paths and says so nowhere.** `.gitignore:12` ignores `harness-local/`,
-  so `rg` from the root cannot see `harness-local/agent-workflow/` — the standard that governs the
-  repository, and the briefs themselves. Measured 15 Dec on a lane worktree, a phrase that lives in
-  four `harness-local/agent-workflow/*.md` files: `rg -c 'the five commands' .` names one file
-  (`docs/harness/CONTEXT-PLAN.md`), and the other four appear only under `--no-ignore`.
+* **The invocation hides paths and says so nowhere.** `.gitignore` ignores per-developer local
+  material such as `harness-local/`, so `rg` from the root cannot see it. This page prints the
+  paths a search walks and the paths it hides instead of letting silence stand for absence.
 * **A miss and an error wear the same face.** `rg` exits 1 when it searched and found nothing and 2
-  when the pattern was invalid or the path was not there. An invoker that keeps stdout and drops
-  the code cannot tell "absent" from "never asked". `scripts/found_nothing.py` already owns the
-  sentence a reader prints for the first case; this file makes the second case impossible to reach
-  without saying so.
+  when the pattern was invalid or the path was not there. `scripts/found_nothing.py` already owns
+  the sentence a reader prints for the first case; this file makes the second case impossible to
+  reach without saying so.
 
 So this instrument does not search for a *thing*; it searches for the *search*: a phrase known to
 be in a known file must come back with that file, a phrase known not to exist must come back as
 exit 1 on zero output, and the set of paths the invocation walks must match the set this page
-declares. Then it prints that set, because a search command that hides `harness-local/` without
-naming it is `git grep`'s lesson again: `git grep` cannot see an untracked file at all, and one
-lane's "no matches" was vacuous for exactly that reason.
+declares: product source roots walked, per-developer local material excluded, and product docs
+visible. Then it prints that set, because a search command that hides paths without naming them is
+`git grep`'s lesson again: `git grep` cannot see an untracked file at all.
 
 Exit 0 every half held · 1 a half is blind (the page names which, and what it means) · 2 nothing
 could be measured (no `rg` on this host, or the tree is not where it was said to be) — never green.
 
     uv run python scripts/check_search_truth.py [--root DIR]
 
-What this cannot see, and does not claim: whether the phrase is the phrase a lane wanted (it pins
+What this cannot see, and does not claim: whether the phrase is the phrase a reader wanted (it pins
 *finding*, not relevance); whether a human's own alias, `RIPGREP_CONFIG_PATH` or shell function is
 what hid the hits (`rg` here is the plain binary on `PATH`, and `--root` is the tree); and whether
-an ignored path holds the answer — the third half reports that paths are ignored, and the scope
-block names `--no-ignore` as the way to read them.
+an ignored path holds the answer — the scope block names `--no-ignore` as the way to read it.
 """
 
 from __future__ import annotations
@@ -52,38 +43,17 @@ EXIT_OK = 0
 EXIT_BLIND = 1
 EXIT_UNMEASURED = 2
 
-# The phrase and the file that holds it: `scripts/tests/test_check_search_truth.py` guards the pair
-# in a fixture tree, and a lane that renames the cost rule updates this line with the rename.
 PRESENT_PHRASE = "single cost rule"
 PRESENT_FILE = "backend/app/curated/contracts/minutes.py"
 
-# A phrase shaped like a query a lane would type, and built from parts so that this file's own
-# text cannot hold the joined phrase — a probe the checker contaminates is a probe that always
-# reports "stale" and tests nothing.
 ABSENT_PHRASE = "zz" + "-search-truth-absent-" + "probe"
 
 # Directories a default root search must walk, because they are the product and its proofs.
 REQUIRED_ROOTS = ("backend", "docs", "frontend", "harness", "scripts")
 
-# `harness-local/` is per-developer material. `.ignore` whitelists the prose that governs the repo
-# (agent-workflow markdown, `briefs/`, `recon/`) and nothing else. These subtrees must contribute
-# zero files to a default search: on 15 Dec the whitelist re-included all of `harness-local/` and a
-# root search walked 5708 files of corpus, cache and review (3.4 GB read, 2293 of them under
-# `review/` alone) — a hundred times the 33 MB a bare worktree costs, for material the file's own
-# comment says must stay out. Exact zero rather than a ceiling: a widened whitelist is the failure,
-# and it is the one thing a count can name without arguing about how many briefs a lane wrote.
-HEAVY_DIRS = (
-    "harness-local/agent-workflow/scratch",
-    "harness-local/cache",
-    "harness-local/corpus",
-    "harness-local/evidence",
-    "harness-local/review",
-    "harness-local/runs",
-    "harness-local/scratch",
-)
+LOCAL_ROOT = "harness-local"
 
-# The prose half needs a directory of markdown that a lane can find without `--no-ignore`.
-PROSE_DIR = "harness-local/agent-workflow/briefs"
+PRODUCT_DOC = "harness/README.md"
 
 
 @dataclass(frozen=True)
@@ -102,7 +72,7 @@ class Row:
 
 
 def search(root: Path, *args: str) -> tuple[int, list[str], str]:
-    """Run `rg` the way a lane does — no flags of our own — and keep code, lines and stderr.
+    """Run `rg` the way a reader does — no flags of our own — and keep code, lines and stderr.
 
     The code is returned rather than folded into "found/not found" on purpose: 1 is an answer and
     2 is a failure, and the whole point of this instrument is that a caller can tell them apart.
@@ -185,7 +155,7 @@ def census(root: Path) -> tuple[Counter[str], list[str]]:
 
 
 def scope_rows(root: Path, counts: Counter[str], paths: list[str]) -> list[Row]:
-    """The declared scope against the measured one: source walked, heavy material not, prose yes."""
+    """The declared scope against the measured one: source walked, local data not, docs visible."""
     rows: list[Row] = []
     missing = [name for name in REQUIRED_ROOTS if (root / name).is_dir() and not counts[name]]
     rows.append(
@@ -198,64 +168,56 @@ def scope_rows(root: Path, counts: Counter[str], paths: list[str]) -> list[Row]:
         )
     )
 
-    local = [one for one in paths if one.startswith("harness-local/")]
-    walked_heavy = Counter(
-        name for one in local for name in HEAVY_DIRS if one.startswith(name + "/")
-    )
+    local = [one for one in paths if one.startswith(LOCAL_ROOT + "/")]
+    walked = Counter("/".join(one.split("/")[:2]) for one in local)
     rows.append(
         Row(
-            "heavy",
-            not walked_heavy,
-            f"{len(local)} harness-local file(s) walked, all prose"
-            if not walked_heavy
-            else "heavy material walked by a default search (meant to stay behind `.ignore`): "
-            + ", ".join(f"{name} {count}" for name, count in walked_heavy.most_common()),
+            "local",
+            not walked,
+            "0 per-developer local file(s) walked"
+            if not walked
+            else "per-developer local material walked by a default search (meant to stay behind "
+            "`.ignore`/`.gitignore`): "
+            + ", ".join(f"{name} {count}" for name, count in walked.most_common()),
         )
     )
 
-    prose_visible = [one for one in paths if one.startswith(PROSE_DIR + "/")]
-    prose = root / PROSE_DIR
-    if not prose.is_dir():
+    doc = root / PRODUCT_DOC
+    if not doc.is_file():
         rows.append(
             Row(
-                "prose", True, f"{PROSE_DIR} not in this tree — the prose half is unverifiable here"
+                "product-doc",
+                True,
+                f"{PRODUCT_DOC} not in this tree — the document half is unverifiable here",
             )
         )
         return rows
-    if prose_visible:
-        rows.append(
-            Row("prose", True, f"{PROSE_DIR} visible from the root ({len(prose_visible)} file(s))")
-        )
+    if any(one == PRODUCT_DOC for one in paths):
+        rows.append(Row("product-doc", True, f"{PRODUCT_DOC} visible from the root"))
     else:
         rows.append(
             Row(
-                "prose",
+                "product-doc",
                 False,
-                f"{PROSE_DIR} holds {_count_files(prose)} file(s) and a default root search sees "
-                f"none — the law is unfindable from the root: `.gitignore` hides it and only a "
-                f"`.ignore` whitelist brings prose back. `rg --files {PROSE_DIR}` lists them "
-                f"anyway, and that is the trap: an explicit path is never filtered, so it reads "
-                f"as visible when the root cannot see it",
+                f"{PRODUCT_DOC} exists and a default root search cannot see it — product docs must "
+                f"not be hidden by ignore rules",
             )
         )
     return rows
-
-
-def _count_files(path: Path) -> int:
-    return sum(1 for one in path.rglob("*") if one.is_file())
 
 
 def scope_block(root: Path, counts: Counter[str]) -> list[str]:
     """What a repo-wide search looks at, and what it does not: printed on every run."""
     walked = ", ".join(f"{name} {count}" for name, count in counts.most_common())
     return [
-        f"search scope at {_sha(root)} (`rg PATTERN .` from {root.name}/, no flags — what a lane "
-        f"types first):",
+        f"search scope at {_sha(root)} (`rg PATTERN .` from {root.name}/, no flags):",
         f"  walked {sum(counts.values())} file(s): {walked}",
-        "  blind unless you ask: `harness-local/` outside the agent-workflow prose (per-developer,",
-        "    `.gitignore:12`), `.git/` and every dot-directory, binary files, and each path",
-        "    `.ignore`/`.gitignore` names (corpus, cache, review, *.jsonl, *.png, node_modules/,",
-        "    .venv/). `git grep` sees none of the ignored paths at all — it reads the index only.",
+        "  blind unless you ask: per-developer local material such as `harness-local/` "
+        "(gitignored),",
+        "    `.git/` and every dot-directory, binary files, and each path `.ignore`/`.gitignore` "
+        "names",
+        "    (*.jsonl, *.png, node_modules/, .venv/). `git grep` sees none of the ignored paths at",
+        "    all — it reads the index only.",
         "  to look anyway: `rg --no-ignore --hidden PATTERN .`, or `rg --files <dir>` for one "
         "dir's set; `make search-selftest` re-proves the halves above.",
     ]

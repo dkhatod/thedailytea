@@ -16,10 +16,10 @@ import errno
 import functools
 import hashlib
 import http.client
-import io
 import ipaddress
 import os
 import socket
+import sys
 import tempfile
 import urllib.error
 import urllib.parse
@@ -30,6 +30,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "backend"))
+
+from app.core.image_decode import ImageDecodeError, decode_image  # noqa: E402
 
 DEFAULT_TIMEOUT = 15.0
 DEFAULT_ATTEMPTS = 2
@@ -351,13 +356,9 @@ def _valid_image(data: bytes, extension: str) -> bool:
     if kind == "svg":
         return _valid_svg(data)
     try:
-        from PIL import Image
-    except ImportError:
-        return False
-    try:
-        with Image.open(io.BytesIO(data)) as image:
+        with decode_image(data) as image:
             image.verify()
-    except Exception:
+    except (ImageDecodeError, ImportError):
         return False
     return True
 

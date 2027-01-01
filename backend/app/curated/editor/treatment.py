@@ -1,7 +1,7 @@
 """A paper's treatment of one source: how it prints, not whether it prints.
 
 The owner's decision (plan §8.0, "Settings at scale"; migration 0022) puts one treatment
-on **the paper's link to a source** (`profile_sources.treatment`), so the same source can
+on **the paper's link to a source** (`paper_sources.treatment`), so the same source can
 be featured in one paper and listed in another (ADR-0092 amendment). Two values:
 
 - **`list_only`** — the reader wants the source's items listed, not given room. The item

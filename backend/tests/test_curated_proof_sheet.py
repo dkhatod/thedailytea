@@ -26,8 +26,8 @@ from app.curated.flow.book import cuts_for
 from app.curated.flow.continuation import with_continuation
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts, legacy_picture
-from tests.wall_fixtures import CLIPS_DESK, STILL, WALLED_DESK
+from tests.curated_editor_fixtures import edition, facts
+from tests.wall_fixtures import CLIPS_DESK, WALLED_DESK, still
 
 
 def _style(sheet: bool = True) -> Style:
@@ -53,7 +53,7 @@ def _videos(count: int) -> list[Any]:
             creator=f"Channel {index % 3}",
             outlet="YouTube",
         )
-        out.append(item.model_copy(update={"picture": legacy_picture(**STILL)}))
+        out.append(item.model_copy(update={"picture": still()}))
     return out
 
 
@@ -337,7 +337,7 @@ def _sharpened(count: int) -> list[Any]:
     return [
         one.model_copy(
             update={
-                "picture": legacy_picture(**{**STILL, "sharpness": sharpness.get(index, 0.5)}),
+                "picture": still(sharpness=sharpness.get(index, 0.5)),
             }
         )
         for index, one in enumerate(items)

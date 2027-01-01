@@ -23,7 +23,7 @@ from app.curated.critic import rhythm as critic_rhythm
 from app.curated.critic.rhythm import score, spreads_of
 from app.curated.flow import candidate_walk
 from app.curated.flow.choices import Candidate
-from tests.test_curated_critic_fixture import page, plan_of, text
+from tests.curated_critic_fixture import page, plan_of, text
 from tests.test_curated_rhythm import FRAME, STYLE, _grid_page, _mixed_spread, _row
 
 #: The flat class's name, as the judge must state it.
@@ -167,7 +167,7 @@ def _crowned(
     cost: Any,
     judge: Any,
 ) -> tuple[Any, PagePlan, tuple[float, ...]]:
-    from tests.test_curated_critic_fixture import editorial_of
+    from tests.curated_critic_fixture import editorial_of
 
     incumbent = Candidate({}, {}, {}, editorial_of())
     return candidate_walk.crowns(

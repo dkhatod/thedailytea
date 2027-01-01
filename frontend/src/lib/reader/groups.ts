@@ -1,5 +1,5 @@
 /**
- * Groups and movement (docs/reader-rebuild-design.md (Camera and movement)).
+ * Groups and movement (docs/reader.md (Camera and movement)).
  *
  * A group is the unit the camera frames: one page, or two consecutive pages in
  * reading order. There is no even-count assumption — a 5-page paper is

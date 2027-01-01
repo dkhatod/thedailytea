@@ -3,7 +3,7 @@
 The pages under `backend/tests/fixtures/stories/` are **shaped** like the publisher's,
 with invented words: a real article's text is the publisher's, so it is not committed.
 The shape is what the extractor has to survive, and the live smoke run is the real
-material (`harness-local/agent-workflow/evidence/dk0380/handoff.md`).
+material.
 """
 
 from __future__ import annotations
@@ -446,9 +446,9 @@ async def test_fetched_page_without_an_extract_keeps_the_feed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unreadable page must not replace an excerpt with unknown site chrome."""
-    import trafilatura
+    from app.plugins import feedparse
 
-    monkeypatch.setattr(trafilatura, "extract", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(feedparse, "_extract_html", lambda *_args, **_kwargs: None)
     url = "https://example.test/news/ferry"
     ctx = Context(
         {"https://example.test/robots.txt": robots_allowing(), url: page("ars-story.html")}

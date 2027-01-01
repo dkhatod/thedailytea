@@ -1,13 +1,14 @@
 """The blind-file inventory: every non-test python file no selector rung attributes.
 
 A blind file — no static importer, not a `conftest.py`, not a test helper in a test directory,
-not a declared load site, not matched by a declared `[[visibility.data_edges]]` row — makes
+not a declared load site, not matched by a declared `[[tool.tdt.visibility.data_edges]]` row — makes
 `scripts/impact.py::select` fall back to the whole suite (`no importer: …`). The fallback is
 honest and stays; what this file refuses is a **new** blind file arriving unnoticed.
 
 `scripts/blind_pins.json` pins the remaining blind files with a reason each. The guard runs both
 directions: a blind file not in the pins reds and names the path and the two ways out (declare a
-real edge in `harness/harness.toml [[visibility.data_edges]]`, or pin it with a reason here), and
+real edge in `pyproject.toml [[tool.tdt.visibility.data_edges]]`, or pin it with a reason here),
+and
 a pinned path that is no longer blind (or is gone) reds — delete the row and lower the pinned
 count, because the list may only shrink.
 """
@@ -16,20 +17,25 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from harness.core import proc  # pyrefly: ignore[missing-import]
-from scripts import impact, verify_changed
-from scripts.impact import Selection
 
 ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT), str(Path(__file__).resolve().parent)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import test_blind_inventory_scan as scan_blind  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import impact, verify_changed  # noqa: E402
+
 PINS = ROOT / "scripts" / "blind_pins.json"
 
-#: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
-#: pin that recomputes itself pins nothing. The count may only fall; a new blind file needs a reason
-#: *and* this owner-visible bump argued in review.
-BLIND_PINNED = 8
+# why: reviewed ceiling may only fall and a new blind pin needs a reviewed bump · test owner
+# why: the pin count equals the row count and both lower together · test owner
+BLIND_PINNED = 5
 
 
 @pytest.fixture(autouse=True)
@@ -72,12 +78,12 @@ def test_no_new_blind_python_file_arrives_unpinned() -> None:
     """A new blind file reds, naming the path and both ways out."""
     reasons = _pins()["reasons"]
     assert isinstance(reasons, dict)
-    found = set(impact.blind_files(ROOT))
+    found = set(scan_blind.repository_blind_files())
     new = sorted(found - set(reasons))
     assert not new, (
         f"{new} is blind: no importer, load site or declared edge reaches it. Two ways out: "
-        "declare the real consumer in harness/harness.toml [[visibility.data_edges]] (glob, "
-        "tests, why), or pin it with a reason in scripts/blind_pins.json."
+        "declare the real consumer in pyproject.toml [[tool.tdt.visibility.data_edges]] "
+        "(glob, tests, why), or pin it with a reason in scripts/blind_pins.json."
     )
 
 
@@ -96,7 +102,7 @@ def test_the_pinned_inventory_may_only_shrink() -> None:
         f"the blind inventory holds {len(reasons)} rows and pins {pins['pinned']}; "
         "keep the two equal and lower both when a row goes"
     )
-    found = set(impact.blind_files(ROOT))
+    found = set(scan_blind.repository_blind_files())
     gone = sorted(set(reasons) - found)
     assert not gone, (
         f"{gone} is no longer blind: delete its row in scripts/blind_pins.json and lower "
@@ -192,7 +198,7 @@ def test_the_plugin_load_sites_and_vulture_whitelist_are_declared_edges() -> Non
         "scripts/tests/test_static_argv_parity.py",
         "harness/tests/test_primitive_duplication.py",
     ), rows["backend/vulture_whitelist.py"]
-    assert "backend/vulture_whitelist.py" not in impact.blind_files(ROOT)
+    assert "backend/vulture_whitelist.py" not in scan_blind.repository_blind_files()
 
 
 def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:
@@ -200,9 +206,9 @@ def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:
     root = _tree(
         tmp_path,
         **{
-            "harness__harness.toml": (
-                '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
-                '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
+            "pyproject.toml": (
+                '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+                '\n[[tool.tdt.visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
                 'tests = ["scripts/tests/test_missing.py"]\n'
                 'why = "the guard test does not exist"\n'
             ),
@@ -218,11 +224,11 @@ def test_malformed_declared_edge_rows_are_reported_not_skipped(tmp_path: Path) -
     root = _tree(
         tmp_path,
         **{
-            "harness__harness.toml": (
-                '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
-                '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
+            "pyproject.toml": (
+                '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+                '\n[[tool.tdt.visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
                 'tests = "scripts/tests/test_mod.py"\nwhy = "tests is a string, not a list"\n'
-                '\n[[visibility.data_edges]]\ntests = ["scripts/tests/test_mod.py"]\n'
+                '\n[[tool.tdt.visibility.data_edges]]\ntests = ["scripts/tests/test_mod.py"]\n'
                 'why = "a row with no glob at all"\n'
             )
         },
@@ -237,15 +243,15 @@ def test_blind_files_names_the_unreached_and_skips_declared_imported_and_tests(
 ) -> None:
     """The predicate itself: imported, declared and test files are not blind."""
     edge = (
-        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
-        '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
+        '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+        '\n[[tool.tdt.visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
         'tests = ["scripts/tests/test_mod.py"]\n'
         'why = "launched by path in the test; no import statement names it"\n'
     )
     root = _tree(
         tmp_path,
         **{
-            "harness__harness.toml": edge,
+            "pyproject.toml": edge,
             "scripts__mod.py": "VALUE = 1\n",
             "scripts__lonely.py": "VALUE = 1\n",
             "scripts__tests__test_mod.py": (
@@ -260,15 +266,15 @@ def test_blind_files_names_the_unreached_and_skips_declared_imported_and_tests(
 # --- the `declared` rung, in the selection and in `verify-changed`'s plan ----------------------
 
 EDGE = (
-    '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
-    '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
+    '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+    '\n[[tool.tdt.visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
     'tests = ["scripts/tests/test_mod.py"]\n'
     'why = "written by scripts/census.py and opened by path in the test; nothing imports it"\n'
 )
 
 
 def test_a_declared_data_file_change_selects_the_test_that_opens_it(tmp_path: Path) -> None:
-    root = _tree(tmp_path, **{"harness__harness.toml": EDGE})
+    root = _tree(tmp_path, **{"pyproject.toml": EDGE})
     _write(root, "evidence/projection/census.json", '{"counts": {}}\n')
     found = impact.select(root, "HEAD")
     assert found.changed == (), found.changed
@@ -283,7 +289,7 @@ def test_a_deleted_declared_data_file_selects_the_test_that_opens_it(tmp_path: P
     root = _tree(
         tmp_path,
         **{
-            "harness__harness.toml": EDGE,
+            "pyproject.toml": EDGE,
             "evidence__projection__census.json": '{"counts": {}}\n',
         },
     )
@@ -301,7 +307,7 @@ def test_a_declared_python_writer_selects_its_test_instead_of_falling_back(tmp_p
     root = _tree(
         tmp_path,
         **{
-            "harness__harness.toml": writer,
+            "pyproject.toml": writer,
             "evidence__projection__census.py": "VALUE = 1\n",
         },
     )
@@ -317,8 +323,8 @@ def test_the_blind_fallback_names_the_file_and_the_declared_edge_fix(tmp_path: P
     root = _tree(
         tmp_path,
         **{
-            "harness__harness.toml": (
-                '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+            "pyproject.toml": (
+                '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
             )
         },
     )
@@ -326,7 +332,7 @@ def test_the_blind_fallback_names_the_file_and_the_declared_edge_fix(tmp_path: P
     found = impact.select(root, "HEAD")
     assert found.fallback.startswith("no importer:"), found.fallback
     assert "evidence/projection/lonely.py" in found.fallback, found.fallback
-    assert "[[visibility.data_edges]]" in found.fallback, found.fallback
+    assert "[[tool.tdt.visibility.data_edges]]" in found.fallback, found.fallback
     assert "scripts/blind_pins.json" in found.fallback, found.fallback
 
 
@@ -348,8 +354,8 @@ def _selection(
     data: tuple[str, ...] = (),
     fallback: str = "",
     rule: str = "",
-) -> Selection:
-    return Selection(
+) -> impact.Selection:
+    return impact.Selection(
         base="HEAD",
         changed=changed,
         tests=tests,
@@ -361,8 +367,8 @@ def _selection(
     )
 
 
-def _doc_only(_root: Path, _base: str) -> Selection:
-    return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
+def _doc_only(_root: Path, _base: str) -> impact.Selection:
+    return impact.Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
 
 
 def test_a_declared_edge_change_is_selected_for_a_writer_and_a_data_file(
@@ -402,10 +408,10 @@ def test_the_plan_on_a_blind_file_names_the_file_the_fix_and_exits_one(
         changed=("evidence/projection/census.py",),
         tests=(),
         fallback="no importer: nothing static reaches evidence/projection/census.py — declare"
-        " in [[visibility.data_edges]] or pin in scripts/blind_pins.json",
+        " in [[tool.tdt.visibility.data_edges]] or pin in scripts/blind_pins.json",
     )
     assert verify_changed.print_plan(blind) == 1
     out = capsys.readouterr().out
     assert "evidence/projection/census.py" in out, out
-    assert "[[visibility.data_edges]]" in out, out
+    assert "[[tool.tdt.visibility.data_edges]]" in out, out
     assert "whole suite" in out, out

@@ -82,7 +82,7 @@ def lake(tmp: Path, rows) -> Path:
     import duckdb
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "harness" / "bin"))
-    from tdt_test_visibility import lake as lake_module
+    from tools.test_visibility import lake as lake_module
 
     path = tmp / "visibility.duckdb"
     conn = duckdb.connect(str(path))

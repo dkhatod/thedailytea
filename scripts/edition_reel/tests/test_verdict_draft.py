@@ -16,7 +16,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 from verdict_draft import append_note, make_draft, run_capture, write_draft  # noqa: E402
 
-LEDGER = REPO / "harness-local" / "agent-workflow" / "evidence" / "taste-ledger"
+LEDGER = REPO / "harness-local" / "evidence" / "taste-ledger"
 pytestmark = pytest.mark.skipif(
     not (LEDGER / "capture.py").is_file(), reason="taste ledger is not local"
 )

@@ -42,11 +42,18 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import quote, urlsplit, urlunsplit
+from typing import cast
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.probes import setup_readiness  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts.setup_db import (  # noqa: E402
+    apply_migrations,
+    compose_database_url,
+    probe_database,
+    redact_url,
+)
 
 MIN_NODE_MAJOR = 26
 DOCKER_HINT = "Docker Desktop, OrbStack, Colima or Podman"
@@ -71,33 +78,6 @@ TEST_DB_URL = "url"
 # =============================================================================
 
 
-def compose_database_url(user: str, password: str, host: str, port: str, database: str) -> str:
-    """Build a Postgres URL, percent-encoding every part that can contain one.
-
-    A password containing `@` or `/` silently corrupts an unescaped URL: the
-    host becomes part of the password, and the failure appears later as an
-    authentication error against the wrong server.
-    """
-    return (
-        f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}"
-        f"@{host}:{port}/{quote(database, safe='')}"
-    )
-
-
-def redact_url(url: str) -> str:
-    """Return `url` with the password replaced by `***`.
-
-    Never print a credentialed URL: §10 and docs/testing-and-deployment.md
-    forbid logging secrets, and setup output is frequently pasted into issues.
-    """
-    parts = urlsplit(url)
-    if "@" not in parts.netloc:
-        return url
-    credentials, host_port = parts.netloc.rsplit("@", 1)
-    user = credentials.split(":", 1)[0]
-    return urlunsplit((parts.scheme, f"{user}:***@{host_port}", parts.path, "", ""))
-
-
 def postgres_url_problem(url: str) -> str | None:
     """Return a human-facing reason `url` is not a usable Postgres URL.
 
@@ -112,7 +92,7 @@ def postgres_url_problem(url: str) -> str | None:
         port = parts.port  # touches the port: raises ValueError on a bad authority
     except ValueError:
         return "unparsable port (typo?)"
-    if not parts.scheme.startswith("postgres"):
+    if not parts.scheme.startswith("postgresql"):
         return f"not a postgresql:// URL (scheme {parts.scheme!r})"
     if not parts.hostname:
         return "no host"
@@ -764,6 +744,22 @@ def install_node(report: Report) -> bool:
     return True
 
 
+def chosen_test_url(choices: Choices) -> str | None:
+    """The disposable test database URL this setup chose, or None when skipped."""
+    if choices.test_db == TEST_DB_DOCKER:
+        local = choices.local
+        return compose_database_url(
+            local["user"],
+            local["password"],
+            "localhost",
+            local["port"],
+            f"{local['db']}{TEST_DB_SUFFIX}",
+        )
+    if choices.test_db == TEST_DB_URL:
+        return choices.test_url
+    return None
+
+
 def configure_env(report: Report, *, choices: Choices, force: bool) -> bool:
     """Create `.env` from the template, then write the chosen database settings."""
     print("\n[4/6] Configuration")
@@ -820,20 +816,11 @@ def configure_env(report: Report, *, choices: Choices, force: bool) -> bool:
     else:
         report.skip("app database configuration left unchanged")
 
-    if choices.test_db == TEST_DB_DOCKER:
-        local = choices.local
-        test_url = compose_database_url(
-            local["user"],
-            local["password"],
-            "localhost",
-            local["port"],
-            f"{local['db']}{TEST_DB_SUFFIX}",
-        )
+    test_url = chosen_test_url(choices)
+    if test_url is not None:
         content = set_env_value(content, "TEST_DATABASE_URL", test_url)
-        report.ok(f"test database: local container ({redact_url(test_url)})")
-    elif choices.test_db == TEST_DB_URL:
-        content = set_env_value(content, "TEST_DATABASE_URL", choices.test_url)
-        report.ok(f"test database: supplied URL ({redact_url(choices.test_url)})")
+        place = "local container" if choices.test_db == TEST_DB_DOCKER else "supplied URL"
+        report.ok(f"test database: {place} ({redact_url(test_url)})")
     else:
         content = set_env_value(content, "TEST_DATABASE_URL", None)
         report.note(
@@ -886,26 +873,12 @@ def start_local_container(report: Report) -> bool:
     return True
 
 
-def apply_migrations(report: Report, url: str, *, label: str) -> bool:
-    """Run migrations against `url` via an env override.
-
-    Environment variables take precedence over `.env` in pydantic-settings, so
-    the override wins without rewriting the file.
-    """
-    env = {**os.environ, "DATABASE_URL": url, "DATABASE_DIRECT_URL": url}
-    result = run(["uv", "run", "python", "scripts/migrate.py"], cwd=ROOT, check=False, env=env)
-    if result.returncode != 0:
-        report.fail(f"migrations failed on {label} ({redact_url(url)})")
-        return False
-    report.ok(f"migrations applied to {label}")
-    return True
-
-
 def provision_test_database(report: Report, choices: Choices) -> bool:
     """Create, reset and migrate the disposable test database."""
     local = choices.local
     if choices.test_db == TEST_DB_URL:
-        return apply_migrations(report, choices.test_url, label="the supplied test database")
+        url = cast(str, chosen_test_url(choices))
+        return apply_migrations(report, url, label="the supplied test database")
 
     name = f"{local['db']}{TEST_DB_SUFFIX}"
     # Reset so the last-admin tests run instead of skipping on a leftover admin.
@@ -936,9 +909,7 @@ def provision_test_database(report: Report, choices: Choices) -> bool:
         return False
     report.ok(f"reset the {name} test database")
 
-    test_url = compose_database_url(
-        local["user"], local["password"], "localhost", local["port"], name
-    )
+    test_url = cast(str, chosen_test_url(choices))
     return apply_migrations(report, test_url, label="the test database")
 
 
@@ -957,8 +928,7 @@ def setup_databases(report: Report, *, choices: Choices, test_db_enabled: bool) 
     if not started:
         return False
 
-    # Prove a remote URL works now rather than failing later with a typo.
-    cloud_ok = choices.app_db != APP_DB_CLOUD or apply_migrations(
+    cloud_ok = choices.app_db != APP_DB_CLOUD or probe_database(
         report, choices.direct_url, label="the cloud database"
     )
     if not cloud_ok:
@@ -975,7 +945,7 @@ def setup_databases(report: Report, *, choices: Choices, test_db_enabled: bool) 
     return True
 
 
-def verify(report: Report, *, full: bool) -> bool:
+def verify(report: Report, *, full: bool, choices: Choices) -> bool:
     """Prove the environment works, instead of claiming it does.
 
     A script that ends by listing what it installed proves nothing. This runs
@@ -987,9 +957,18 @@ def verify(report: Report, *, full: bool) -> bool:
         report.fail("cannot verify without uv")
         return False
 
+    test_url = chosen_test_url(choices)
+    env = os.environ.copy()
+    if test_url is None:
+        env.pop("TEST_DATABASE_URL", None)
+    else:
+        env["TEST_DATABASE_URL"] = test_url
+    tests_label = (
+        "Tests (slow suite skipped: no TEST_DATABASE_URL)" if test_url is None else "Tests"
+    )
     checks: list[tuple[str, list[str], Path | None]] = [
         ("Python imports", ["uv", "run", "python", "-c", setup_readiness.IMPORTS], ROOT),
-        ("Fast tests", ["uv", "run", "pytest", "-q"], ROOT),
+        (tests_label, ["uv", "run", "pytest", "-q"], ROOT),
         ("Architecture contracts", ["uv", "run", "import-linter", "lint"], ROOT),
     ]
     if full:
@@ -1000,6 +979,7 @@ def verify(report: Report, *, full: bool) -> bool:
         result = subprocess.run(  # noqa: S603 - fixed argv, shell=False
             argv,
             cwd=str(cwd) if cwd else None,
+            env=env,
             capture_output=True,
             text=True,
             check=False,
@@ -1128,7 +1108,7 @@ def main(argv: list[str] | None = None) -> int:
     if not setup_databases(report, choices=choices, test_db_enabled=True):
         return report_summary(report, 1)
 
-    verified = verify(report, full=args.full)
+    verified = verify(report, full=args.full, choices=choices)
     return report_summary(report, 0 if verified and not report.failed else 1)
 
 

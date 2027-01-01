@@ -54,12 +54,20 @@ def imposition(
     beat: BeatStyle,
     *,
     room_px: int,
+    free_px: int | None = None,
 ) -> Primitive | None:
-    """The sheet as one picture at the content measure, or None when the page has no room."""
+    """The sheet as one picture at the content measure, or None when the page has no room.
+
+    `beat.closing_plate_min_share` is the share of the content height the last page keeps
+    **free** (`free_px`, the page's own slack), so the gate reads that room before the caption
+    and foot air are subtracted; `room_px` is the room left for the sheet itself after them,
+    and `beat.closing_plate_share` sizes the tiles inside it.
+    """
     content_h = frame.height_px - frame.margin_top_px - frame.margin_bottom_px
-    if not inks or room_px < content_h * beat.closing_plate_min_share:
+    free = room_px if free_px is None else free_px
+    if not inks or free < content_h * beat.closing_plate_min_share or room_px <= 0:
         return None
-    ceiling = int(room_px * beat.closing_plate_share)
+    ceiling = min(int(room_px * beat.closing_plate_share), frame.content_px)
     laid = sheet_rows(len(inks), frame.content_px, frame.height_px / frame.width_px, ceiling)
     if laid is None:
         return None

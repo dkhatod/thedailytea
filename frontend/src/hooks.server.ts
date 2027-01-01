@@ -34,6 +34,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const response = await resolve(event);
 		status = response.status;
 		const headers = new Headers(response.headers);
+		const noStore = (headers.get('cache-control') ?? '').toLowerCase().includes('no-store');
+		if (noStore) headers.delete('etag');
 		if (event.route.id === EDITION_ROUTE && response.ok) {
 			headers.set('cache-control', EDITION_HTML_CACHE_CONTROL);
 		}
@@ -54,6 +56,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const body = compress ? await gzipAsync(raw) : raw;
 		if (compress) {
 			headers.set('content-encoding', 'gzip');
+		}
+		if (noStore) {
+			headers.delete('etag');
+			headers.delete('content-length');
+			return new Response(body, {
+				status: 200,
+				statusText: response.statusText,
+				headers
+			});
 		}
 		// Strong: one tag per exact byte stream, so gzip and identity never share a tag.
 		const etag = etagFor(body);

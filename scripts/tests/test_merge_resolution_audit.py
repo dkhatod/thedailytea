@@ -1,6 +1,6 @@
 """Red-first proofs for `scripts/merge_audit.py` — merge resolutions are audited, not trusted.
 
-SELF-IMPROVE rot #13: at land-77 a conflict resolution took `--ours` on a whole file and dropped
+Rotation lesson #13: at land-77 a conflict resolution took `--ours` on a whole file and dropped
 the incoming lane's *non-conflicting* hunk too (the `test_receipt_lane.py` 30 s holder reverted to
 6 s), and `backend-reds-at-land77-1` found the same shape twice more. Nothing compared each
 incoming branch's hunks to the merged tree.

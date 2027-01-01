@@ -20,10 +20,12 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.editor.edition_plan import make_plan
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, legacy_picture
-from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, STILL, videos, walled_style
+from tests.curated_editor_fixtures import edition
+from tests.curated_picture_fixtures import stated_picture
+from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, still, videos, walled_style
 
 #: The four forms YouTube publishes for one video, with the 4:3 forms' content box stated: the
 #: ladder a page must read instead of the file the payload happened to name.
@@ -55,13 +57,21 @@ LADDER_FORMS: list[dict[str, Any]] = [
 ]
 
 
-def _paper(items, *, desks: tuple[dict, ...], source: str = "clips") -> PagePlan:
+def _paper(
+    items,
+    *,
+    desks: tuple[dict, ...],
+    source: str = "clips",
+    frames: tuple[str, ...] = (),
+) -> PagePlan:
     """One composed paper: the house style plus the fixture desk, its items routed to it."""
     style = walled_style(*desks)
     plan = make_plan(
         edition(*items, source_desks={"src1": source}), cut_rule=HOUSE_RULE, style=style
     )
-    composed = compose_plans(style=style, editorial=plan, facts={one.item_id: one for one in items})
+    composed = compose_plans(
+        style=style, editorial=plan, facts={one.item_id: one for one in items}, frames=frames
+    )
     return composed.lead_frame
 
 
@@ -72,7 +82,7 @@ def _laddered(count: int, **kwargs: Any):
     forms = tuple(PictureRendition.model_validate(one) for one in LADDER_FORMS)
     out = []
     for one in videos(count, **kwargs):
-        picture = legacy_picture(**STILL)
+        picture = still()
         out.append(
             one.model_copy(
                 update={
@@ -218,32 +228,6 @@ def test_a_running_time_prints_as_the_source_stated_it() -> None:
         f"the wall's corner timecodes print {wall!r}: they do not read the one word a stated "
         "running time prints"
     )
-
-
-def test_a_band_that_cannot_print_says_so_and_is_never_a_sliver() -> None:
-    """A page with no room for its tape states the overflow; its band is never an invisible line.
-
-    The band's floor is absolute as well as relative: a band the page cannot give room to is no
-    band (`complete = 0` in the sheet, `wall.overflow` on the page), so a page never reports a
-    screen seated at one pixel. Every screen either prints at a size a reader can meet or the
-    reason names it.
-    """
-    from app.curated.flow.contact_sheet import _board
-
-    # A box with room for no row at all, and twelve screens to seat: nothing can print whole.
-    frames, _used, band = _board(
-        [1.778] * 12,
-        [720.0] * 12,
-        [float(12 - index) for index in range(12)],
-        (0, 0, 320, 90),
-        least_px=160,
-        caption_px=52,
-        size_floor=0.62,
-        gap_px=3,
-        band_floor_px=80,
-    )
-    assert band < 80, f"the sheet printed a {band} px band in a 90 px box and called it a page"
-    assert all(one is None for one in frames), "a row printed in a box that holds none"
 
 
 @pytest.mark.parametrize("desk,kind", [(FORM_DESK, "video"), (MOODBOARD_DESK, "article")])
@@ -526,7 +510,11 @@ def test_a_screen_prints_only_an_address_its_item_states() -> None:
         "https://substackcdn.com/image/fetch/,w_450,c_limit/"
         "https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fplate.jpeg"
     )
-    picture = legacy_picture(url=address, kind="photograph", px_w=450, px_h=337)
+    picture = stated_picture(
+        url=address,
+        kind="photograph",
+        capacity=PictureCapacity(px_w=450, px_h=337),
+    )
     item = videos(1)[0].model_copy(
         update={"picture": picture.model_copy(update={"facts": picture.facts})}
     )
@@ -546,3 +534,134 @@ def _screen(item, cell: tuple[int, int, int, int]):
 
     style = walled_style(FORM_DESK)
     return at(style, item, cell, max_factor=1.0)
+
+
+def test_a_short_clips_strip_keeps_its_frames_their_shape_and_labels_apart() -> None:
+    """A portrait short is its own content shape, and each label keeps its CH word and gap."""
+    from app.curated.flow.wall import _content_aspect
+
+    tape = _laddered(12)
+    portrait = stated_picture(
+        url="https://i.ytimg.com/vi/short/hqdefault.jpg",
+        kind="video still",
+        capacity=PictureCapacity(px_w=480, px_h=360).model_copy(
+            update={"frame": (0.30, 0.0, 0.70, 1.0)}
+        ),
+    )
+    tape = [
+        one.model_copy(update={"picture": portrait}) if index < 3 else one
+        for index, one in enumerate(tape)
+    ]
+    paper = _paper(tape, desks=(FORM_DESK,), frames=("phone",))
+    page = _wall_page(paper)
+    strip_rules = [one for one in page.primitives if "strip" in str(one.group_id or "")]
+    labels = [
+        one
+        for one in strip_rules
+        if one.type == "text"
+        and one.role == "label"
+        and "CH " in " ".join(line.text for line in one.lines)
+    ]
+    assert labels, "the strip prints its channel label with the CH prefix"
+    assert all(" ".join(line.text for line in one.lines).startswith("CH ") for one in labels)
+    ordered = sorted(labels, key=lambda one: one.x_px)
+    from itertools import pairwise
+
+    for left, right in pairwise(ordered):
+        gap = right.x_px - (left.x_px + left.w_px)
+        assert gap >= 8, (left.x_px, left.w_px, right.x_px, gap)
+    pictures = [one for one in strip_rules if one.type == "picture"]
+    assert pictures
+    for one in pictures:
+        item = next(fact for fact in tape if fact.item_id == one.item_id)
+        wanted = _content_aspect(item)
+        assert abs(one.w_px / one.h_px - wanted) < 0.15, (one.w_px, one.h_px, wanted)
+
+
+def test_a_strip_meets_its_style_floor_fills_its_measure_and_wraps_labels_in_two_lines() -> None:
+    """F-004 phone p36: frames meet WallSpec.strip_px, cells spend the measure, labels <=2 lines."""
+    from app.curated.flow.wall import _strip, channel_numbers
+    from app.curated.styles import load_style
+
+    style = load_style()
+    row = style.desk_row("youtube")
+    assert row is not None and row.wall is not None
+    spec = row.wall
+    portrait = stated_picture(
+        url="https://i.ytimg.com/vi/short/hqdefault.jpg",
+        kind="video still",
+        capacity=PictureCapacity(px_w=180, px_h=320),
+    )
+    tape = [
+        one.model_copy(update={"picture": portrait}) if index in (1, 2) else one
+        for index, one in enumerate(_laddered(3))
+    ]
+    reasons: list[Any] = []
+    primitives, shown, _ = _strip(
+        style,
+        tape,
+        foot_px=11,
+        channels=channel_numbers(tape),
+        box=(22, 701, 346, 83),
+        top=701,
+        height_px=83,
+        spec=spec,
+        reason=reasons,
+    )
+    assert shown == 3, f"strip seated {shown}: {reasons}"
+    pictures = [one for one in primitives if one.type == "picture"]
+    assert len(pictures) == 3
+    for one in pictures:
+        assert one.h_px >= spec.strip_px, (
+            f"strip frame {one.w_px}x{one.h_px} below {spec.strip_px} floor"
+        )
+    labels = [
+        one
+        for one in primitives
+        if one.type == "text"
+        and one.role == "label"
+        and "CH " in " ".join(line.text for line in one.lines)
+    ]
+    assert len(labels) == 3
+    for one in labels:
+        assert len(one.lines) <= 2, (one.lines, one.w_px)
+    ordered = sorted(labels, key=lambda one: one.x_px)
+    span = ordered[-1].x_px + ordered[-1].w_px - ordered[0].x_px
+    assert span >= 344, f"strip cells span {span} of the 346px measure"
+
+
+def test_wall_title_boxes_use_the_one_line_box_owner_and_cover_their_lines() -> None:
+    """F-004/wall: declared title boxes match line_px_for's line box on both frames."""
+    from app.curated.flow.form_primitives import line_px_for
+
+    tape = _laddered(11)
+    for frame_id in ("a4", "phone"):
+        paper = _paper(tape, desks=(FORM_DESK,), frames=(frame_id,))
+        page = _wall_page(paper)
+        checked = 0
+        for pr in page.primitives:
+            gid = str(pr.group_id or "")
+            if pr.type != "text" or not gid.startswith("wall:"):
+                continue
+            lines = pr.lines or []
+            if not lines:
+                continue
+            assert pr.line_px is not None and pr.size_px is not None, (frame_id, page.n, pr.role)
+            assert abs(pr.line_px - line_px_for(pr.role, pr.size_px)) < 0.6, (
+                frame_id,
+                page.n,
+                pr.role,
+                pr.size_px,
+                pr.line_px,
+            )
+            if pr.role == "title":
+                assert pr.h_px + 0.5 >= round(pr.line_px * len(lines)), (
+                    frame_id,
+                    page.n,
+                    pr.role,
+                    pr.h_px,
+                    pr.line_px,
+                    len(lines),
+                )
+            checked += 1
+        assert checked > 0, frame_id

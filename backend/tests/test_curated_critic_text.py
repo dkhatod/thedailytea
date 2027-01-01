@@ -7,7 +7,7 @@ and not again in its list.
 
 from __future__ import annotations
 
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     BOTTOM,
     LEFT,
     STYLE,

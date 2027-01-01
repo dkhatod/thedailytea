@@ -1,31 +1,15 @@
 """A second desk can draw the item board by adding style rows, not engine code."""
 
-from copy import deepcopy
-
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import Preset
-from app.curated.contracts.style import Style
 from app.curated.editor.edition_plan import make_plan
-from app.curated.styles import style_document
 from app.services.curated_compose import compose_plans
+from tests.board_fixtures import story_board_style
 from tests.curated_editor_fixtures import edition, facts, with_a_stated_break
 
 
 def test_another_desk_and_shape_use_the_board_from_style_rows() -> None:
-    document = style_document()
-    original = next(row for row in document["form_routes"] if row["route_id"] == "procedure.board")
-    route = deepcopy(original)
-    route.update(
-        {"route_id": "story.board", "shape": "story", "desk_id": "news", "drawer": "story.board"}
-    )
-    route["predicates"] = [{"path": "facts.shape", "op": "eq", "value": "story"}]
-    document["form_routes"].insert(0, route)
-    recipe = deepcopy(document["form_recipes"]["procedure.board"])
-    recipe["recipe_id"] = "story.board"
-    recipe["requires"] = [{"path": "facts.shape", "op": "eq", "value": "story"}]
-    document["form_recipes"]["story.board"] = recipe
-    style = Style.model_validate(document)
-
+    style = story_board_style()
     items = [
         with_a_stated_break(facts(f"s{n}", source=f"feed{n}", title=f"Story {n}", picture=True))
         for n in range(3)
@@ -44,7 +28,19 @@ def test_another_desk_and_shape_use_the_board_from_style_rows() -> None:
         frames=("a4",),
     )
     pages = [page for page in result.page_plans["a4"].pages if page.desk == "news"]
-    pictures = [
-        part.item_id for page in pages for part in page.primitives if part.type == "picture"
+    parts = [part for page in pages for part in page.primitives]
+    titles = {
+        part.group_id: part
+        for part in parts
+        if (part.group_id or "").startswith("shelf:") and (part.group_id or "").endswith(":title")
+    }
+    assert set(titles) == {f"shelf:s{n}:title" for n in range(3)}
+    for n, item in enumerate(items):
+        title = titles[f"shelf:s{n}:title"]
+        assert title.item_id == item.item_id
+        assert title.lines[0].text == item.title
+    assert sorted(part.item_id or "" for part in parts if part.type == "picture") == [
+        "s0",
+        "s1",
+        "s2",
     ]
-    assert set(pictures) >= {"s0", "s1"}

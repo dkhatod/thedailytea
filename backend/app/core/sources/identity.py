@@ -1,71 +1,52 @@
 """Source identity: which config keys decide that two follows are one source.
 
-Pure functions; services call these before writing (docs/adr/0013).
+The plugin's config.schema.json owns identity: every top-level property marked
+"readOnly": true identifies a source (docs/plugins.md). Pure functions; services
+pass the loaded schema before writing.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
 from typing import Any
+
+from app.core.errors import AppError
+from app.core.sources.settings import InvalidConfigError, read_only_fields
+
+
+class IdentityNotDeclaredError(AppError):
+    """The plugin's config schema declares no readOnly identity field."""
+
+    code = "plugin_identity_missing"
+    http_status = 422
+
+    def __init__(self, plugin_id: str) -> None:
+        super().__init__(f"plugin {plugin_id!r} declares no identity fields")
+        self.errors = [{"field": plugin_id, "code": "identity_missing"}]
 
 
 def config_hash(config: dict[str, Any]) -> str:
-    """Stable hash of a source config, for the `(user_id, plugin_id, config_hash)` index.
-
-    Canonical JSON (sorted keys, no whitespace), the same shape as
-    `app.core.ingest_versions.content_hash`, so key order never makes two
-    follows of the same feed look different.
-
-    **Always call this with `identity_config(config)`, never the whole
-    config.** `config_hash` only answers "same row or a new one"; it must
-    never see a field a user can edit later (docs/adr/0013).
-    """
+    """Stable canonical hash of a source's identity config."""
     canonical = json.dumps(config, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-# Which config keys identify a source, per plugin. Explicit, keyed by the
-# plugin: a rule inferred from "whatever keys happen to be present" silently
-# picks a field when a plugin renames one (docs/adr/0013).
-IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
-    "rss": ("url",),
-    # Same key as RSS, so a source moved from `rss` keeps its config_hash (ADR-0043).
-    "substack": ("url",),
-    "all_events": ("city",),
-    # One source per AniList user; which parts it prints are settings (ADR-0045).
-    "anilist": ("username",),
-    # One source per channel/playlist address; the API key is a secret, not identity (ADR-0046).
-    "youtube": ("url",),
-    # One source per topic or search; the edition is a setting (ADR-0078).
-    "google_news": ("feed",),
-    # A recipe's identity is the page and its item selector: two different
-    # lists on one page can be two sources (ADR-0069).
-    "web_recipe": ("url", "items"),
-    # One source per connected Spotify account; its parts are settings (ADR-0118).
-    "spotify": ("connection_id",),
-}
+def identity_keys(schema: dict[str, Any] | None) -> tuple[str, ...]:
+    """The config keys that identify a source: the schema's readOnly fields."""
+    if not isinstance(schema, dict):
+        return ()
+    return tuple(sorted(read_only_fields(schema)))
 
 
-def identity_config(plugin_id: str, config: dict[str, Any]) -> dict[str, Any]:
-    """The subset of `config` that identifies *which source this is* — the only
-    part that should ever feed `config_hash` (docs/adr/0013).
-
-    Everything else in `config` is a setting: a user can change it (e.g. the
-    RSS extraction toggles, an events window) without that being "a different
-    source" — a changed `config_hash` would fork the item pool under the
-    `(user_id, plugin_id, config_hash)` dedup index, losing that source's
-    history.
-
-    The rule is per plugin and explicit (`IDENTITY_KEYS`): RSS's identity is
-    its URL; AllEvents' is its city (one source per city). A plugin with no
-    rule is a programming error, not a silent hash of whatever the caller sent.
-    """
-    keys = IDENTITY_KEYS.get(plugin_id)
-    if keys is None:
-        raise ValueError(f"no identity rule for plugin {plugin_id!r}")
+def identity_config(
+    plugin_id: str, schema: dict[str, Any] | None, config: dict[str, Any]
+) -> dict[str, Any]:
+    """The subset of config that identifies which source this is."""
+    keys = identity_keys(schema)
+    if not keys:
+        raise IdentityNotDeclaredError(plugin_id)
     missing = [key for key in keys if key not in config]
     if missing:
-        raise ValueError(f"plugin {plugin_id!r} identity needs {missing!r}")
+        raise InvalidConfigError([{"field": key, "code": "required"} for key in missing])
     return {key: config[key] for key in keys}

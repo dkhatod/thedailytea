@@ -39,18 +39,11 @@ pytestmark = pytest.mark.slow
 #: A desk the style really prints, so a refusal is about the question and not the name.
 DESK = load_style().desks[0].id
 
-#: The legacy placement fields a curated row does not carry (ADR-0089 §5).
-_DROPPED = {
-    "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
-    "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
-    "display", "facets",
-}  # fmt: skip
-
 
 async def preview(
     client: httpx.AsyncClient, profile: uuid.UUID, body: dict[str, object]
 ) -> httpx.Response:
-    return await client.post(f"/v1/profiles/{profile}/editions/preview", json=body)
+    return await client.post(f"/v1/papers/{profile}/editions/preview", json=body)
 
 
 async def test_a_curated_paper_previews_the_paper_it_would_print(
@@ -71,7 +64,7 @@ async def test_a_curated_paper_previews_the_paper_it_would_print(
 
     assert response.headers["cache-control"] == "no-store"
     assert (body["id"], body["number"], body["status"]) == ("", 0, "preview")
-    assert body["profile_id"] == str(profile)
+    assert body["paper_id"] == str(profile)
     assert body["mode"] == "today"
     assert body["composer_version"].startswith("curated/")
     assert body["frozen_layout"]["engine"] == "curated"
@@ -142,7 +135,6 @@ async def test_a_curated_preview_carries_the_record_a_curated_edition_carries(
     body = (await preview(client, profile, {})).json()
 
     for item in body["items"]:
-        assert not set(item) & _DROPPED, sorted(set(item) & _DROPPED)
         assert (item["summary"], item["body"], item["author"], item["image"]) == (None,) * 4
         assert item["section_key"] in {"read", "watch", "listen", "ahead"}
         assert item["title"] and item["url"]
@@ -254,7 +246,7 @@ async def test_the_fullest_view_drops_one_desks_history_and_no_others(
     edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
     await session.commit()
     stored = await session.scalar(
-        text("SELECT composer_plan -> 'editorial' FROM editions WHERE id = :e"), {"e": edition_id}
+        text("SELECT composition_plan->'editorial' FROM editions WHERE id=:e"), {"e": edition_id}
     )
     featured = {feature["item_id"] for feature in stored["features"]}
     assert featured, "the paper must give one of them room, or there is no memory to drop"

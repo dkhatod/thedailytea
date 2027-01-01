@@ -22,7 +22,7 @@ import {
 	seenItemIds
 } from './memory';
 import type { ReaderGeom } from './readerModel';
-import type { PagePlan, Palette } from '../curated/page-plan';
+import type { ReaderPagePlan, Palette } from '../curated/page-plan';
 import type { DrawnPage } from '../layout/page';
 
 const PALETTE: Palette = {
@@ -41,12 +41,12 @@ const PLAN = {
 	frame_id: 'a4',
 	palette: PALETTE,
 	pages: [
-		{ n: 1, role: 'cover', slack_px: 0, primitives: [] },
-		{ n: 2, role: 'body', slack_px: 0, primitives: [], refs: { i2a: 2, i2b: 2, i3a: 3 } },
-		{ n: 3, role: 'body', slack_px: 0, primitives: [], refs: { i3a: 3, i3b: 3 } },
-		{ n: 4, role: 'body', slack_px: 0, primitives: [] }
+		{ n: 1, role: 'cover', primitives: [] },
+		{ n: 2, role: 'body', primitives: [], refs: { i2a: 2, i2b: 2, i3a: 3 } },
+		{ n: 3, role: 'body', primitives: [], refs: { i3a: 3, i3b: 3 } },
+		{ n: 4, role: 'body', primitives: [] }
 	]
-} as PagePlan;
+} as ReaderPagePlan;
 
 const PAGES: DrawnPage[] = PLAN.pages.map((page) => ({
 	key: `P${page.n}`,

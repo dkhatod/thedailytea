@@ -9,7 +9,7 @@ its last page leaves.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from app.curated.contracts.common import Reason
 
@@ -23,6 +23,7 @@ from ..measure.block_layout import height_of
 from ..page_primitives import head_primitives, rule_primitive
 from ..placement_errors import FlowError
 from ..section_types import Section
+from ..story_flow import story_continues
 from ..tempo import TEMPO_YIELD, held_over
 from .pour_membership import _rows_left, own_end
 from .pour_state import _PageState, _PourState, _Taken
@@ -63,7 +64,7 @@ class _PourSection(_PourState):
             return self._place(section, last=last, yields=yields)
         finally:
             if section.desk_id and self.page.primitives:
-                self.page.desk_id = section.desk_id
+                self.page.desk_id = section.desk_id or ""
             self.column_widths = widths
 
     def _state_crowns(self, filler: object) -> None:
@@ -130,10 +131,8 @@ class _PourSection(_PourState):
             # unless the room it would leave is a gap the reader sees, in which case the head
             # stands in it and the lines run on (`_fills_large_room`, the parameter).
             self.close_page()
-            self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+            self.page = self._continued_page(section)
         fresh = self.page.y == self.top
-        # §7.2: a head the section's own first item cannot stand under prints here and the stream
-        # runs on without it; a fresh page would leave it the same room again (evidence/chrome4/).
         if self.page.y <= self.top:
             # **A pull quote is a fill, never a page.** The owner's rule (§13) is that a
             # story's own words set large stand *beside* its body; a quote that would open a
@@ -158,21 +157,35 @@ class _PourSection(_PourState):
             and head_height + need((first,), 0) > self.bottom - self.top
         )
         self._begin(section, first.height_px if first is not None else 0)
+        section_start = self.page.n
         index = 0
         while index < len(items):
             while index < len(items) and items[index].kind == "gap":
                 index += 1
             if index >= len(items):
                 break
+            if (
+                self.page.n != section_start
+                and self.page.y == self.top
+                and not self.page.primitives
+                and items[index].height_px
+                <= self.bottom - self.top - _continuation_advance(self.frame, self.style)
+                and _is_continuation(self.pages[-1] if self.pages else None, items[index])
+            ):
+                self.page.y = _continuation_mark(self, section, from_page=section_start)
             if spans_columns(items[index], self.column_widths):
                 # A spanning picture (the beat leaf at the content width) prints as
                 # a band in the room the text run leaves, never inside a column: at
                 # the content's left edge, its own measured width — in the second
                 # column it would run past the trim (`beat/stream` inline leaf).
                 # Too tall for the room left, it takes the next page's top.
-                if items[index].height_px > self.bottom - self.page.y and self.page.y > self.top:
+                if (
+                    items[index].height_px > self.bottom - self.page.y
+                    and self.page.y > self.top
+                    and _page_has_content(self.page)
+                ):
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     fresh = True
                     mark = self._mark()
                     continue
@@ -196,11 +209,11 @@ class _PourSection(_PourState):
             if filled is not None:
                 self._write(filled)
                 index = filled.end
+                while index < len(items) and items[index].kind == "gap":
+                    index += 1
                 if index < len(items):
-                    # A body's page ends where its piece's run ends; the next page opens
-                    # with the block it could not take (curated-edition-design §13).
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     fresh = True
                     mark = self._mark()
                     continue
@@ -216,7 +229,7 @@ class _PourSection(_PourState):
             if taken.items_placed == 0:
                 if continued_head:
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     continued_head = False
                     fresh = True
                     mark = self._mark()
@@ -230,9 +243,9 @@ class _PourSection(_PourState):
                     self._begin(section)
                     mark = self._mark()
                     continue
-                if self.page.y > self.top and (not fresh or self.page.primitives):
+                if self.page.y > self.top and (not fresh or _page_has_content(self.page)):
                     self.close_page()
-                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    self.page = self._continued_page(section)
                     if not fresh:
                         self._begin(section, first.height_px if first is not None else 0)
                     fresh = True
@@ -283,7 +296,7 @@ class _PourSection(_PourState):
                 # on to the next page and the room the label took goes back to it.
                 from_page = len(self.pages) + self.offset + 1
                 self.close_page()
-                self.page = _PageState(n=from_page + 1, y=self.top)
+                self.page = self._continued_page(section, n=from_page + 1)
                 fresh = True
                 mark = self._mark()
         self._reach(section, reserve)
@@ -291,6 +304,16 @@ class _PourSection(_PourState):
         # `flow.js` closes a page only for a head that must move, an item taller than the
         # page, a continuation and the end panel.
         return None
+
+    def _continued_page(self, section: Section, *, n: int | None = None) -> _PageState:
+        """A page the section runs onto: it states the same section, desk and label."""
+        return _PageState(
+            n=len(self.pages) + self.offset + 1 if n is None else n,
+            y=self.top,
+            section=section.section_id,
+            desk_id=section.desk_id or "",
+            label=section.label,
+        )
 
     def _reach(self, section: Section, reserve: int) -> None:
         """A listing asks the material for whole days, into the room its last page leaves.
@@ -460,6 +483,7 @@ class _PourSection(_PourState):
                     below = min(below, max(0, self.bottom - self.page.y - first_px))
                 self.page.y += below
         self.page.section = self.page.section or section.section_id
+        self.page.desk_id = self.page.desk_id or (section.desk_id or "")
         # A feature a section's *head* prints is counted here, because a head is not a column
         # item and the collector never sees it. A section with no head stamps nothing: its
         # items carry their own feature, and a mixed stream's later features belong on the
@@ -486,8 +510,9 @@ class _PourSection(_PourState):
                     self.close_page()
                 finally:
                     self.run = run
-                self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                self.page = self._continued_page(section)
             self.page.section = section.section_id
+            self.page.desk_id = section.desk_id or ""
             self.page.label = section.label
             if index == 0:
                 self.page.feats.extend(
@@ -505,3 +530,74 @@ FILL_ONLY_GROUPS = ("pull:", "tail")
 def _fills_never_starts(item: Item) -> bool:
     """Whether this item fills a page rather than making one."""
     return (item.group_id or "").startswith(FILL_ONLY_GROUPS)
+
+
+def _page_has_content(page: _PageState) -> bool:
+    return any((one.group_id or "") != "continuation:mark" for one in page.primitives)
+
+
+def _is_continuation(previous: _PageState | None, item: Item) -> bool:
+    """Whether this item continues a story the page before opened or carried."""
+    return previous is not None and story_continues(previous.primitives, item)
+
+
+def _continuation_advance(frame, style) -> int:
+    base = style.types.get("head-label") or style.types["label"]
+    spec = frame.type_scale.spec("head-label", base)
+    size = round(spec.size_px or 12)
+    return max(size + 2, 1) + style.tokens.spacing_px[0]
+
+
+def _section_headline(head: Sequence[Part]) -> str:
+    """The title the section's head already measured, as one line of words."""
+    for part in head:
+        if part.role == "title" and part.lines:
+            return " ".join(" ".join(line.text for line in part.lines).split())
+    return ""
+
+
+def _continuation_mark(self, section: Section, *, from_page: int) -> int:
+    """Print the continued story and its first page at the top of its next page."""
+    from ..form_primitives import _lines, _text, _width
+    from ..furniture.head import head_fits
+
+    base = self.style.types.get("head-label") or self.style.types["label"]
+    spec = self.frame.type_scale.spec("head-label", base)
+    size = round(spec.size_px or 12)
+    cut = spec.cut
+    tracking = float(spec.tracking_px or 0)
+    if self.page.n > from_page + 1:
+        from_page = self.page.n - 1
+    phrase = self.style.labels.get("continue.from", "Continued from page {n}").format(n=from_page)
+    record = self.style.desk_row(section.desk_id) if section.desk_id else None
+    prefix = (
+        f"{record.name} · " if record is not None and not head_fits(self.style, self.frame) else ""
+    )
+    title = _section_headline(section.head)
+    sep = " · "
+    width = self.frame.content_px
+    fixed = _width(prefix + phrase, cut, size, tracking)
+    if title:
+        fixed += _width(sep, cut, size, tracking)
+    room = max(width - fixed, 20)
+    shown = _lines(title, room, size, cut, tracking, limit=1, ellipsis=True) if title else []
+    words = f"{prefix}{shown[0].text if shown else ''}{sep if shown else ''}{phrase}"
+    lines = _lines(words, width, size, cut, tracking, limit=1, ellipsis=True)
+    height = max(size + 2, 1)
+    self.page.primitives.append(
+        _text(
+            "label",
+            words,
+            x=self.frame.margin_left_px,
+            y=self.page.y,
+            w=width,
+            h=height,
+            size=size,
+            cut=cut,
+            tone="soft",
+            group="continuation:mark",
+            lines=lines,
+            tracking=tracking or None,
+        )
+    )
+    return self.page.y + height + self.style.tokens.spacing_px[0]

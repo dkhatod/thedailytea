@@ -1,7 +1,7 @@
 """The blind review's verdict as data: one fixed JSON file and the refusal a lander reads.
 
-`docs/harness/REVIEW.md` owns the convention. The reviewer (or the manager from the review's
-closing block) writes `harness-local/agent-workflow/reviews/<lane>.json`:
+`scripts/review_verdict.py` owns the convention. The reviewer (or the manager from the review's
+closing block) writes `harness-local/review/verdicts/<lane>.json`:
 
     {"lane": "lane/x", "sha": "<reviewed tip>",
      "verdict": "trustworthy | trustworthy with the stated gap | not yet worth reading",
@@ -60,8 +60,8 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "harness" / "bin"))
 import verify_tally  # pyrefly: ignore[missing-import]
 from harness.core import proc  # pyrefly: ignore[missing-import]
 from harness.core.home import shared_checkout  # pyrefly: ignore[missing-import]
-from tdt_test_visibility import lake as lake_mod  # pyrefly: ignore[missing-import]
-from tdt_test_visibility import runner_common  # pyrefly: ignore[missing-import]
+from tools.test_visibility import lake as lake_mod  # pyrefly: ignore[missing-import]
+from tools.test_visibility import runner_common  # pyrefly: ignore[missing-import]
 from verdict import (  # pyrefly: ignore[missing-import]
     is_test_file,
     modules_touched,
@@ -85,7 +85,7 @@ BLOCKER_KEYS = ("claim", "command", "exit")
 FOLLOWUP_KEYS = ("finding", "owner", "reversal")
 MARKERS = ("class", "one-off")
 ROSTER = Path(__file__).resolve().parent / "defect_classes.json"
-REVIEWS = Path("harness-local/agent-workflow/reviews")
+REVIEWS = Path("harness-local/review/verdicts")
 
 
 class Refused(Exception):
@@ -464,7 +464,7 @@ def build_brief(
     lines.append(checkout_line)
     lines.append(_env_line(expected_env))
     with suppress(Exception):
-        from tdt_test_visibility import lake_freshness
+        from tools.test_visibility import lake_freshness
 
         fresh = lake_freshness.measure(conn=conn)
         lines.append(f"ingest-health: {fresh.field_line()}")

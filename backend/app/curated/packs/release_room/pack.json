@@ -1,0 +1,37 @@
+{
+  "id": "release_room",
+  "version": "1.0.0",
+  "schema_version": "16",
+  "kind": "section",
+  "owner": "Edition/Compiler",
+  "description": "Release Room prints a release with its quiet cut-paper sheet and stated-duration rows.",
+  "base_style": "magazine",
+  "rows": [
+    "section.json",
+    "tokens.json",
+    "presentation.json",
+    "words.json"
+  ],
+  "provides": [
+    "section:release_room"
+  ],
+  "requires": [
+    "style:magazine@16"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}

@@ -8,7 +8,8 @@ from app.curated.flow.furniture.breather import SECTION, arc, rest_item
 from app.curated.flow.furniture.head import RUNNING_HEAD_GROUP, furnish_run
 from app.curated.styles import load_style
 from tests.beat_style import with_beat
-from tests.curated_editor_fixtures import drawn_picture, edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_picture_fixtures import drawn_picture
 from tests.test_curated_pacing_flow import rows_state
 
 

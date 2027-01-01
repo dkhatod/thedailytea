@@ -46,7 +46,7 @@ from verdict_sources import (  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
 def open_lake(root: Path) -> object:
     """The visibility lake, read-only: the same path and schema the observer writes."""
     sys.path.append(str(root / "harness" / "bin"))
-    from tdt_test_visibility import lake
+    from tools.test_visibility import lake
 
     return lake.connect(read_only=True)
 

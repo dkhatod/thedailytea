@@ -1,10 +1,10 @@
 """Edition routes (docs/auth-and-api.md §4; TASK-DK0003).
 
-- `POST /v1/profiles/{id}/editions` enqueues a compose: 202 with a `job_id`,
-  200 with the same id while one is already active (idempotent).
-- `GET /v1/jobs/{job_id}` — `{status, error}` for the caller's own jobs.
+- `POST /v1/papers/{id}/editions` enqueues a compose: 202 with a `job_id`,
+  200 with the same id while one is already active, and replays the stored
+  safe response for a 24h `Idempotency-Key`.
 - Edition reads are immutable: long-lived `private` cache + ETag.
-- Repo scoping: another user's profile, edition or job is 404, never 403.
+- Job routes live in `app.api.v1.jobs`; repo scoping is 404, never 403.
 """
 
 from __future__ import annotations
@@ -12,68 +12,50 @@ from __future__ import annotations
 import base64
 import json
 import uuid
-from datetime import UTC, datetime
-from typing import Literal
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.clock import NowDep
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_lookup import router as edition_lookup_router
+from app.api.v1.edition_picture_route import router as edition_picture_router
 from app.api.v1.edition_plan import router as edition_plan_router
+from app.api.v1.edition_replay import router as edition_replay_router
+from app.api.v1.edition_why import router as edition_why_router
+from app.api.v1.jobs import jobs_router
 from app.api.v1.pictures import router as pictures_router
+from app.api.v1.preview_request import PREVIEW_MODES, PreviewModeError, PreviewSectionError
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
-from app.core.job_keys import dedupe_key
-from app.http_caching import etag_body
-from app.schemas.editions import (
+from app.curated.contracts.edition_response import (
+    ComposeJobResponse,
     EditionCutEntry,
     EditionCutsResponse,
     EditionDetailResponse,
-    EditionListResponse,
     EditionPreviewResponse,
-    EditionSummary,
 )
-from app.schemas.jobs import (
-    FailedPaperJobResponse,
-    FailedPaperJobsResponse,
-    JobFailureReason,
-    JobStatusResponse,
-)
-from app.services import curated_preview
+from app.http_caching import etag_body
+from app.schemas.edition_summary import EditionListResponse, EditionSummary
+from app.services import curated_preview, job_replay
 from app.services.edition_detail import read_edition_detail
 from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
-from app.services.job_lifecycle import active_state_literals
-from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
-
-# why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
-PREVIEW_MODES = frozenset({"today", "fullest"})
-
-
-class PreviewModeError(AppError):
-    """A preview mode the route does not answer."""
-
-    code = "invalid_preview_mode"
-    http_status = 422
-
-
-class PreviewSectionError(AppError):
-    """A question about a section, asked without naming one (TASK-DK0180)."""
-
-    code = "preview_section_required"
-    http_status = 422
-
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
 
 # The picture route lives in its own module (ADR-0090) and rides this router, so the
 # application's router list does not grow for one route.
 router.include_router(pictures_router)
+router.include_router(edition_picture_router)
 router.include_router(edition_lookup_router)
 router.include_router(edition_plan_router)
+router.include_router(edition_replay_router)
+router.include_router(edition_why_router)
+router.include_router(jobs_router)
 
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"
@@ -103,50 +85,48 @@ class NotFoundError(AppError):
         self.resource = resource
 
 
-async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
+async def _own_paper(session: AsyncSession, user_id: uuid.UUID, paper_id: uuid.UUID) -> None:
     """404 (never 403) when the paper is not the caller's."""
     row = await session.execute(
-        text("SELECT 1 FROM profiles WHERE id = :p AND user_id = :u"),
-        {"p": profile_id, "u": user_id},
+        text("SELECT 1 FROM papers WHERE id = :p AND user_id = :u"),
+        {"p": paper_id, "u": user_id},
     )
     if row.scalar_one_or_none() is None:
-        raise NotFoundError("profile")
-
-
-@router.post("/profiles/{profile_id}/editions")
-async def post_editions(
-    profile_id: uuid.UUID,
-    request: Request,
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JSONResponse:
-    await _own_profile_id(session, user.id, profile_id)
-    now = datetime.now(UTC)
-    key = dedupe_key(COMPOSE, user.id, profile_id, "manual")
-    existing = await session.scalar(
-        text(
-            "SELECT id FROM jobs"  # noqa: S608
-            f" WHERE user_id = :u AND dedupe_key = :k AND state IN ({active_state_literals()})"
-        ),
-        {"u": user.id, "k": key},
-    )
-    if existing is not None:
-        # Idempotent: a compose for this paper is already in flight.
-        return JSONResponse({"job_id": int(existing)}, status_code=200)
-    job_id = await enqueue_compose(
-        session, user_id=user.id, profile_id=profile_id, slot="manual", now=now
-    )
-    await session.commit()
-    return JSONResponse({"job_id": job_id}, status_code=202)
+        raise NotFoundError("paper")
 
 
 @router.post(
-    "/profiles/{profile_id}/editions/preview",
+    "/papers/{paper_id}/editions",
+    response_model=ComposeJobResponse,
+    responses={202: {"model": ComposeJobResponse}},
+)
+async def post_editions(
+    paper_id: uuid.UUID,
+    request: Request,
+    now: NowDep,
+    session: AsyncSession = Depends(get_session),
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+) -> JSONResponse:
+    await _own_paper(session, user.id, paper_id)
+    outcome = await job_replay.submit_compose(
+        session,
+        user_id=user.id,
+        profile_id=paper_id,
+        idempotency_key=request.headers.get("Idempotency-Key"),
+        now=now,
+    )
+    await session.commit()
+    return JSONResponse(outcome.body, status_code=outcome.status_code)
+
+
+@router.post(
+    "/papers/{paper_id}/editions/preview",
     response_model=EditionPreviewResponse,
 )
 async def post_edition_preview(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
+    now: NowDep,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
@@ -162,7 +142,7 @@ async def post_edition_preview(
     and seen set off and every cap kept. Both answer with `fill`, so a short
     desk can say *why* it is short instead of looking broken (TASK-DK0123).
     """
-    await _own_profile_id(session, user.id, profile_id)
+    await _own_paper(session, user.id, paper_id)
     body = await request.json()
     draft = body.get("layout") if isinstance(body, dict) else None
     mode = body.get("mode", "today") if isinstance(body, dict) else "today"
@@ -176,88 +156,33 @@ async def post_edition_preview(
     return await curated_preview.preview(
         session=session,
         user=user,
-        profile_id=profile_id,
+        profile_id=paper_id,
         draft=draft,
         mode=mode,
         section=section,
+        now=now,
     )
 
 
-@router.get("/jobs/failures")
-async def list_failed_paper_jobs(
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-    limit: int = Query(default=20, ge=1, le=100),
-    profile_id: uuid.UUID | None = None,
-    unresolved: bool = False,
-    error_code: Literal["edition_page_limit"] | None = None,
-) -> FailedPaperJobsResponse:
-    if profile_id is not None:
-        await _own_profile_id(session, user.id, profile_id)
-    jobs = await recent_failed_paper_jobs(
-        session,
-        user_id=user.id,
-        limit=limit,
-        profile_id=profile_id,
-        unresolved=unresolved,
-        error_code=error_code,
-    )
-    return FailedPaperJobsResponse(items=[FailedPaperJobResponse(**job) for job in jobs])
-
-
-@router.get("/jobs/{job_id}")
-async def get_job(
-    job_id: int,
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JobStatusResponse:
-    row = await session.execute(
-        text("SELECT state, last_error, result FROM jobs WHERE id = :id AND user_id = :u"),
-        {"id": job_id, "u": user.id},
-    )
-    record = row.mappings().first()
-    if record is None:
-        raise NotFoundError("job")
-    result = record["result"] if isinstance(record["result"], dict) else {}
-    reason = result.get("reason")
-    return JobStatusResponse(
-        status=record["state"],
-        error=record["last_error"],
-        reason=JobFailureReason(**reason) if isinstance(reason, dict) else None,
-    )
-
-
-@router.get("/profiles/{profile_id}/editions", response_model=EditionListResponse)
+@router.get("/papers/{paper_id}/editions", response_model=EditionListResponse)
 async def list_editions(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> Response:
-    await _own_profile_id(session, user.id, profile_id)
+    await _own_paper(session, user.id, paper_id)
     decoded = _decode_cursor(cursor) if cursor is not None else None
     rows = await query_editions(
         session,
-        profile_id=profile_id,
+        profile_id=paper_id,
         user_id=user.id,
         limit=limit,
         cursor=decoded,
     )
-    items = [
-        EditionSummary(
-            id=str(r["id"]),
-            number=r["number"],
-            composed_at=r["composed_at"],
-            status=r["status"],
-            item_count=int(r["item_count"]),
-            cut_window_count=r["cut_window_count"],
-            cut_seen_count=r["cut_seen_count"],
-            cut_count=int(r["cut_count"]),
-        )
-        for r in rows
-    ]
+    items = [EditionSummary.from_row(r) for r in rows]
     next_cursor = _encode_cursor(items[-1]) if len(items) == limit else None
     body = EditionListResponse(items=items, next_cursor=next_cursor)
     return await etag_body(request, body.model_dump(mode="json"), _LIST_CACHE)
@@ -276,13 +201,10 @@ async def get_edition(
     body = await read_edition_detail(session, user_id=user.id, edition_id=edition_id)
     if body is None:
         raise NotFoundError("edition")
-    # The plan places every curated item, so its rows carry no legacy placement and no facets
-    # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
-    drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}}
-    return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
+    return await etag_body(request, body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
 
-@router.get("/editions/{edition_id}/cuts")
+@router.get("/editions/{edition_id}/cuts", response_model=EditionCutsResponse)
 async def get_edition_cuts(
     edition_id: uuid.UUID,
     request: Request,
@@ -293,11 +215,11 @@ async def get_edition_cuts(
         raise NotFoundError("edition")
     rows = await session.execute(
         text(
-            "SELECT c.section_key, c.item_version_id, c.source_id, c.title_snapshot,"
-            " c.url_snapshot, c.reasons, v.item_id FROM edition_cuts c"
+            "SELECT c.rundown_group AS section_key, c.item_version_id, c.source_id,"
+            " c.title_snapshot, c.url_snapshot, c.reasons, v.item_id FROM edition_cuts c"
             " LEFT JOIN item_versions v ON v.id = c.item_version_id AND v.user_id = :u"
             " WHERE c.edition_id = :id AND c.user_id = :u"
-            " ORDER BY c.section_key, c.id"
+            " ORDER BY c.rundown_group, c.id"
         ),
         {"id": edition_id, "u": user.id},
     )

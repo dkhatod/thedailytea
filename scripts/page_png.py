@@ -8,11 +8,11 @@ worktree's engine, writes the page plans the dev route draws, and saves each ask
 frame's own pixels through the real SvelteKit reader.
 
     uv run python scripts/page_png.py --day live-2026-11-16 --pages 9,10 --frames a4,phone
-    uv run python scripts/page_png.py --day 2026-11-30 --pages 2 --no-cache --out /tmp/pg1
+    uv run python scripts/page_png.py --day day-2026-11-30 --pages 2 --no-cache --out /tmp/pg1
 
-A day is a corpus name (`live-2026-11-16`, `live-2026-11-16-refetched-desks`) or a bare date that
-resolves to exactly one file (`day-2026-11-30` in `corpus/measured` or `corpus/nightly`, the real
-nights every lane uses). The compose is the reel's own (`compose_days.cached_compose`), so the
+A day is an exact eligible stem (`live-2026-11-16`, `day-2026-12-02@9d0c627befb1`) or an
+unambiguous shorthand in the declared `DAY_DIRS` scope; ambiguity lists its choices. The compose is
+the reel's own (`compose_days.cached_compose`), so the
 cache key is the one that binds the day, its measured overlay, the engine's stage keys and the
 whole style sheet; `--no-cache` composes into a throwaway directory instead. Offline, a picture
 not in the warm cache is counted, named and printed. `--fetch-pictures` fetches missing plan URLs
@@ -47,6 +47,7 @@ from compose_days import (  # noqa: E402
     style_sha256,
     write_bundle,
 )
+from day_input import DaySelectionError, select_day  # noqa: E402
 from picture_fetch import picture_names, prefetch_pictures, report_lines  # noqa: E402
 
 CORPUS = ROOT / "harness-local" / "corpus"
@@ -68,39 +69,22 @@ class Day:
     measured_dir: Path
 
 
-def _day_file(directory: Path, name: str) -> Path | None:
-    """`<directory>/<name>.json`, or the nightly shape `<directory>/day-<name>.json`."""
-    for candidate in (directory / f"{name}.json", directory / f"day-{name}.json"):
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 def resolve_day(asked: str, roots: tuple[Path, ...] = ()) -> Day:
-    """The one day `asked` names, by corpus name or by a bare date that matches exactly one.
-
-    A name is looked up in `DAY_DIRS` in order. A date (`2026-11-30`) matches `day-<date>` and
-    `*-<date>*` in every directory; two matches is an error that lists them, never a guess.
-    """
+    """The one day `asked` names in `DAY_DIRS` or the declared roots, through the day owner."""
     bases = roots or tuple(CORPUS / part for part in DAY_DIRS)
-    for directory in bases:
-        found = _day_file(directory, asked)
-        if found is not None:
-            return Day(found.stem, directory, _measured_for(directory))
-    hits: list[tuple[Path, str]] = []
-    for directory in bases:
-        if not directory.is_dir():
-            continue
-        for path in sorted(directory.glob("*.json")):
-            if asked in path.stem:
-                hits.append((directory, path.stem))
-    if len(hits) == 1:
-        directory, name = hits[0]
-        return Day(name, directory, _measured_for(directory))
-    if not hits:
-        raise SystemExit(f"page_png: no day named {asked!r} in {', '.join(str(d) for d in bases)}")
-    names = ", ".join(f"{name} ({directory.name})" for directory, name in hits)
-    raise SystemExit(f"page_png: {asked!r} names {len(hits)} days: {names}. Name one exactly.")
+    try:
+        found = select_day(asked, roots=bases)
+    except DaySelectionError as error:
+        raise SystemExit(f"page_png: {error}") from None
+    return Day(found.stem, found.corpus_root, found.measured_partner)
+
+
+def warm_command(day: Day) -> str:
+    """The recovery command naming the corpus, measured partner and stem this day uses."""
+    return (
+        "uv run python scripts/edition_reel/reel.py warm "
+        f"--corpus {day.corpus_dir} --measured {day.measured_dir} --days {day.name}"
+    )
 
 
 def lend_pictures(day: Day, lends: list[str]) -> Day:
@@ -122,14 +106,9 @@ def lend_pictures(day: Day, lends: list[str]) -> Day:
         donor, _, from_day = donor.partition("@")
         pool = items
         if from_day:
-            pool = {
-                one["item_id"]: one
-                for one in _json.loads(
-                    resolve_day(from_day)
-                    .corpus_dir.joinpath(f"{resolve_day(from_day).name}.json")
-                    .read_text()
-                )["items"]
-            }
+            other = resolve_day(from_day)
+            path = other.corpus_dir / f"{other.name}.json"
+            pool = {one["item_id"]: one for one in _json.loads(path.read_text())["items"]}
         if target not in items or donor not in pool:
             raise SystemExit(f"page_png: --lend {lend!r}: target and donor must be items")
         for key in ("picture_url", "picture_px", "picture_blocks"):
@@ -154,12 +133,6 @@ def lend_pictures(day: Day, lends: list[str]) -> Day:
     if overlay is not None:
         shutil.copy(overlay, measured / f"{name}.json")
     return Day(name, corpus, measured)
-
-
-def _measured_for(directory: Path) -> Path:
-    """The measured overlay beside a corpus directory, when the corpus grew one."""
-    beside = directory.parent / "measured"
-    return beside if beside.is_dir() else directory / "measured"
 
 
 def miss_reason(day: Day, *, no_cache: bool, cache_dir: Path, engine_sha: str, style: str) -> str:
@@ -413,11 +386,7 @@ def main(argv: list[str] | None = None) -> int:
         failures += 0 if args.allow_missing_pictures else fetch_failed
     print(f"done    {time.perf_counter() - started:.1f}s -> {out}")
     if failures:
-        print(
-            "        a picture is not in the warm cache: "
-            f"uv run python scripts/edition_reel/reel.py warm --corpus {day.corpus_dir} "
-            f"--days {day.name}"
-        )
+        print(f"        a picture is not in the warm cache: {warm_command(day)}")
     return 1 if failures else 0
 
 

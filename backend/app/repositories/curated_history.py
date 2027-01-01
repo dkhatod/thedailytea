@@ -5,8 +5,7 @@ decision model can reason about what has been printed and what the reader opened
 without ever touching the text. Two reads answer it:
 
 - **featured** — items listed by a past edition that its editorial plan also selected as
-  features, and the day each one printed. Legacy editions without a feature list retain
-  their previous listed-item history (`editions.local_date` is the reader's calendar day);
+  features, and the day each one printed (`editions.local_date` is the reader's calendar day);
 - **opened** — the items the reader opened from an edition (`item_reads`).
 
 Both are scoped by the reader and bounded by one `since` instant, which the caller
@@ -45,15 +44,14 @@ class CuratedHistoryRepo(BaseRepository):
                 " JOIN editions e ON e.id = ei.edition_id"
                 " JOIN item_versions v ON v.id = ei.item_version_id"
                 " WHERE ei.user_id = :user_id AND e.user_id = :user_id"
-                "   AND v.user_id = :user_id AND e.profile_id = :profile_id"
+                "   AND v.user_id = :user_id AND e.paper_id = :profile_id"
                 "   AND e.composed_at >= :since"
-                "   AND (e.composer_plan -> 'editorial' -> 'features' IS NULL"
-                "        OR EXISTS ("
-                "          SELECT 1 FROM jsonb_array_elements("
-                "            e.composer_plan -> 'editorial' -> 'features'"
-                "          ) AS feature"
-                "          WHERE feature ->> 'item_id' = v.item_id::text"
-                "        ))"
+                "   AND EXISTS ("
+                "     SELECT 1 FROM jsonb_array_elements("
+                "       e.composition_plan -> 'editorial' -> 'features'"
+                "     ) AS feature"
+                "     WHERE feature ->> 'item_id' = v.item_id::text"
+                "   )"
                 " GROUP BY v.item_id"
             ),
             {"user_id": self.user_id, "profile_id": profile_id, "since": since},
@@ -66,7 +64,7 @@ class CuratedHistoryRepo(BaseRepository):
                 "SELECT DISTINCT ir.item_id FROM item_reads ir"
                 " JOIN editions e ON e.id = ir.edition_id"
                 " WHERE ir.user_id = :user_id AND e.user_id = :user_id"
-                "   AND e.profile_id = :profile_id AND ir.read_at >= :since"
+                "   AND e.paper_id = :profile_id AND ir.read_at >= :since"
             ),
             {"user_id": self.user_id, "profile_id": profile_id, "since": since},
         )

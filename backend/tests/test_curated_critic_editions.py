@@ -13,8 +13,8 @@ import pytest
 from app.curated.critic import RULES, check, rule_of
 from app.curated.flow import compose_lead
 from app.curated.flow.book import compose, cuts_for
+from tests.curated_critic_fixture import STYLE
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
-from tests.test_curated_critic_fixture import STYLE
 
 
 def test_the_step_one_lead_plan_is_judged() -> None:

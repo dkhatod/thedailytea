@@ -15,7 +15,7 @@
    "status": "Observed",
    "today": "FIXED AND RE-MEASURED \u2014 S2b: 13/20 blocked, 6 real false alarms, 0 SAFE;",
    "kill": "promotion needs \u22645 % on clean changes and the two strata (20 clean + \u22655 with a real run)",
-   "path": "harness-local/agent-workflow/evidence/studies/s2b-specificity/RESULT.md"
+   "path": "harness-local/evidence/studies/s2b-specificity/RESULT.md"
   },
   {
    "id": "S3 cause",

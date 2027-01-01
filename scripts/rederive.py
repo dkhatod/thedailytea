@@ -1,38 +1,15 @@
-"""One command for every generated pin a tree change hands back, in the order that keeps them true.
+"""One command for every generated derived artifact, in the canonical order that keeps them true.
 
-A new script this week cost five hand bumps: `EXPECTED` in
-`scripts/tests/test_script_cli_imports.py`, the reachable pin `scripts/reachable_pins.json`,
-the report page `harness/report/report.{md,html}`, the wall stamps `scripts/tip_stamps.json`, and
-the budget pins (`size_budgets.json` + its pin test) and generated docs are `rederive_docs.py`'s.
-Each has one writer; this is the order they run in, and what each pin can and cannot derive:
+Order: size pins (a raise refuses before anything writes), concepts, scripts inventory, EXPECTED,
+reachable pins, docs/schema.md DDL (DB-backed; fail-closed when no database/migration is
+measurable), report page, wall stamps. Worktree-derived artifacts run on any tree; report and
+stamps name a commit and run only on a clean tree (a dirty tree skips them). A pin the tree cannot
+derive is named
+and fails (1), never invented; a writer failure is 2. Codegen is owned by the manifest
+`make docs-openapi` row, materialized by wave_materialize. Exit: 0 green · 1 drift or hand
+decision · 2 refused.
 
-    pin                                 derived by                       cannot derive
-    ----------------------------------  -------------------------------  -----------------------
-    EXPECTED (script population)        this file: scripts/*.py count    -- (a plain count)
-    scripts/reachable_pins.json counts  this file: reachable.judged()    `why`/`expires` of a
-                                                                         manual/one-shot/orphan/
-                                                                         declared row
-    harness/report/report.{md,html}     scripts/report.py (clean tree)   live values in a dirty
-                                                                         tree (the page names a
-                                                                         commit)
-    scripts/tip_stamps.json             tip_stamps.py --refresh (clean   the `state` of a stale
-                                        tree)                            wall: only its own
-                                                                         command's run signs it
-
-**Order.** `rederive_docs` runs the size pins first (a raise refuses before anything writes), then
-the ADR index, concepts ledger and scripts inventory. Then `EXPECTED` and reachable counts. Then
-the report page: live facts (`check_sizes`, `explain --map`) move with the scope table or Makefile;
-provenance names the commit and cleanliness it measured. Last stamps: `refresh` compares each
-wall's `git ls-tree HEAD` input digest, true at a commit.
-
-**A dirty tree** gets the worktree-derived pins (EXPECTED, reachable, docs) and skips the
-commit-pinned report and stamps, saying why: they name a commit, not this tree. Commit, run again.
-
-**It refuses rather than blank.** A writer that exits non-zero fails the run (2); a pin the tree
-cannot derive -- a reachable row with no hand reason/expiry -- is named and fails the run (1), never
-auto-filled. Exit: 0 green · 1 a hand decision · 2 writer failed.
-
-    uv run python scripts/rederive.py
+    uv run python scripts/rederive.py --check|--commit|--manifest|--ownership|--source-check
 """
 
 from __future__ import annotations
@@ -151,6 +128,20 @@ def _report(root: Path, clean: bool) -> int:
     return 0
 
 
+def _openapi_codegen(root: Path) -> int:
+    """Regenerate the openapi/client pair with the manifest writer, fail-closed."""
+    import derive_manifest  # pyrefly: ignore[missing-import] - the manifest owns the step
+
+    return derive_manifest._openapi_codegen(root, write=True)
+
+
+def _schema_doc(root: Path) -> int:
+    """Regenerate docs/schema.md section 3 from a disposable DB migrated at this tree's head."""
+    import derive_manifest  # pyrefly: ignore[missing-import] - the manifest owns the step
+
+    return derive_manifest._schema_doc(root, write=True)
+
+
 def _stamps(root: Path, clean: bool) -> int:
     """Refresh the stale wall stamps, only on a clean tree: a stamp's inputs are a HEAD tree."""
     if not clean:
@@ -163,15 +154,48 @@ def _stamps(root: Path, clean: bool) -> int:
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     """Run the writers in their order; return the worst exit: 0 ok · 1 hand decision · 2 refused."""
-    unknown = [arg for arg in (sys.argv[1:] if argv is None else argv) if arg]
+    args = [arg for arg in (sys.argv[1:] if argv is None else argv) if arg]
+    skip_static = bool(args) and args[0] == "--skip-static-owned"
+    if skip_static:
+        if len(args) > 1:
+            print(f"rederive: unexpected argument(s) {args[1:]}; nothing changed", file=sys.stderr)
+            return REFUSED
+        args = []
+    if args and args[0] == "--source-check":
+        if len(args) > 1:
+            print(f"rederive: unexpected argument(s) {args[1:]}; nothing changed", file=sys.stderr)
+            return REFUSED
+        import derive_gate  # pyrefly: ignore[missing-import]
+
+        return derive_gate.source_dispatch(root)
+    if args and args[0] in ("--check", "--commit", "--manifest", "--ownership"):
+        import derive_manifest  # pyrefly: ignore[missing-import]
+
+        if len(args) > 1:
+            print(f"rederive: unexpected argument(s) {args[1:]}; nothing changed", file=sys.stderr)
+            return REFUSED
+        return derive_manifest.dispatch(args[0], root)
+    unknown = args
     if unknown:
         print(f"rederive: unexpected argument(s) {unknown}; nothing changed", file=sys.stderr)
         return REFUSED
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_docs(root, _say), _script_count(root), _reachable(root)])
-    worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
+    tree_writers = [
+        _docs(root, _say),
+        _script_count(root),
+        _reachable(root),
+    ]
+    if not skip_static:
+        tree_writers.append(_openapi_codegen(root))
+    tree_writers.append(_schema_doc(root))
+    pins = max(tree_writers)
+    commit_writers = []
+    if not skip_static:
+        commit_writers.append(_report(root, _clean(root)))
+    commit_writers.append(_stamps(root, _clean(root)))
+    worst = max([pins, *commit_writers])
     if worst == 0:
         _say("done", "every pin matches this tree")
     elif worst == UNDERIVED:

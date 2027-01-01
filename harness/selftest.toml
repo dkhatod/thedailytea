@@ -15,6 +15,7 @@
 #            instrument cannot hide.
 #   command  the exact command, as a person types it (`args` from the two inputs are appended)
 #   timeout  seconds one input may take. Over it is a finding, never a skip
+#   own_budget  true gives the row its own 90 s budget page, invoked separately
 #   invoker  who runs it, in words. `manual: <reason>` is allowed only with the reason, because
 #            "nobody calls this" printed as a reason is the bug this file reports. Anything else
 #            is a claim the run checks: the command's token is searched for in the `Makefile`,
@@ -129,7 +130,7 @@ entry = "scripts/impact.py"
 command = "make impact"
 timeout = 20
 invoker = "the lane asking the inverse question before it deletes something: `make impact FILE=<path>` prints fan-in, fan-out and the tests an import closure reaches. `scripts/test_value.py` and the impact review cite it; no recipe ran it until `lane/impact-identity` added the target"
-valid = { args = ["FILE=harness/bin/tdt_test_visibility/impact_numbers.py"], expect = "text" }
+valid = { args = ["FILE=tools/test_visibility/impact_numbers.py"], expect = "text" }
 invalid = { args = ["FILE=backend/app/curated"], expect = "refuses" }
 
 [[instrument]]
@@ -167,6 +168,24 @@ timeout = 60
 invoker = "`make selftest` in the nightly guards job, beside `make instruments`: 48 labelled cases in 2.0 s, and this is the only command that prints an instrument's recall against its declared floor. Joining `verify-static` needs a Gate entry in `scripts/explain_gates.py`, which is at its budget"
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--instrument=no-such-instrument"], expect = "refuses" }
+
+[[instrument]]
+name = "ext"
+entry = "scripts/ext.py"
+command = "make ext"
+timeout = 20
+invoker = "manual: the source plugin front door a person or agent runs to add or check an extension; scripts/tests/test_ext.py holds the repo drift answer on every change"
+valid = { args = ["ARGS=check backend/tests/fixtures/plugins/recipe_demo"], expect = "text" }
+invalid = { args = ["ARGS=check no-such-extension-folder"], expect = "refuses" }
+
+[[instrument]]
+name = "compose-ext"
+entry = "scripts/compose_ext.py"
+command = "make compose-ext"
+timeout = 20
+invoker = "manual: the style/desk pack front door a person or agent runs to scaffold, check or preview a pack; scripts/tests/test_compose_ext.py holds the recipe/example/docs drift answer on every change"
+valid = { args = ["ARGS=check essays"], expect = "text" }
+invalid = { args = ["ARGS=check no_such_pack"], expect = "refuses" }
 
 [[instrument]]
 name = "explain"
@@ -207,7 +226,12 @@ entry = "scripts/life.py"
 command = "make life"
 timeout = 25
 invoker = "the owner's read of how long work takes: lead time and change-failure, derived from the lake"
-valid = { args = ["ARGS=--json"], expect = "text" }
+valid = { args = ["ARGS=--json"], setup = '''
+mkdir -p "$VISIBILITY_HOME"
+cat > "$VISIBILITY_HOME/events.jsonl" <<'JSON'
+{"schema": 1, "type": "lane.claimed", "ts": "2026-12-14T10:00:00Z", "lane": "selftest", "sha": "0000000", "paths": [], "evidence": "primary", "backfilled": false, "missing": []}
+JSON
+''', expect = "text" }
 invalid = { args = ["ARGS=--events=/nope/x.jsonl"], expect = "refuses" }
 
 [[instrument]]
@@ -216,6 +240,7 @@ entry = "scripts/parameter_proofs.py"
 command = "make parameter-proofs"
 timeout = 90
 invoker = "`make selftest` (the nightly instrument step) runs this row; a lane runs it before quoting one of its numbers, which is what its exit-2 refusal asks for"
+own_budget = true
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--only no-such-row"], expect = "refuses" }
 
@@ -290,7 +315,7 @@ needs its owner's call on which of the two states counts as `valid`."""
 
 # --- entry points the tracking move created: named here, not left to hide as UNREGISTERED ------
 # `land/final5` (landing lane `land-devx`) merged `lane/devx-home`, which moved the work-log lint
-# out of the gitignored `harness-local/agent-workflow/tools/` into a tracked `harness/devx/`. That
+# out of the local workflow tools into a tracked `harness/devx/`. That
 # move is what surfaced the first of these two: the scan never saw the file because it was where no
 # gate looks (LAW-QUEUE 71), and the moment it became tracked it became `UNREGISTERED (new)` — the
 # gate working, one step after the move rather than before it.
@@ -345,11 +370,10 @@ cannot run, not find nothing."""
 
 [[registered]]
 entry = "scripts/brief_check.py"
-why = """`make brief-check BRIEF=<path>` measures a **brief**, and briefs live in the gitignored
-`harness-local/agent-workflow/briefs/` — a private, mutable corpus that is absent from every clone (0 of 126 in a
-worktree made from the main checkout). A row here would prove the tool answers on one machine and refuse on none,
-which is the same defect class the tool exists to find. It is registered so its absence from `UNREGISTERED` is a
-decision, not an oversight; a lane runs it as its second command, and `make briefs-lint` covers the tracked half."""
+why = """`make brief-check BRIEF=<path>` measures a **brief**, and briefs live in a private, mutable
+corpus that is absent from every clone. A row here would prove the tool answers on one machine and
+refuse on none, which is the same defect class the tool exists to find. It is registered so its
+absence from `UNREGISTERED` is a decision, not an oversight."""
 
 [[instrument]]
 name = "measure"
@@ -454,6 +478,11 @@ probe shape is this tool's owner's call rather than the lander's."""
 [[registered]]
 entry = "scripts/export_faces.py"
 why = """`FACES_WRITE=1 make faces-check` — exports a face set for the renderer. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/export_style_rows.py"
+why = """`FACES_WRITE=1 make faces-check` — exports the settings rows for the renderer. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
@@ -582,12 +611,12 @@ probe is a release naming no path, and whether that refuses or no-ops is that to
 
 [[registered]]
 entry = "scripts/gen_schema_doc.py"
-why = """`make schema-doc` — the DDL page, read from the live database. Registered rather than judged
-because both of its inputs are outside this tree: a reachable dev database, and a database some other
-lane's migration has not moved since `docs/schema.md` was written. Measured 2026-12-15 on the lane
-tip and on the base: `make schema-doc ARGS=--check` exits 2/1 on both with the same stale message, so
-a row would price the shared database's last migration as this branch's finding. Nothing in CI runs
-it (measured: no hit under `.github/`), which is what the three corrected pages now say."""
+why = """`make schema-doc` — the DDL page, read from the database. Registered rather than judged because
+the manual target's answer depends on the machine's database (a reachable database at this tree's
+head, or `ARGS=--fresh-db` for a disposable database migrated from this tree). The target is
+fail-closed: exit 2 NOT MEASURED when no database is reachable or it is not at this tree's head,
+exit 1 stale. Integration owns the gate through `tools/schema_doc.py` in `rederive`/wave/land tip;
+the manual target itself stays registered rather than graded here."""
 
 [[registered]]
 entry = "scripts/showcase_png.py"
@@ -620,6 +649,14 @@ why = """the landing floor (`make land-check BASE=<sha>` and `make land-suite`):
 existing verbs (owner tests, parity trio, sizes, static delta, rederive, tip-audit) and writes
 the suite-green receipt, so its answer is the steps' own exit codes and the receipt, not a probe
 a temp tree can plant; the unit tests in `scripts/tests/test_land_check.py` own its refusals."""
+
+[[excluded]]
+glob = "scripts/prepush.py"
+why = """the local prepush gate (`make prepush`): it composes the landing floor and the local
+diff/docs checks (`scripts/land_check.py`, `git diff --check`, `scripts/check_examples.py`) and
+returns 0 green, 1 red or 2 NOT MEASURED with red outranking NOT MEASURED, so its answer is the
+stages' codes, not a probe a temp tree can plant; the wiring and refusal tests in
+`scripts/tests/test_prepush.py` own it."""
 
 [[excluded]]
 glob = "scripts/land_train.py"
@@ -710,4 +747,14 @@ invoker = "manual: the concept ledger's check (`make concepts`) and regenerator 
 # flag; a stale ledger needs a fixture git repo, which test_concepts.py builds · ADR-0190
 valid = { args = [], expect = "text" }
 invalid = { args = ["ARGS=--nope"], expect = "refuses" }
+
+[[registered]]
+entry = "scripts/derive_gate.py"
+why = """`make check-sizes` / `check-sizes-changed` / `verify-static` / `verify-static-changed` /
+`reachable` — the source-mode gate wrapper that landed with PR #259. The recipes choose source vs
+integration and run `scripts/derive_gate.py sizes|reachable|walls`; it has no standalone `make`
+target, so it is registered rather than an instrument row. It owns no policy of its own: each
+check delegates to an existing owner (`check_sizes`, `concepts`, `scripts_inventory`, `tip_audit`,
+`reachable`), and its probes, refusals and rollback toggle are owned by
+`scripts/tests/test_derive_gate.py`."""
 

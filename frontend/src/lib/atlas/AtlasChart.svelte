@@ -9,7 +9,7 @@
 	import { fillField, landAt, newGrid, type FieldGrid } from './field';
 	import { GROUND, HUES, KEEP_INK } from './palette';
 	import { placeLabels, placeShelfName, river, type Box, type LabelIn } from './marks';
-	import { dayLabel, shortDay, type Scene, type SourceMark } from './model';
+	import { dayLabel, shortDay, toMs, type Scene, type SourceMark } from './model';
 	import type { Facts } from './terms';
 	import type { Evidence } from './types';
 	import type { Layout } from './place';
@@ -101,7 +101,7 @@
 	let fontsReady = $state(0);
 	$effect(() => {
 		if (typeof document === 'undefined' || !document.fonts) return;
-		void Promise.all(['italic 20px "Playfair Display"', 'italic 14px "Source Serif 4"']).then((fs) => Promise.all(fs.map((f) => document.fonts.load(f)))).then(() => { widths.clear(); fontsReady++; });
+		void Promise.all(['italic 20px "TDT Playfair"', 'italic 14px "Source Serif 4"']).then((fs) => Promise.all(fs.map((f) => document.fonts.load(f)))).then(() => { widths.clear(); fontsReady++; });
 	});
 	let measure: CanvasRenderingContext2D | null = null;
 	const widths = new Map<string, number>();
@@ -119,7 +119,7 @@
 	const labels = $derived.by(() => {
 		fontsReady;
 		const px = LABEL_PX / scale;
-		const font = `italic ${LABEL_PX}px "Playfair Display", serif`;
+		const font = `italic ${LABEL_PX}px "TDT Playfair", serif`;
 		const crowded = scene.sources.length > 60;
 		const cap = crowded ? Math.round(14 + 14 * Math.pow(zoom, 1.5)) : Infinity;
 		const ranked = crowded ? [...scene.sources].sort((a, b) => b.editions + b.priority * 4 - (a.editions + a.priority * 4) || a.id.localeCompare(b.id)).slice(0, cap) : scene.sources;
@@ -158,7 +158,7 @@
 			for (const f of [1, 0.82, 0.68]) {
 				const size = shelfSize(sh.sources) * f;
 				const lines = wrap(sh.name);
-				const font = `italic ${size}px "Playfair Display", serif`;
+				const font = `italic ${size}px "TDT Playfair", serif`;
 				const w = Math.max(...lines.map((l) => textWidth(l, font))) * 1.05;
 				const h = size * 1.15 * lines.length;
 				const p = placeShelfName({ x: sh.x, y: sh.y }, { w: sh.w, h: sh.h }, { w, h }, marks, taken, (q) => landAt(scene.sources.filter((m) => m.shelf === sh.index), q.x, q.y));
@@ -235,6 +235,10 @@
 	const pop = (m: SourceMark) => { const k = Math.min(1, m.age / 8); return 1 - Math.pow(1 - k, 3); };
 	const centreX = $derived((lay.bounds.x0 + lay.bounds.x1) / 2);
 	const dateline = $derived(dayLabel(at));
+	const empty = $derived(scene.sources.length === 0 && scene.keeps.length === 0);
+	const beforeFirst = $derived(!!facts.firstDate && at < toMs(facts.firstDate));
+	const emptyTitle = $derived(beforeFirst ? 'Nothing has printed yet' : 'No places to chart yet');
+	const emptyNote = $derived(beforeFirst ? `The first printing this Atlas read is ${dayLabel(facts.firstDate!)}. Move the timeline forward to see places appear.` : 'A place appears once an edition prints a titled piece from a source. The editions this Atlas could read have none yet.');
 	const pick = (s: Selection) => (e: Event) => { e.stopPropagation(); onselect(s); };
 	const key = (s: Selection) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onselect(s); } };
 </script>
@@ -340,11 +344,13 @@
 			{/each}
 		</g>{/if}
 
-		<g class="steam" transform="translate({lay.bounds.x1 - 70} {lay.bounds.y1 - 60})" aria-hidden="true">
-			<path d="M-14 -22c-9 -14 9 -22 0 -38s9 -22 1 -34" />
-			<path d="M4 -24c-9 -14 9 -22 0 -38s9 -24 0 -38" />
-			<path d="M20 -20c-8 -12 8 -20 0 -34s8 -20 1 -30" />
-		</g>
+		{#if !empty}
+			<g class="steam" transform="translate({lay.bounds.x1 - 70} {lay.bounds.y1 - 60})" aria-hidden="true">
+				<path d="M-14 -22c-9 -14 9 -22 0 -38s9 -22 1 -34" />
+				<path d="M4 -24c-9 -14 9 -22 0 -38s9 -22 0 -38" />
+				<path d="M20 -20c-8 -12 8 -20 0 -34s8 -20 1 -30" />
+			</g>
+		{/if}
 
 		<!-- suggestions at the coast: simulated, never counted -->
 		{#if ghosts}
@@ -362,6 +368,12 @@
 	</svg>
 
 	<div class="frame" aria-hidden="true"></div>
+	{#if empty && !poster}
+		<div class="empty" role="status" data-empty>
+			<p class="empty-title">{emptyTitle}</p>
+			<p class="empty-note">{emptyNote}</p>
+		</div>
+	{/if}
 	<header class="cartouche" aria-hidden="true">
 		<h1>{evidence.paper.name}</h1>
 		<p>An atlas of what this paper has printed, surveyed from the first edition on {dayLabel(facts.firstDate ?? evidence.now)}.</p>
@@ -390,7 +402,7 @@
 	.ground { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 	.ground.off { background: var(--paper); }
 	.ink { position: absolute; inset: 0; width: 100%; height: 100%; }
-	text { font-family: 'Playfair Display', Georgia, serif; user-select: none; }
+	text { font-family: 'TDT Playfair', Georgia, serif; user-select: none; }
 	.shelf { font-style: italic; font-weight: 400; fill: var(--c); opacity: 0.9; paint-order: stroke; stroke: var(--paper); stroke-width: 0.5; stroke-opacity: 0.35; }
 	.place-name { font-style: italic; font-weight: 400; }
 	.place-sub { font-style: italic; font-family: 'Source Serif 4', Georgia, serif; }
@@ -402,7 +414,7 @@
 	.frame { position: absolute; inset: 14px; border: 1px solid color-mix(in srgb, var(--ink) 70%, transparent); pointer-events: none; }
 	.frame::after { content: ''; position: absolute; inset: 4px; border: 0.5px solid color-mix(in srgb, var(--ink) 45%, transparent); }
 	.cartouche { position: absolute; left: 38px; top: 32px; max-width: 360px; pointer-events: none; color: var(--ink); }
-	.cartouche h1 { font: 400 44px/1 'UnifrakturMaguntia', 'Playfair Display', serif; margin: 0 0 8px; letter-spacing: 0.01em; }
+	.cartouche h1 { font: 400 44px/1 'TDT Maguntia', 'TDT Playfair', serif; margin: 0 0 8px; letter-spacing: 0.01em; }
 	.cartouche p { font: italic 400 13.5px/1.4 'Source Serif 4', Georgia, serif; margin: 0; color: color-mix(in srgb, var(--ink) 72%, transparent); max-width: 29ch; }
 	.dateline { position: absolute; left: 38px; bottom: 112px; font: italic 400 15px/1.2 'Source Serif 4', Georgia, serif; color: var(--ink); display: grid; gap: 2px; pointer-events: none; }
 	.dateline .ed { font-size: 12.5px; opacity: 0.7; }
@@ -410,11 +422,15 @@
 	.colophon { position: absolute; left: 38px; right: 160px; bottom: 30px; pointer-events: none; }
 	.colophon p { margin: 0; font: italic 400 11.5px/1.4 'Source Serif 4', Georgia, serif; color: color-mix(in srgb, var(--ink) 72%, transparent); max-width: 78ch; }
 	.poster .dateline { display: none; }
+	.empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(40ch, calc(100% - 56px)); text-align: center; pointer-events: none; display: grid; gap: 8px; color: var(--ink); }
+	.empty-title { margin: 0; font: italic 400 24px/1.15 'TDT Playfair', Georgia, serif; }
+	.empty-note { margin: 0; font: 400 13.5px/1.45 'Source Serif 4', Georgia, serif; color: color-mix(in srgb, var(--ink) 78%, transparent); }
 	@media (max-width: 720px) {
-		.cartouche { left: 28px; top: 74px; }
+		.cartouche { left: 28px; top: 24px; }
 		.cartouche h1 { font-size: 30px; }
 		.cartouche p { display: none; }
 		.dateline { left: 28px; bottom: 100px; font-size: 14px; }
+		.empty-title { font-size: 21px; }
 	}
 	.smoke { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 7s ease-in-out infinite alternate; }
 	@keyframes sway { from { transform: skewX(-6deg) scaleY(0.94); opacity: 0.8; } to { transform: skewX(7deg) scaleY(1.04); opacity: 1; } }
@@ -424,5 +440,5 @@
 	.steam path:nth-child(2) { animation-duration: 11s; animation-delay: -3s; }
 	.steam path:nth-child(3) { animation-duration: 13s; animation-delay: -6s; }
 	@keyframes rise { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -96; } }
-	@media (prefers-reduced-motion: reduce) { .place { transition: none; } .smoke, .win, .steam path { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .place { transition: none; } .smoke, .win, .night .win, .steam path { animation: none; } }
 </style>

@@ -61,10 +61,6 @@ def fixture_tree(
     as_file: bool = False,
 ) -> Path:
     """A tree with one contract, its path roots, and (optionally) the module it names."""
-    (tmp_path / "harness").mkdir()
-    (tmp_path / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["backend/", ""]\n', encoding="utf-8"
-    )
     (tmp_path / "backend" / "app").mkdir(parents=True)
     if present:
         target = tmp_path / "backend" / Path(root_module.replace(".", "/"))
@@ -75,7 +71,8 @@ def fixture_tree(
             target.mkdir(parents=True, exist_ok=True)
             (target / "__init__.py").write_text("", encoding="utf-8")
     (tmp_path / "pyproject.toml").write_text(
-        "[tool.importlinter]\n"
+        '[tool.tdt.visibility]\npath_roots = ["backend/", ""]\n'
+        "\n[tool.importlinter]\n"
         'root_packages = ["app"]\n'
         "[[tool.importlinter.contracts]]\n"
         'name = "The curated flow pours with the typesetter only"\n'
@@ -231,7 +228,8 @@ def test_a_module_the_contract_names_but_the_tree_lacks_widens_the_selection(
 def test_an_unreadable_contract_shape_widens_the_selection(tmp_path: Path) -> None:
     root = fixture_tree(tmp_path)
     (root / "pyproject.toml").write_text(
-        "[tool.importlinter]\n"
+        '[tool.tdt.visibility]\npath_roots = ["backend/", ""]\n'
+        "\n[tool.importlinter]\n"
         "[[tool.importlinter.contracts]]\n"
         'name = "A shape this reader does not know"\n'
         'type = "forbidden"\n'

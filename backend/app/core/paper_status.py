@@ -27,10 +27,12 @@ edition was printed late.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+
+from app.core.status_reason import Reason as Reason
+from app.core.status_reason import reason as _reason
+from app.core.status_reason import safe_ref as _ref
 
 STATUS_KIND = "paper_status"
 NOTE_KIND = "edition_note"
@@ -44,11 +46,6 @@ CATCHUP = "catchup"
 # The worker's error code for a compose that raised (`app.worker._run_compose`).
 COMPOSE_FAILED = "compose_failed"
 
-# A `{ref}` is shown to the reader: only a known-safe code shape gets through.
-_SAFE_CODE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
-
-Reason = dict[str, Any]
-
 
 @dataclass(frozen=True)
 class ComposeJob:
@@ -56,7 +53,7 @@ class ComposeJob:
 
     id: int
     state: str  # pending | running | succeeded | failed | dead
-    last_error: str | None
+    error_code: str | None
     run_at: datetime
 
 
@@ -74,15 +71,7 @@ class PaperFacts:
     next_compose_at: datetime | None
     job: ComposeJob | None
     edition: LatestEdition | None
-
-
-def _reason(kind: str, code: str, **params: object) -> Reason:
-    return {"kind": kind, "code": code, "params": params}
-
-
-def _ref(code: str | None, job_id: int) -> str:
-    safe = code if code is not None and _SAFE_CODE.match(code) else "unknown"
-    return f"{safe}:{job_id}"
+    timezone_valid: bool = True
 
 
 def _settled(job: ComposeJob, edition: LatestEdition | None) -> bool:
@@ -96,16 +85,17 @@ def paper_status(facts: PaperFacts) -> Reason | None:
 
     job = facts.job if facts.job is not None and not _settled(facts.job, facts.edition) else None
 
-    if facts.next_compose_at is None:
-        return _reason(STATUS_KIND, UNAVAILABLE, ref="no_schedule")
+    if facts.next_compose_at is None or not facts.timezone_valid:
+        reference = "no_schedule" if facts.next_compose_at is None else "invalid_timezone"
+        return _reason(STATUS_KIND, UNAVAILABLE, ref=reference)
     if job is not None and job.state == "dead":
         return _reason(STATUS_KIND, UNAVAILABLE, ref=_ref("dead", job.id))
     if job is not None and job.state == "failed":
-        if job.last_error == COMPOSE_FAILED:
+        if job.error_code == COMPOSE_FAILED:
             return _reason(
                 STATUS_KIND, EDITION_FAILED, next_compose_at=facts.next_compose_at.isoformat()
             )
-        return _reason(STATUS_KIND, UNAVAILABLE, ref=_ref(job.last_error, job.id))
+        return _reason(STATUS_KIND, UNAVAILABLE, ref=_ref(job.error_code, job.id))
     if job is not None and job.state in ("pending", "running"):
         return _reason(STATUS_KIND, RUNNING_LATE, slot=job.run_at.isoformat())
     if facts.next_compose_at <= facts.now:

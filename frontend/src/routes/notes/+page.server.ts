@@ -33,8 +33,6 @@ export const load: PageServerLoad = async (event) => {
 	]);
 	// A stale cookie needs sign-in, not an apparently empty notebook/settings row.
 	if (result.status === 401 || preferenceResult.status === 401) redirect(303, '/login');
-	// null means unavailable, NOT "this account has no saved row". Never bootstrap
-	// defaults or legacy storage over a server record that simply failed to load.
 	const preferences = preferenceResult.ok ? decodePreferences(preferenceResult.data) : null;
 	return {
 		notes: result.ok ? result.data?.items ?? [] : [] as NoteDto[],

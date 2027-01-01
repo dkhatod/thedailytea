@@ -9,7 +9,8 @@ from app.curated.contracts.page_plan import TextLine
 from app.curated.flow.columns import Item
 from app.curated.flow.furniture.breather import SECTION, arc
 from app.curated.flow.section_types import Section
-from tests.curated_editor_fixtures import drawn_picture, facts
+from tests.curated_editor_fixtures import facts
+from tests.curated_picture_fixtures import drawn_picture
 from tests.test_curated_pacing_flow import rows_state, still_item
 
 

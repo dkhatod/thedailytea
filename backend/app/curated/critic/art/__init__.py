@@ -1,6 +1,6 @@
 """The art judge: the paper's own law, measured on the plan the reader draws.
 
-`docs/art-direction.md` is the law and `curated-edition-design.md` §13 is the bar. The law
+`docs/art-direction.md` is the law and `docs/art-direction.md` §13 is the bar. The law
 names eleven checks; each is one module here, in the law's own order. The page kit's own
 invariant — nothing prints outside the page — is the twelfth, and D40 keeps it report-only
 until the page-shapes fit law lands:
@@ -39,7 +39,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
 from ..rules.rule_finding import Context, RuleRow
-from . import depth, ghost, lineage, ma, movements, off_page, ration, subject
+from . import depth, ghost, hidden, lineage, ma, movements, off_page, ration, subject
 from .legible import legible
 
 #: Every art rule, keyed by the name its findings carry, in the law's order. A new rule is
@@ -53,7 +53,7 @@ ART_RULES: dict[str, Callable[[Context], list[RuleRow]]] = {
     "native": ration.native,
     "dominant": ration.dominant,
     "fitted": subject.fitted,
-    "hidden": subject.hidden,
+    "hidden": hidden.hidden,
     "stills": subject.stills,
     "movements": movements.movements,
     "off_page": off_page.off_page,

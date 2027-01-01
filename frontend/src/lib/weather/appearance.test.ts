@@ -7,7 +7,7 @@ let state: AppearanceState;
 let applied: string[];
 
 beforeEach(() => {
-	values = new Map(); state = { value: 'auto', ready: false, busy: false, error: '', candidate: null }; applied = [];
+	values = new Map(); state = { value: 'auto', ready: false, busy: false, error: '' }; applied = [];
 	const localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key) };
 	vi.stubGlobal('window', { localStorage, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 	vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), visibilityState: 'visible' });
@@ -68,32 +68,19 @@ describe('account appearance owner', () => {
 		const owner = setup(vi.fn<typeof fetch>().mockResolvedValue(failed));
 		await owner.start(); expect(failed.bodyUsed).toBe(true); owner.destroy();
 	});
-	it.each([401, 503])('uses the legacy device choice when the read returns %s', async (status) => {
-		values.set('dailytea-time-preference', 'night');
-		const owner = setup(vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status })));
-		await owner.start(); expect(state.value).toBe('night'); expect(state.ready).toBe(false); expect(state.error).toBeTruthy(); owner.destroy();
-	});
 	it('retains the device cache when preferences cannot be loaded', async () => {
 		values.set('dailytea-appearance-last-v1', JSON.stringify({ version: 1, value: 'night' }));
 		const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('offline'));
 		const owner = setup(fetcher); await owner.start(); expect(state.value).toBe('night'); expect(state.ready).toBe(false); owner.destroy();
 	});
 	it('uses the device fallback when the preference read reports an expired session', async () => {
-		values.set('dailytea-time-preference', 'day');
-		values.set('dailytea-appearance-v1:reader', JSON.stringify({ version: 1, value: 'night' }));
+		values.set('dailytea-appearance-last-v1', JSON.stringify({ version: 1, value: 'night' }));
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 401 }));
-		const owner = setup(fetcher); await owner.start(); expect(state.value).toBe('day'); expect(state.ready).toBe(false); owner.destroy();
+		const owner = setup(fetcher); await owner.start(); expect(state.value).toBe('night'); expect(state.ready).toBe(false); owner.destroy();
 	});
 	it('keeps a confirmed account choice on transient identity failure', async () => {
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('night')).mockRejectedValueOnce(new Error('offline'));
 		const owner = setup(fetcher); await owner.start(); await owner.start(); expect(state.value).toBe('night'); expect(state.ready).toBe(false); owner.destroy();
-	});
-	it('flushes a choice made while migration is pending', async () => {
-		values.set('dailytea-time-preference', 'night');
-		let finish!: (response: Response) => void;
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; })).mockResolvedValueOnce(response('night')).mockResolvedValueOnce(response('day'));
-		const owner = setup(fetcher); await owner.start(); const migrating = owner.migrate(true); owner.select('day'); finish(response('auto', false)); await migrating; await tick();
-		expect(fetcher).toHaveBeenCalledTimes(4); expect(state.value).toBe('day'); owner.destroy();
 	});
 	it('shows the device cache while fetching, then adopts the account', async () => {
 		values.set('dailytea-appearance-last-v1', JSON.stringify({ version: 1, value: 'night' }));
@@ -140,27 +127,6 @@ describe('account appearance owner', () => {
 		expect(JSON.parse(values.get('dailytea-appearance-v1:other')!).value).toBe('night');
 		expect(fetcher.mock.calls[1][1]?.body).toBe('{"time_preference":"night"}'); owner.destroy();
 	});
-	it('does not import a prior account choice after the session changes', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false, 'other'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(true);
-		expect(fetcher).toHaveBeenCalledTimes(2); expect(values.get('dailytea-time-preference')).toBe('night'); owner.destroy();
-	});
-	it('reloads and keeps the legacy choice on import session conflict', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false, 'reader', 'fresh-token')).mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(response('day', true, 'other'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(true);
-		expect(fetcher.mock.calls[2][1]).toMatchObject({ headers: { 'x-appearance-token': 'fresh-token', 'if-none-match': '*' } });
-		expect(fetcher).toHaveBeenCalledTimes(4); expect(state.value).toBe('day'); expect(state.error).toBe('Your session changed — your choice wasn’t saved.');
-		expect(values.get('dailytea-time-preference')).toBe('night'); owner.destroy();
-	});
-	it('keeps the legacy choice if the session changes during import save', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('night', true, 'other'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(true);
-		expect(values.get('dailytea-time-preference')).toBe('night');
-		expect(JSON.parse(values.get('dailytea-appearance-v1:other')!).value).toBe('night'); owner.destroy();
-	});
 	it('rejects reads without a write token', async () => {
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ user_id: 'reader', saved: true, preferences: { time_preference: 'night' } }));
 		const owner = setup(fetcher); await owner.start(); expect(state.ready).toBe(false); owner.select('day'); expect(fetcher).toHaveBeenCalledTimes(1); owner.destroy();
@@ -169,39 +135,6 @@ describe('account appearance owner', () => {
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ saved: true, preferences: { time_preference: 'night' } }));
 		const owner = setup(fetcher); await owner.start();
 		expect(state.ready).toBe(false); expect(values.has('dailytea-appearance-last-v1')).toBe(false); owner.destroy();
-	});
-	it('offers legacy only for an unsaved account and re-reads before import', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('night'));
-		const owner = setup(fetcher); await owner.start(); expect(state.candidate).toBe('night');
-		await owner.migrate(true);
-		expect(fetcher.mock.calls[2][1]).toMatchObject({ method: 'PUT', headers: { 'content-type': 'application/json', 'x-appearance-token': 'token-reader', 'if-none-match': '*' }, body: '{"time_preference":"night"}' });
-		expect(values.has('dailytea-time-preference')).toBe(false); expect(state.value).toBe('night'); owner.destroy();
-	});
-	it('adopts an account value saved before import and retains the legacy choice', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('day'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(true);
-		expect(fetcher).toHaveBeenCalledTimes(2); expect(state.value).toBe('day'); expect(values.get('dailytea-time-preference')).toBe('night'); owner.destroy();
-	});
-	it('refreshes the account after a conditional import conflict without deleting legacy', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(new Response(null, { status: 412 })).mockResolvedValueOnce(response('day'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(true);
-		expect(state.value).toBe('day'); expect(state.candidate).toBeNull(); expect(values.get('dailytea-time-preference')).toBe('night'); owner.destroy();
-	});
-	it('persists decline as auto and removes the legacy choice only after success', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(false);
-		expect(fetcher.mock.calls[2][1]).toMatchObject({ method: 'PUT', body: '{"time_preference":"auto"}' });
-		expect(values.has('dailytea-time-preference')).toBe(false); expect(state.candidate).toBeNull(); owner.destroy();
-	});
-	it('retains the legacy choice when import fails', async () => {
-		values.set('dailytea-time-preference', 'night');
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto', false)).mockResolvedValueOnce(response('auto', false)).mockRejectedValueOnce(new Error('offline'));
-		const owner = setup(fetcher); await owner.start(); await owner.migrate(true);
-		expect(values.get('dailytea-time-preference')).toBe('night'); expect(state.candidate).toBe('night'); expect(state.error).toContain('Could not save'); owner.destroy();
 	});
 	it('reverts a failed optimistic write after reconciling with the server', async () => {
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('day')).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(response('day'));

@@ -5,12 +5,13 @@ and one provenance string kept pointing at the old file and the old lines, so a 
 evidence landed on `cuts_for` where the table promised `compose`. Nothing measured it, because a
 wrong line number is still a valid Markdown link.
 
-The sweep reads every citation in `docs/` and in the scripts and checks three cheap facts, with no
+The sweep reads every citation in `docs/` and in the scripts and checks cheap facts, with no
 Python parse:
 
 * **the file** — `path.py` resolves to exactly one file, trying the source roots a doc writes from
-  (`flow/pour/pour.py` means `backend/app/curated/flow/pour/pour.py`), then a bare-name lookup, so
-  `reads.py` naming four files is a finding rather than a coin toss;
+  (`flow/pour/pour.py` means `backend/app/curated/flow/pour/pour.py`), then a bare-name lookup,
+  settled by the symbol where only one of the same-named files defines it, so `reads.py` naming
+  four files is a finding rather than a coin toss while `notes.py::NoteRepository` is not;
 * **the range** — a cited line range exists in that file;
 * **the symbol** — in the durable form `path.py::symbol`, the symbol appears in the file. This is
   the one check a split cannot quietly rot: `reads.py` survives the split, `forget` does not;
@@ -19,8 +20,13 @@ Python parse:
   because a doc's shorthand (`flow/pour/pour.py`) resolves by basename, where `reads.py` naming four
   files is a finding only when the doc meant one of them. A whole path is not shorthand: it
   asserts a location, so ADR-0095 specified a resolver at a file nobody ever wrote and the sweep
-  read past it for a month. The `docs/adr/` and `docs/harness/` records are where a reader follows
+  read past it for a month. The `docs/adr/` records are where a reader follows
   a path to a conclusion, so that is where the strict form is held.
+* **the route** — a backticked source API call (`POST /v1/sources/feed`) names a method and path
+  that `openapi.json` mounts; placeholder names are normalized, so `/v1/sources/{id}/tags` matches
+  `/v1/sources/{source_id}/tags`. This is focused on `/v1/sources` because the derived OpenAPI
+  still names the old paper paths while the source routes it owns are current; historical
+  `docs/archive/` and `docs/mockups/` pages are records and are skipped.
 
 Write a citation as the file plus the symbol (`repositories/read_state.py::forget`). A line range
 survives only the first two checks, so a moved function inside a surviving file passes it — say
@@ -45,15 +51,26 @@ SCRIPTS = Path(__file__).resolve().parent
 if str(SCRIPTS) not in sys.path:  # read as a script and imported by a test, from any cwd
     sys.path.insert(0, str(SCRIPTS))
 
-import explain_targets  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+import doc_checks.citations as doc_citations  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
 import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+    MAKEFILE,
+    check_makefile,
+    route_findings,
+)
+from doc_checks.registries import (  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-import]
+    _targets as _targets,
+)
+
+_defines = doc_citations.defines
+_resolve = doc_citations.resolve
 
 #: The floor, per population: how many citations this tree holds in `root/` pages, in `docs/` and
 #: in `scripts/`, under exactly the `CITATION` and `MAKEFILE` rules below. Constants, not recounts,
 #: so they cannot agree with a blinded sweep: a citation spelled `reads.py :: forget` leaves
 #: `_walk` without a finding and a doc renamed `.mdx` leaves `_documents`.
 #:
-# why: docs/ floor 955 -> 879 after docs-rot cleanup deleted 63 ADRs, 3 stubs, 15 docs · plan 20 Dec
+# why: docs/ floor 879->90 after record/revamp cuts (92 seen, ADR/stubs gone) · plan 20 Dec
 #: Three floors rather than one sum of 1801, because the review cancelled blindness in one
 #: population with noise in another: it blinded the two citations a page held and added three
 #: citation-shaped comments to `scripts/vocab.py`, and the total gate read the same sentence.
@@ -61,23 +78,12 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: Slack one in `docs/` and `scripts/`, zero in `root/`: below the reviewer's two-citation page.
 #: The tip-audit land de-cited two fixtures on 15 Dec and the old zero-slack total told the next
 #: lane to "lower the floor"; `reader_floor.POLICY` says lowering belongs in the deleting commit.
-TREE = {"root": 0, "docs/": 175, "scripts/": 58}
+TREE = {"root": 0, "docs/": 90, "scripts/": 58}
 #: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
 #: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
 #: population that is structurally empty; it stays listed so a reader sees it was measured.
 FLOOR_CITATIONS = TREE
-
-#: Where a doc may write a path from. A doc names the module, not the repository's folders:
-#: `flow/pour/pour.py` is `backend/app/curated/flow/pour/pour.py`.
-SOURCES = (
-    "backend/app/curated/",
-    "backend/app/",
-    "backend/",
-    "scripts/",
-    "harness/",
-    "frontend/src/",
-)
 
 IGNORED = {
     ".git",
@@ -103,14 +109,6 @@ CITATION = re.compile(
     r"(?![\w])"
 )
 
-#: `Makefile::verify-fast` is a name you can type, so it is checkable; `Makefile:3` is a line, and
-#: that one read as `verify-fast` for months while line 3 was a setup recipe — so a line number is
-#: a finding named `fragile`. The `(?![:\w])` refuses the sabotage catalogue's guard strings
-#: (`Makefile::TARGET::command`), which name a variable and a command, not a target.
-MAKEFILE = re.compile(
-    r"(?<![\w/])Makefile(?:::(?P<target>[A-Za-z0-9_.-]+)(?![:\w])|:(?P<line>\d+)(?!\w))"
-)
-
 #: A whole repository path, as a record writes it. Same group names as `CITATION` so `_check`
 #: reads it with no special case: it simply never carries a symbol or a line.
 #:
@@ -123,21 +121,7 @@ FULL_PATH = re.compile(r"(?<![\w/])(?P<path>backend/[\w./-]+\.py)(?![\w])")
 #: The trees whose paths a reader follows to a conclusion: the decision records and the operator
 #: pages. Held here rather than as a suffix, because `docs/adr/` is a record of what was decided on
 #: a date and `docs/schema.md` is a description of today -- only the first may name a file gone.
-RECORD_TREES = ()
-
-
-def _targets(root: Path) -> set[str] | None:
-    """Every name `make` accepts here, or None without a readable Makefile.
-
-    The parser is `scripts/explain_targets.makefile_targets`, the one owner of what a target is,
-    so this sweep and `make explain` cannot disagree about which names exist. None is not
-    `set()`: a tree with no Makefile is not a tree whose targets are all missing.
-    """
-    try:
-        text = (root / "Makefile").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    return set(explain_targets.makefile_targets(text))
+RECORD_TREES = ("docs/tooling.md",)
 
 
 #: Citations of code that was deliberately deleted, or never written. Keyed by the doc and the
@@ -148,14 +132,6 @@ def _targets(root: Path) -> set[str] | None:
 #: still a finding, and the sweep stays green in a checkout that has no private tree - which is
 #: what lets `make sabotage` run in the nightly's detached worktree at all.
 HISTORICAL: dict[tuple[str, str], str] = {
-    (
-        "docs/adr/0088-amendment-12-what-the-paper-printed.md",
-        "harness-local/agent-workflow/evidence/merge/probe_truth_minutes.py:48",
-    ): "a lane's private counting probe in the gitignored evidence tree",
-    (
-        "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
-        "harness-local/agent-workflow/evidence/anilist-art/render-round7.py:66-99",
-    ): "a lane's private render probe in the gitignored evidence tree",
     (
         "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
         "test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
@@ -242,36 +218,6 @@ def _documents(root: Path) -> list[Path]:
     ]
 
 
-def _resolve(root: Path, index: dict[str, list[Path]], cited: str) -> tuple[Path | None, str]:
-    direct = root / cited
-    if direct.is_file():
-        return direct, ""
-    for source in SOURCES:
-        written = root / source / cited
-        if written.is_file():
-            return written, ""
-    named = index.get(Path(cited).name, [])
-    if not named:
-        return None, "missing file"
-    if len(named) > 1:
-        return None, "ambiguous file"
-    return root / named[0], ""
-
-
-def _defines(text: str, symbol: str) -> bool:
-    """Is the symbol *there*, or only talked about?
-
-    A file that mentions `forget` in prose while the method lives next door is exactly the split
-    this sweep is for, so the name has to sit where code puts a name: after `def`/`class`/`type`,
-    or at the start of a line as a constant, a re-export (`MAX as MAX`) or an alias.
-    """
-    name = re.escape(symbol.split(".")[-1])
-    return bool(
-        re.search(rf"(?m)^\s*(?:async\s+)?(?:def|class|type)\s+{name}\b", text)
-        or re.search(rf"(?m)^\s*{name}\b", text)
-    )
-
-
 def _walk(root: Path) -> Iterator[tuple[Path, int, re.Match[str]]]:
     """Every citation the sweep reads: the doc, its line number, and the match."""
     for doc in _documents(root):
@@ -299,11 +245,15 @@ def _check(
     if (doc.relative_to(root).as_posix(), cited) in HISTORICAL:
         return None
     if match.re is MAKEFILE:
-        return _check_makefile(root, doc, number, match)
+        result = check_makefile(root, doc, number, match)
+        return Finding(*result) if result else None
     # `groupdict`, not `group`: a whole-path match (`FULL_PATH`) carries only the path, and the
     # line and symbol it never has are what the two checks below are written against.
     groups = match.groupdict()
-    path, problem = _resolve(root, index, match.group("path"))
+    symbol = groups.get("symbol")
+    path, problem = _resolve(
+        root, index, match.group("path"), symbol if isinstance(symbol, str) else None
+    )
     where = (str(doc.relative_to(root)), number, cited)
     if path is None:
         return Finding(*where, problem)
@@ -314,21 +264,9 @@ def _check(
         end = end if isinstance(end, str) else start
         if int(end) > len(text.splitlines()) or int(end) < int(start):
             return Finding(*where, "range past the file")
-    symbol = groups.get("symbol")
     if symbol and not _defines(text, symbol):
         return Finding(*where, "no such symbol")
     return None
-
-
-def _check_makefile(root: Path, doc: Path, number: int, match: re.Match[str]) -> Finding | None:
-    """A target citation must name a target; a line citation is fragile and says so."""
-    where = (str(doc.relative_to(root)), number, match.group(0))
-    if match.group("line"):
-        return Finding(*where, "fragile: cite the target (`Makefile::verify-fast`), not a line")
-    targets = _targets(root)
-    if targets is None:
-        return Finding(*where, "this tree has no readable Makefile")
-    return None if match.group("target") in targets else Finding(*where, "no such target")
 
 
 def _population(doc: Path, root: Path) -> str:
@@ -357,8 +295,14 @@ def seen(root: Path = ROOT) -> int:
 def scan(root: Path = ROOT) -> list[Finding]:
     """Every citation in the docs and the scripts whose target is not there."""
     index = _python_index(root)
-    found = (_check(root, index, doc, number, match) for doc, number, match in _walk(root))
-    return [one for one in found if one is not None]
+    found: list[Finding] = []
+    for doc, number, match in _walk(root):
+        one = _check(root, index, doc, number, match)
+        if one is not None:
+            found.append(one)
+    for one in route_findings(root, _documents(root)):
+        found.append(Finding(*one))
+    return found
 
 
 def format(findings: list[Finding]) -> list[str]:

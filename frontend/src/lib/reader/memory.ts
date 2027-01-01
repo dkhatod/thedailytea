@@ -10,7 +10,7 @@
  * explain in one sentence. `PAGE_DWELL_MS` was answered 3000 ms by the manager (amendment 1
  * "Answers" Q3), which overrides the 1500 ms in the signal table.
  */
-import type { PagePlan } from '../curated/page-plan';
+import type { ReaderPagePlan } from '../curated/page-plan';
 import { planPageOf } from '../curated/reader';
 import { spreadKeys, type ReaderGeom } from './readerModel';
 
@@ -62,7 +62,7 @@ export function quickLeave(openedAt: number, now: number): boolean {
 export function seenItemIds(
 	geom: ReaderGeom,
 	gi: number,
-	plan: PagePlan | null
+	plan: ReaderPagePlan | null
 ): string[] {
 	if (!plan) return [];
 	const ids = new Set<string>();

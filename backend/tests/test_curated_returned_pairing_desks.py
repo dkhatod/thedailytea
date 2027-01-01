@@ -6,7 +6,7 @@ from app.curated.contracts.facts import BodyBlock
 from app.curated.flow import edition_sections
 from app.curated.flow.book import cuts_for
 from app.curated.styles import load_style
-from tests.test_curated_critic_fixture import editorial_of, facts_of
+from tests.curated_critic_fixture import editorial_of, facts_of
 
 STYLE = load_style()
 FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")

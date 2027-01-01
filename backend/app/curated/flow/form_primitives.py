@@ -1,8 +1,4 @@
-"""Measured parts for the routed watch form: typed text, pictures and ground.
-
-The reader draws these parts; it never measures or decides. Type widths come from
-the shipped font tables, so a line the composer breaks is the line the face draws.
-"""
+"""Measured parts for the routed watch form: typed text, pictures and ground."""
 
 from __future__ import annotations
 
@@ -16,9 +12,10 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, RouteSelection
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_provenance import source_digest
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Style
-from app.curated.typeset.lines import break_lines
+from app.curated.typeset.lines import balance_lines, break_lines
 from app.curated.typeset.table import load_cut
 
 from .pick_and_crop import whole_fit_scale
@@ -119,13 +116,18 @@ def _lines(
     tracking: float = 0.0,
     limit: int | None = None,
     ellipsis: bool = False,
+    balanced: bool = False,
 ) -> list[TextLine]:
     """Break on the font's metrics, never on a guessed character share.
 
     A `limit` that cuts the text ends the last line on "…" when `ellipsis` is set, so a cut
     never reads as the author's own full stop (GAP-60: the other callers still cut silently).
     """
-    lines = break_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+    lines = (
+        balance_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+        if balanced
+        else break_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+    )
     cut_here = limit is not None and len(lines) > limit
     if limit is not None:
         lines = lines[:limit]
@@ -245,6 +247,11 @@ def _kicker(direction: FormDirection, style: Style, _rows: Sequence[Entry]) -> s
     return None
 
 
+def line_px_for(role: str, size: float) -> float:
+    """The line box a text primitive draws for this role, one owner for box and placement."""
+    return size + 4 if role in ("title", "masthead") else size + 2
+
+
 def _text(
     role: str,
     text: str,
@@ -274,7 +281,7 @@ def _text(
         h_px=max(1, int(h)),
         cut=cut,
         size_px=size,
-        line_px=size + 4 if role in ("title", "masthead") else size + 2,
+        line_px=line_px_for(role, size),
         caps=caps,
         lines=(
             lines
@@ -307,12 +314,8 @@ def _picture(
     treatment: str = "none",
     density: float = 1.0,
 ) -> Primitive:
-    """One picture a form places, with the rectangle a whole-fit picture prints in.
-
-    A plate built from a form keeps a picture's words exactly as a plate built from a block
-    does: the same `whole_fit_scale` call the body's picture and the exhibit's plate make, so
-    no form-built cover crops a word the page could have kept (SC1b/4).
-    """
+    """One picture a form places, with the rectangle a whole-fit picture prints in."""
+    measured = picture
     picture = negotiated(picture, Box(int(x), int(y), int(w), int(h)), density=density)
     scale = stated(
         (of(picture).capacity.px_w, of(picture).capacity.px_h),
@@ -333,6 +336,7 @@ def _picture(
         src=picture.url,
         alt=picture.label or entry.series or "",
         credit=picture.credit,
+        picture_digest=source_digest(picture.url, measured),
         picture_scale=scale,
         picture_item_id=entry.entry_id,
         slot=slot,  # type: ignore[arg-type]

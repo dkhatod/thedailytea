@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.errors import NotFoundError
 from app.repositories.sources import SourceRepository, SourceSettingsBundle
 from app.services.plugins import SettingsUnavailableError
-from app.services.sources import get_source_settings
+from app.services.source_settings import get_source_settings
 
 # The repository and service type their session as `AsyncSession`; the tests
 # pass a recording fake, and the `cast` says exactly that.

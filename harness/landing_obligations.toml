@@ -6,7 +6,7 @@
 # field** the result is recorded in (or why nothing records it), and the **owner** who answers
 # when it reds. `scripts/land_obligations.py` turns each row into PASSED / FAILED / UNKNOWN: a
 # report is local_green only when it owns no blocking non-PASSED row, and a receipt cannot carry a
-# blocking UNKNOWN or FAILED (docs/harness/LANDING.md).
+# blocking UNKNOWN or FAILED (scripts/land_obligations.py).
 #
 #   [[obligation]]
 #     id            kebab-case obligation id, printed on every report and named on a refusal
@@ -172,7 +172,7 @@ required_when = "always"
 id = "ci-land-check"
 claim = "CI's PR and push run of the landing floor passes on the comparison base."
 gate = "make land-check BASE=<sha>"
-invoker = "verify:backend"
+invoker = "verify:backend-floor"
 unrecorded_reason = "No receipt field: a CI job's exit code is the record and the floor prints one line per stage."
 owner = "scripts/land_check.py"
 required_when = "always"

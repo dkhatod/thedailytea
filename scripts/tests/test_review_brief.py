@@ -26,7 +26,7 @@ import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_lake  # noqa: E402  # pyrefly: ignore[missing-import]
 import verify_tally  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
 
 NOW = datetime.datetime(2026, 12, 20, 8, 0, 0)
 ENV: dict[str, Any] = {

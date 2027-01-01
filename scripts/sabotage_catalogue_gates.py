@@ -189,6 +189,19 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "there, so the fallback never fires.",
     ),
     Entry(
+        name="visibility-tool-script-not-test",
+        guard=f"{IMPACT_TESTS}::test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool",
+        target="tools/test_visibility/selector_common.py",
+        find='    return len(p.parts) == 1 or "tests" in p.parts[:-1]',
+        replace="    return True  # sabotaged: every test_*.py is a test file",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool -q",
+        expect="scripts/test_taxonomy.py",
+        note="a top-level scripts/test_*.py is a tool, not a pytest file verify-changed runs: "
+        "classify every test_*.py by name and the owning test selection asks pytest for files with "
+        "zero tests, so skip_guard refuses NOT MEASURED.",
+    ),
+    Entry(
         name="impact-helper-inside-test-dir",
         guard=f"{IMPACT_TESTS}::test_a_helper_under_a_test_directory_still_covers_the_tests_there",
         target=IMPACT,
@@ -221,12 +234,12 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="spawn-pin-outside-scripts",
         guard=f"{SPAWN_PIN_TESTS}::test_no_directory_outside_scripts_gained_a_raw_runner",
-        target="harness/bin/tdt_test_visibility/reason_codes.py",
+        target="tools/test_visibility/reason_codes.py",
         find=ANCHOR,
         replace=ANCHOR + SPAWN_PROBE,
         gate="uv run pytest "
         f"{SPAWN_PIN_TESTS}::test_no_directory_outside_scripts_gained_a_raw_runner -q",
-        expect="more spawn(s) under harness/",
+        expect="more spawn(s) under tools/",
         note="the pin is one number per top directory, so the first spawn in a tool reds even "
         "though no entry names the file. It is also the counter that read 117 where the tree "
         "had 115 (CompletedProcess counted as a spawn), so the number is what the guard watches. "
@@ -318,15 +331,15 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         find="    argv = [_tests_target(found), found.files_arg()]\n"
         '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
         " else None\n"
-        "    if timeout is not None:\n"
-        '        argv.append(f"TIMEOUT={timeout}")\n'
-        "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
+        "    bounded = selection_bounds.bounds_for(found.tests, timeout)\n"
+        "    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)\n"
+        "    code, tests_seconds = _run(argv, run, env=env)",
         replace="    argv = [_tests_target(found), found.files_arg().replace(' ', ',')]\n"
         '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
         " else None\n"
-        "    if timeout is not None:\n"
-        '        argv.append(f"TIMEOUT={timeout}")\n'
-        "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
+        "    bounded = selection_bounds.bounds_for(found.tests, timeout)\n"
+        "    argv, env, receipt = bounded.stage(argv, _child_env(run_file), timeout)\n"
+        "    code, tests_seconds = _run(argv, run, env=env)",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_the_plan_names_exactly_the_files_the_run_ran -q",
         expect="tests FILES=scripts/tests/test_impact.py,harness/tests/test_scenarios.py",
@@ -487,8 +500,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         guard="scripts/tests/test_blind_inventory.py"
         "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it",
         target=IMPACT,
-        find='"--diff-filter=ACMRD", base) + _git(',
-        replace='"--diff-filter=ACMR", base) + _git(',
+        find='"--diff-filter=ACMRD", ref) + _git(',
+        replace='"--diff-filter=ACMR", ref) + _git(',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it -q",
         expect="evidence/projection/census.json",
@@ -498,7 +511,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="blind-inventory-malformed-edge-row",
         guard="scripts/tests/test_blind_inventory.py::test_the_checkout_declares_valid_edges",
-        target="harness/harness.toml",
+        target="pyproject.toml",
         find=(
             'glob = "backend/vulture_whitelist.py"\n'
             "tests = [\n"
@@ -521,8 +534,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-pin-ratchet",
         guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
         target="scripts/blind_pins.json",
-        find='"pinned": 8,',
-        replace='"pinned": 9,',
+        find='"pinned": 5,',
+        replace='"pinned": 6,',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_the_pinned_inventory_may_only_shrink -q",
         expect="reviewed ceiling",
@@ -587,9 +600,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="impact-deletion-declared-data-deleted-ignored",
         guard=f"{IMPACT_TESTS}::test_a_deleted_declared_data_file_still_selects_its_declared_test",
         target=IMPACT,
-        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", base) + _git(',
-        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base)'
-        " + _git(",
+        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", ref) + _git(',
+        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", ref) + _git(',
         gate=f"uv run pytest {IMPACT_TESTS}"
         "::test_a_deleted_declared_data_file_still_selects_its_declared_test -q",
         expect="evidence/projection/census.json",
@@ -641,18 +653,22 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     #
     # A data file a test opens by path has no import edge, so the selector could not see a
     # census re-derive and left the guard outside `verify-changed` (two reviews recorded the red).
-    # The row lives in `harness/harness.toml` `[[visibility.data_edges]]`; these four mutations are
-    # the fourth guard file's price: four new tests, one mutation each, so the wall stays at its
-    # pin and the edge cannot rot back to an empty selection.
+    # The row lives in `pyproject.toml` `[[tool.tdt.visibility.data_edges]]`; these four
+    # mutations are the fourth guard file's price: four new tests, one mutation each, so the
+    # wall stays at its pin and the edge cannot rot back to an empty selection.
     Entry(
         name="verify-changed-data-not-doc-only",
         guard=f"{VERIFY_CHANGED_TESTS}"
         "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only",
         target=VERIFY_CHANGED,
-        find="    if not found.fallback and not found.changed and not found.removed and "
-        "not found.data:\n",
-        replace="    if not found.fallback and not found.changed and not found.removed:  "
-        "# sabotaged: a data change is doc-only\n",
+        find="        not found.fallback\n"
+        "        and not found.changed\n"
+        "        and not found.removed\n"
+        "        and not found.data\n"
+        "        and not found.tests\n",
+        replace="        not found.fallback\n"
+        "        and not found.changed\n"
+        "        and not found.removed  # sabotaged: a data change is doc-only\n",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only -q",
         expect="no python changed against the base",

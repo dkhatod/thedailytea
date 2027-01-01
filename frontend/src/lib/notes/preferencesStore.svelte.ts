@@ -2,14 +2,13 @@
 import { accountAppearance, decodePreferences, defaultView, toPayload, type AccountAppearance, type PreferenceRecord } from './preferences';
 
 type Status = 'ready' | 'saved' | 'loading' | 'saving' | 'load-error' | 'save-error';
-type Write = { appearance: AccountAppearance; onlyIfUnset: boolean };
+type Write = { appearance: AccountAppearance };
 
 export class NotebookPreferences {
 	appearance = $state<AccountAppearance>(accountAppearance(defaultView()));
 	userId = $state<string | null>(null);
 	hasSaved = $state(false);
 	status = $state<Status>('load-error');
-	private importing = $state(false);
 	private pending: Write | null = null;
 	private running: Promise<void> | null = null;
 	private readonly fetcher: typeof fetch;
@@ -20,7 +19,7 @@ export class NotebookPreferences {
 	}
 
 	get ready(): boolean {
-		return this.userId !== null && this.status !== 'loading' && !this.importing;
+		return this.userId !== null && this.status !== 'loading';
 	}
 
 	edit(patch: Partial<AccountAppearance>): Promise<void> {
@@ -28,14 +27,8 @@ export class NotebookPreferences {
 		const next = accountAppearance({ ...this.appearance, ...patch });
 		if (JSON.stringify(next) === JSON.stringify(this.appearance)) return Promise.resolve();
 		this.appearance = next;
-		this.pending = { appearance: next, onlyIfUnset: false };
+		this.pending = { appearance: next };
 		this.status = 'saving';
-		return this.flush();
-	}
-
-	importLegacy(appearance: AccountAppearance): Promise<void> {
-		if (!this.ready || this.hasSaved || this.pending || this.running) return Promise.resolve();
-		this.pending = { appearance: accountAppearance(appearance), onlyIfUnset: true };
 		return this.flush();
 	}
 
@@ -58,7 +51,7 @@ export class NotebookPreferences {
 	}
 
 	private async request(write?: Write): Promise<PreferenceRecord> {
-		const response = await this.fetcher(`/api/notebook/prefs${write?.onlyIfUnset ? '?only_if_unset=true' : ''}`, write ? {
+		const response = await this.fetcher('/api/notebook/prefs', write ? {
 			method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(toPayload(write.appearance))
 		} : { method: 'GET' });
 		if (!response.ok) throw new Error('Preferences unavailable');
@@ -82,19 +75,13 @@ export class NotebookPreferences {
 			const write = this.pending;
 			this.pending = null;
 			this.status = 'saving';
-			this.importing = write.onlyIfUnset;
 			try {
-				const record = await this.request(write);
+				await this.request(write);
 				this.hasSaved = true;
-				// Normal acknowledgements never replace newer controls. A conditional
-				// import adopts the server's winner; editing is disabled during import.
-				if (write.onlyIfUnset) this.appearance = record.appearance;
 			} catch {
 				this.pending ??= write;
 				this.status = 'save-error';
 				return;
-			} finally {
-				this.importing = false;
 			}
 		}
 		this.status = 'saved';

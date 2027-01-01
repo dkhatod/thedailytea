@@ -18,11 +18,14 @@ Exit codes: 0 success, 1 failure. Intended to gate container startup.
 IMPORTANT: this connects on `DATABASE_DIRECT_URL`, not `DATABASE_URL`. A
 transaction-mode pooler cannot hold a session-level advisory lock (§13), so
 running this against a pooled URL would silently provide no protection.
+`TEST_DATABASE_URL` is the test-suite pointer, not a migration target: it is
+ignored so the disposable database can be migrated while it is exported.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -55,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     from app.config import load_settings
     from app.db import create_sync_engine_from_settings
 
+    os.environ.pop("TEST_DATABASE_URL", None)
     settings = load_settings()
     direct_url = str(settings.database_direct_url)
     assert_direct_connection(direct_url)

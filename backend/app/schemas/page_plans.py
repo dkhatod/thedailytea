@@ -1,8 +1,9 @@
 """The page-plan route's answer: one slice of one frame of one curated edition.
 
 The wire is the reader's projection (`app.services.reader_plan`, ADR-0197): only the
-fields `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings,
-score, provenance or fit records those belong to the judge/critic view. The schema is
+fields the `ReaderPagePlan` wire types in `frontend/src/lib/curated/page-plan.ts`
+declare, never the ledger, findings, score, provenance or fit records those belong to
+the judge/critic view. The schema is
 what the route documents in `openapi.json`; `page_plan` is the projected document and
 `page_count` is the whole plan's page count so a one-page slice can say how many pages
 follow.
@@ -23,9 +24,6 @@ class ReaderPage(BaseModel):
 
     n: int
     role: PageRole
-    #: Optional and absent when the composer wrote none: the projection copies only keys the
-    #: stored page carries (the TS `Page` marks each optional), so a non-null schema default
-    #: would document a value the wire never sends.
     section: str | None = None
     stock: bool | None = None
     palette: Palette | None = None

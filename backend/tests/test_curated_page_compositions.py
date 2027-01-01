@@ -1,6 +1,6 @@
 """A desk's page is a composition row: the book chooses it, states it, and never fails a paper.
 
-The falsifiers of PG2 (`harness-local/agent-workflow/evidence/foundation/BRIEF-PG2.md`). ADR-0114
+The falsifiers of PG2. ADR-0114
 is the law: a count band holds several forms, each states its `needs` and a `preference`, one
 function chooses, and every choice states `{kind, code, params}`. ADR-0121 is the second law: the
 material offers, the layout asks, and when nothing fits the layout changes — never the material.

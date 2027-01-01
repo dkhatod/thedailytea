@@ -195,7 +195,7 @@ def _profile_from_pool(scratch_url: str, pool_text: str) -> tuple[uuid.UUID, uui
     import psycopg
 
     with psycopg.connect(scratch_url) as conn:
-        row = conn.execute("select user_id from profiles where id=%s", (profile,)).fetchone()
+        row = conn.execute("select user_id from papers where id=%s", (profile,)).fetchone()
     if row is None:
         raise Refusal(f"pool's profile {profile} is not in the seeded database")
     return uuid.UUID(profile), uuid.UUID(str(row[0]))
@@ -238,6 +238,7 @@ async def _one_issue(
     """Enqueue one scheduled compose, run one worker tick, and return its job and worker id."""
     from sqlalchemy import text as sql
 
+    from app.core.scheduler_policy import SchedulerPolicy
     from app.services.jobs import enqueue
     from app.telemetry import PerformanceRecorder
     from app.worker import work_tick
@@ -248,12 +249,8 @@ async def _one_issue(
         # next slot and enqueue an ingest whose id wins the tick's single claim, leaving the
         # bench's own compose pending (measured: issue 1 ended `pending`).
         await session.execute(
-            sql("update profiles set next_compose_at = :far where id = :p"),
+            sql("update papers set next_compose_at = :far where id = :p"),
             {"p": profile, "far": bench_now + timedelta(days=3650)},
-        )
-        await session.execute(
-            sql("delete from profile_item_seen where profile_id=:p and user_id=:u"),
-            {"p": profile, "u": user},
         )
         job_id = await enqueue(
             session,
@@ -262,7 +259,7 @@ async def _one_issue(
             profile_id=profile,
             slot=slot,
             run_at=bench_now,
-            payload={"trigger": "schedule"},
+            payload={"trigger": "schedule", "slot": bench_now.isoformat()},
         )
         await session.commit()
     started = time.monotonic()
@@ -275,7 +272,7 @@ async def _one_issue(
                 worker_id,
                 now=bench_now,
                 plugins=plugins,
-                lead=timedelta(minutes=settings.ingest_lead_time_minutes),
+                policy=SchedulerPolicy.from_settings(settings),
                 secrets_key=settings.secrets_key.get_secret_value(),
                 render=render,
                 provider_apps=provider_apps,
@@ -305,7 +302,8 @@ async def _measure_issue(
     async with session_factory() as session:
         row = (
             await session.execute(
-                sql("select state, last_error, result from jobs where id=:i"), {"i": job_id}
+                sql("select state, error->>'code' as last_error, result from jobs where id=:i"),
+                {"i": job_id},
             )
         ).one()
         state, last_error, result = row[0], row[1], row[2]
@@ -318,8 +316,8 @@ async def _measure_issue(
         items = (
             await session.execute(
                 sql(
-                    "select position, item_version_id, section_key, display, block_key, role,"
-                    " page, part, lines from edition_items where edition_id=:e order by position"
+                    "select rundown_group, position, item_version_id, reasons"
+                    " from edition_items where edition_id=:e order by rundown_group, position"
                 ),
                 {"e": edition_id},
             )

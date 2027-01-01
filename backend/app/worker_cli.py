@@ -12,14 +12,14 @@ import asyncio
 import os
 import signal
 import time
-from datetime import timedelta
-from pathlib import Path
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import db
 from app.config import load_settings
+from app.core.scheduler_policy import SchedulerPolicy
 from app.fetch.render import RenderService
+from app.plugins.builtin import BUILTIN_PLUGINS_DIR
 from app.services.instance_app import load_provider_apps
 from app.telemetry_boot import start_worker_recorder
 from app.worker import (
@@ -33,6 +33,7 @@ from app.worker import (
     work_tick_blocking,
     worker_id,
 )
+from app.worker_boot import WorkerStop
 
 
 def main() -> None:
@@ -46,31 +47,26 @@ def main() -> None:
 
     setup_logging()
     wid = worker_id()
-    # backend/app/worker.py -> parents[2] is the repository (or /app) root.
-    builtin_dir = Path(__file__).resolve().parents[2] / "plugins"
+    builtin_dir = BUILTIN_PLUGINS_DIR
     plugins_dir = settings.plugins_dir
     logger.info("worker booting: id=%s", wid)
     loaded, _ = register_plugins(builtin_dir, plugins_dir)
     plugins = {p.manifest.id: p for p in loaded}
     engine = db.create_async_engine_from_settings(settings)
 
-    stop = {"flag": False}
-
-    def _handle_signal(signum: int, frame: object) -> None:
-        stop["flag"] = True
-
-    signal.signal(signal.SIGTERM, _handle_signal)
-    signal.signal(signal.SIGINT, _handle_signal)
+    stop = WorkerStop()
+    signal.signal(signal.SIGTERM, stop.request)
+    signal.signal(signal.SIGINT, stop.request)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    lead = timedelta(minutes=settings.ingest_lead_time_minutes)
+    policy = SchedulerPolicy.from_settings(settings)
     secrets_key = settings.secrets_key.get_secret_value()
-    render = RenderService()  # the worker's stealth door (ADR-0036); never rendered by the API
+    render = RenderService()
     telemetry = start_worker_recorder(settings, worker_id=wid)
     try:
         catalog_blocking(session_factory, loaded)
         last_beat = float("-inf")
-        while not stop["flag"]:
+        while not stop.stopped:
             # Look for work every second, so a job someone is waiting on (a
             # "Fetch now", the check of a new source) starts at once; the
             # heartbeat keeps its own, slower beat.
@@ -81,16 +77,17 @@ def main() -> None:
                 session_factory,
                 wid,
                 plugins=plugins,
-                lead=lead,
+                policy=policy,
                 secrets_key=secrets_key,
                 render=render,
                 # Read per tick: a rotation through the ops command (ADR-0128)
                 # applies to the next job, with no restart.
                 provider_apps=asyncio.run(load_provider_apps(session_factory, settings)),
                 telemetry=telemetry,
+                should_stop=lambda: stop.stopped,
             )
             for _ in range(WORK_POLL_S):
-                if stop["flag"]:
+                if stop.stopped:
                     break
                 time.sleep(1)
     finally:

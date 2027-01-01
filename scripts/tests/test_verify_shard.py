@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
@@ -24,7 +26,7 @@ sys.path.insert(0, str(SCRIPTS))
 import verify_shard  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PY = Path(sys.executable)
-OBSERVE = ROOT / "harness" / "bin" / "observe"
+OBSERVE = ROOT / "tools" / "observe"
 
 SLOW = {
     "test_a.py": "import time\n\n\ndef test_a():\n    time.sleep(0.8)\n",
@@ -163,6 +165,27 @@ def test_the_child_does_not_survive_the_cap(tmp_path: Path) -> None:
             return
         time.sleep(0.05)
     raise AssertionError(f"the child {pid} outlived its cap")
+
+
+def test_shard_child_sees_source_mode_env_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DERIVED_GATE_MODE", raising=False)
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
+    monkeypatch.delenv("BASE", raising=False)
+    suite = _suite(
+        tmp_path,
+        {
+            "test_env.py": (
+                "import os\n\n\ndef test_env():\n"
+                "    assert os.environ.get('DERIVED_GATE_MODE') == 'source'\n"
+            )
+        },
+    )
+    outcome = verify_shard.supervise(
+        _argv(["test_env.py"]), cap=60, home=_home(tmp_path), cwd=suite, grace=10
+    )
+    assert (outcome.killed, outcome.rc) == (False, 0)
 
 
 def test_a_shard_with_no_files_is_never_a_pass(capsys: object) -> None:

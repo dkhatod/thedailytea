@@ -208,13 +208,13 @@ def test_backend_records_selector_shadow_selection_after_ingest() -> None:
     # already ran. It never skips a test and must never gate -- so the step
     # is PR-only (no base to diff on push), continue-on-error like the
     # error-budget warn step, and writes no CI_BACKEND_*_RC env vars.
-    section = _verify_job("backend")
+    section = _verify_job("telemetry")
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
     assert verify.count("observe affected") == 1
     assert "observe affected" in section
     step = _step_block(section, "Record selector shadow selection")
     assert (
-        "run: uv run python harness/bin/observe affected "
+        "run: uv run python tools/observe affected "
         "--base ${{ github.event.pull_request.base.sha }} "
         "--record --pr ${{ github.event.number }}"
     ) in step
@@ -246,7 +246,8 @@ def test_selector_shadow_step_cannot_leak_into_backend_gate() -> None:
     assert "observe run ci-backend" not in verify
     assert "CI_BACKEND_FAST_RC" not in verify and "CI_BACKEND_SLOW_RC" not in verify
     assert "Test gate verdict (observed rc)" not in _verify_job("backend")
-    section = _verify_job("backend")
+    assert "observe affected" not in _verify_job("backend")
+    section = _verify_job("telemetry")
     step = _step_block(section, "Record selector shadow selection")
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
     assert "GITHUB_ENV" not in executable
@@ -258,7 +259,7 @@ def test_backend_checkout_fetches_full_history_for_selector_diff() -> None:
     # the shadow step reuses it instead of paying for a second fetch.
     # Other jobs keep their defaults -- pinned by the selector step living
     # only in this job's section (asserted above).
-    section = _verify_job("backend")
+    section = _verify_job("telemetry")
     checkout = re.search(
         r"^      - uses: actions/checkout@\S+[^\n]*\n.*?^(?=      - (?:name|uses):)",
         section,
@@ -300,10 +301,10 @@ def test_nightly_schemathesis_job_fuzzes_the_curated_operations() -> None:
     assert "schemathesis run ./openapi.json" in section
     assert "--app harness.tests.schemathesis_app:app_wrapper" in section
     for operation in (
-        "post_paper_v1_profiles_post",
-        "list_user_papers_v1_profiles_get",
+        "post_paper_v1_papers_post",
+        "list_user_papers_v1_papers_get",
         "get_providers_v1_connections_providers_get",
-        "list_editions_v1_profiles__profile_id__editions_get",
+        "list_editions_v1_papers__paper_id__editions_get",
     ):
         assert f"--include-operation-id {operation}" in section
     assert "--exclude-checks content_type_conformance" in section
@@ -332,17 +333,17 @@ def test_schemathesis_baseline_records_only_the_accepted_classes() -> None:
     accepted = {(e["operation"], e["check"], e["failure"], e["signature"]) for e in entries}
     assert accepted == {
         # ST202: free-form layout validated server-side rejects
-        # schema-valid bodies (POST /v1/profiles).
-        ("POST /v1/profiles", "positive_data_acceptance", "RejectedPositiveData", "422"),
+        # schema-valid bodies (POST /v1/papers).
+        ("POST /v1/papers", "positive_data_acceptance", "RejectedPositiveData", "422"),
         # ST103: fuzzed profile ids answer 404 until seeded ids exist.
         (
-            "GET /v1/profiles/{profile_id}/editions",
+            "GET /v1/papers/{paper_id}/editions",
             "status_code_conformance",
             "UndefinedStatusCode",
             "404",
         ),
         # ST103: malformed-JSON bodies from coverage mutations answer 400.
-        ("POST /v1/profiles", "status_code_conformance", "UndefinedStatusCode", "400"),
+        ("POST /v1/papers", "status_code_conformance", "UndefinedStatusCode", "400"),
     }
     # The fuzz target itself is committed beside its baseline.
     assert (ROOT / "harness/tests/schemathesis_app.py").is_file()
@@ -351,28 +352,15 @@ def test_schemathesis_baseline_records_only_the_accepted_classes() -> None:
 DRILLS_STEP = "Fault drills (absent corpus/models, drifted DB)"
 
 
-def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
-    # The fast drills prove the stated fallbacks (absent corpus/models,
-    # drifted test DB) that the regular suite cannot distinguish on a
-    # corpus-present dev machine: there the absence/drift paths never
-    # execute, so only an injected fault proves them. D1/D2/D4 run in PR
-    # CI; D3's ceiling trio is redundant beside the PR suite, and D3/D5
-    # stay nightly/full (`make drills`). D4 needs no extra provisioning
-    # here: the backend job already carries the Postgres service and the
-    # workflow-level TEST_DATABASE_URL it derives its (local) server
-    # from, creating/dropping a scratch DB as the service superuser --
-    # the same shape the nightly drills job runs against.
-    section = _verify_job("backend")
+def test_drills_run_fast_fault_drills_in_their_own_postgres_job_direct_fail() -> None:
+    # why: D1/D2/D4 moved to a parallel Postgres job and stay direct-fail · ci-critical-path-1
+    section = _verify_job("drills")
     verify = (ROOT / ".github/workflows/verify.yml").read_text()
     assert verify.count("run_drills.py --only") == 1
     assert "run_drills.py --only" in section
     step = _step_block(section, DRILLS_STEP)
     assert "run: uv run python scripts/run_drills.py --only D1,D2,D4" in step
     assert "timeout-minutes: 10" in step
-    # Direct-fail, unlike the observed steps: no rc capture into
-    # $GITHUB_ENV and no continue-on-error/|| swallow, so a drill
-    # failure fails the job at this step instead of deferring to the
-    # final gate (which reads only the observed test rcs).
     assert "continue-on-error" not in step
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
     assert "GITHUB_ENV" not in executable
@@ -380,23 +368,14 @@ def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
     assert "if:" not in executable
     assert "D3" not in executable
     assert "D5" not in executable
-    # D4's premise, pinned: the job's Postgres service and the
-    # workflow-level TEST_DATABASE_URL (localhost -- inside D4's
-    # is-local guard) the drill derives its server from.
     assert "image: postgres:17" in section
     assert "TEST_DATABASE_URL: >-" in verify
     assert "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test" in verify
-    # why: drills run after the floor and before the seam gate · r12-ci-time
-    # why: the duplicate suite steps and deferred verdict are gone (option A) · r12-ci-time
-    floor_at = section.index("- name: Landing floor")
-    drills_at = section.index(f"- name: {DRILLS_STEP}")
-    seam_at = section.index("- name: Seam gate")
-    assert floor_at < drills_at < seam_at
+    assert "Landing floor" not in section
+    assert "Seam gate" not in section
     assert "Fast tests (backend/tests" not in section
     assert "Run slow tests" not in section
     assert "Test gate verdict (observed rc)" not in section
-    # The rationale travels with the step: fallbacks the corpus-present
-    # suite cannot distinguish, and D3/D5 remaining nightly/full.
     assert "cannot distinguish" in section
     assert "D3/D5 remain nightly/full" in section
 
@@ -409,7 +388,7 @@ def test_backend_upload_includes_scrubbed_digest_bound_evidence() -> None:
     # the named scrubbed files preserves the published verdict (red stays
     # red) without leaking raw failure text. Broad trees stay banned, and
     # the lake file remains the primary federation unit.
-    section = _verify_job("backend")
+    section = _verify_job("telemetry")
     step = _step_block(section, "Upload visibility evidence")
     assert ".cache/tdt-visibility/runs/*/events.jsonl" in step
     assert ".cache/tdt-visibility/runs/*/manifest.json" in step
@@ -424,15 +403,17 @@ def test_backend_upload_includes_scrubbed_digest_bound_evidence() -> None:
 def test_backend_drills_remain_direct_fail_without_a_suite_gate() -> None:
     # why: option A removes duplicate suites and their deferred verdict · r12-ci-time
     # why: drills stay direct-fail with no backend rc or gate to launder · r12-ci-time
-    section = _verify_job("backend")
+    section = _verify_job("drills")
     step = _step_block(section, DRILLS_STEP)
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
     assert "GITHUB_ENV" not in executable
     assert "CI_BACKEND" not in executable
     assert "continue-on-error" not in step
-    assert "CI_BACKEND_FAST_RC" not in section
-    assert "CI_BACKEND_SLOW_RC" not in section
-    assert "Test gate verdict (observed rc)" not in section
+    aggregate = _verify_job("backend")
+    assert "CI_BACKEND_FAST_RC" not in aggregate
+    assert "CI_BACKEND_SLOW_RC" not in aggregate
+    assert "Test gate verdict (observed rc)" not in aggregate
+    assert "run_drills.py" not in aggregate
 
 
 ESCAPES_STEP = "Compute selector escapes (shadow)"
@@ -453,18 +434,14 @@ def test_nightly_coverage_computes_selector_escapes_after_upload_warn_only() -> 
     step = _step_block(section, ESCAPES_STEP)
     assert "if: always()" in step
     assert "continue-on-error: true" in step
-    assert "PYTHONPATH=harness/bin" in step
-    assert "compute_escapes" in step
-    assert "selection_runs" in step
-    assert "escapes: escaped=" in step
-    assert "excused=" in step
-    assert "rate=" in step
-    assert "failures_total=" in step
-    assert "escapes: no recorded selections yet (shadow clock starts with first PR)" in step
     assert "::warning" in step
     # Executable lines only (the block capture spans the next step's
     # leading comments): the step must write no rc the verdict could read.
     executable = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
+    assert "scripts/escape_rate.py" in executable
+    assert "compute_escapes" not in executable
+    assert "selection_runs" not in executable
+    assert "--json" not in executable
     assert "GITHUB_ENV" not in executable
     assert "NIGHTLY_COVERAGE_RC" not in executable
     # Exact placement: after the accumulated-lake upload (the lake it
@@ -573,7 +550,7 @@ def test_vulture_baseline_is_sorted_unique_and_normalized() -> None:
 
 
 FRONTEND_OBSERVED = (
-    "uv run --locked python ../harness/bin/observe run ci-frontend "
+    "uv run --locked python ../tools/observe run ci-frontend "
     "--runner vitest --vitest-mode execute -- npx vitest --run"
 )
 
@@ -604,7 +581,7 @@ def test_frontend_observed_command_is_one_the_adapter_accepts() -> None:
     import sys
 
     sys.path.insert(0, str(ROOT / "harness" / "bin"))
-    from tdt_test_visibility import vitest_adapter
+    from tools.test_visibility import vitest_adapter
 
     command = FRONTEND_OBSERVED.split(" -- ", 1)[1].split()
     assert command == ["npx", "vitest", "--run"]
@@ -663,7 +640,7 @@ def test_frontend_pr_run_collects_no_coverage() -> None:
 def test_nightly_coverage_also_runs_the_frontend_suite_observed() -> None:
     section = _nightly_job("coverage")
     assert (
-        "TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe "
+        "TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../tools/observe "
         "run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run"
     ) in section
     assert "working-directory: frontend" in section
@@ -741,9 +718,7 @@ def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     assert "uv export --frozen --no-emit-project" in audit
     assert "uv run pip-audit --disable-pip" in audit
     assert "-r /tmp/tdt-reqs.txt" in audit
-    # The one dated exception verify.yml carries (orjson has no fixed release)
-    # travels verbatim: a night must be red for a NEW advisory, never for the
-    # known-unfixable one that already has an owner and an expiry date.
+    # why: exceptions stay verbatim so a night reds only on new advisories · security-pillow-audit-1
     for vuln in ("PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"):
         assert f"--ignore-vuln {vuln}" in audit
     assert "2027-01-31" in section

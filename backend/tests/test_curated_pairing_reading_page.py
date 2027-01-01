@@ -1,8 +1,8 @@
 """A reading page prints its own article, the accepted "From More" band and its tape.
 
-Owner D59, ADR-0088 am.10/am.29. The "From More" band on a cut story's last page is accepted
-(owner, 2 December 2026; GAP-01; docs/decisions.md, 19 December 2026); More names a cut story's
-continuation once (D128/D130). Paired items and ALSO members are another story's words:
+Owner D59, ADR-0088 am.10/am.29. The "From More" band on a cut story's last page is accepted (owner,
+2 December 2026; GAP-01; docs/composition-engine-decisions.md, 19 December 2026); More names a cut
+story's continuation once (D128/D130). Paired items and ALSO members are another story's words:
 `more_entries.printed_ids` -> `collect_more` puts them in More. Falsifiers: four nights, two frames.
 """
 

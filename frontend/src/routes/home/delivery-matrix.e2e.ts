@@ -41,8 +41,8 @@ for (const weather of backdropCases) {
 			await expect(scene).toBeVisible();
 			await expect(page.locator('body')).toHaveAttribute('data-time', time);
 			await expect(scene).toHaveAttribute('data-wx', weather.theme);
-			await expect(scene).toHaveAttribute('aria-modal', 'true');
-			await expect(page.locator('.homepage-content')).toHaveAttribute('inert', '');
+			expect(await scene.getAttribute('aria-modal')).toBeNull();
+			await expect(page.locator('.homepage-content')).not.toHaveAttribute('inert', '');
 			const rig = weather.theme === 'thunder' ? 'raft' : weather.theme === 'blizzard' ? 'plow' : 'bike';
 			for (const candidate of ['bike', 'raft', 'plow']) {
 				await expect(scene.locator(`.rig-${candidate}`)).toHaveCSS('display', candidate === rig ? 'block' : 'none');

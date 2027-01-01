@@ -1,0 +1,35 @@
+{
+  "id": "recipe_desk",
+  "version": "0.1.0",
+  "schema_version": "16",
+  "kind": "desk",
+  "owner": "Edition/Compiler",
+  "description": "Recipe Desk: a rename-only baseline desk pack generated from the checked recipe; edit desks.json to make it distinct.",
+  "base_style": "magazine",
+  "rows": [
+    "desks.json",
+    "words.json"
+  ],
+  "provides": [
+    "desk:recipe_desk"
+  ],
+  "requires": [
+    "style:magazine@16"
+  ],
+  "assets": [],
+  "fonts": [],
+  "licences": [],
+  "docs": "README.md",
+  "preview": "preview.json",
+  "checks": [
+    "schema",
+    "owner",
+    "capabilities",
+    "assets",
+    "docs",
+    "preview",
+    "example_drift",
+    "core_names",
+    "hand_mirrors"
+  ]
+}

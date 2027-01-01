@@ -90,14 +90,13 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "runs the landing floor: the owner tests by the diff, the parity trio, `check_sizes "
             "--changed`, the static delta, the whole-tree unmarked-comment pins, the pins "
             "re-derived and `tip-audit --require-tip`, "
-            "one line per step with its exit code (exit 2 NOT MEASURED if BASE is missing or "
-            "is not a sha)"
+            "one line per step with its exit code; bare, it resolves the branch base"
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
             "per step; it adds no measurement of its own and no suite receipt is required. CI "
-            "invokes it (verify.yml's `Landing floor` step): the floor is one verb there, not a "
-            "gate of its own; the landing gate is verify-changed BASE=<sha>"
+            "invokes the same nine checks; the lane pre-push route is `make prepush`, and "
+            "verify-changed is the floor\u2019s owner-tests gate"
         ),
     ),
     NonGate(
@@ -151,9 +150,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="escape-rate",
         does=(
-            "prints the landing's escape rate over the last recorded shadow selections: "
-            "`NOT MEASURED` / `judged — 0 not-selected failure pairs` / `K of N not-selected "
-            "failure pairs`, with the excused / pre-existing split and the over-selection "
+            "prints the landing's escape rate over the last recorded shadow and gate selections: "
+            "`NOT MEASURED` / `NOT PROVEN` (zero-failure truth run) / `judged` K of N with "
+            "failures_total, the excused / pre-existing split and the over-selection "
             "(selected nodeids that passed over selected nodeids the truth run contained) — one "
             "line per landing from `impact_numbers.escape_report` over `compute_escapes`"
         ),
@@ -248,6 +247,21 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "`scripts/tests/test_taxonomy.py` in the suite, not this target; report mode's exit "
             "2 is `queue_of`'s fresh measurement finding a class and its arithmetic disagreeing "
             "- the queue would not be the rule - and it never reads the committed file"
+        ),
+    ),
+    NonGate(
+        target="prepush",
+        does=(
+            "runs the one local pre-push route: `git diff --check`, `scripts/check_examples.py "
+            "--no-run`, then `scripts/land_check.py`'s floor with its owner-tests selection, "
+            "static delta, sizes, comments, read-only derived pins and tip-audit, plus the docs "
+            "sweeps inside the static stage; labels CI work not reproduced locally and "
+            "`ARGS=--dry-run` audits nightly/verify workflows and prints the plan"
+        ),
+        because=(
+            "it is a composition of existing gates and adds no measurement of its own: its exit "
+            "is the worst stage's code, it skips the slow private-corpus truth run, and CI still "
+            "runs the authoritative floor"
         ),
     ),
     NonGate(

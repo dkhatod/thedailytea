@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 import { faceRule, nativeStack } from "./native-face";
-import type { NativeFace, Page, PagePlan, Palette } from "./page-plan";
+import type { NativeFace, ReaderPage, ReaderPagePlan, Palette } from "./page-plan";
 import PageView from "./Page.svelte";
 
 const palette: Palette = {
@@ -24,8 +24,8 @@ const face: NativeFace = {
 	woff2_b64: "d09GMgABAAAA"
 };
 
-function plan(native?: NativeFace | null): PagePlan {
-	const page: Page = { n: 1, role: "body", section: "watching", stock: false, slack_px: 0, primitives: [] };
+function plan(native?: NativeFace | null): ReaderPagePlan {
+	const page: ReaderPage = { n: 1, role: "body", section: "watching", stock: false, primitives: [] };
 	return {
 		schema_version: "5",
 		edition_id: "fixture",

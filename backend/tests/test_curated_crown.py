@@ -294,8 +294,8 @@ def test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost(monkeypatch
     """
     from app.curated.contracts.page_plan import PagePlan
     from app.curated.contracts.style import Frame, Style
+    from tests.curated_critic_fixture import editorial_of, page, plan_of
     from tests.test_curated_cast import _cells
-    from tests.test_curated_critic_fixture import editorial_of, page, plan_of
     from tests.test_curated_rhythm import STYLE, _hero
 
     edition = editorial_of()

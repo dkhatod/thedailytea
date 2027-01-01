@@ -23,9 +23,16 @@ class PoolCandidate:
     # The item version's payload. The layout solve measures the text it holds;
     # it is never stored in the edition.
     payload: dict[str, object]
+    # why: replay recipe freezes the stored version's content identity · R1 replay
+    content_hash: bytes
+    content_hash_version: int = 1
     # why: item_type names the item's default look · ADR-0093
     # that builds a candidate by hand (a test of selection) need not name one.
     item_type: str = "article"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.content_hash, bytes) or len(self.content_hash) != 32:
+            raise ValueError("a pool candidate content_hash is a 32-byte digest")
 
 
 @dataclass(frozen=True)
@@ -33,10 +40,9 @@ class PoolRead:
     """The pool, and what the paywall gate refused on the way in.
 
     `candidates` is the **printable** supply: an item whose stored body is not
-    the whole post is not in it (docs/adr/0070). The gate lives here rather than
-    in a selection step because four passes read the pool independently
-    (`select`, the archive fill, the hand-back, the sketch), and one of them
-    forgetting the rule would print half a story.
+    the whole post is not in it (docs/composition-engine-decisions.md). The gate lives here,
+    not in a selection step: four passes read the pool independently (`select`, the archive
+    fill, the hand-back, the sketch), and one forgetting the rule would print half a story.
 
     `refused` is what the gate turned away, kept for their **counts** only:
     selection scopes them to a section (its feed, its window, the seen set), so

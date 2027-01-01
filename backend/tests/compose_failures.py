@@ -10,3 +10,17 @@ class PageLimitFailure(AppError):
 
     code = "edition_page_limit"
     http_status = 422
+
+
+def expected_job_error(code: str, *, reason: dict[str, object] | None = None) -> dict[str, object]:
+    """The typed Job.error a worker records for a failure code."""
+    from app.core.job_error_contract import job_error
+
+    return dict(job_error(code, reason=reason))
+
+
+CURATED_EXHIBIT_REASON: dict[str, object] = {
+    "kind": "composer",
+    "code": "curated-failed",
+    "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+}

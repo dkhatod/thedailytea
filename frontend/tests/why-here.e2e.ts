@@ -13,7 +13,7 @@ const EDITION = '/papers/placed/editions/45';
 async function openArticle(page: Page, baseURL: string | undefined): Promise<void> {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto(EDITION, { waitUntil: 'networkidle' });
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 }
 

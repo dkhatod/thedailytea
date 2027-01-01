@@ -20,12 +20,12 @@ from app.db import Database
 from app.fetch.render import RenderError
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
 from tests.source_plugin_support import _cover_png, _listed, _post_with_worker
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 
 @pytest.fixture()
@@ -43,7 +43,7 @@ async def catalog(session, plugins: dict[str, LoadedPlugin]):
 
 @pytest.fixture()
 def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(*_args: object, **_kwargs: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)
@@ -70,7 +70,7 @@ LISTING = """
 def fake_render(html: str | None = None, error: RenderError | None = None) -> Any:
     """A stand-in for the worker's RenderService: `work_tick` reads `.render`."""
 
-    async def render(url: str) -> RenderedPage:
+    async def render(url: str, **_: object) -> RenderedPage:
         if error is not None:
             raise error
         return RenderedPage(html=html or LISTING, final_url=url, status=200)
@@ -130,7 +130,7 @@ async def test_an_invalid_city_is_refused_and_not_kept(
     )
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "invalid_config"
-    assert r.json()["errors"] == [{"field": "city", "code": "pattern"}]
+    assert r.json()["errors"] == [{"field": "city", "code": "pattern", "pointer": "/config/city"}]
     assert await _listed(api) == []
 
 
@@ -488,12 +488,12 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
     assert settings["config"]["upcoming_days"] == 7
     assert settings["config"]["trending_manga"] is False
 
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     # Distinct items: a front-page teaser and its full story are one item.
     printed = sorted({(item["type"], item["title"]) for item in edition["items"]})

@@ -53,7 +53,7 @@ def fold_receipt() -> str:
     """
     try:
         sys.path.append(str(REPO / "harness" / "bin"))
-        from tdt_test_visibility import lake, lake_receipts
+        from tools.test_visibility import lake, lake_receipts
 
         conn = lake.connect()
         try:

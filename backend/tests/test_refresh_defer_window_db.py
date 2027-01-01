@@ -60,10 +60,12 @@ class _Stub:
     def __init__(self, now: dt.datetime, *, slow: bool = False) -> None:
         self.now = now
         self.slow = slow
+        self.slow_entries: asyncio.Queue[None] = asyncio.Queue()
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
         if self.slow:
-            await asyncio.sleep(0.5)
+            self.slow_entries.put_nowait(None)
+            await asyncio.Event().wait()
         return httpx.Response(200, content=feed_doc(self.now))
 
     async def resolve(self, host: str, port: int) -> list[str]:
@@ -80,7 +82,7 @@ async def _paper_with_feed(api: httpx.AsyncClient, users: list[str]) -> tuple[uu
         json={"url": "https://stub.test/feed", "verify": False},
     )
     assert r.status_code == 201, r.text
-    paper = (await api.get("/v1/profiles/default")).json()
+    paper = (await api.get("/v1/papers/default")).json()
     return user_id, uuid.UUID(paper["id"])
 
 
@@ -106,6 +108,10 @@ async def _next_fetch_at(session: AsyncSession, user_id: uuid.UUID) -> dt.dateti
     return row.scalar_one_or_none()
 
 
+async def _wait_all(tasks, remaining_s):
+    return await asyncio.wait(tasks, return_when=asyncio.ALL_COMPLETED)
+
+
 async def _refresh(
     database: Database,
     *,
@@ -115,6 +121,7 @@ async def _refresh(
     stub: _Stub,
     now: dt.datetime,
     deadline_s: float = 2.0,
+    wait=None,
 ) -> list[tuple[str, int, int]]:
     async with stub.client() as http:
         results = await refresh_profile_sources(
@@ -125,6 +132,7 @@ async def _refresh(
             http=http,
             deadline_s=deadline_s,
             now=lambda: now,
+            wait=wait or _wait_all,
         )
     return [(r.status, r.items_new, r.items_seen) for r in results]
 
@@ -145,15 +153,26 @@ async def test_a_forgetting_feed_does_not_lose_the_post_offered_when_the_run_was
 
     # Run 2 at T0+30 s: post 5 is offered and the source is cut at the deadline.
     cut_at = T0 + dt.timedelta(seconds=30)
+    cut_stub = _Stub(cut_at, slow=True)
+    cut_waits = 0
+
+    async def cut_at_deadline(tasks, remaining_s):
+        nonlocal cut_waits
+        cut_waits += 1
+        await cut_stub.slow_entries.get()
+        return set(), set(tasks)
+
     await _refresh(
         database,
         user_id=user_id,
         paper=paper,
         plugins=plugins,
-        stub=_Stub(cut_at, slow=True),
+        stub=cut_stub,
         now=cut_at,
         deadline_s=0.05,
+        wait=cut_at_deadline,
     )
+    assert cut_waits == 2
     window_s = (DEPTH * CADENCE).total_seconds()
     when = await _next_fetch_at(session, user_id)
     assert when is not None

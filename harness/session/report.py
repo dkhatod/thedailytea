@@ -35,7 +35,7 @@ AGGREGATE = Path("evidence") / "session" / "aggregate.json"
 
 #: The lane work logs. Private (`harness-local/` is not versioned), so absent on a fresh clone and
 #: the study section then says NOT MEASURED rather than reporting zero lanes.
-WORKLOGS = Path("harness-local") / "agent-workflow" / "evidence" / "worklogs" / "lanes"
+WORKLOGS = Path("harness-local") / "evidence" / "worklogs" / "lanes"
 
 #: A page that grew past this needs splitting, not scrolling (HEAD.md's read cut).
 LIMIT = 8192

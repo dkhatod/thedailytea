@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FIXTURE_DETAILS } from '../../../tests/fake-api.mjs';
-import { FIXTURES } from '../server/fixtures';
+import { CURATED_DETAIL, FIXTURE_DETAILS } from '../../../tests/fake-api.mjs';
+import { FIXTURES, PLACED_PLAN } from '../server/fixtures';
 import { toEdition } from './adapt';
+import { frameForWidth, frameSelectionFrom } from './frames';
 import type { Edition, ItemDisplay } from './types';
 
 /**
@@ -10,8 +11,9 @@ import type { Edition, ItemDisplay } from './types';
  * other makes every browser spec pass on a value the API path never sends — the gap that
  * dropped `display.label`, `brief.compact` and `presented_as` until the demo removal exposed it.
  *
- * `asCarried` is the fixture Edition projected onto the fields the DTO surface
- * (`src/lib/api/editions.ts`) can carry, with the adapter's own normalizations (default
+ * `asCarried` is the fixture Edition projected onto the fields the generated
+ * `components["schemas"]["EditionDetailResponse"]` plus the adapter's legacy `unknown`
+ * field reads can carry, with the adapter's own normalizations (default
  * `openAt: 'reader'`, `sketch: false`, `image.alt` falling back to the title, a `plate: true`
  * default left off, optional facets sent as null dropped). The fixture-only fields the DTO has
  * no slot for — `Item.platform`, `pullQuote`, `durationMinutes`, an image without `url` or with
@@ -111,10 +113,7 @@ describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
 	const slugs = Object.keys(FIXTURES);
 
 	it('serves a detail for every fixture slug the specs open', () => {
-		expect(slugs).toEqual(
-			// why: ADR-0088 am.38 deleted the contract fixture and its specs moved to the surviving pages · ADR-0088
-			expect.arrayContaining(['placed', 'columns', 'compact', 'looks', 'wideline'])
-		);
+		expect(slugs).toEqual(['placed']);
 		expect(Object.keys(FIXTURE_DETAILS).sort()).toEqual([...slugs].sort());
 	});
 
@@ -123,7 +122,34 @@ describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
 		const detail = FIXTURE_DETAILS[slug];
 		expect(detail.id).toBe(`fixture-${slug}`);
 		expect(
-			toEdition(detail, { paperName: edition.paperName, timezone: edition.timezone })
+			toEdition(detail as unknown as Parameters<typeof toEdition>[0], {
+				paperName: edition.paperName,
+				timezone: edition.timezone
+			})
 		).toEqual(asCarried(edition));
+	});
+
+	it('serves a page plan whose titles name real fixture items', () => {
+		expect(PLACED_PLAN.edition_id).toBe(FIXTURE_DETAILS.placed.id);
+		expect(PLACED_PLAN.pages.length).toBe(FIXTURES.placed.pageCount);
+		const ids = new Set(FIXTURES.placed.items.map((item) => item.itemId).filter((id): id is string => !!id));
+		const titled = PLACED_PLAN.pages.flatMap((page) => page.primitives).map((one) => one.item_id).filter((id): id is string => !!id);
+		expect(titled.length).toBeGreaterThan(0);
+		expect(titled.every((id) => ids.has(id))).toBe(true);
+	});
+
+	it('declares the single A4 frame the placed plan serves', () => {
+		expect(FIXTURES.placed.frames).toEqual([{ frameId: 'a4', minWidthPx: 0 }]);
+		const selection = frameSelectionFrom(FIXTURE_DETAILS.placed.frozen_layout);
+		expect(selection).toEqual([{ frameId: 'a4', minWidthPx: 0 }]);
+		expect(frameForWidth(selection, 390)?.frameId).toBe('a4');
+		expect(PLACED_PLAN.frame_id).toBe('a4');
+	});
+
+	it('declares a valid frame selection on the curated stand-in edition', () => {
+		const selection = frameSelectionFrom(CURATED_DETAIL.frozen_layout);
+		expect(selection).not.toBeNull();
+		expect(frameForWidth(selection, 1440)?.frameId).toBe('a4');
+		expect(frameForWidth(selection, 390)?.frameId).toBe('phone');
 	});
 });

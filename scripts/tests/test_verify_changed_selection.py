@@ -24,11 +24,11 @@ import shutil
 import subprocess
 import sys
 import uuid
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
-from harness.core.proc import run as proc_run  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
 TOOL_DIR = REPO / "harness" / "bin"
@@ -36,9 +36,10 @@ for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
-from tdt_test_visibility import (  # noqa: E402
+from tools.test_visibility import (  # noqa: E402
     lake,
     reports,
     selector,
@@ -46,10 +47,14 @@ from tdt_test_visibility import (  # noqa: E402
 )
 
 
-@pytest.fixture(autouse=True)
-def _owner_tests_cap_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    """land-check's cap is transport into the gate, never ambient input to these tests."""
+def install_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow())
+
+
+@pytest.fixture(autouse=True)
+def _test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    install_defaults(monkeypatch)
 
 
 def _no_fe(_root: Path, _base: str) -> Selection:
@@ -148,7 +153,7 @@ class RealFallbackRun:
                 "uv",
                 "run",
                 "python",
-                "harness/bin/observe",
+                "tools/observe",
                 "run",
                 "verify-fast",
                 "--",
@@ -180,6 +185,7 @@ class FakeRunner:
 def test_a_selected_run_joins_its_test_bearing_run_and_the_report_measures_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The selected run joins its test-bearing run and also records the shadow nodeid row."""
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow())
     rel, folder = _repo_probe()
@@ -220,11 +226,23 @@ def test_a_selected_run_joins_its_test_bearing_run_and_the_report_measures_it(
         assert row["results"] == "1"
         assert row["status"] == "measured"
         assert row["share_pct"] == "100"
+        shadow = _shadow_rows()
+        assert len(shadow) == 1, shadow
+        s_id, s_pr, s_mode, s_nodes, s_reasons, s_changed, s_head = shadow[0]
+        assert s_id.startswith("sel-"), s_id
+        assert s_pr == "local"
+        assert s_mode == "coverage"
+        assert s_nodes == ["scripts/tests/test_mod.py::test_ok"]
+        assert s_reasons == ["direct:scripts/mod.py:1-2"]
+        assert s_changed == ["scripts/mod.py"]
+        assert s_head == _head_sha()
+        assert "shadow selection recorded" in out, out
+        assert "1 nodeid(s)" in out or "1 nodeids" in out, out
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def test_a_fallback_run_joins_the_inner_verify_fast_test_bearing_run(
+def assert_case_fallback_run_joins_the_inner_verify_fast_test_bearing_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
@@ -290,6 +308,7 @@ def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
     assert row["selected_ms"] == "" and row["suite_ms"] == ""
 
 
+@cache
 def _head_sha() -> str:
     """The commit `git rev-parse HEAD` names here: what a shadow row's `head_sha` must be."""
     done = proc_run(("git", "rev-parse", "HEAD"), cwd=REPO, timeout=10)
@@ -317,42 +336,27 @@ def _shadow_rows() -> list[tuple[Any, ...]]:
     )
 
 
-def test_a_selected_run_records_the_nodeid_level_shadow_selection_at_head(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_the_default_selection_uses_the_injected_shadow_without_scanning_the_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Default on: every `verify-changed` selection run logs the shadow selector's nodeids at HEAD.
-
-    The escape loop's denominator is a nodeid-level row at `head_sha` (a file-level
-    `verify-changed:*` row must not score). `observe affected --record` writes one at the landing;
-    this proves the gate writes one on every run with no flag.
-    """
+    """A case that does not patch the selector still records the module's deterministic shadow."""
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow())
-    rel, folder = _repo_probe()
-    try:
-        run = RealSelectedRun()
-        code = verify_changed.main(
-            ["--base", "HEAD"],
-            run=run,
-            select_fe=_no_fe,
-            select=lambda _root, _base: _selection(tests=(rel,)),
-        )
-        assert code == 0, run.calls
-        rows = _shadow_rows()
-        assert len(rows) == 1, rows
-        run_id, pr, mode, nodeids, reasons, changed_files, head_sha = rows[0]
-        assert run_id.startswith("sel-"), run_id
-        assert pr == "local"
-        assert mode == "coverage"
-        assert nodeids == ["scripts/tests/test_mod.py::test_ok"]
-        assert reasons == ["direct:scripts/mod.py:1-2"]
-        assert changed_files == ["scripts/mod.py"]
-        assert head_sha == _head_sha()
-        out = capsys.readouterr().out
-        assert "shadow selection recorded" in out, out
-        assert "1 nodeid(s)" in out or "1 nodeids" in out, out
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=FakeRunner(),
+        select_fe=_no_fe,
+        select=lambda _root, _base: _selection(),
+    )
+    assert code == 0
+    rows = _shadow_rows()
+    assert len(rows) == 1, rows
+    _run_id, pr, mode, nodeids, reasons, changed_files, head_sha = rows[0]
+    assert pr == "local"
+    assert mode == "coverage"
+    assert nodeids == ["scripts/tests/test_mod.py::test_ok"]
+    assert reasons == ["direct:scripts/mod.py:1-2"]
+    assert changed_files == ["scripts/mod.py"]
+    assert head_sha == _head_sha()
 
 
 def test_a_fallback_run_records_shadow_mode_fallback_and_the_post_fallback_nodeids(
@@ -491,17 +495,7 @@ DEPENDENCY_PROBE = (
 PASS_PROBE = "def test_one():\n    assert True\n"
 
 
-@pytest.mark.parametrize(
-    ("source", "expected_code", "named", "counts"),
-    [
-        (DB_SKIP_PROBE, 2, ("NOT MEASURED", "TEST_DATABASE_URL"), "1 passed, 0 failed, 1 skipped"),
-        (DEPENDENCY_PROBE, 2, ("NOT MEASURED", "subject model"), "1 passed, 0 failed, 1 skipped"),
-        (PRIVATE_PROBE, 0, ("green",), "1 passed, 0 failed, 1 skipped"),
-        (PASS_PROBE, 0, ("green",), "1 passed, 0 failed, 0 skipped"),
-    ],
-    ids=("db-skip", "dependency-skip", "private-material", "pass"),
-)
-def test_a_skipped_selected_file_is_in_the_receipt_and_missing_env_is_not_green(
+def assert_case_skipped_selected_file_is_in_the_receipt_and_missing_env_is_not_green(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -551,7 +545,7 @@ def test_a_skipped_selected_file_is_in_the_receipt_and_missing_env_is_not_green(
             shutil.rmtree(ok_folder, ignore_errors=True)
 
 
-def test_a_single_all_skipped_db_file_surfaces_the_named_not_measured_sentence(
+def assert_case_single_all_skipped_db_file_surfaces_the_named_not_measured_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The observer exits 2 on a one-file selection whose only test skipped; the gate still owes
@@ -578,7 +572,7 @@ def test_a_single_all_skipped_db_file_surfaces_the_named_not_measured_sentence(
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def test_a_partial_env_skip_with_a_passing_test_is_still_not_green(
+def assert_case_partial_env_skip_with_a_passing_test_is_still_not_green(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))

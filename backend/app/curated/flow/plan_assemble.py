@@ -38,6 +38,8 @@ from app.curated.contracts.palette import (  # noqa: F401 - re-exported for exis
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset.native_face import KANA, native_face
 
+from .picture_binding import require_proven_pictures
+
 #: Which engine drew the plan, so an edition can be drawn again by the same one (§2.10).
 ENGINE = "curated"
 ENGINE_VERSION = "1"
@@ -92,6 +94,8 @@ def page_plan(
         ledger=ledger,
         native_face=_native_face(style, pages, facts),
     )
+    if facts is not None:
+        require_proven_pictures(plan, facts)
     return _stamp_numbers(plan, ledger) if ledger is not None else plan
 
 
@@ -180,6 +184,8 @@ def _stamp_numbers(plan: PagePlan, ledger: Ledger) -> PagePlan:
     refuse it instead of silently accepting a stale number. An item's keys are only
     offered to a primitive that names that item; a desk's keys only to its own head.
     """
+    numbers = {**ledger.numbers, ledger.sitting.key: ledger.sitting}
+    tokens = {key: number.display() for key, number in numbers.items()}
     pages: list[Page] = []
     for page in plan.pages:
         primitives = []
@@ -188,8 +194,13 @@ def _stamp_numbers(plan: PagePlan, ledger: Ledger) -> PagePlan:
                 primitives.append(primitive)
                 continue
             text = " ".join(line.text for line in primitive.lines).lower()
+            if not text:
+                primitives.append(primitive)
+                continue
             keys = _candidate_keys(ledger, page.role, primitive.item_id, primitive.group_id, text)
-            found = [ledger.number(key) for key in keys if _appears(ledger.number(key), text)]
+            found = [
+                numbers[key] for key in keys if _appears(numbers[key], text, tokens.get(key, ""))
+            ]
             primitives.append(
                 primitive.model_copy(update={"numbers": found}) if found else primitive
             )
@@ -240,10 +251,12 @@ def _candidate_keys(
     return list(dict.fromkeys(keys))
 
 
-def _appears(value: LedgerNumber, text: str) -> bool:
+def _appears(value: LedgerNumber, text: str, token: str | None = None) -> bool:
     """Whether this value prints in this line, with the context its key requires."""
-    token = value.display()
-    if not token or not re.search(rf"(?<![0-9.]){re.escape(token)}(?![0-9.])", text):
+    token = value.display() if token is None else token
+    if not token or token not in text:
+        return False
+    if not re.search(rf"(?<![0-9.]){re.escape(token)}(?![0-9.])", text):
         return False
     if value.key == ledger_sitting_key(text):
         return True

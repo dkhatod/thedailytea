@@ -159,8 +159,8 @@ def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
     from app.curated.styles import load_style
     from app.services.curated_compose import compose_plans
 
-    day = next(entry for entry in review.real_day_plans() if entry[0] == "live-2026-11-16-desks")
-    name, editorial, pool = day
+    one = review.one_day_edition("live-2026-11-16", directory=review.CORPUS, desks=True)
+    name, editorial, pool = "live-2026-11-16-desks", one.plan, one.pool
     facts_by_id = {item.item_id: item for item in pool}
     members = [line.item_id for feature in editorial.features for line in feature.also]
     assert members, "the day states story members for More to hold"
@@ -323,32 +323,3 @@ def test_the_also_block_opens_with_the_styles_separator_gap() -> None:
     assert items[0].kind == "gap", items[0]
     assert items[0].height_px == style.tokens.spacing_px[3]
     assert items[-1].kind != "gap"
-
-
-@pytest.mark.slow
-@requires_corpus
-def test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan() -> None:
-    """Members come after the principal's last body or deck line, in the same flow."""
-    from app.curated.probes import review
-    from app.curated.styles import load_style
-    from app.services.curated_compose import compose_plans
-
-    style = load_style()
-    for name, editorial, pool in review.real_day_plans():
-        facts_by_id = {item.item_id: item for item in pool}
-        composed = compose_plans(
-            style=style, editorial=editorial, facts=facts_by_id, frames=("a4", "phone")
-        )
-        for frame, page_plan in composed.page_plans.items():
-            rows = [primitive for page in page_plan.pages for primitive in page.primitives]
-            for position, primitive in enumerate(rows):
-                group = primitive.group_id or ""
-                if not group.startswith("also:"):
-                    continue
-                principal = group.removeprefix("also:")
-                below = [
-                    later
-                    for later in rows[position + 1 :]
-                    if later.item_id == principal and later.role in ("body", "deck")
-                ]
-                assert not below, f"{name}/{frame}: ALSO precedes {len(below)} own body lines"

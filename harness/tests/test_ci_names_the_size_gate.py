@@ -66,24 +66,53 @@ def _steps_running(fragment: str) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
-def test_a_ci_step_calls_the_floor_verb_with_the_last_landed_floor_as_its_base() -> None:
+def test_a_ci_step_calls_the_floor_verb_with_the_pr_base_on_pull_requests() -> None:
     workflow = _workflow()
     hits = _steps_running(FLOOR_VERB)
     assert len(hits) == 1, f"verify.yml calls {FLOOR_VERB!r} on {len(hits)} steps, not one: {hits}"
     job, step = hits[0]
-    assert job == "backend", f"the floor runs in the backend job (Postgres + migrations), not {job}"
+    assert job == "backend-floor", f"floor job is backend-floor (checks-only), not {job}"
     lines = [line for line in _executed(step) if FLOOR_VERB in line]
-    assert lines == [f'{FLOOR_VERB} BASE="$base"'], (
-        "the floor runs through the bare verb on one base variable — scripts/land_floor.py's "
-        f"answer, not a re-spelled check list: {lines}"
+    assert lines == [f'{FLOOR_VERB} BASE="$BASE_SHA" ARGS=--without-owner-tests'], (
+        "the checks floor runs through the bare verb on the plan base variable, without owner "
+        f"tests (they moved to the shard matrix), not a re-spelled check list: {lines}"
     )
-    assert _executed(step)[0] == (
-        'base="$(uv run python scripts/land_floor.py '
+    assert "BASE_SHA" not in (step.get("env") or {}), step
+    floor = _workflow()["jobs"]["backend-floor"]
+    assert "needs" not in floor, "the floor starts in parallel with plan, not after it"
+    floor_pg = next(
+        s for s in floor["steps"] if s.get("name") == "Start Postgres (integration-mode pins)"
+    )
+    floor_pg_run = _executed(floor_pg)
+    assert floor_pg_run[0] == (
+        'base="$(python3 scripts/land_floor.py '
         '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
-    ), (
-        "the floor's base is derived by its one owner, scripts/land_floor.py (a PR or push run's "
-        f"last landed floor; the PR base sha reserved for the seam gate): {_executed(step)}"
+    ), f"the floor derives its base through the one owner script: {floor_pg_run}"
+    assert floor_pg_run[1] == 'echo "BASE_SHA=$base" >> "$GITHUB_ENV"', floor_pg_run
+    assert (floor_pg.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}"
+    plan_step = next(
+        s
+        for s in _workflow()["jobs"]["plan"]["steps"]
+        if s.get("name") == "Plan base, gates and shards"
     )
+    plan_lines = _executed(plan_step)
+    assert plan_lines[0] == (
+        'if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$VERIFY_SELECTION" = "profile" ]; then'
+    ), plan_lines
+    assert plan_lines[1] == (
+        'base="$(python3 scripts/land_floor.py '
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ), plan_lines
+    assert (
+        'base="$(uv run --no-project --python 3.13 python scripts/land_floor.py '
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ) in plan_lines, (
+        "the plan's base is derived by its one owner, scripts/land_floor.py (the PR base on "
+        f"pull requests, the bounded push before sha on pushes): {plan_lines}"
+    )
+    assert (plan_step.get("env") or {}).get(
+        "PR_BASE"
+    ) == "${{ github.event.pull_request.base.sha }}"
     assert not step.get("continue-on-error"), "a red floor must fail the job"
     compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
     assert "github.event.pull_request.base.sha" in compare and "github.event.before" in compare, (
@@ -95,7 +124,11 @@ def test_a_ci_step_calls_the_floor_verb_with_the_last_landed_floor_as_its_base()
         "the seam gate keeps the workflow's own COMPARE_BASE expression (the PR base): it asks "
         "what *this* diff changed, not what landed since the last floor"
     )
-    backend_checkout = _workflow()["jobs"]["backend"]["steps"][0]
+    backend_checkout = next(
+        step
+        for step in _workflow()["jobs"]["backend-floor"]["steps"]
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    )
     assert backend_checkout.get("with", {}).get("fetch-depth") == 0, (
         "the floor's BASE must exist in the checkout: fetch-depth: 0"
     )
@@ -117,8 +150,11 @@ def test_the_workflow_does_not_respell_the_floors_check_list() -> None:
 
 def test_the_floor_recipe_and_its_sizes_stage_are_where_the_workflow_points() -> None:
     recipe = MAKEFILE.read_text(encoding="utf-8")
-    assert "uv run python scripts/land_check.py $(CALLER_BASE_ARG)" in recipe, (
-        "the Makefile's land-check target no longer runs scripts/land_check.py"
+    assert 'uv run python scripts/land_check.py --base "$$base"' in recipe, (
+        "the Makefile's land-check target no longer runs scripts/land_check.py with a resolved base"
+    )
+    assert "uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)" in recipe, (
+        "the local land-check must resolve its PR base (claim / upstream merge-base) when bare"
     )
     floor = LAND_CHECK.read_text(encoding="utf-8")
     sources = VERDICT_SOURCES.read_text(encoding="utf-8")
@@ -142,11 +178,33 @@ def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> Non
         f"gate: {condition!r}"
     )
     assert "push" not in condition and "pull_request" not in condition, condition
-    suite_steps = [step for step in job.get("steps") or [] if SUITE_VERB in _executed(step)]
-    assert len(suite_steps) == 1 and _executed(suite_steps[0]) == [SUITE_VERB], (
-        f"land-suite must be the bare verb `{SUITE_VERB}`: {suite_steps}"
+    dispatch = next(v for k, v in workflow.items() if k in (True, "on"))["workflow_dispatch"]
+    base_input = (dispatch or {}).get("inputs", {}).get("base") or {}
+    assert base_input.get("required") is False and base_input.get("default") == "", base_input
+    suite_steps = [
+        step
+        for step in job.get("steps") or []
+        if any(line == SUITE_VERB or line.startswith(f"{SUITE_VERB} ") for line in _executed(step))
+    ]
+    assert len(suite_steps) == 1 and _executed(suite_steps[0]) == [f'{SUITE_VERB} BASE="$BASE"'], (
+        f"land-suite must forward the one explicit base through `{SUITE_VERB}`: {suite_steps}"
     )
+    assert suite_steps[0]["env"]["BASE"] == "${{ github.event.inputs.base }}", suite_steps[0]
     assert not suite_steps[0].get("continue-on-error"), "a red suite must fail the job"
+    join_steps = [
+        step
+        for step in job.get("steps") or []
+        if any("scripts/escape_rate.py" in line for line in _executed(step))
+    ]
+    assert len(join_steps) == 1, f"land-suite must execute the one escape-rate CLI: {join_steps}"
+    assert "always()" in str(join_steps[0].get("if") or ""), join_steps[0]
+    assert join_steps[0].get("continue-on-error") is True, (
+        "the escape-rate report is a SETUP step: it must never gate the suite "
+        "(scripts/explain_setup_prerequisites.py)"
+    )
+    suite_index = job["steps"].index(suite_steps[0])
+    join_index = job["steps"].index(join_steps[0])
+    assert suite_index < join_index, (suite_index, join_index)
     assert job["steps"][0].get("with", {}).get("fetch-depth") == 0, (
         "scripts/tests proves cited shas are commits (`test_explain`): a shallow checkout fails it"
     )
@@ -156,12 +214,16 @@ def test_land_suite_is_manual_optional_truth_only_and_uploads_a_receipt() -> Non
         if "suite_green.json" in str(step.get("with", {}).get("path") or "")
     ]
     assert uploads, "the job writes the receipt but uploads nothing: the receipt leaves no trace"
+    paths = str(uploads[0].get("with", {}).get("path") or "")
+    assert ".cache/tdt-visibility/visibility.duckdb" in paths, paths
+    assert ".cache/land/escape-rate.txt" in paths, paths
+    assert "always()" in str(uploads[0].get("if") or ""), uploads[0]
 
 
 def test_import_linter_keeps_a_ci_caller_because_the_floor_does_not_own_it() -> None:
     hits = _steps_running(CI_ONLY_STATIC)
     assert len(hits) == 1, f"import-linter runs in {len(hits)} CI steps, not one: {hits}"
     job, step = hits[0]
-    assert job == "backend", job
+    assert job == "static", job
     assert _executed(step) == [CI_ONLY_STATIC], _executed(step)
     assert not step.get("continue-on-error"), "a broken layering contract must fail the job"

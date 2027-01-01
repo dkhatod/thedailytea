@@ -13,13 +13,19 @@ export interface WeatherPanelProps {
 
 export interface HomeWeather {
 	theme: WeatherTheme;
-		delivering: boolean;
 	preferences?: WeatherPreferenceOwner;
 	suspendWeather?: () => void;
 	verifyWeatherIdentity?: (userId: string, writeToken: string) => void;
 	setSolarLocation?: (location: WeatherLocation | null) => void;
 	setSolar?: (solar: SolarState | null) => void;
 	getWeather?: (location: WeatherLocation, signal: AbortSignal) => Promise<Weather>;
+}
+
+export function isWeatherPage(pathname: string, routeId: string | null): boolean {
+	return (
+		['/home', '/archive', '/profile', '/sources'].includes(pathname) ||
+		routeId === '/papers/[slug]/sources'
+	);
 }
 
 const key = Symbol('home-weather');

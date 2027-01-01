@@ -1,8 +1,9 @@
 """`make instruments`: every declared instrument must **refuse** a malformed input once.
 
-The bar in `MANAGER.md` says an instrument is maintained when it is *invoked, consumed, and proven
-able to refuse*. The first two are a grep; the third is a run, and tonight it was a person: a blind
-reviewer spent 75 minutes finding a `capacity-report` that printed `—` in every CPU column and
+The instrument maintenance bar says an instrument is maintained when it is *invoked, consumed,
+and proven able to refuse*. The first two are a grep; the third is a run, and tonight it was a
+person: a blind reviewer spent 75 minutes finding a `capacity-report` that printed `—` in every
+CPU column and
 exited 0, and a `scorecard` that raised `AttributeError` on a JSON `null`. A script finds that class
 in 90 seconds, and this is the script.
 

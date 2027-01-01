@@ -589,7 +589,7 @@
     },
     {
       "branch": "lane/dx-run-health-kill-1-pass2",
-      "path": "harness/bin/tdt_test_visibility/vtsummary.py",
+      "path": "tools/test_visibility/vtsummary.py",
       "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 09c0b48101c29f372fac77f5890d6f2739b487b7); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
       "date": "2026-12-20"
     },
@@ -639,12 +639,6 @@
       "branch": "lane/corpus-quality-gate-1-pass2",
       "path": "docs/README.md",
       "why": "Floor-side verified date: kept verified: 2026-12-20, not the lane 2026-12-19 fork date.",
-      "date": "2026-12-20"
-    },
-    {
-      "branch": "lane/corpus-quality-gate-1-pass2",
-      "path": "docs/harness/LANDING.md",
-      "why": "Floor-side docs reconciliation: nine land-check steps, digest excludes all receipt artifacts, corpus section merged beside the ledger section; lane eight-step text superseded.",
       "date": "2026-12-20"
     },
     {
@@ -765,12 +759,6 @@
       "branch": "lane/dx-pacing-option-a-impl-1-pass2",
       "path": "backend/tests/test_curated_opener.py",
       "why": "Line-based false positive: the merged file is byte-identical to the reviewed lane tip (git diff b04e32fe2..HEAD empty); flagged line texts coincide with removed lines elsewhere in the older corpus-parent diff.",
-      "date": "2026-12-20"
-    },
-    {
-      "branch": "lane/landing-obligation-ledger-1-pass5",
-      "path": "docs/harness/LANDING.md",
-      "why": "Floor-side docs reconciliation: ledger section rewritten for the single skip_guard predicate (no skip_markers), nine floor stages, 23 rows and the merged corpus section.",
       "date": "2026-12-20"
     },
     {

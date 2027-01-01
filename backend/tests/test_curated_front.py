@@ -1,21 +1,21 @@
 """The front a reader cannot put down: one lead, one cast, no dev prose.
 
-Falsifiers read the primitives the cover and contents draw. The real-day facts behind the
-fixtures are in harness-local/agent-workflow/evidence/cover/design-facts.json; these tests
-use the product's hand-built fixtures so they run without the private corpus.
+Falsifiers read the primitives the cover and contents draw. These tests use the
+product's hand-built fixtures so they run without the private corpus.
 """
 
 from __future__ import annotations
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.contents import contents_pages
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import legacy_picture
+from tests.curated_critic_fixture import editorial_of, facts_of
+from tests.curated_picture_fixtures import stated_picture
 from tests.test_curated_cover_promise import _cover, _plan_with_art, _plan_with_desks, _texts
-from tests.test_curated_critic_fixture import editorial_of, facts_of
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -27,14 +27,16 @@ def _facts(*ids: str, pictured: str | None = None) -> dict[str, ItemFacts]:
     if pictured is not None:
         out[pictured] = out[pictured].model_copy(
             update={
-                "picture": legacy_picture(
+                "picture": stated_picture(
                     kind="photograph",
-                    aspect="3:2",
                     url="https://images.example.com/cast.jpg",
-                    px_w=2200,
-                    px_h=1452,
-                    sharpness=0.8,
-                    contrast=0.6,
+                    capacity=PictureCapacity(
+                        px_w=2200,
+                        px_h=1452,
+                        aspect_label="3:2",
+                        sharpness=0.8,
+                        contrast=0.6,
+                    ),
                 )
             }
         )

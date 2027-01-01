@@ -24,12 +24,19 @@ type ApiEvent = Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request'>;
 /** Keep onboarding's default while addressing a paper explicitly on its own route. */
 function paperContext(event: RequestEvent) {
 	const id = event.params?.slug;
-	return id ? { profile_id: id } : {};
+	return id ? { paper_id: id } : {};
 }
 
 function sourcesPath(event: RequestEvent) {
 	if (event.url.pathname.endsWith('/settings')) return `${event.url.pathname}?view=library`;
-	return event.params?.slug ? `/papers/${encodeURIComponent(event.params.slug)}/sources` : '/sources';
+	if (event.params?.slug) return `/papers/${encodeURIComponent(event.params.slug)}/sources`;
+	if (event.url.pathname === '/onboarding') return '/onboarding';
+	return '/sources';
+}
+
+function setupPath(event: RequestEvent, pluginId: string, typed: string) {
+	const base = sourcesPath(event);
+	return `${base}${base.includes('?') ? '&' : '?'}setup=${pluginId}&link=${encodeURIComponent(typed)}`;
 }
 
 /** File a newly followed source when the reader started from a section row. */
@@ -38,7 +45,7 @@ async function fileInSection(event: RequestEvent, form: FormData, source: AddSou
 	// News is the topic group: a Google News source needs its own child desk,
 	// rather than a parent assignment that overrides the editor's topic claim.
 	if (!section || !event.params?.slug || (section === 'news' && pluginId === 'google_news')) return null;
-	const path = `/v1/profiles/${encodeURIComponent(event.params.slug)}/sources/${encodeURIComponent(source.source_id)}`;
+	const path = `/v1/papers/${encodeURIComponent(event.params.slug)}/sources/${encodeURIComponent(source.source_id)}`;
 	const result = await apiFetch(event, path, { method: 'PUT', body: { desk: section } });
 	return result.ok ? null : 'The source was added, but could not be filed in that section. Choose its section in Library.';
 }
@@ -157,16 +164,16 @@ export const sourceActions = {
 		// A pasted allevents link opens the setup card prefilled, like the card's
 		// Add button does: one surface for the city and the options.
 		if (detected.kind === 'allevents') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=all_events&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'all_events', typed));
 		}
 		if (detected.kind === 'anilist') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=anilist&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'anilist', typed));
 		}
 		if (detected.kind === 'youtube') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=youtube&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'youtube', typed));
 		}
 		if (detected.kind === 'google_news') {
-			redirect(303, `${sourcesPath(event)}${sourcesPath(event).includes('?') ? '&' : '?'}setup=google_news&link=${encodeURIComponent(typed)}`);
+			redirect(303, setupPath(event, 'google_news', typed));
 		}
 		const result =
 			detected.kind === 'feed'
@@ -230,7 +237,7 @@ export const sourceActions = {
 		const name = String(form.get('name') ?? '');
 		const paperId = event.params?.slug;
 		const path = paperId
-			? `/v1/profiles/${encodeURIComponent(paperId)}/sources/${encodeURIComponent(id)}`
+			? `/v1/papers/${encodeURIComponent(paperId)}/sources/${encodeURIComponent(id)}`
 			: `/v1/sources/${encodeURIComponent(id)}`;
 		const result = await apiFetch<null>(event, path, { method: 'DELETE' });
 		if (!result.ok) {

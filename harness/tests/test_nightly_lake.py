@@ -28,7 +28,7 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     # previous lake in parallel (job-level concurrency overrides the
     # workflow-level cancel-in-progress for this job only).
     assert "concurrency:" in section
-    assert "group: nightly-lake-${{ github.ref }}" in section
+    assert "group: nightly-lake-${{ github.event.inputs.ref || github.ref_name }}" in section
     assert "cancel-in-progress: false" in section
     # Job permissions: actions:read to find/download the previous lake.
     # contents:read rides along because listing any scope nils the rest,
@@ -60,7 +60,7 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     discover = _step_block(section, "Find previous nightly lake")
     assert "actions/workflows/nightly.yml/runs?status=completed&per_page=10" in discover
     assert "select(.id != $current_id)" in discover
-    assert "select(.head_branch == $branch)" in discover
+    assert "select(.display_title == $branch)" in discover
     assert 'startswith("nightly-lake-")' in discover
     assert "expired == false" in discover
     assert "PREV_RUN_ID=" in discover and '>> "$GITHUB_ENV"' in discover
@@ -83,14 +83,14 @@ def test_nightly_coverage_accumulates_the_lake_across_runs() -> None:
     # makes tonight the fresh chain head instead of failing the job.
     merge = _step_block(section, "Merge previous lake with tonight")
     assert "cp prev-lake/visibility.duckdb .cache/tdt-visibility/visibility.duckdb" in merge
-    assert "uv run python harness/bin/observe ingest --from tonight-lake.duckdb" in merge
+    assert "uv run python tools/observe ingest --from tonight-lake.duckdb" in merge
     assert merge.count("cp tonight-lake.duckdb .cache/tdt-visibility/visibility.duckdb") == 2
     assert "::warning" in merge
     # The --from merge path does not prune (see cli.py), so the
     # accumulated lake gets an explicit prune + checkpoint, reporting
     # both the surviving and pruned run counts.
     prune = _step_block(section, "Prune accumulated nightly lake")
-    assert "from tdt_test_visibility.lake import connect, prune_lake" in prune
+    assert "from tools.test_visibility.lake import connect, prune_lake" in prune
     assert "prune_lake(conn)" in prune
     assert "CHECKPOINT" in prune
     assert "pruned=" in prune
@@ -171,7 +171,7 @@ def test_nightly_coverage_reports_error_budget_at_window_3_warn_only() -> None:
     # continue-on-error, like every accumulation step around it.
     section = _nightly_job("coverage")
     step = _step_block(section, "Error budget at window 3 (warn-only)")
-    assert ("run: uv run python harness/bin/observe report error-budget --runs-window 3") in step
+    assert ("run: uv run python tools/observe report error-budget --runs-window 3") in step
     assert "--strict" not in step
     assert "--runs-window 20" not in step
     assert "if: always()" in step

@@ -316,7 +316,7 @@ PENDING_CAP = 20
 # why: each matching row names this many files and counts the rest · scripts/lanes_ledger.py
 PENDING_FILES_SHOWN = 8
 # why: reviews live in the shared checkout, never a worktree copy · scripts/lanes_ledger.py
-PENDING_REVIEWS = ("harness-local", "agent-workflow", "reviews")
+PENDING_REVIEWS = ("harness-local", "review", "verdicts")
 
 # why: (lane, resolved commit, source, epoch): reviewed or ref · scripts/lanes_ledger.py
 Candidate = tuple[str, str, str, float]

@@ -3,7 +3,7 @@
 This module reads the settled ledger, the frame's flatplan and the paper's reasons. It
 computes no new number and owns no visual page: the Numbers art lane draws these rows.
 Every row names the key or reason that authorises it, so a figure cannot float free of its
-source (`docs/adr/0088-amendment-10-the-edited-paper.md`).
+source (`docs/composition-engine-decisions.md`).
 """
 
 from __future__ import annotations

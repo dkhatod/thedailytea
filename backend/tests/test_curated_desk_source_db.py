@@ -24,7 +24,7 @@ async def test_source_desks_are_per_paper_and_user(session: AsyncSession) -> Non
             session, user_id=user, profile_id=profile_id, source_id=source, alias="news"
         )
     await session.execute(
-        text("UPDATE profile_sources SET desk = 'local' WHERE profile_id = :p AND user_id = :u"),
+        text("UPDATE paper_sources SET section_key = 'local' WHERE paper_id = :p AND user_id = :u"),
         {"p": paper_a, "u": user},
     )
     repo = EditionReadRepo(session)
@@ -39,7 +39,7 @@ async def test_compose_passes_paper_desk_to_editor(
     user = await make_user(session)
     profile = await paper(session, user_id=user)
     result = await session.execute(
-        text("UPDATE profile_sources SET desk = 'local' WHERE profile_id = :p RETURNING source_id"),
+        text("UPDATE paper_sources SET section_key='local' WHERE paper_id=:p RETURNING source_id"),
         {"p": profile},
     )
     source_id = result.scalar_one()

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "__NAME__",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url"],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true,
+      "title": "Feed URL",
+      "description": "Identity: one source per URL. To follow another feed, add a new source."
+    },
+    "include_images": {
+      "type": "boolean",
+      "default": true,
+      "title": "Include images",
+      "description": "Off: drop images from the parsed items."
+    }
+  }
+}

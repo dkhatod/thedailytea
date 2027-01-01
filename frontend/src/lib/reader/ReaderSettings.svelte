@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Reading preferences (docs/reader-rebuild-design.md (Orientation and chrome), (Persistence)).
+	 * Reading preferences (docs/reader.md (Orientation and chrome), (Persistence)).
 	 *
 	 * One short panel: paper, opening scale, motion, then the save/reset row.
 	 * Article appearance lives in the article overlay's own Aa popover, not
@@ -254,10 +254,10 @@
 		border: 1px solid rgb(0 0 0 / 0.22);
 	}
 	.swatch.bright {
-		background: #faf8f1;
+		background: var(--paper-tone-bright);
 	}
 	.swatch.news {
-		background: #f2e6c6;
+		background: var(--paper-tone-newsprint);
 	}
 	input[type='range'] {
 		width: 100%;
@@ -382,6 +382,30 @@
 	@media (max-width: 1050px) {
 		.sheet {
 			top: 104px;
+		}
+	}
+	@media (max-width: 600px), (pointer: coarse) {
+		.close {
+			width: 44px;
+			height: 44px;
+		}
+		.segmented button {
+			min-width: 44px;
+			height: 44px;
+		}
+		input[type='range'] {
+			height: 44px;
+		}
+		.switch-row {
+			position: relative;
+			min-height: 44px;
+		}
+		.switch-row input {
+			width: 44px;
+			height: 44px;
+		}
+		footer button {
+			height: 44px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

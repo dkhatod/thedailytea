@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.curated.contracts.blocks import without_edge_dividers
+from app.curated.contracts.body_edges import without_edge_dividers
 from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.facts import BodyBlock
 from app.curated.facts import StoredVersion, build_facts

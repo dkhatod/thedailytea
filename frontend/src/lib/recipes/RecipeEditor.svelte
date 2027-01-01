@@ -477,7 +477,7 @@
 	}
 	h2 {
 		margin: 0;
-		font: 800 clamp(28px, 4vw, 38px) / 1.02 'Playfair Display', Georgia, serif;
+		font: 800 clamp(28px, 4vw, 38px) / 1.02 'TDT Playfair', Georgia, serif;
 		letter-spacing: -0.015em;
 		overflow-wrap: anywhere;
 	}
@@ -594,7 +594,7 @@
 	}
 	.section-head h3 {
 		margin: 0;
-		font: 700 20px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 20px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.section-head p {
 		margin: 0;

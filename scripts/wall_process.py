@@ -2,7 +2,7 @@
 
 One owner for the mechanism two readers share: `sabotage.run_gate` for each mutation's gate, and
 `tip_stamps`'s refresh for a whole wall command. A wall child that survives its parent keeps
-mutating tracked files (SELF-IMPROVE rot #2), so every child here starts with
+mutating tracked files (rotation lesson #2), so every child here starts with
 `start_new_session` and every exit path -- timeout, signal, KeyboardInterrupt, exception -- stops
 the group: SIGTERM first, a short grace for `sabotage` to restore its in-memory mutant, then
 SIGKILL for a child that ignores it.
@@ -171,9 +171,10 @@ class WallRunner:
         if process is not None:
             stop_group(process, self.grace)
 
-    def run(self, command: str) -> tuple[str, str, float]:
+    def run(self, command: str, cap: float | None = None) -> tuple[str, str, float]:
         """Run one command in its own group, stopping the group on every exit path."""
         started = time.monotonic()
+        limit = self.cap if cap is None else cap
         process = subprocess.Popen(  # noqa: S602 - a wall's remedy is a stated shell command
             command,
             shell=True,
@@ -186,7 +187,7 @@ class WallRunner:
         self.active = process
         try:
             try:
-                out, _ = process.communicate(timeout=self.cap)
+                out, _ = process.communicate(timeout=limit)
             except subprocess.TimeoutExpired:
                 self._cancel()
                 with suppress(subprocess.TimeoutExpired):

@@ -17,7 +17,7 @@
   count line, the end page's numbers table, and the contents page — in three options, on the
   Paper Look's dark cover, its cream inner sheet, and the Daylight inner sheet. Every colour is
   the one the option would ship; every ratio printed below a page is computed from those hexes
-  (harness-local/agent-workflow/evidence/palette/contrast.py), not estimated.
+  (the private design study's contrast.py), not estimated.
   Text is fictional; no corpus words. House type and page kit are mixed.html's.
   Dev-only file: no product code links it.
 -->
@@ -575,7 +575,7 @@ document.getElementById('compare').innerHTML = `
     <div class="cap" style="padding-top:6px">Paper sheet<br>the numbers</div>
     ${OPTIONS.map((o) => crop(o, 'end', '.numbers', 0, 10)).join('')}
   </div>
-  <p class="foot">Measured with <code>harness-local/agent-workflow/evidence/palette/contrast.py</code>:
+  <p class="foot">Measured with the private design study's <code>contrast.py</code>:
   WCAG 2.1 relative luminance, sRGB, no dithering assumed. A rule is an ornament unless the word
   needs it, so the gold hairline is reported at its own 1.69:1 and judged as one.</p>`;
 

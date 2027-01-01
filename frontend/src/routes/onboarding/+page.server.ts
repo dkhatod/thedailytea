@@ -10,22 +10,17 @@ import { sourceActions } from '../../lib/server/sourceActions';
 import { markDeliveryPending } from '../../lib/server/delivery';
 import { readerPath } from '../../lib/paper/routes';
 import { sceneFor } from '../../lib/onboarding/work';
-import type { PluginOut, Source, StarterSource } from '../../lib/paper/types';
+import type { JobStatus, PluginOut, Source, StarterSource } from '../../lib/paper/types';
 import type { Actions, PageServerLoad } from './$types';
 
 interface SetupPaper {
-	profile_id: string;
+	paper_id: string;
 	name: string;
 }
 
 interface OnboardingCreated {
-	profile_id: string;
+	paper_id: string;
 	job_id: number;
-}
-
-interface JobStatus {
-	status: string;
-	error: string | null;
 }
 
 interface EditionList {
@@ -39,7 +34,9 @@ const NO_PAPER = {
 	sources: [] as Source[],
 	catalog: [] as StarterSource[],
 	plugins: [] as PluginOut[],
-	paper: null
+	paper: null,
+	openSetup: null as PluginOut | null,
+	setupLink: null as string | null
 };
 
 export const load: PageServerLoad = async (event) => {
@@ -54,7 +51,7 @@ export const load: PageServerLoad = async (event) => {
 			return { stage: 'error' as const, message: messageFor(paper.code), ...NO_PAPER };
 		}
 		const [sources, catalog, plugins] = await Promise.all([
-			apiFetch<Source[]>(event, `/v1/profiles/${paper.data.profile_id}/sources`),
+			apiFetch<Source[]>(event, `/v1/papers/${paper.data.paper_id}/sources`),
 			apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
 			apiFetch<PluginOut[]>(event, '/v1/plugins')
 		]);
@@ -62,14 +59,19 @@ export const load: PageServerLoad = async (event) => {
 			if (sources.status === 401) redirect(303, '/login');
 			return { stage: 'error' as const, message: messageFor(sources.code), ...NO_PAPER };
 		}
+		const loadedPlugins = plugins.ok ? plugins.data : [];
+		const setupId = event.url.searchParams.get('setup');
+		const setupPlugin = setupId ? loadedPlugins.find((entry) => entry.id === setupId) : undefined;
 		return {
 			stage: 'welcome' as const,
-			paper: { id: paper.data.profile_id, name: paper.data.name },
+			paper: { id: paper.data.paper_id, name: paper.data.name },
 			sources: sources.data,
 			// Suggestions are a convenience: without them the field still takes a link.
 			catalog: catalog.ok ? catalog.data : [],
 			// The configured-plugin cards; without them the field still works.
-			plugins: plugins.ok ? plugins.data : []
+			plugins: loadedPlugins,
+			openSetup: setupPlugin ?? null,
+			setupLink: setupPlugin ? (event.url.searchParams.get('link') ?? '') : null
 		};
 	}
 	if (!profileId || !PROFILE_ID.test(profileId) || !jobId || !/^\d{1,12}$/.test(jobId)) {
@@ -82,7 +84,7 @@ export const load: PageServerLoad = async (event) => {
 
 	const [job, editions] = await Promise.all([
 		apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`),
-		apiFetch<EditionList>(event, `/v1/profiles/${profileId}/editions`)
+		apiFetch<EditionList>(event, `/v1/papers/${profileId}/editions`)
 	]);
 	if (!job.ok) {
 		if (job.status === 401) redirect(303, '/login');
@@ -105,6 +107,8 @@ export const load: PageServerLoad = async (event) => {
 			return {
 				stage: 'ready' as const,
 				sources: [],
+				openSetup: null,
+				setupLink: null,
 				profileId,
 				jobId,
 				job: job.data,
@@ -140,7 +144,7 @@ export const load: PageServerLoad = async (event) => {
 	// The pour follows the worker's own record: each source writes a run row as it
 	// starts and finishes, and this list reports the latest one. Without it the
 	// scene still runs, indeterminate rather than inventing counts.
-	const sources = await apiFetch<Source[]>(event, `/v1/profiles/${profileId}/sources`);
+	const sources = await apiFetch<Source[]>(event, `/v1/papers/${profileId}/sources`);
 
 	return {
 		stage: 'progress' as const,
@@ -175,7 +179,7 @@ export const actions: Actions = {
 		}
 		redirect(
 			303,
-			`/onboarding?profile=${encodeURIComponent(result.data.profile_id)}&job=${encodeURIComponent(String(result.data.job_id))}`
+			`/onboarding?profile=${encodeURIComponent(result.data.paper_id)}&job=${encodeURIComponent(String(result.data.job_id))}`
 		);
 	}
 };

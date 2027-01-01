@@ -73,15 +73,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="briefs-lint",
-        does="the six markers on every active brief, and the size of every read-first doc",
-        because=(
-            "it exits 1 on a real defect, but its subject is not versioned: harness-local/ is in "
-            ".gitignore, so no CI can run it and a clone without the private tree exits 2 rather "
-            "than green - a Gate entry would need a harness.toml seam_checks row nothing runs"
-        ),
-    ),
-    NonGate(
         target="check-sizes-delta",
         does=(
             "prints one `now / budget / ceiling` row per changed file, with its growth since BASE"
@@ -95,7 +86,7 @@ NON_GATES: tuple[NonGate, ...] = (
         target="help",
         does=(
             "prints six static lines: the four agent verbs, the `make explain ARGS=--map` pointer "
-            "and `docs/harness/README.md`"
+            "and `docs/README.md`"
         ),
         because=(
             "the answer is the page it prints and nothing else: it takes no argument and its exit "
@@ -148,6 +139,49 @@ NON_GATES: tuple[NonGate, ...] = (
             "its subject is the measurement lake, not the tree: exit 2 means it measured nothing "
             "(no receipt row yet), which is missing bookkeeping and not a fact about the code, and "
             "`ARGS=--json` hands the same table to a consumer rather than judging anything"
+        ),
+    ),
+    NonGate(
+        target="compose-ext",
+        does=(
+            "the composition pack front door: list installed packs/example/docs with owner, "
+            "version, schema and provides; new renders the checked desk recipe into a folder; "
+            "check validates one folder or every pack offline with fix-bearing findings; "
+            "preview composes real A4 and phone pages from the fixture pool or a corpus day "
+            "and prints measured slack/foot/air/hole, badness and reasons (scripts/compose_ext.py; "
+            "docs/composition-packs.md)"
+        ),
+        because=(
+            "a dispatch over four modes: list and new decide nothing, preview's answer is the "
+            "measured page it prints, and check's exit 1/2 is its own verdict proved by "
+            "scripts/tests/test_compose_ext.py; the recipe/example/docs/schema drift answer is "
+            "that test plus the front door's own check, not this recipe line"
+        ),
+    ),
+    NonGate(
+        target="cache-prune",
+        does=(
+            "reports kept, removed and freed bytes for the local compose cache under its TTL "
+            "and byte bound; dry-run by default, `ARGS=--apply` removes inactive units, flags "
+            "and COMPOSE_CACHE_* environment variables set the policy"
+        ),
+        because=(
+            "a local maintenance report, not a verdict on the tree: its exit code only says the "
+            "scan or removal ran (2 is a refused policy or busy maintenance lock), and no gate "
+            "or CI job turns its kept/removed table into a pass or fail"
+        ),
+    ),
+    NonGate(
+        target="cache-clear",
+        does=(
+            "reports every managed compose-cache unit and clears the inactive ones to free the "
+            "whole local cache; dry-run by default, `ARGS=--apply` removes only units with no "
+            "recent activity, adjacent night lock or temporary sibling"
+        ),
+        because=(
+            "an explicit local disk operation whose answer is the printed kept/removed/bytes "
+            "report rather than a tree judgement; no gate, workflow or suite runs it, and its "
+            "non-zero exit is only a refusal or a removal error"
         ),
     ),
     NonGate(
@@ -272,6 +306,19 @@ NON_GATES: tuple[NonGate, ...] = (
         because=(
             "it is the page about the gates; its red means the catalogue itself is broken, "
             "which the tests in scripts/tests own"
+        ),
+    ),
+    NonGate(
+        target="ext",
+        does=(
+            "the source plugin front door: list every plugin with identity/settings/docs/check, "
+            "new renders the checked recipe into a folder, check checks one folder or the repo "
+            "offline with typed fix-bearing findings (scripts/ext.py; docs/extension-seams.md)"
+        ),
+        because=(
+            "a dispatch over three modes: list and new decide nothing, and check's exit 1/2 is "
+            "its own verdict proved by scripts/tests/test_ext.py; the recipe-to-example and "
+            "page drift answer is that test plus the front door's own check, not this recipe line"
         ),
     ),
     NonGate(
@@ -483,14 +530,16 @@ NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="schema-doc",
         does=(
-            "regenerates the DDL block of docs/schema.md from the live database, or compares it "
-            "with `ARGS=--check` (scripts/gen_schema_doc.py, ADR-0004)"
+            "regenerates the DDL block of docs/schema.md from a database at this tree's head, or "
+            "compares it with `ARGS=--check`; `ARGS=--fresh-db` uses a disposable database "
+            "migrated from this tree (scripts/gen_schema_doc.py over tools/schema_doc.py, ADR-0004)"
         ),
         because=(
-            "it needs a migrated database, and its answer is a fact about the machine's "
-            "migration head as much as about the tree: on 2026-12-15 a shared dev database at "
-            "another branch's head reported drift this branch does not have. A verdict that "
-            "depends on which lane migrated last cannot be a gate"
+            "the manual target names whichever database the machine points at, and a shared dev "
+            "database at another branch's head is not a finding about this tree (2026-12-15). It "
+            "fails closed (exit 2 NOT MEASURED when unreachable or at another revision, exit 1 "
+            "stale); integration runs the same gate against a disposable fresh database in "
+            "rederive/wave/land tip"
         ),
     ),
     NonGate(

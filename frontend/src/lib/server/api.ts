@@ -19,7 +19,6 @@ const MESSAGES: Record<string, string> = {
 	invalid_username:
 		'Usernames are at least 3 characters: lowercase letters, digits and underscores. "admin" is reserved.',
 	password_policy: 'Passwords must be 12 to 1024 characters.',
-	invalid_email: 'Enter an email address like name@example.com, or leave it blank.',
 	invalid_timezone: 'That timezone is not recognised. Use a name like Europe/London.',
 	username_taken: 'That username is taken. Try another.',
 	signup_closed: 'This instance is not accepting sign-ups.',
@@ -63,8 +62,6 @@ export function fieldFor(code: string | undefined): string | undefined {
 			return 'username';
 		case 'password_policy':
 			return 'password';
-		case 'invalid_email':
-			return 'email';
 		case 'invalid_timezone':
 			return 'timezone';
 		default:
@@ -149,7 +146,6 @@ export async function apiFetch<T>(
 	init: {
 		method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 		body?: Record<string, unknown>;
-		ifNoneMatch?: '*';
 		appearanceToken?: string;
 		weatherToken?: string;
 		/**
@@ -172,7 +168,6 @@ export async function apiFetch<T>(
 				...(init.body ? { 'content-type': 'application/json' } : {}),
 				...(session ? { cookie: `tdt_session=${session}` } : {}),
 				'x-forwarded-host': event.url.host,
-				...(init.ifNoneMatch ? { 'if-none-match': init.ifNoneMatch } : {}),
 				...(init.appearanceToken ? { 'x-appearance-token': init.appearanceToken } : {}),
 				...(init.weatherToken ? { 'x-weather-token': init.weatherToken } : {}),
 				...(origin ? { origin } : {})

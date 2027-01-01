@@ -471,21 +471,21 @@ def test_a_new_type_ignore_in_an_unwatched_tree_is_red(tmp_path: Path) -> None:
 
 
 def test_a_new_type_ignore_in_a_new_top_level_tree_is_red(tmp_path: Path) -> None:
-    """The walk takes the complement: a new tree like `tools/` is a new key, never invisible."""
-    probe = tmp_path / "tools" / "x.py"
+    """The walk takes the complement: a new tree like `newtree/` is a new key, never invisible."""
+    probe = tmp_path / "newtree" / "x.py"
     probe.parent.mkdir(parents=True)
     probe.write_text(
         'DOC = """# type: ignore[arg-type]"""\n'
         "# `# type: ignore[arg-type]` is a mention, not a suppression\n",
         encoding="utf-8",
     )
-    assert suppression_ratchet.out_of_scope_type_ignores(tmp_path) == {"tools": 0}, (
+    assert suppression_ratchet.out_of_scope_type_ignores(tmp_path) == {"newtree": 0}, (
         "a docstring or backticked mention in a new tree was counted as a suppression"
     )
     probe.write_text("value = 1  # type: ignore[arg-type]\n", encoding="utf-8")
     frozen = suppression_ratchet.FROZEN_OUT_OF_SCOPE_TYPE_IGNORES
     seen = suppression_ratchet.out_of_scope_type_ignores(tmp_path)
-    assert seen == {"tools": 1} and seen != frozen, (
+    assert seen == {"newtree": 1} and seen != frozen, (
         f"a `# type: ignore[...]` in a new top-level tree stayed invisible: {seen} vs {frozen}"
     )
 

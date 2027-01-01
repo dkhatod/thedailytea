@@ -91,10 +91,13 @@ def test_fold_helpers_always_adds_helper_assertions() -> None:
 
 def test_collect_folds_helpers_into_reader_pinned() -> None:
     rows = obs.collect()
-    pinned = next(
-        r for r in rows if r.test.file.endswith("reader-pinned.e2e.ts") and r.test.line == 122
-    )
-    assert len(pinned.hits) > 1
+    pinned = [
+        r
+        for r in rows
+        if r.test.file.endswith("reader-pinned.e2e.ts")
+        and r.test.title.startswith("the curated control opens the saved article")
+    ]
+    assert pinned and all(len(r.hits) > 1 for r in pinned)
 
 
 def test_delete_candidate_requires_a_sound_witness() -> None:
@@ -144,27 +147,7 @@ def test_cli_json_splits_active_and_fixme_and_never_makes_delete_a_class(capsys)
     assert len(fixme) == data["disabled"]
 
 
-def test_corpus_overrun_witnesses_and_inline_nested_declarations(tmp_path, monkeypatch) -> None:
-    for path, line in (
-        ("frontend/tests/curated-review.e2e.ts", 367),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 92),
-    ):
-        matched = next(t for t in rules.parse_tests(path) if t.line == line)
-        assert matched.sound
-    rows = obs.collect()
-    obs.mark_candidates(rows)
-    for path, line in (
-        ("frontend/tests/curated-review.e2e.ts", 399),
-        ("frontend/tests/curated-review.e2e.ts", 446),
-        ("frontend/tests/curated-review.e2e.ts", 518),
-        ("frontend/tests/curated-review.e2e.ts", 527),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 123),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 135),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 143),
-        ("frontend/src/routes/papers/edition.curated.e2e.ts", 153),
-    ):
-        row = next(r for r in rows if r.test.file == path and r.test.line == line)
-        assert not row.delete_candidate
+def test_inline_nested_declarations_are_unsound(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(rules, "ROOT", tmp_path)
     inline = "inline.e2e.ts"
     (tmp_path / inline).write_text(

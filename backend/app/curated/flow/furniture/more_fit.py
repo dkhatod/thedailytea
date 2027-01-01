@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import cached_property
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
@@ -32,18 +33,20 @@ class _Unit:
     hold: int = 0  # how many following rows must stay with this head in one column
     lead: int = 0  # air after this unit's rule, before the next unit in the column
 
-    def height(self) -> int:
+    @cached_property
+    def _measured(self) -> int:
         return height_of(list(self.parts))
+
+    def height(self) -> int:
+        return self._measured
 
 
 def _px_label(style: Style, key: str) -> int:
-    """A whole-pixel value the style states in words."""
     return int(style.labels[key])
 
 
 def _lead(style: Style, *, thin: bool) -> int:
-    key = "more.thin.lead_px" if thin else "more.row.lead_px"
-    return _px_label(style, key)
+    return _px_label(style, "more.thin.lead_px" if thin else "more.row.lead_px")
 
 
 def _row(
@@ -72,11 +75,6 @@ def _row(
         pops = (
             entry_facts is not None
             and picture_treatment(style, entry_facts)[0] != "column"
-            # **A figure prints only on an address we can serve unchanged.** A host that is asked
-            # for a width answers at a rebuilt address, and a route that cannot prove that address
-            # draws a dashed `NO PICTURE` (a reader's page, 3 Dec 2026: two such boxes in More).
-            # An address the plan prints as stated is one the page already serves, so a figure
-            # waits for the host's width rules to be provable rather than risk an empty box.
             and not _resized(entry_facts.picture.url if entry_facts.picture else None)
         )
     block = "more-row-figure" if pops else "more-row-thin" if thin else "more-row"
@@ -168,7 +166,6 @@ def _row(
 
 
 def _tallest(parts: Sequence[Part]) -> int:
-    """The most lines any one text in the block takes."""
     return max((len(part.lines) for part in parts if part.type == "text"), default=0)
 
 
@@ -195,6 +192,7 @@ def _within_cap(
     cap = int(style.labels.get("more.row.title_max_lines", "0") or 0)
     if not cap or _tallest(parts) <= cap:
         return parts
+
     words = title.split()
     best: list[Part] | None = None
     low, high = 1, len(words) - 1
@@ -211,7 +209,6 @@ def _within_cap(
 
 
 def _resized(url: str | None) -> bool:
-    """Whether a host was asked for a width, so the printed address is not the stated one."""
     if not url:
         return True
     return "w_" in url or "w=" in url

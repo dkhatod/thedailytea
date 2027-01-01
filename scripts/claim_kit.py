@@ -222,7 +222,7 @@ def tests(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
 
 
 def gate(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
-    """The check that owns it: `harness.toml [seam_checks]`, read through the typed API.
+    """The check that owns it: `pyproject.toml [tool.tdt.seam_checks]`, read through the typed API.
 
     The population is the table itself (`seam_checks_for`'s longest-prefix rule), so the zero
     case names what was searched rather than counting keys this module would have to re-parse.
@@ -241,7 +241,7 @@ def gate(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
             NOUNS["gate"],
             tuple(touch.checks),
             None,
-            "in harness/harness.toml [seam_checks]",
+            "in pyproject.toml [tool.tdt.seam_checks]",
             place if touch.checks else f"{place}; no prefix in that table matches this path",
         )
     return out

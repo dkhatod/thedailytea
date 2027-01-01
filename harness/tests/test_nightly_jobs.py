@@ -101,8 +101,9 @@ def test_nightly_runs_the_slow_python_lane_against_postgres() -> None:
 def test_the_docs_place_the_full_verification_in_nightly() -> None:
     """One ruling, four pages: the full proof runs in CI nightly, not locally
     before every integration, and `make verify-full` is the local equivalent."""
-    testing = (ROOT / "docs" / "testing-and-deployment.md").read_text()
-    assert "Run `make verify-full` on the final" not in testing
+    tooling = (ROOT / "docs" / "tooling.md").read_text()
+    assert "Run `make verify-full` on the final" not in tooling
+    assert "`make verify-full` is its local equivalent" in tooling
     agents = (ROOT / "AGENTS.md").read_text()
     assert "the weekly soak (`make verify-full` on the" not in agents
     # The workflow headers that named the machine making the change.

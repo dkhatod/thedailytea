@@ -10,7 +10,7 @@
 
 	let { children }: { children: Snippet } = $props();
 	const weather = homeWeather();
-	const state = $state<AppearanceState>({ value: 'auto', ready: false, busy: false, error: '', candidate: null });
+	const state = $state<AppearanceState>({ value: 'auto', ready: false, busy: false, error: '' });
 	let preference: TimePreference = 'auto';
 	let solar: SolarState | null = null;
 	let timer: ReturnType<typeof setTimeout> | undefined;

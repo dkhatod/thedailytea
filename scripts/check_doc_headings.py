@@ -307,6 +307,7 @@ def scan(
 
     losses: list[Loss] = []
     recorded: list[str] = []
+    pointers: list[tuple[str, int]] = []
     compared = 0
     for base_path, head_path in pairs:
         base_text = before.get(base_path)
@@ -314,6 +315,11 @@ def scan(
         if base_text is None or head_text is None:
             continue
         compared += 1
+        stripped = head_text.strip()
+        if len(stripped) < 300 and stripped.startswith(("Moved to ", "Archived: ", "Removed;")):
+            if gone := len(headings(base_text)):
+                pointers.append((head_path, gone))
+            continue
         keep = allowed.get(head_path, set()) | allowed.get(base_path, set())
         for heading in compare(base_text, head_text):
             key = _key(heading)
@@ -331,7 +337,8 @@ def scan(
         tracked=len(tracked),
         compared=compared,
         added=added,
-        deleted=tuple((path, len(headings(before[path]))) for path in deleted if path in before),
+        deleted=tuple((path, len(headings(before[path]))) for path in deleted if path in before)
+        + tuple(pointers),
         allowed=tuple(recorded),
         unmatched=tuple(
             f"{row.doc}: {row.heading}"

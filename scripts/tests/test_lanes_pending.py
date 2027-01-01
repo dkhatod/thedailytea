@@ -53,7 +53,7 @@ def set_base(root: Path, rev: str = "HEAD") -> None:
 
 
 def write_review(root: Path, name: str, payload: object) -> Path:
-    reviews = root / "harness-local" / "agent-workflow" / "reviews"
+    reviews = root / "harness-local" / "review" / "verdicts"
     reviews.mkdir(parents=True, exist_ok=True)
     target = reviews / f"{name}.json"
     text = payload if isinstance(payload, str) else json.dumps(payload)

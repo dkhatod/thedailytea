@@ -21,6 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .image_decode import decode_rgb
+
 MODEL = Path(__file__).resolve().parent / "models" / "realesr-general-x4v3.onnx"
 
 #: What the model states: a 4x scale on each axis.
@@ -79,32 +81,12 @@ def should_enlarge(
     return 300 <= longest < long_edge
 
 
-class EnlargeBudget:
-    """One run's allowance of enlargements, counted like the other picture budgets."""
-
-    def __init__(self, max_reads: int = MAX_ENLARGED_PER_RUN) -> None:
-        self._max = max(0, max_reads)
-        self.reads = 0
-
-    def admit(self) -> bool:
-        """Whether this run may spend one enlargement."""
-        if self.reads >= self._max:
-            return False
-        self.reads += 1
-        return True
-
-    def stats(self) -> dict[str, int]:
-        return {"enlarged": self.reads}
-
-
 def enlarge(body: bytes) -> bytes | None:
     """The picture four times larger, or `None` when the bytes are not a picture we can read."""
     from PIL import Image
 
-    try:
-        with Image.open(io.BytesIO(body)) as opened:
-            image = opened.convert("RGB")
-    except (OSError, ValueError):
+    image = decode_rgb(body)
+    if image is None:
         return None
     width, height = image.size
     if width <= 0 or height <= 0:
@@ -139,12 +121,8 @@ def crop_of(
     Sharpness is measured on this crop, never on the whole file: a 4x upscale of a whole cover is
     sharp at its edges and soft where the figure is, and the figure is what prints large.
     """
-    from PIL import Image
-
-    try:
-        with Image.open(io.BytesIO(body)) as opened:
-            image = opened.convert("RGB")
-    except (OSError, ValueError):
+    image = decode_rgb(body)
+    if image is None:
         return None
     width, height = image.size
     if box is None:

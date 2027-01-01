@@ -9,7 +9,7 @@ async function openReader(page: Page, baseURL: string | undefined): Promise<void
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto(EDITION, { waitUntil: 'networkidle' });
 	await expect(page.locator('.reader-bar')).toBeVisible();
-	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	await expect(page.locator('.curated-sheet').first()).toBeVisible();
 }
 
 test('the camera settles after the opening fit and stays quiet while idle', async ({
@@ -51,23 +51,65 @@ test('newspaper: fits the first spread, opens the gallery and steps in reading o
 	baseURL
 }) => {
 	await openReader(page, baseURL);
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.range')).toHaveText('P1–P2');
 	await expect(page.locator('.readout')).toHaveText('Fit');
-	await expect(page.locator('.placed-sheet')).toHaveCount(5);
+	await expect(page.locator('.curated-sheet')).toHaveCount(5);
 	await expect(page.locator('.tab[aria-current="page"]')).toHaveCount(2);
-	await expect(page.locator('.placed-sheet .story-headline').first()).toContainText('Town approves');
+	await expect(page.locator('.curated-sheet [data-article-control="town-article"]').first()).toContainText('Town approves');
 
 	await page.getByRole('button', { name: 'See all pages' }).click();
 	await expect(page.locator('.range')).toHaveText('All pages');
 	await expect(page.locator('.sheet-label.is-shown')).toHaveCount(5);
 
 	await page.getByRole('button', { name: 'Return to the page' }).click();
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.range')).toHaveText('P1–P2');
 
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('B1–C1');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
 	await page.keyboard.press('ArrowLeft');
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.range')).toHaveText('P1–P2');
+});
+
+test('the reader toolbar precedes the page strip in keyboard order', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.locator('.reader-bar .brand').focus();
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('button', { name: 'Newspaper' })).toBeFocused();
+});
+
+test('the Edition check disclosure opens inside the A4 reader chrome', async ({ page, baseURL }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openReader(page, baseURL);
+	const disclosure = page.locator('.stamp-disclosure');
+	const summary = disclosure.locator('summary');
+	await expect(summary).toBeVisible();
+	await summary.click();
+	await expect(disclosure).toHaveAttribute('open', '');
+	const replay = disclosure.locator('.replay-lab-link a');
+	await expect(replay).toBeVisible();
+	const viewport = page.viewportSize()!;
+	const panel = await disclosure.locator('.stamp-panel').boundingBox();
+	expect(panel).not.toBeNull();
+	expect(panel!.x).toBeGreaterThanOrEqual(0);
+	expect(panel!.y).toBeGreaterThanOrEqual(0);
+	expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width + 1);
+	expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height + 1);
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - window.innerWidth
+	);
+	expect(overflow).toBeLessThanOrEqual(1);
+	const disclosureBox = await disclosure.boundingBox();
+	const helpBox = await page.locator('.help').boundingBox();
+	if (helpBox && helpBox.width > 0) {
+		const overlaps =
+			disclosureBox!.x + disclosureBox!.width > helpBox.x &&
+			disclosureBox!.y + disclosureBox!.height > helpBox.y &&
+			helpBox.x + helpBox.width > disclosureBox!.x &&
+			helpBox.y + helpBox.height > disclosureBox!.y;
+		expect(overlaps).toBe(false);
+	}
+	await replay.focus();
+	await expect(replay).toBeFocused();
 });
 
 test('a headline opens the full article, and Escape returns to the exact paper view', async ({
@@ -75,15 +117,15 @@ test('a headline opens the full article, and Escape returns to the exact paper v
 	baseURL
 }) => {
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 	await expect(page.locator('.article-surface h1')).toContainText('Town approves Main Street');
 	await expect(page.locator('[data-block-index]')).toHaveCount(6);
 
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.article-surface')).toHaveCount(0);
-	await expect(page.locator('.range')).toHaveText('A1–A2');
-	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	await expect(page.locator('.range')).toHaveText('P1–P2');
+	await expect(page.locator('.curated-sheet').first()).toBeVisible();
 });
 
 test('a horizontal scroll goes back to the paper, the way it moves to the prior page', async ({
@@ -91,7 +133,7 @@ test('a horizontal scroll goes back to the paper, the way it moves to the prior 
 	baseURL
 }) => {
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -101,8 +143,8 @@ test('a horizontal scroll goes back to the paper, the way it moves to the prior 
 	for (let i = 0; i < 4; i += 1) await page.mouse.wheel(-30, 0);
 
 	await expect(surface).toHaveCount(0);
-	await expect(page.locator('.range')).toHaveText('A1–A2');
-	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	await expect(page.locator('.range')).toHaveText('P1–P2');
+	await expect(page.locator('.curated-sheet').first()).toBeVisible();
 });
 
 test('the momentum that closes the reader does not turn a page behind it', async ({
@@ -113,12 +155,12 @@ test('the momentum that closes the reader does not turn a page behind it', async
 	// Read a little way in, so a page turning behind the reader is visible.
 	await page.keyboard.press('ArrowRight');
 	const behind = (await page.locator('.range').textContent())!.trim();
-	expect(behind).not.toBe('A1–A2');
+	expect(behind).not.toBe('P1–P2');
 	await page.mouse.move(600, 400);
 
 	// Open a story from the spread on screen; off-screen sheets stay mounted
 	// but are not clickable.
-	await page.locator('.placed-sheet:not(.is-off) .story-headline').first().click();
+	await page.locator('.curated-sheet:not(.is-off) [data-article-control="story-10"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -138,7 +180,7 @@ test('the momentum that closes the reader does not turn a page behind it', async
 
 test('dragging across the story never slides it out of the reader', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -163,14 +205,14 @@ test('the browser back button closes the reader, and again leaves the page', asy
 }) => {
 	await openReader(page, baseURL);
 	const editionUrl = page.url();
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
 	await page.goBack();
 	await expect(surface).toHaveCount(0);
 	expect(page.url()).toBe(editionUrl);
-	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	await expect(page.locator('.curated-sheet').first()).toBeVisible();
 
 	await page.goBack();
 	expect(page.url()).not.toBe(editionUrl);
@@ -185,21 +227,21 @@ test('the left arrow backs out to the exact paper view', async ({ page, baseURL 
 	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
 	const before = await world();
 
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
 	await page.keyboard.press('ArrowLeft');
 	await expect(surface).toHaveCount(0);
-	await expect(page.locator('.range')).toHaveText('A1–A2');
-	await expect(page.locator('.placed-sheet').first()).toBeVisible();
+	await expect(page.locator('.range')).toHaveText('P1–P2');
+	await expect(page.locator('.curated-sheet').first()).toBeVisible();
 	// The camera never moved while the story was open.
 	expect(await world()).toBe(before);
 });
 
 test('a vertical scroll reads the story, and never leaves it', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -213,17 +255,21 @@ test('a vertical scroll reads the story, and never leaves it', async ({ page, ba
 test('an in-app reader close pops its own history entry', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	const editionUrl = page.url();
-	await page.locator('.placed-sheet .story-headline').first().click();
+	const before = await page.evaluate(() => ({
+		state: JSON.stringify(window.history.state),
+		length: window.history.length
+	}));
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
-	// Opening the reader pushed one history entry, preserving the router's state.
-	await expect
-		.poll(() => page.evaluate(() => window.history.state?.article))
-		.toBe(true);
+	await expect.poll(() => page.evaluate(() => window.history.length)).toBe(before.length + 1);
+	expect(await page.evaluate(() => JSON.stringify(window.history.state))).not.toBe(before.state);
 
 	await page.keyboard.press('Escape');
 	await expect(surface).toHaveCount(0);
-	await page.waitForFunction(() => window.history.state?.article !== true);
+	await expect
+		.poll(() => page.evaluate(() => JSON.stringify(window.history.state)))
+		.toBe(before.state);
 
 	// The entry is already popped, so the next back leaves the page.
 	await page.goBack();
@@ -235,7 +281,7 @@ test('article appearance, notes and keyboard marking', async ({ page, baseURL })
 	// notebook cases with persisted marks, so declare that starting state locally.
 	await page.route('**/api/highlights/**', (route) => route.request().method() === 'GET' ? route.fulfill({ json: { items: [] } }) : route.continue());
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 
 	await page.getByRole('button', { name: 'Reading appearance' }).click();
 	await expect(page.getByRole('dialog', { name: 'Reading appearance' })).toBeVisible();
@@ -264,7 +310,7 @@ test('the comment composer sits beside its block, not at the top of the gutter',
 	// A gutter needs a centred 720px column plus 286px of margin beside it.
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 	await page.locator('[data-block-index="3"]').focus();
 	await page.keyboard.press('n');
@@ -286,7 +332,7 @@ test('the comment composer sits beside its block, not at the top of the gutter',
 test('starting a comment keeps the reading where it is', async ({ page, baseURL }) => {
 	await page.setViewportSize({ width: 1440, height: 700 });
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await page.locator('[data-block-index="3"]').focus();
 	await surface.evaluate((element) => {
@@ -317,7 +363,7 @@ test('a saved comment sits beside its passage, not at the top of the column', as
 		route.request().method() === 'GET' ? route.fulfill({ json: { items: [] } }) : route.continue()
 	);
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 	const surface = page.locator('.article-surface');
 
@@ -353,7 +399,7 @@ test('magazine: folds back to its cover, and opens on the title leaf', async ({ 
 	await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'magazine');
 	// Page 1 sits on the right of the opening spread, as in a real magazine.
 	await expect(page.locator('.magazine-book .book-page')).toHaveCount(2);
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	await page.keyboard.press('ArrowLeft');
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
@@ -361,11 +407,11 @@ test('magazine: folds back to its cover, and opens on the title leaf', async ({ 
 	await expect(page.locator('.book-page')).toHaveCount(1);
 
 	await page.locator('.thumb').first().click();
-	await expect(page.locator('.range')).toHaveText('A1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P1', { timeout: 2500 });
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 	await page.keyboard.press('ArrowLeft');
-	await expect(page.locator('.range')).toHaveText('A1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P1', { timeout: 2500 });
 });
 
 test('single page: one page at a time, with the gallery as the outer rung', async ({
@@ -375,24 +421,24 @@ test('single page: one page at a time, with the gallery as the outer rung', asyn
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Single page' }).click();
 	await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'single');
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 	await expect(page.locator('.readout')).toHaveText('Fit');
 
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('A2');
+	await expect(page.locator('.range')).toHaveText('P2');
 	await page.keyboard.press('ArrowLeft');
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	// The stack also moves with the arrow keys that point at it.
 	await page.keyboard.press('ArrowDown');
-	await expect(page.locator('.range')).toHaveText('A2');
+	await expect(page.locator('.range')).toHaveText('P2');
 	await page.keyboard.press('ArrowUp');
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	await page.getByRole('button', { name: 'See all pages' }).click();
 	await expect(page.locator('.range')).toHaveText('All pages');
 	await page.getByRole('button', { name: 'Return to the page' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 });
 
 test('newspaper: one spread at a time, and zooming out past a page opens the gallery', async ({
@@ -401,8 +447,8 @@ test('newspaper: one spread at a time, and zooming out past a page opens the gal
 }) => {
 	await openReader(page, baseURL);
 	// Three sheets are off the open spread, so the next desk row cannot peek in.
-	await expect(page.locator('.placed-sheet.is-off')).toHaveCount(3);
-	await expect(page.locator('.placed-sheet.is-off .running-head').first()).toBeAttached();
+	await expect(page.locator('.curated-sheet.is-off')).toHaveCount(3);
+	await expect(page.locator('.curated-sheet.is-off .curated-page').first()).toBeAttached();
 
 	// The ladder's last rung is the contact sheet, not a wall.
 	await page.getByRole('button', { name: 'Zoom out' }).click();
@@ -417,35 +463,35 @@ test('zooming in from the gallery opens the page under the pointer', async ({ pa
 	// The desk settles before the pointer can be trusted to land on a sheet.
 	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
 
-	const sheet = page.locator('[data-page="D1"]');
+	const sheet = page.locator('[data-sheet="P5"]');
 	const box = await sheet.boundingBox();
 	await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
 	await page.keyboard.down('Control');
 	await page.mouse.wheel(0, -120);
 	await page.keyboard.up('Control');
-	await expect(page.locator('.range')).toHaveText('D1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P5', { timeout: 2500 });
 });
 
 test('gallery remembers the open spread and pointer zoom fits the selected newspaper spread', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('B1–C1');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
 	await page.getByRole('button', { name: 'See all pages' }).click();
-	await expect(page.locator('.placed-sheet.is-gallery-current')).toHaveCount(2);
-	await expect(page.locator('[data-page="B1"].is-gallery-current')).toHaveCount(1);
-	await expect(page.locator('[data-page="C1"].is-gallery-current')).toHaveCount(1);
+	await expect(page.locator('.curated-sheet.is-gallery-current')).toHaveCount(2);
+	await expect(page.locator('[data-sheet="P3"].is-gallery-current')).toHaveCount(1);
+	await expect(page.locator('[data-sheet="P4"].is-gallery-current')).toHaveCount(1);
 	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
-	const box = await page.locator('[data-page="D1"]').boundingBox();
+	const box = await page.locator('[data-sheet="P5"]').boundingBox();
 	await page.mouse.move(box!.x + box!.width * 0.15, box!.y + box!.height * 0.15);
 	await page.keyboard.down('Control');
 	await page.mouse.wheel(0, -120);
 	await page.mouse.wheel(0, -120);
 	await page.keyboard.up('Control');
-	await expect(page.locator('.range')).toHaveText('D1');
+	await expect(page.locator('.range')).toHaveText('P5');
 	await expect(page.locator('.readout')).toHaveText('Fit');
-	await expect(page.locator('.placed-sheet.is-gallery-current')).toHaveCount(0);
+	await expect(page.locator('.curated-sheet.is-gallery-current')).toHaveCount(0);
 	const stage = await page.locator('.stage').boundingBox();
-	const focused = await page.locator('[data-page="D1"]').boundingBox();
+	const focused = await page.locator('[data-sheet="P5"]').boundingBox();
 	expect(focused!.x).toBeGreaterThanOrEqual(stage!.x - 2);
 	expect(focused!.x + focused!.width).toBeLessThanOrEqual(stage!.x + stage!.width + 2);
 	expect(focused!.y).toBeGreaterThanOrEqual(stage!.y - 2);
@@ -472,29 +518,29 @@ test('newspaper arrows slide in the requested axis even across shelf rows', asyn
 	const horizontal = await slideDelta();
 	expect(horizontal.x).toBeLessThan(-1);
 	expect(Math.abs(horizontal.y)).toBeLessThan(1);
-	await expect(page.locator('.range')).toHaveText('B1–C1');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
 	await expect(page.locator('.page-slide')).toHaveCount(0);
 	await page.keyboard.press('ArrowDown');
 	await expect(page.locator('.page-slide[data-axis="y"]')).toHaveCount(2);
 	const vertical = await slideDelta();
 	expect(vertical.y).toBeLessThan(-1);
 	expect(Math.abs(vertical.x)).toBeLessThan(1);
-	await expect(page.locator('.range')).toHaveText('D1');
+	await expect(page.locator('.range')).toHaveText('P5');
 	await expect(page.locator('.page-slide')).toHaveCount(0);
 	await page.keyboard.press('ArrowLeft');
 	await expect(page.locator('.page-slide[data-axis="x"]')).toHaveCount(2);
-	await expect(page.locator('.range')).toHaveText('B1–C1');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
 	await expect(page.locator('.page-slide')).toHaveCount(0);
 	await page.keyboard.press('ArrowUp');
 	await expect(page.locator('.page-slide[data-axis="y"]')).toHaveCount(2);
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.range')).toHaveText('P1–P2');
 	await expect(page.locator('.page-slide')).toHaveCount(0);
 });
 
 test('fitted magazine drag lifts only the leaf, not the whole book', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 	await expect(page.locator('.world')).toHaveClass(/smooth/);
 	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
 	const book = await page.locator('.magazine-book').boundingBox();
@@ -508,7 +554,7 @@ test('fitted magazine drag lifts only the leaf, not the whole book', async ({ pa
 	expect(angle).not.toBe('none');
 	expect(await page.locator('.world').evaluate((el) => getComputedStyle(el).transform)).toBe(world);
 	await page.mouse.up();
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 });
 
 test('a canceled magazine drag retracts the leaf and permits another turn', async ({ page, baseURL }) => {
@@ -524,9 +570,9 @@ test('a canceled magazine drag retracts the leaf and permits another turn', asyn
 	await page.locator('.stage').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', bubbles: true });
 	await page.mouse.up();
 	await expect(page.locator('.leaf')).toHaveCount(0);
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 });
 
 test('a horizontal magazine trackpad swipe lifts a leaf and turns just once', async ({ page, baseURL }) => {
@@ -542,8 +588,8 @@ test('a horizontal magazine trackpad swipe lifts a leaf and turns just once', as
 	expect(await page.locator('.world').evaluate((el) => getComputedStyle(el).transform)).toBe(world);
 	await page.mouse.wheel(55, 0);
 	await page.mouse.wheel(250, 0);
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
-	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P2–P3');
 });
 
 test('a short magazine drag settles its leaf back without moving the book', async ({ page, baseURL }) => {
@@ -559,7 +605,7 @@ test('a short magazine drag settles its leaf back without moving the book', asyn
 	await expect(page.locator('.leaf')).toHaveCount(1);
 	await page.mouse.up();
 	await expect(page.locator('.leaf')).toHaveCount(0);
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 });
 
 test('tapping a page in the gallery frames it at fit, not a corner zoom', async ({
@@ -574,10 +620,10 @@ test('tapping a page in the gallery frames it at fit, not a corner zoom', async 
 
 	// The tap lands in a corner of the thumbnail; the page must still open
 	// centred at the fit scale, not zoomed onto the tapped corner.
-	const sheet = page.locator('[data-page="D1"]');
+	const sheet = page.locator('[data-sheet="P5"]');
 	const box = await sheet.boundingBox();
 	await page.mouse.click(box!.x + box!.width * 0.2, box!.y + box!.height * 0.2);
-	await expect(page.locator('.range')).toHaveText('D1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P5', { timeout: 2500 });
 	await expect(page.locator('.readout')).toHaveText('Fit', { timeout: 2500 });
 });
 
@@ -588,11 +634,11 @@ test('newspaper: arrow keys turn pages even while zoomed', async ({ page, baseUR
 
 	// Left and right always turn the paper; they do not pan a zoomed page.
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('B1–C1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P3–P4', { timeout: 2500 });
 	await expect(page.locator('.readout')).toHaveText('122%');
 
 	await page.keyboard.press('ArrowLeft');
-	await expect(page.locator('.range')).toHaveText('A1–A2', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P1–P2', { timeout: 2500 });
 	await expect(page.locator('.readout')).toHaveText('122%');
 });
 
@@ -621,7 +667,7 @@ test('zoomed, the wheel pans to the resting edge before it can turn', async ({ p
 	// No turn, no arming, from mid-spread.
 	const before = await page.locator('.world').evaluate((el) => getComputedStyle(el).transform);
 	await page.mouse.wheel(600, 0);
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.range')).toHaveText('P1–P2');
 	await expect(page.locator('.edge-hint')).toHaveCount(0);
 	const after = await page.locator('.world').evaluate((el) => getComputedStyle(el).transform);
 	expect(after).not.toBe(before);
@@ -630,12 +676,12 @@ test('zoomed, the wheel pans to the resting edge before it can turn', async ({ p
 	await page.waitForTimeout(400);
 	await page.mouse.wheel(120, 0);
 	await expect(page.locator('.edge-hint')).toBeVisible();
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await expect(page.locator('.range')).toHaveText('P1–P2');
 
 	// And the next fresh run turns exactly one spread.
 	await page.waitForTimeout(400);
 	await page.mouse.wheel(120, 0);
-	await expect(page.locator('.range')).toHaveText('B1–C1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P3–P4', { timeout: 2500 });
 });
 
 test('article appearance: font and text size reach the reading surface', async ({
@@ -643,7 +689,7 @@ test('article appearance: font and text size reach the reading surface', async (
 	baseURL
 }) => {
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	await expect(page.locator('.article-surface')).toBeVisible();
 
 	const bodySize = () =>
@@ -668,37 +714,37 @@ test('magazine: the last leaf closes onto the cover, and the loop keeps going', 
 }) => {
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('C1–D1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P4–P5', { timeout: 2500 });
 	// Past the last leaf the book closes onto its cover rather than stopping.
 	await page.keyboard.press('ArrowRight');
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('A1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P1', { timeout: 2500 });
 });
 
 test('magazine: the gallery is the cover, and it opens onto a page', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
 	await expect(page.locator('.thumb')).toHaveCount(5);
 
 	// A tap on a contents thumbnail opens its spread.
-	await page.locator('.thumb', { hasText: 'B1' }).click();
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await page.locator('.thumb', { hasText: 'P3' }).click();
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 
 	// The cover is the gallery rung: open it, then the button takes you back.
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
 	await page.getByRole('button', { name: 'Return to the pages' }).click();
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 });
 
 test('magazine: a cover tap opens its real spread in one snapshot flight', async ({
@@ -707,7 +753,7 @@ test('magazine: a cover tap opens its real spread in one snapshot flight', async
 }) => {
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
@@ -715,12 +761,12 @@ test('magazine: a cover tap opens its real spread in one snapshot flight', async
 
 	// Native images travel directly from the thumbnails to the actual spread;
 	// there is no preliminary cover enlargement or duplicate rendering overlay.
-	await page.locator('.thumb', { hasText: 'B1' }).click();
+	await page.locator('.thumb', { hasText: 'P3' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-vt-cover-zoom');
 	await expect(page.locator('.cover-zoom')).toHaveCount(0);
 	await expect(page.locator('.world')).not.toHaveClass(/is-veiled|smooth/);
 	await expect(page.locator('html')).not.toHaveAttribute('data-vt-cover-zoom');
-	await expect(page.locator('.range')).toHaveText('A2–B1');
+	await expect(page.locator('.range')).toHaveText('P2–P3');
 	await expect(page.locator('.magazine-book .book-page')).toHaveCount(2);
 });
 
@@ -731,87 +777,124 @@ test('magazine: a cover tap opens directly, with no flight, under reduced motion
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 
 	await page.getByRole('button', { name: 'Open the cover' }).click();
 	await expect(page.locator('.range')).toHaveText('Cover', { timeout: 2500 });
-	await page.locator('.thumb', { hasText: 'B1' }).click();
-	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+	await page.locator('.thumb', { hasText: 'P3' }).click();
+	await expect(page.locator('.range')).toHaveText('P2–P3', { timeout: 2500 });
 	await expect(page.locator('.cover-zoom')).toHaveCount(0);
 });
 
 test('the paper remembers the page you were reading', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.keyboard.press('ArrowRight');
-	await expect(page.locator('.range')).toHaveText('B1–C1');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(page.locator('.reader-bar')).toBeVisible();
-	await expect(page.locator('.range')).toHaveText('B1–C1');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+});
+
+test('a failed plan slice keeps the saved page and its Retry restores it', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+	const savedPage = () =>
+		page.evaluate(() => {
+			const all = JSON.parse(localStorage.getItem('tdt-reader-pos-v1') ?? '{}') as Record<
+				string,
+				{ frames?: Record<string, number> }
+			>;
+			return Object.values(all).some((entry) => entry?.frames?.a4 === 2);
+		});
+	await expect.poll(savedPage).toBe(true);
+	let failing = true;
+	await page.route(/\/api\/editions\/[^/]+\/plan\/a4\?page=2$/, async (route) => {
+		if (failing) await route.fulfill({ status: 503, body: '' });
+		else await route.continue();
+	});
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(page.locator('.frame-notice')).toContainText('The edition could not be loaded. Try again.');
+	await page.waitForTimeout(100);
+	expect(await savedPage()).toBe(true);
+	failing = false;
+	await page.getByRole('button', { name: 'Retry' }).click();
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+	await expect(page.locator('.curated-sheet')).toHaveCount(5);
+});
+
+test('a reader action while the plan is still slicing keeps the page they chose', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const all = JSON.parse(localStorage.getItem('tdt-reader-pos-v1') ?? '{}') as Record<
+					string,
+					{ frames?: Record<string, number> }
+				>;
+				return Object.values(all).some((entry) => entry?.frames?.a4 === 2);
+			})
+		)
+		.toBe(true);
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(/\/api\/editions\/[^/]+\/plan\/a4\?page=2$/, async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(page.locator('.curated-sheet')).toHaveCount(1);
+	await page.getByRole('button', { name: 'Single page' }).click();
+	await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'single');
+	release();
+	await expect(page.locator('.curated-sheet')).toHaveCount(5);
+	await expect(page.locator('.range')).toHaveText('P1');
 });
 
 test('newspaper keeps only the open and adjacent spreads ready for fast turns', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-	// Not `networkidle`: the reader keeps prefetching, so the network can stay busy
-	// and the wait runs to the timeout under parallel load. `.range` is the signal.
-	await page.goto('/papers/contract/editions/1', { waitUntil: 'domcontentloaded' });
-	await expect(page.locator('.range')).toHaveText('A1–A2');
-	const visibility = () => page.locator('.placed-sheet').evaluateAll((sheets) =>
+	await page.goto('/papers/placed/editions/45', { waitUntil: 'domcontentloaded' });
+	await expect(page.locator('.range')).toHaveText('P1–P2');
+	const visibility = () => page.locator('.curated-sheet').evaluateAll((sheets) =>
 		Object.fromEntries(sheets.map((sheet) => [
-			sheet.getAttribute('data-page'), getComputedStyle(sheet).contentVisibility
+			sheet.getAttribute('data-sheet'), getComputedStyle(sheet).contentVisibility
 		]))
 	);
-	expect(await visibility()).toMatchObject({ A1: 'visible', A2: 'visible', A3: 'visible', A4: 'visible', A5: 'auto' });
+	expect(await visibility()).toMatchObject({ P1: 'visible', P2: 'visible', P3: 'visible', P4: 'visible', P5: 'auto' });
 	await page.locator('.stage').hover();
-	await page.mouse.wheel(120, 0);
-	await expect(page.locator('.page-slide.enter .placed-sheet').first()).toHaveCSS('content-visibility', 'visible');
-	await expect(page.locator('.range')).toHaveText('A3–A4');
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.page-slide.enter .curated-sheet').first()).toHaveCSS('content-visibility', 'visible');
+	await expect(page.locator('.range')).toHaveText('P3–P4');
 	await page.waitForTimeout(350);
 	await page.keyboard.press('ArrowLeft');
-	await expect(page.locator('.range')).toHaveText('A1–A2');
-
-	// Rapidly cross two spreads, then reverse. Each next destination is already
-	// ready before movement, while pages more than one spread away can be skipped.
-	for (const [direction, destination, distant] of [
-		['ArrowRight', 'A3', 'B3'],
-		['ArrowRight', 'A5', 'B5'],
-		['ArrowLeft', 'A3', 'B5']
-	] as const) {
-		await page.evaluate(() => {
-			(window as Window & { __wakes?: string[] }).__wakes = [];
-			document.querySelectorAll('.placed-sheet').forEach((sheet) => sheet.addEventListener(
-				'contentvisibilityautostatechange', (event) => {
-					if (!(event as Event & { skipped: boolean }).skipped)
-						(window as Window & { __wakes?: string[] }).__wakes?.push(sheet.getAttribute('data-page') ?? '');
-				}, { once: true }
-			));
-		});
-		await page.keyboard.press(direction);
-		await page.waitForTimeout(80);
-		expect(await page.evaluate(() => (window as Window & { __wakes?: string[] }).__wakes)).not.toContain(destination);
-		expect(await visibility()).toMatchObject({ [destination]: 'visible', [distant]: 'auto' });
-	}
+	await expect(page.locator('.range')).toHaveText('P1–P2');
+	expect(await visibility()).toMatchObject({ P5: 'auto' });
 });
 
 test('newspaper keeps down and up wheel turns paint-ready too', async ({ page, baseURL }) => {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
-	// Not `networkidle`: the reader keeps prefetching, so the network can stay busy
-	// and the wait runs to the timeout under parallel load. `.range` is the signal.
-	await page.goto('/papers/contract/editions/1', { waitUntil: 'domcontentloaded' });
-	await expect(page.locator('.range')).toHaveText('A1–A2');
+	await page.goto('/papers/placed/editions/45', { waitUntil: 'domcontentloaded' });
+	await expect(page.locator('.range')).toHaveText('P1–P2');
 	await page.locator('.stage').hover();
-
 	for (const [deltaY, range, incoming] of [
-		[120, 'A3–A4', 'A3'],
-		[-120, 'A1–A2', 'A1']
+		[120, 'P3–P4', 'P3'],
+		[-120, 'P1–P2', 'P1']
 	] as const) {
-		await expect(page.locator(`.world .placed-sheet[data-page="${incoming}"]`)).toHaveCSS('content-visibility', 'visible');
+		await expect(page.locator(`.world .curated-sheet[data-sheet="${incoming}"]`)).toHaveCSS('content-visibility', 'visible');
 		await page.mouse.wheel(0, deltaY);
-		await expect(page.locator('.page-slide.enter[data-axis="y"] .placed-sheet').first()).toHaveCSS('content-visibility', 'visible');
+		await expect(page.locator('.page-slide.enter[data-axis="y"] .curated-sheet').first()).toHaveCSS('content-visibility', 'visible');
 		await expect(page.locator('.range')).toHaveText(range);
 		await page.waitForTimeout(350);
 	}
-	await expect(page.locator('.world .placed-sheet[data-page="B9"]')).toHaveCSS('content-visibility', 'auto');
+	await expect(page.locator('.world .curated-sheet[data-sheet="P5"]')).toHaveCSS('content-visibility', 'auto');
 });
 
 test('an off-screen sheet keeps its printed size, so it can be skipped safely', async ({
@@ -825,13 +908,13 @@ test('an off-screen sheet keeps its printed size, so it can be skipped safely', 
 	// sheet ever grew from its content, it would shift the desk as it woke up.
 	const sizes = await page.evaluate(() => {
 		const box = (key: string) => {
-			const element = document.querySelector(`[data-page="${key}"]`) as HTMLElement;
+			const element = document.querySelector(`[data-sheet="${key}"]`) as HTMLElement;
 			return { w: element.offsetWidth, h: element.offsetHeight };
 		};
-		const off = document.querySelector('[data-page="D1"]') as HTMLElement;
+		const off = document.querySelector('[data-sheet="P5"]') as HTMLElement;
 		return {
-			onScreen: box('A1'),
-			offScreen: box('D1'),
+			onScreen: box('P1'),
+			offScreen: box('P5'),
 			skippable: getComputedStyle(off).contentVisibility
 		};
 	});
@@ -871,7 +954,7 @@ test.describe('narrow screen', () => {
 	}) => {
 		await openReader(page, baseURL);
 		await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'single');
-		await expect(page.locator('.range')).toHaveText('A1');
+		await expect(page.locator('.range')).toHaveText('P1');
 		const bar = await page.locator('.reader-bar').evaluate((element) => element.clientHeight);
 		// Two rows, not an exact height: Linux and macOS resolve the same font
 		// stack to different line boxes, and CI measured 115px against a 100px
@@ -886,7 +969,7 @@ test.describe('narrow screen', () => {
 
 	test('the article reader is the reading surface', async ({ page, baseURL }) => {
 		await openReader(page, baseURL);
-		await page.locator('.placed-sheet .story-headline').first().click();
+		await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 		await expect(page.locator('.article-surface')).toBeVisible();
 		await expect(page.locator('.article-surface h1')).toBeVisible();
 		await expect(page.locator('.article-bar')).toBeVisible();
@@ -900,7 +983,214 @@ test.describe('narrow screen', () => {
 		await expect(page.locator('.magazine-book .book-page')).toHaveCount(1);
 		await expect(page.locator('.magazine-book.is-single')).toHaveCount(1);
 		await page.keyboard.press('ArrowRight');
-		await expect(page.locator('.range')).toHaveText('A2', { timeout: 2500 });
+		await expect(page.locator('.range')).toHaveText('P2', { timeout: 2500 });
+	});
+
+	test('newspaper is one readable page per turn, and every bar target is 44 px', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		await page.getByRole('button', { name: 'Newspaper' }).click();
+		await expect(page.locator('.reader-surface')).toHaveAttribute('data-mode', 'newspaper');
+		await expect(page.locator('.range')).toHaveText('P1');
+		await expect(page.locator('.tab[aria-current="page"]')).toHaveCount(1);
+		const sheet = await page.locator('.curated-sheet[data-sheet="P1"]').boundingBox();
+		expect(sheet!.width).toBeGreaterThanOrEqual(330);
+		const targets = await page.locator('.reader-bar button, .reader-bar a').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return {
+						label: el.getAttribute('aria-label') ?? el.textContent?.trim(),
+						w: rect.width,
+						h: rect.height
+					};
+				})
+		);
+		expect(targets.filter((target) => target.w < 44 || target.h < 44)).toEqual([]);
+		await page.keyboard.press('ArrowRight');
+		await expect(page.locator('.range')).toHaveText('P2');
+	});
+
+	test('the Edition check disclosure and its opened Replay lab link meet 44 px', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		const disclosure = page.locator('.stamp-disclosure');
+		const summary = disclosure.locator('summary');
+		await expect(summary).toBeVisible();
+		const smallTargets = (selector: string) =>
+			page.locator(selector).evaluateAll((els) =>
+				els
+					.filter((el) => {
+						const rect = el.getBoundingClientRect();
+						return (
+							getComputedStyle(el).visibility !== 'hidden' &&
+							getComputedStyle(el).display !== 'none' &&
+							rect.width > 0 &&
+							rect.height > 0
+						);
+					})
+					.map((el) => {
+						const rect = el.getBoundingClientRect();
+						return {
+							label: el.getAttribute('aria-label') ?? el.textContent?.trim(),
+							w: rect.width,
+							h: rect.height
+						};
+					})
+					.filter((box) => box.w < 44 || box.h < 44)
+			);
+		const closedSmall = await smallTargets('.stamp-disclosure summary');
+		await summary.tap();
+		await expect(disclosure).toHaveAttribute('open', '');
+		const replay = disclosure.locator('.replay-lab-link a');
+		await expect(replay).toBeVisible();
+		const openedSmall = await smallTargets(
+			'.stamp-disclosure summary, .stamp-disclosure .replay-lab-link a'
+		);
+		expect({ closedSmall, openedSmall }).toEqual({ closedSmall: [], openedSmall: [] });
+		for (const target of [summary, replay]) {
+			expect(
+				await target.evaluate((el) => {
+					const rect = el.getBoundingClientRect();
+					const hit = document.elementFromPoint(
+						rect.x + rect.width / 2,
+						rect.y + rect.height / 2
+					);
+					return hit === el || el.contains(hit) || hit?.closest('a,summary') === el;
+				})
+			).toBe(true);
+		}
+		const viewport = page.viewportSize()!;
+		const panel = await disclosure.locator('.stamp-panel').boundingBox();
+		expect(panel).not.toBeNull();
+		expect(panel!.x).toBeGreaterThanOrEqual(0);
+		expect(panel!.y).toBeGreaterThanOrEqual(0);
+		expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width + 1);
+		expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height + 1);
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - window.innerWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(1);
+		await summary.focus();
+		await page.keyboard.press('Enter');
+		await expect(disclosure).not.toHaveAttribute('open', '');
+	});
+
+	test('the all-pages overview is a scrollable grid of 44 px page buttons', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		await page.getByRole('button', { name: 'See all pages' }).click();
+		await expect(page.locator('.range')).toHaveText('All pages');
+		const buttons = page.locator('.narrow-overview button');
+		await expect(buttons).toHaveCount(5);
+		const boxes = await buttons.evaluateAll((els) =>
+			els.map((el) => {
+				const rect = el.getBoundingClientRect();
+				return { w: rect.width, h: rect.height };
+			})
+		);
+		expect(boxes.filter((box) => box.w < 44 || box.h < 44)).toEqual([]);
+		await buttons.filter({ hasText: 'P3' }).click();
+		await expect(page.locator('.range')).toHaveText('P3');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.range')).toHaveText('All pages');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.range')).toHaveText('P3');
+	});
+
+	test('phone settings and article controls meet 44 px, and Escape returns focus to the trigger', async ({
+		page,
+		baseURL
+	}) => {
+		await openReader(page, baseURL);
+		const settings = page.getByRole('button', { name: 'Reader settings' });
+		await settings.click();
+		await expect(page.getByRole('dialog', { name: 'Reading preferences' })).toBeVisible();
+		const smallSettings = await page.locator('.sheet button, .sheet input').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return { label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: rect.width, h: rect.height };
+				})
+				.filter((box) => box.w < 44 || box.h < 44)
+		);
+		expect(smallSettings).toEqual([]);
+		await page.getByRole('button', { name: 'Bright' }).focus();
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeFocused();
+
+		await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
+		await expect(page.locator('.article-surface')).toBeVisible();
+		await expect(page.locator('.article-surface [data-block-index]').first()).toBeVisible();
+		const trigger = page.getByRole('button', { name: 'Reading appearance' });
+		const smallArticle = await page
+			.locator(
+				'.article-bar button, .article-bar a, .article-surface .meta button, .article-surface .meta a, .article-tail button'
+			)
+			.evaluateAll((els) =>
+				els
+					.filter((el) => {
+						const rect = el.getBoundingClientRect();
+						return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+					})
+					.map((el) => {
+						const rect = el.getBoundingClientRect();
+						return { label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: rect.width, h: rect.height };
+					})
+					.filter((box) => box.w < 44 || box.h < 44)
+			);
+		expect(smallArticle).toEqual([]);
+		const dismiss = page.locator('.article-tail .not-this-one');
+		await page.evaluate(() => document.fonts.ready);
+		await page.locator('.article-surface').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+		await expect(dismiss).toBeInViewport();
+		const dismissBox = await dismiss.boundingBox();
+		expect(dismissBox!.width).toBeGreaterThanOrEqual(44);
+		expect(dismissBox!.height).toBeGreaterThanOrEqual(44);
+		expect(
+			await dismiss.evaluate((el) => {
+				const rect = el.getBoundingClientRect();
+				const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+				return hit === el || el.contains(hit);
+			})
+		).toBe(true);
+		await dismiss.tap();
+		await expect(page.locator('.article-tail .not-this-one-note')).toHaveText(
+			'Noted. The paper will not offer this again.'
+		);
+		await trigger.click();
+		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		const smallPopover = await page.locator('.appearance button').evaluateAll((els) =>
+			els
+				.filter((el) => {
+					const rect = el.getBoundingClientRect();
+					return getComputedStyle(el).visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+				})
+				.map((el) => {
+					const rect = el.getBoundingClientRect();
+					return { label: el.getAttribute('aria-label') ?? el.textContent?.trim(), w: rect.width, h: rect.height };
+				})
+				.filter((box) => box.w < 44 || box.h < 44)
+		);
+		expect(smallPopover).toEqual([]);
+		await page.getByRole('button', { name: 'Larger article text' }).click();
+		await page.keyboard.press('Escape');
+		await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+		await expect(trigger).toBeFocused();
 	});
 
 	test('a double tap toggles the zoom, and the zoom has a ceiling', async ({ page, baseURL }) => {
@@ -1015,7 +1305,7 @@ test.fixme('[Memory2] a scroll measures the reading, and "Not this one" records 
 }) => {
 	await openReader(page, baseURL);
 	await page.request.post(`${FAKE_API}/__reset`);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 
@@ -1047,7 +1337,7 @@ test('[Memory2] the article offers a quiet "Not this one" that says what it did'
 	baseURL
 }) => {
 	await openReader(page, baseURL);
-	await page.locator('.placed-sheet .story-headline').first().click();
+	await page.locator('.curated-sheet [data-article-control="town-article"]').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();
 

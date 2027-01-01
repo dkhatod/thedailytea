@@ -209,10 +209,10 @@ LANE_GATES: tuple[Gate, ...] = (
             "11.9 s on a doc-only diff, and CI adds setup-uv + uv sync (not measured)"
         ),
         when=(
-            "in CI on every pull request and push (verify.yml's `Landing floor` step, BASE = "
-            "the last landed land-suite receipt, or the PR base / push `before` sha when none), "
-            "and locally before merging with "
-            "BASE=<the sha this lane started from>"
+            "in CI on every pull request and push (verify.yml's `Landing floor` step: PR base "
+            "on a PR; bounded before sha or a recent landed receipt on a push), and as the "
+            "CI/lander floor; locally before pushing use `make prepush [BASE=<sha>]` (the same "
+            "floor with read-only pins; claim/upstream merge-base)"
         ),
         sha="9b6d5adb5",
         prevents=(
@@ -234,7 +234,7 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         reproduce="make land-check BASE=9b6d5adb5",
         exits=(
-            ("0", "green: all nine stages green against the base"),
+            ("0", "green: measured green; any NOT MEASURED named"),
             ("1", "red: one or more stages red, each named with its own exit code"),
             ("2", "NOT MEASURED: no BASE, or a BASE that is not a commit in this repo"),
         ),
@@ -249,7 +249,7 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         cost="1.9 s warm on this tree",
         when=(
-            "in CI on every pull request and push (verify.yml's backend job); locally inside "
+            "in CI on every pull request and push (verify.yml's static job); locally inside "
             "`make verify-fast` and on demand"
         ),
         sha="9b6d5adb5",
@@ -319,11 +319,12 @@ LANE_GATES: tuple[Gate, ...] = (
             "fix the row the red names, or lower the pin with `make check-perf ARGS=--write`"
         ),
         proves=(
-            "the measured eval snapshot (harness/perf/eval.json) is within the pinned baseline: "
-            "no family share above its pin, no journey p50 above pin x tolerance, same pool_sha"
+            "the committed eval snapshot (harness/perf/eval.json) is within the pinned baseline: "
+            "no family share above its pin, no journey p50/p95 above pin x tolerance, per-frame "
+            "rss_mb within pin and target, same pool_sha; it does not measure"
         ),
         cost="about 0.05 s (JSON vs JSON, no database)",
-        when="inside `make verify-static`; after `make eval ARGS=--record`",
+        when="inside `make verify-static`; after `make eval ARGS=--record` (snapshot pin)",
         sha="54b552d83",
         prevents=(
             "the 10x programme had no visible baseline or regression gate: a 47 s compose was "
@@ -331,7 +332,8 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "NOT COMPARABLE (exit 2) means pool_sha changed: re-freeze the pool, then re-baseline",
-            "NOT MEASURED (exit 2) means eval.json or its bench section is missing or partial",
+            "NOT MEASURED (exit 2) means eval.json, its bench section, or a p95/rss_mb field is "
+            "missing or null (never a zero; a stale snapshot is not green)",
             "a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json;"
             " expired is red",
             "only-falls: --write records lower values, never a raise without a row",

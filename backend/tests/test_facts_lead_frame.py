@@ -25,12 +25,7 @@ from app.curated.facts.body_summary import deck
 from app.curated.facts.pictures import is_author_portrait, same_photograph
 
 ROOT_EVIDENCE = (
-    Path(__file__).resolve().parents[2]
-    / "harness-local"
-    / "agent-workflow"
-    / "evidence"
-    / "dk0402"
-    / "corpus-refetched"
+    Path(__file__).resolve().parents[2] / "harness-local" / "evidence" / "corpus-refetched"
 )
 URL = "https://arstechnica.com/health/2026/11/millions-of-americans-are-not-taking-their-glp-1-drugs-as-prescribed/"
 TITLE = "Millions of Americans are not taking their GLP-1 drugs as prescribed"
@@ -333,5 +328,7 @@ def test_a_soft_file_does_not_dominate_and_an_unmeasured_one_is_not_refused() ->
 
     sharp = sized(url="https://cdn.test/a.jpg", width=1600, height=1000)
     assert sharp is not None
-    assert can_dominate(sharp.model_copy(update={"sharpness": 0.9})) is True
-    assert can_dominate(sharp.model_copy(update={"sharpness": 0.1})) is False
+    soft = sized(url="https://cdn.test/a.jpg", width=1600, height=1000, sharpness=0.9)
+    blurred = sized(url="https://cdn.test/a.jpg", width=1600, height=1000, sharpness=0.1)
+    assert soft is not None and can_dominate(soft) is True
+    assert blurred is not None and can_dominate(blurred) is False

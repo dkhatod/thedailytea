@@ -6,8 +6,8 @@ The tree could answer "does anything run this module?" for a *make target* (`mak
 0 unclassified) and for a *file size*, but not for a module. `scripts/test_value.py` is the module
 that showed the gap: a make target runs it, a doc describes it, and no gate reads its answer -
 reachable, documented, unconsulted - and no guard we owned could say so. The house bar already
-asked the question (`docs/harness/MANAGER.md`, "a second reader ... and an invoker"); this module is
-the machine that answers it.
+asked the question ("a second reader ... and an invoker"); this module is the machine that answers
+it.
 
 Three states, one owner each:
 
@@ -48,9 +48,10 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 # The machine, in full: the universe, the edges, the roots. Nothing here decides a state; the
@@ -95,23 +96,31 @@ _STAMP_SKIP = frozenset(
 )
 
 
-def pass_cache() -> None:
-    """Give this pass's children one shared scan cache (fingerprint-keyed, atexit-cleaned).
+@contextmanager
+def pass_cache() -> Iterator[None]:
+    """Give this pass's children one shared scan cache (fingerprint-keyed, scope-cleaned).
 
-    A rederive pass runs six writer processes, census, then reachability in the parent; three judge
-    the same tree with the same inputs. One env directory lets each result be computed once and
-    reused while the content stat/HEAD fingerprint is unchanged (any edit, commit or generator write
-    is a new key). No file survives this process: atexit removes the directory.
+    Writer processes in one scope judge the same tree with the same inputs. One env directory lets
+    each result be computed once and reused while the content stat/HEAD fingerprint is unchanged
+    (any edit, commit or generator write is a new key). The directory and the environment variable
+    are removed when the scope ends, so an in-process caller such as a pytest worker cannot leak
+    `TDT_PASS_CACHE_DIR` into Settings.
     """
     import atexit
     import shutil
     import tempfile
 
     if os.environ.get("TDT_PASS_CACHE_DIR"):
+        yield
         return
     directory = tempfile.mkdtemp(prefix="tdt-rederive-pass-")
     os.environ["TDT_PASS_CACHE_DIR"] = directory
     atexit.register(shutil.rmtree, directory, True)
+    try:
+        yield
+    finally:
+        os.environ.pop("TDT_PASS_CACHE_DIR", None)
+        shutil.rmtree(directory, True)
 
 
 def _pass_cache_path(base: Path, entry_targets: Iterable[str] | None) -> Path | None:
@@ -321,8 +330,8 @@ def _set_problems(verdicts: list[Verdict], pins: dict) -> list[str]:
 
 
 def _expiry_problems(pins: dict, today: date | None = None) -> list[str]:
-    """A `manual` decision is a decision with a date. Past it, the row is red, not stale."""
-    now = today.isoformat() if today is not None else date.today().isoformat()
+    """A `manual` decision is a decision with a UTC date. Past it, the row is red, not stale."""
+    now = today.isoformat() if today is not None else datetime.now(UTC).date().isoformat()
     problems: list[str] = []
     for module, row in _dated(pins):
         expires = str(row.get("expires") or "")
@@ -373,8 +382,8 @@ def _declared_problems(live: set[str], pins: dict) -> list[str]:
 
 
 def expiring_soon(pins: dict, days: int = 7, today: date | None = None) -> list[str]:
-    """The `manual` rows whose expiry is within `days`: what a review this week has to settle."""
-    now = today if today is not None else date.today()
+    """The `manual` rows whose expiry is within `days`: an advisory view warning, not a gate."""
+    now = today if today is not None else datetime.now(UTC).date()
     soon: list[str] = []
     for module, row in _dated(pins):
         expires = str(row.get("expires") or "")

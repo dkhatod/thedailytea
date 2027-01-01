@@ -89,6 +89,40 @@ def test_no_receipts_says_not_measured_and_names_the_path(tmp_path: Path) -> Non
     assert scorecard.exit_code(page) == 2, "a page with a NOT MEASURED fact exits 2"
 
 
+def test_display_keeps_a_path_under_home_out_of_a_committed_page(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    outside = tmp_path / "shared" / ".cache" / facts.RECEIPTS_NAME
+    assert facts.display(outside, root=tmp_path / "tree") == f"~/{outside.relative_to(tmp_path)}"
+    cell = facts.guarded_runs([_receipt()], outside, root=tmp_path / "tree")
+    assert cell.source == f"~/{outside.relative_to(tmp_path)}", cell.source
+    inside = tmp_path / "tree" / "harness" / "page.md"
+    assert facts.display(inside, root=tmp_path / "tree") == "harness/page.md"
+    elsewhere = tmp_path.parent / "elsewhere" / "file.txt"
+    assert facts.display(elsewhere) == str(elsewhere)
+
+
+def test_display_prefers_the_shared_checkout_relative_path(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    shared = tmp_path / "Documents" / "tea"
+    root = tmp_path / "worktree"
+    path = shared / ".cache" / "tdt-visibility" / "runs" / facts.RECEIPTS_NAME
+    monkeypatch.setattr(facts, "shared_checkout", lambda root=None: shared, raising=False)
+    assert facts.display(path, root=root) == f".cache/tdt-visibility/runs/{facts.RECEIPTS_NAME}"
+    cell = facts.guarded_runs([_receipt()], path, root=root)
+    assert cell.source == f".cache/tdt-visibility/runs/{facts.RECEIPTS_NAME}", cell.source
+
+
+def test_an_absent_receipts_path_under_home_prints_the_tilde_form(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / "runs" / facts.RECEIPTS_NAME
+    cell = facts.guarded_runs([], path)
+    assert cell.why == f"no {facts.RECEIPTS_NAME} at ~/runs/{facts.RECEIPTS_NAME}", cell.why
+
+
 def test_the_reads_dir_is_the_existing_seam_not_a_hardcoded_path(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -192,7 +226,7 @@ def test_lane_attribution_groups_when_a_receipt_has_the_field() -> None:
 
 # --- landing latency: a join that says 0 of N rather than inventing a stamp ----------------
 def test_landing_latency_says_zero_of_n_when_no_lane_stamps_its_end(tmp_path: Path) -> None:
-    handoffs = tmp_path / "harness-local/agent-workflow/handoffs"
+    handoffs = tmp_path / "harness-local/evidence/handoffs"
     handoffs.mkdir(parents=True)
     (handoffs / "a.md").write_text("# a handoff\nno stamp here\n")
     (handoffs / "b.md").write_text("# another\nstill nothing\n")
@@ -204,7 +238,7 @@ def test_landing_latency_says_zero_of_n_when_no_lane_stamps_its_end(tmp_path: Pa
 def test_landing_latency_joins_an_end_stamp_to_the_landing_commits_committer_time(
     tmp_path: Path,
 ) -> None:
-    handoffs = tmp_path / "harness-local/agent-workflow/handoffs"
+    handoffs = tmp_path / "harness-local/evidence/handoffs"
     handoffs.mkdir(parents=True)
     (handoffs / "a.md").write_text("end: 2026-12-14T10:00:00Z\nlanded: abc1234\n")
 
@@ -326,6 +360,10 @@ def test_a_captured_artefact_without_a_sha_is_refused_by_name(tmp_path: Path) ->
     tree = Tree(tmp_path).study([], sha="")
     cell = facts.trust(tree.root)[0].cells[0]
     assert not cell.measured and "no sha" in cell.why, cell.why
+
+
+def test_interviews_live_under_the_product_neutral_local_root() -> None:
+    assert Path("harness-local/evidence/worklogs/interviews.jsonl") == facts.INTERVIEWS
 
 
 def test_interviews_split_evidenced_from_unevidenced(tmp_path: Path) -> None:

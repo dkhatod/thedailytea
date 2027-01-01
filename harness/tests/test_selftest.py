@@ -49,7 +49,7 @@ from harness.core.selftest import (  # pyrefly: ignore[missing-import]
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "harness" / "bin"))
 
-from tdt_test_visibility import home  # noqa: E402
+from tools.test_visibility import home  # noqa: E402
 
 from harness.core.registry import dead_recipe_scripts, script_commands  # noqa: E402
 
@@ -398,7 +398,7 @@ import sys
 
 sys.path.insert(0, {bin_dir!r})
 
-from tdt_test_visibility import home  # noqa: E402
+from tools.test_visibility import home  # noqa: E402
 
 
 if "--bad" in sys.argv:
@@ -442,7 +442,7 @@ def test_a_rows_lake_is_the_directory_the_consumer_reads(
 
     root = _sandbox(tmp_path, "probe.sh:")
     (root / "harness" / "probe" / "main.py").write_text(
-        PROBE_FROM_THE_CONSUMER.format(bin_dir=str(ROOT / "harness" / "bin"), run=PROBE_RUN),
+        PROBE_FROM_THE_CONSUMER.format(bin_dir=str(ROOT), run=PROBE_RUN),
         encoding="utf-8",
     )
     try:

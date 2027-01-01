@@ -19,7 +19,7 @@
 
 <script lang="ts">
 	/**
-	 * The cover-open flight, as one overlay (docs/reader-rebuild-design.md
+	 * The cover-open flight, as one overlay (docs/reader.md
 	 * (Camera and movement)).
 	 *
 	 * The joined spread — the tapped page and its partner — starts at the tapped
@@ -42,10 +42,9 @@
 		narrow: boolean;
 		/** The page's section name, already resolved by the reader. */
 		sectionOf: (page: DrawnPage) => string;
-		onFollow: (page: string) => void;
 	}
 
-	let { flight, pages, edition, pageSize, grid, narrow, sectionOf, onFollow }: Props =
+	let { flight, pages, edition, pageSize, grid, narrow, sectionOf }: Props =
 		$props();
 
 	// The flight state is mutable, so a typeof narrowing on flight.spread[i]
@@ -61,10 +60,7 @@
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}
-			x={0}
-			y={0}
 			sectionTitle={sectionOf(page)}
-			{onFollow}
 		/>
 	</div>
 {/snippet}

@@ -5,6 +5,10 @@ import type { PluginOut } from '../paper/types';
 import SourceSetupCard from './SourceSetupCard.svelte';
 import SourceSettingsCard from './SourceSettingsCard.svelte';
 
+type PluginFixture = PluginOut & {
+	capabilities: { url_extract: boolean; connect: boolean; auth_kind: string; render: boolean };
+};
+
 /**
  * The setup and settings surfaces against the **plugin's real schema**.
  *
@@ -19,12 +23,13 @@ const schema = JSON.parse(
 	)
 ) as Record<string, unknown>;
 
-const plugin: PluginOut = {
+const plugin: PluginFixture = {
 	id: 'all_events',
 	name: 'AllEvents city',
 	version: '1.0.0',
 	config_schema: schema as unknown as PluginOut['config_schema'],
-	timeout_s: 180
+	timeout_s: 180,
+	capabilities: { url_extract: true, connect: false, auth_kind: 'none', render: false }
 };
 
 const setupHtml = () =>
@@ -70,7 +75,7 @@ describe('the AllEvents setup card, from its own schema', () => {
 
 	it('keeps the setup form free of secrets and of a hardcoded city label', () => {
 		// A secret is not settable at creation: the API refuses one in a plain
-		// config, so the card must not offer it (docs/adr/0014).
+		// config, so the card must not offer it (docs/plugins.md).
 		const html = setupHtml();
 		expect(html).not.toContain('name="field.token"');
 	});
@@ -85,15 +90,17 @@ describe('the AllEvents setup card, from its own schema', () => {
 				'utf8'
 			)
 		) as Record<string, unknown>;
+		const youtubePlugin: PluginFixture = {
+			id: 'youtube',
+			name: 'YouTube',
+			version: '1.0.0',
+			config_schema: youtube as unknown as PluginOut['config_schema'],
+			timeout_s: 60,
+			capabilities: { url_extract: true, connect: false, auth_kind: 'none', render: false }
+		};
 		const html = render(SourceSetupCard, {
 			props: {
-				plugin: {
-					id: 'youtube',
-					name: 'YouTube',
-					version: '1.0.0',
-					config_schema: youtube as unknown as PluginOut['config_schema'],
-					timeout_s: 60
-				},
+				plugin: youtubePlugin,
 				link: '',
 				result: null,
 				action: '?/setupSource',
@@ -119,6 +126,7 @@ const settings = {
 	tags: [],
 	channels: [],
 	health: 'ok' as const,
+	quality: { tier: 'gold' as const, unmet: [], capability: 'Operator-installed code; no DB.' },
 	config: { city: 'blacksburg', window: 'all', limit: 50, timezone: 'America/New_York' },
 	secrets: {},
 	config_schema: schema

@@ -29,7 +29,7 @@ import verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources as sources  # noqa: E402  # pyrefly: ignore[missing-import]
 
 sys.path.append(str(SCRIPTS.parent / "harness" / "bin"))
-from tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
 
 NOW = datetime.datetime(2026, 12, 14, 3, 0, 0)
 

@@ -4,18 +4,17 @@ A sweep on 16 Dec of every `scripts/*.py` module body in a child with `PYTHONPAT
 seven that died at import, all for the same reason: a `from harness…` or sibling-script import
 ran before `ROOT` was on `sys.path`. Four were named in the brief (`brief_check`, `flake_report`,
 `parameter_inputs_pages`, `unclaimed` — `No module named 'harness'`); three more only surfaced
-because
-the sweep covered every module rather than the named list: `engine_ab_index` and `engine_ab_page`
-(`No module named 'plan_diff'`, in `scripts/edition_reel`) and `tip_inputs`
-(`No module named 'tdt_test_visibility'`, in `harness/bin`). Two looked green only by accident:
+because the sweep covered every module, not the named list: `engine_ab_index`,
+`engine_ab_page` (`No module named 'plan_diff'`, in `scripts/edition_reel`) and `tip_inputs`
+(`No module named 'tools.test_visibility'`, in `harness/bin`). Two looked green by accident:
 `verdict` because importing `verdict_base` reached `lanes_ledger.py`'s `sys.path.insert` before
 `verdict` reached `harness`, and `verdict_lake` because `verify_tally` did the same — agreement
 by coincidence, not a guarantee; both now insert `ROOT` themselves.
 
 So the class is one child per script with `PYTHONPATH` removed: the same `sys.path[0]` as
-`python scripts/<name>.py`, no repo root inherited from pytest. **Every** top-level module counts,
-CLI or imported helper: the failure is at import time, and `flake_report`, `parameter_inputs_pages`
-and `unclaimed` are imported helpers that fail exactly like the commands.
+`python scripts/<name>.py`, no repo root inherited from pytest. **Every** top-level module counts:
+`flake_report`, `parameter_inputs_pages` and `unclaimed` are imported helpers that fail like
+commands.
 
 The probe runs each module body with `__name__` not `__main__` rather than passing `--help`. That
 is not a shortcut: a script with a `__main__` guard or `argparse` may still parse `sys.argv` by
@@ -24,9 +23,7 @@ as "download the models"; `gen_page_roles.py` rewrites its two generated files).
 module body executes the same top-level imports in the same child with no side effects.
 
 The predicate is the child's exit code, not an exception's name: a module-level `RuntimeError` or
-`SystemExit(1)` is an import-time death too, and a killed child returns `proc.TIMEOUT` (124) with
-empty streams. Only exit 0 passes.
-
+`SystemExit(1)` is an import-time death too, as is a killed child (`proc.TIMEOUT` 124, no streams).
 `EXPECTED` pins the population: a new script reds the count until a lane confirms it is covered.
 """
 
@@ -34,6 +31,7 @@ from __future__ import annotations
 
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
@@ -47,7 +45,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 #: plus `scripts/check_sizes_paths.py` (169 since `lane/test-taxonomy-subset` added
 #: `scripts/test_redundancy.py`; 168: `lane/config-explain`'s `config_explain.py`; 167:
 #: `lane/followups-2`'s `check_sizes_guard.py`; 166: `lane/pin-collapse`'s `rederive.py`).
-EXPECTED = 191
+EXPECTED = 217
+_MAX_WORKERS = min(8, os.cpu_count() or 1)
 
 #: Run the module body (not `__main__`) in a fresh child whose `sys.path[0]` is its own directory.
 _PROBE = (
@@ -85,12 +84,14 @@ def _probe(script: Path, env: dict[str, str], *, timeout: float = 30.0) -> str |
 
 def test_every_scripts_module_imports_in_a_child_with_no_pythonpath() -> None:
     scripts = _scripts()
-    assert len(scripts) == EXPECTED, (
-        f"scripts/*.py population changed ({len(scripts)} != {EXPECTED}); add or remove the "
-        "script and update EXPECTED once it is covered here"
-    )
+    if os.environ.get("DERIVED_GATE_MODE") != "source":
+        assert len(scripts) == EXPECTED, (
+            f"scripts/*.py population changed ({len(scripts)} != {EXPECTED}); add or remove the "
+            "script and update EXPECTED once it is covered here"
+        )
     env = _env()
-    failed = [why for script in scripts if (why := _probe(script, env)) is not None]
+    with ThreadPoolExecutor(max_workers=_MAX_WORKERS) as pool:
+        failed = [why for why in pool.map(lambda script: _probe(script, env), scripts) if why]
     assert not failed, "these scripts fail in a child with PYTHONPATH stripped:\n" + "\n".join(
         failed
     )

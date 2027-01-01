@@ -7,7 +7,7 @@ and transfer/decoded bytes, DOM nodes, and the API calls / SQL statements the
 backend's product_spans recorded during each load (when a telemetry dir is
 reachable). Samples go to the shared records data dir:
 
-    harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json
+    harness-local/evidence/studies/data/open-edition-eval-1/samples.json
 
 Manual command against a local stack (adapter-node build + API or fake API):
 
@@ -43,8 +43,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 DEFAULT_OUT = (
     ROOT
     / "harness-local"
-    / "agent-workflow"
-    / "records"
+    / "evidence"
     / "studies"
     / "data"
     / "open-edition-eval-1"

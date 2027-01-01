@@ -4,7 +4,7 @@ async function magazine(page: Page, baseURL: string | undefined) {
 	await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 	await page.goto('/papers/placed/editions/45', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Magazine', exact: true }).click();
-	await expect(page.locator('.range')).toHaveText('A1');
+	await expect(page.locator('.range')).toHaveText('P1');
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
 }
@@ -273,7 +273,7 @@ for (const width of [1440, 390]) for (const input of ['click', 'pinch'] as const
 		await page.getByRole('button', { name: 'Open the cover' }).click();
 		await expect(page.locator('html')).not.toHaveAttribute('data-vt-magazine');
 		await pauseNextScene(page);
-		const thumb = page.getByRole('button', { name: /^Open B1,/ });
+		const thumb = page.getByRole('button', { name: /^Open P3,/ });
 		const before = await thumb.locator('.thumb-frame').boundingBox();
 		if (input === 'click') await thumb.click();
 		else await page.evaluate(({ x, y }) => {
@@ -285,11 +285,11 @@ for (const width of [1440, 390]) for (const input of ['click', 'pinch'] as const
 		await expect(page.locator('html')).toHaveAttribute('data-scene-paused');
 		const flight = await page.evaluate(() => document.getAnimations().map(animation => ({
 			effect: animation.effect as KeyframeEffect, duration: animation.effect!.getTiming().duration
-		})).filter(({ effect }) => effect.pseudoElement === '::view-transition-group(sheet-B1)')
+		})).filter(({ effect }) => effect.pseudoElement === '::view-transition-group(sheet-P3)')
 			.map(({ effect, duration }) => ({ frames: effect.getKeyframes().map(frame => ({ ...frame,
 				screenWidth: parseFloat(String(frame.width)) * Math.hypot(new DOMMatrixReadOnly(String(frame.transform)).a, new DOMMatrixReadOnly(String(frame.transform)).b)
-			})), duration, oldFadeMs: document.getAnimations().find(a => (a.effect as KeyframeEffect)?.pseudoElement === '::view-transition-old(sheet-B1)')?.effect?.getTiming().duration,
-				aboveDesk: Number(getComputedStyle(document.documentElement, '::view-transition-group(sheet-B1)').zIndex) >
+			})), duration, oldFadeMs: document.getAnimations().find(a => (a.effect as KeyframeEffect)?.pseudoElement === '::view-transition-old(sheet-P3)')?.effect?.getTiming().duration,
+				aboveDesk: Number(getComputedStyle(document.documentElement, '::view-transition-group(sheet-P3)').zIndex) >
 				Number(getComputedStyle(document.documentElement, '::view-transition-group(magazine)').zIndex) })));
 		expect(flight).toHaveLength(1);
 		expect(flight[0].duration).toBe(600);
@@ -300,6 +300,6 @@ for (const width of [1440, 390]) for (const input of ['click', 'pinch'] as const
 		await expect(page.locator('.cover-zoom, .world.smooth, .world.is-veiled')).toHaveCount(0);
 		await page.evaluate(() => document.getAnimations().forEach(animation => animation.finish()));
 		await expect(page.locator('html')).not.toHaveAttribute('data-vt-cover-zoom');
-		await expect(page.locator('.range')).toHaveText(width === 390 ? 'B1' : 'A2–B1');
+		await expect(page.locator('.range')).toHaveText(width === 390 ? 'P3' : 'P2–P3');
 	});
 }

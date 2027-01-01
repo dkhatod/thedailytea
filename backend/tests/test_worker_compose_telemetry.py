@@ -22,7 +22,7 @@ from app.worker import _Job, _run_compose
 
 
 async def test_run_compose_sums_family_reports_into_one_row_each(monkeypatch) -> None:
-    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None):
+    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None, **_):
         on_stage = self._on_stage
         assert on_stage is not None
         for name in FAMILIES:
@@ -60,7 +60,7 @@ async def test_run_compose_sums_family_reports_into_one_row_each(monkeypatch) ->
 async def test_run_compose_reports_a_failed_outcome_for_each_family(monkeypatch) -> None:
     """A compose that raises after reporting still lands one `failed` row per family."""
 
-    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None):
+    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None, **_):
         on_stage = self._on_stage
         assert on_stage is not None
         for name in FAMILIES:
@@ -104,7 +104,7 @@ async def test_run_compose_without_telemetry_never_reads_the_stage_clock(monkeyp
     monkeypatch.setattr(stage_timer, "time", SimpleNamespace(monotonic=clock))
     handed: list[Any] = []
 
-    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None):
+    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None, **_):
         handed.append(self._on_stage)
         with StageTotals(self._on_stage) as totals, timed(totals.sink, FAMILIES[0]):
             pass
@@ -142,7 +142,7 @@ async def test_run_compose_with_telemetry_reads_the_stage_clock(monkeypatch) -> 
     monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=True))
     recorder = MagicMock()
 
-    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None):
+    async def compose(self, profile_id, *, now, trigger, request_key=None, after_plan=None, **_):
         with StageTotals(self._on_stage) as totals, timed(totals.sink, FAMILIES[0]):
             pass
         return uuid.uuid4()

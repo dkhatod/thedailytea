@@ -246,7 +246,7 @@ def scratch_lake(tmp_path, monkeypatch):
     runs.mkdir()
     monkeypatch.setenv("VISIBILITY_HOME", str(runs))
     sys.path.insert(0, str(Path(upkeep.__file__).resolve().parents[1] / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     def write(sql: str, params: list | None = None) -> None:
         conn = lake.connect()

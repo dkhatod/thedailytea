@@ -149,7 +149,7 @@ def read_runs(root: Path = ROOT) -> list[dict[str, Any]]:
     """Gate runs from the lake, with their branch and sha. No lake is an empty list, said so."""
     sys.path.append(str(root / "harness" / "bin"))
     try:
-        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
         # One query, no interpolated SQL: the stage allow-list is a constant set, applied in
@@ -184,7 +184,7 @@ def read_flips(root: Path = ROOT) -> tuple[list[dict[str, Any]], list[dict[str, 
     """The lake's green->red flips, and the first reds that are not flips (counted, not used)."""
     sys.path.append(str(root / "harness" / "bin"))
     try:
-        from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
         rows = conn.execute(

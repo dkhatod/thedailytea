@@ -110,7 +110,7 @@
 	.move button:hover:not(:disabled) { background: var(--pp-deep); color: var(--pp-ink); }
 	.move button:disabled { opacity: 0.35; cursor: default; }
 	.body { min-width: 0; }
-	strong { display: block; font-family: var(--font-display, 'Playfair Display', Georgia, serif); font-size: 20px; font-weight: 600; line-height: 1.15; }
+	strong { display: block; font-family: var(--font-display, 'TDT Playfair', Georgia, serif); font-size: 20px; font-weight: 600; line-height: 1.15; }
 	.outline-toggle { display: inline-grid; place-items: center; width: 27px; height: 27px; margin-left: -4px; margin-right: 5px; border: 0; border-radius: 5px; background: transparent; color: var(--pp-tea); font-size: 17px; cursor: pointer; }
 	.outline-toggle:hover { background: var(--pp-deep); }
 	.tag { margin-left: 10px; font: 600 10px/1 var(--font-ui, system-ui); letter-spacing: 0.14em; text-transform: uppercase; font-style: normal; color: var(--pp-ink-3); }

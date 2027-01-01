@@ -24,7 +24,7 @@ import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 TRUNK = "land/final5"
-REVIEWS = "harness-local/agent-workflow/reviews"
+REVIEWS = "harness-local/review/verdicts"
 
 
 def _git(root: Path, *args: str) -> str:

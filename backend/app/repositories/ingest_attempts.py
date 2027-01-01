@@ -12,7 +12,9 @@ by `user_id`.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import uuid
+from typing import Any
 
 from sqlalchemy import text
 
@@ -20,13 +22,28 @@ from app.repositories.base import BaseRepository
 
 
 class IngestAttemptRepository(BaseRepository):
-    async def start_run(self, source_id: uuid.UUID, *, started_at: dt.datetime) -> int:
+    async def start_run(
+        self,
+        source_id: uuid.UUID,
+        *,
+        started_at: dt.datetime,
+        fetch_policy: str = "stealth",
+        policy_reason: dict[str, Any] | None = None,
+    ) -> int:
         row = await self._session.execute(
             text(
-                "INSERT INTO source_runs (source_id, user_id, started_at, status)"
-                " VALUES (:source_id, :user_id, :started_at, 'running') RETURNING id"
+                "INSERT INTO source_runs (source_id, user_id, started_at, status,"
+                " fetch_policy, policy_reason)"
+                " VALUES (:source_id, :user_id, :started_at, 'running', :fetch_policy,"
+                " CAST(:policy_reason AS jsonb)) RETURNING id"
             ),
-            {"source_id": source_id, "user_id": self.user_id, "started_at": started_at},
+            {
+                "source_id": source_id,
+                "user_id": self.user_id,
+                "started_at": started_at,
+                "fetch_policy": fetch_policy,
+                "policy_reason": json.dumps(policy_reason) if policy_reason is not None else None,
+            },
         )
         return row.scalar_one()
 
@@ -76,7 +93,7 @@ class IngestAttemptRepository(BaseRepository):
         found = await self._session.scalar(
             text(
                 "SELECT 1 FROM jobs WHERE id = :id AND user_id = :user_id"
-                " AND state = 'running' AND locked_by = :worker AND attempts = :attempt"
+                " AND state = 'running' AND locked_by = :worker AND attempts = :attempt FOR UPDATE"
             ),
             {"id": job_id, "user_id": self.user_id, "worker": worker, "attempt": attempt},
         )

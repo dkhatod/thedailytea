@@ -163,6 +163,7 @@ def colophon_facts(
     ink: str = "",
     paper_ink: str = "",
     printed: frozenset[str] | set[str],
+    source_printed: frozenset[str] | set[str] | None = None,
     page_count: int,
     more_page: int = 0,
 ) -> ColophonFacts:
@@ -177,7 +178,15 @@ def colophon_facts(
         if glyphs
         else (label["colophon.reading.under_minute"] if ledger is not None else "—")
     )
-    source_rows, source_count = _sources(plan, facts, printed)
+    source_rows, source_count = _sources(
+        plan, facts, printed if source_printed is None else source_printed
+    )
+    desk_count = plan.ledger.numbers.get("edition.desks") if plan.ledger is not None else None
+    desks_alive = (
+        int(desk_count.value)
+        if desk_count is not None
+        else sum(1 for desk in plan.desks if desk.item_ids)
+    )
     paper = (
         ColophonRow(
             label["colophon.reading_time"],
@@ -187,7 +196,8 @@ def colophon_facts(
         ColophonRow(label["colophon.pages_items"], f"{page_count} · {len(printed)}"),
         ColophonRow(
             label["colophon.desks_sources"],
-            f"{len(plan.desks)} · {source_count}",
+            f"{desks_alive} · {source_count}",
+            (desk_count,) if desk_count is not None else (),
         ),
     )
     marks = len(plan.inputs.favourites.creator_ids) + len(plan.inputs.favourites.series_ids)
@@ -206,12 +216,12 @@ def colophon_facts(
         reasons=_reasons(style, plan, findings, printed),
         accents=_accents(style, accents, inks),
         inks=tuple(inks),
-        charts=_charts(style, plan, inks, desk_pages),
+        charts=_charts(style, plan, inks, desk_pages, page_count=page_count),
         silent_note=_silent_note(style, inks),
         ink=ink,
         paper_ink=paper_ink,
         stats=_stats(style, plan, facts, printed=printed, page_count=page_count, pictures=pictures),
-        desks=_desks(style, plan, desk_pages),
+        desks=_desks(style, plan, desk_pages, page_count=page_count),
         sources=source_rows,
         owners=tuple(
             (owner, label[f"colophon.owner.{owner}"])
@@ -319,6 +329,8 @@ def _charts(
     plan: EditorialPlan,
     inks: Sequence[ColophonInk],
     desk_pages: Sequence[tuple[str, int]],
+    *,
+    page_count: int = 0,
 ) -> tuple[ColophonChart, ...]:
     """The record's charts, in reading order, each with the one sentence that reads it.
 
@@ -329,7 +341,7 @@ def _charts(
     charts: list[ColophonChart] = []
     if inks:
         charts.append(ColophonChart("inks", _inks_headline(style, inks), tuple(inks)))
-    bars = _desks(style, plan, desk_pages)
+    bars = _desks(style, plan, desk_pages, page_count=page_count)
     if bars:
         charts.append(ColophonChart("desks", _desks_headline(style, bars), tuple(bars)))
     return tuple(charts)
@@ -359,7 +371,12 @@ def _desks_headline(style: Style, bars: Sequence[ColophonBar]) -> str:
     widest = max(bars, key=lambda one: one.pages)
     # No figure in a headline: every printed number carries its ledger key (ADR-0088 am.10),
     # and the counts are the stats band's own job. The headline says what happened, in words.
-    return label["colophon.desks.headline"].replace("{desk}", widest.name)
+    key = (
+        "colophon.desks.headline.other"
+        if widest.name == label.get("colophon.desks.other", "Other pages")
+        else "colophon.desks.headline"
+    )
+    return label[key].replace("{desk}", widest.name)
 
 
 def _stats(
@@ -387,7 +404,7 @@ def _stats(
     caption = label["colophon.stat.pictures"]
     if printed_pictures and measured != len(printed_pictures):
         caption = label["colophon.stat.pictures.unmeasured"].replace("{measured}", str(measured))
-    kept = plan.ledger.numbers.get("edition.rundown")
+    kept = plan.ledger.numbers.get("more.items") or plan.ledger.numbers.get("edition.rundown")
     return (
         ColophonStat(str(page_count), label["colophon.stat.pages"]),
         ColophonStat(minutes, label["colophon.stat.minutes"]),
@@ -403,7 +420,11 @@ def _stats(
 
 
 def _desks(
-    style: Style, plan: EditorialPlan, desk_pages: Sequence[tuple[str, int]]
+    style: Style,
+    plan: EditorialPlan,
+    desk_pages: Sequence[tuple[str, int]],
+    *,
+    page_count: int = 0,
 ) -> tuple[ColophonBar, ...]:
     """Pages per desk, in the editor's own order, named as the contents names them.
 
@@ -411,7 +432,6 @@ def _desks(
     without reading a row. A desk that printed no page is left out, and a page no desk owns
     (the cover, the colophon) is not a desk's page.
     """
-    del style
     names = {desk.desk_id: desk.name for desk in plan.desks}
     counts = {desk.desk_id: len(desk.item_ids) for desk in plan.desks}
     bars: list[ColophonBar] = []
@@ -419,6 +439,9 @@ def _desks(
         if pages <= 0:
             continue
         bars.append(ColophonBar(names.get(desk_id, desk_id), pages, counts.get(desk_id, 0)))
+    other = page_count - sum(one.pages for one in bars)
+    if other > 0:
+        bars.append(ColophonBar(style.labels.get("colophon.desks.other", "Other pages"), other, 0))
     return tuple(bars)
 
 

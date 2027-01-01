@@ -11,7 +11,7 @@ import pytest
 from app.logging_utils import safe_exception
 from app.main import _JsonFormatter
 from app.worker import _Job, _run_compose, work_tick
-from tests.compose_failures import PageLimitFailure
+from tests.compose_failures import PageLimitFailure, expected_job_error
 
 
 def test_database_error_exposes_only_safe_sqlstate() -> None:
@@ -37,7 +37,7 @@ async def test_worker_commits_repairs_even_when_no_job_is_claimed(
     context.__aexit__ = AsyncMock(return_value=None)
     monkeypatch.setattr("app.services.jobs.reap_stale_running", AsyncMock(return_value=[]))
     monkeypatch.setattr("app.services.scheduler.schedule_due", AsyncMock())
-    monkeypatch.setattr("app.services.jobs.claim_next", AsyncMock(return_value=None))
+    monkeypatch.setattr("app.services.job_claims.claim_batch", AsyncMock(return_value=[]))
 
     await work_tick(MagicMock(return_value=context), "worker", now=datetime.now(UTC))
 
@@ -78,7 +78,7 @@ async def test_compose_failure_emits_safe_correlated_event(
     assert "private article" not in json.dumps(event)
     assert "secret123" not in json.dumps(event)
     assert finish.await_args is not None
-    assert finish.await_args.kwargs["error"] == "compose_failed"
+    assert finish.await_args.kwargs["error"] == expected_job_error("compose_failed")
 
 
 async def test_compose_lost_claim_is_not_reported_as_job_success(
@@ -134,7 +134,7 @@ async def test_page_limit_failure_rolls_back_and_records_its_code(
     )
     session.rollback.assert_awaited_once()
     assert finish.await_args is not None
-    assert finish.await_args.kwargs["error"] == "edition_page_limit"
+    assert finish.await_args.kwargs["error"] == expected_job_error("edition_page_limit")
 
 
 async def test_refresh_failure_marks_job_failed_without_leaking_details(
@@ -167,4 +167,4 @@ async def test_refresh_failure_marks_job_failed_without_leaking_details(
     assert event["job_id"] == 7
     assert "private article" not in json.dumps(event)
     assert finish.await_args is not None
-    assert finish.await_args.kwargs["error"] == "compose_failed"
+    assert finish.await_args.kwargs["error"] == expected_job_error("compose_failed")

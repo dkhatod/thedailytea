@@ -17,7 +17,7 @@ import pytest
 from app.curated.contracts.common import contrast_ratio
 from app.curated.contracts.page_plan import Primitive
 from app.curated.critic import contrast
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     LEFT,
     STYLE,
     TOP,

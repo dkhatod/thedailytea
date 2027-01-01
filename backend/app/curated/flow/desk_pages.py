@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
+from app.curated.contracts.desk_records import RoomSpec
 from app.curated.contracts.editorial import DeskPlan
 
 from .deskflow import Built, _character, make_section
@@ -111,7 +112,13 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
 
 
 def form_section(
-    state: Built, desk: DeskPlan, ids: list[str], spec: object, *, form: str
+    state: Built,
+    desk: DeskPlan,
+    ids: list[str],
+    spec: object,
+    *,
+    form: str,
+    ledger_total: int | None = None,
 ) -> list[str]:
     """The sheet a page form reserves in the pour, drawn by the form's own procedure (GAP-50).
 
@@ -132,7 +139,10 @@ def form_section(
         style=state.style,
         frame=frame,
         cuts=state.cuts,
-        plate=_PlateAsk(seated=tuple(one for one in desk.item_ids if one not in ids)),
+        plate=_PlateAsk(
+            seated=tuple(one for one in desk.item_ids if one not in ids),
+            ledger_total=ledger_total,
+        ),
     )
     if not drawn.primitives:
         return []
@@ -206,3 +216,26 @@ def _reason_sections(state: Built, desk: DeskPlan, reasons: list[Reason]) -> lis
             finding=reasons[0],
         )
     ]
+
+
+def form_capacity(
+    state: Built, desk: DeskPlan, ids: list[str], spec: RoomSpec, *, form: str
+) -> int:
+    """How many of ids one page of this form seats, without placing it."""
+    from .desk_forms import PROCEDURES, Slot, _PlateAsk
+
+    procedure = PROCEDURES.get(form)
+    if procedure is None:
+        return 0
+    frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
+    slot = Slot(first=0, count=1, name=form, form=form, spec=spec)
+    drawn = procedure(
+        slot,
+        desk=desk.model_copy(update={"item_ids": list(ids)}),
+        facts=state.facts,
+        style=state.style,
+        frame=frame,
+        cuts=state.cuts,
+        plate=_PlateAsk(seated=()),
+    )
+    return len(drawn.placed or ([drawn.chosen] if drawn.chosen else []))

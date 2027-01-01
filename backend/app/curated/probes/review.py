@@ -68,6 +68,7 @@ from app.curated.probes.fixture_inputs import fixture_editions as _fixture_editi
 from app.curated.probes.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.probes.real_cache import build_real_bundles, cached_plans, style_hash
 from app.curated.styles import load_style
+from app.plugins.materials import manifest_declarations_for
 
 SCHEMA_VERSION = "review/1"
 
@@ -557,9 +558,11 @@ def _edition_from_path(
     )
 
 
-def _edited_day(ed: Edition, tag: str, key: str = "") -> tuple[str, EditorialPlan, list[ItemFacts]]:
+def _edited_day(
+    ed: Edition, tag: str, key: str = "", style: Style | None = None
+) -> tuple[str, EditorialPlan, list[ItemFacts]]:
     """The same edition the station uses, with the product's cut and art route."""
-    house = load_style()
+    house = style if style is not None else load_style()
     plan = edit(ed, cut_rule=house.body_cut, style=house)
     return (f"{key or ed.edition_id}{tag}", plan, list(ed.pool))
 
@@ -614,11 +617,16 @@ def _one_edition(
 
 
 def one_day_edition(
-    name: str, *, directory: Path = CORPUS, desks: bool = False, measured: Path | None = None
+    name: str,
+    *,
+    directory: Path = CORPUS,
+    desks: bool = False,
+    measured: Path | None = None,
+    style: Style | None = None,
 ) -> OneDay:
     """Load exactly the named day; a probe of one day never composes the other days."""
     edition = _one_edition(name, directory=directory, desks=desks, measured=measured)
-    _, plan, pool = _edited_day(edition, "")
+    _, plan, pool = _edited_day(edition, "", style=style)
     return OneDay(edition, plan, pool)
 
 
@@ -658,21 +666,30 @@ def _real_pool(items: Sequence[Mapping[str, Any]]) -> list[ItemFacts]:
     ]
 
 
+_PLUGINS = Path(__file__).resolve().parents[4] / "plugins"
+_plugin_declarations = cache(lambda plugin: manifest_declarations_for(plugin, [_PLUGINS]))
+
+
 def _version(item: Mapping[str, Any]) -> StoredVersion:
     """One stored version, as the corpus file states it."""
     published = item.get("published_at")
     outlet = str(item.get("source") or "")
+    plugin = str(item["plugin"])
+    declared = _plugin_declarations(plugin)
     return StoredVersion(
         item_id=str(item["item_id"]),
         version_id=str(item["version_id"]),
         source_id=f"src-{outlet}",
-        plugin_id=str(item["plugin"]),
+        plugin_id=plugin,
         type=str(item.get("kind") or "article"),
         payload=item.get("payload") or {},
         title=item.get("title"),
         url=item.get("url"),
         published_at=datetime.fromisoformat(published) if published else None,
         outlet=outlet or None,
+        behaviours=declared.behaviours,
+        facts_contract=declared.facts_contract,
+        facts_capabilities=declared.facts_capabilities,
     )
 
 

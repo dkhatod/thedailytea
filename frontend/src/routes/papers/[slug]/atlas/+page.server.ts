@@ -1,5 +1,5 @@
 /**
- * The Atlas route: one paper's changing relationships (docs/product-direction.md).
+ * The Atlas route: one paper's changing relationships (docs/product.md).
  *
  * The browser only sees this SvelteKit boundary; FastAPI stays internal. While
  * the read path is built, a development-only `?fixture=` serves invented but

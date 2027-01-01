@@ -1,4 +1,4 @@
-# plugins/anilist/plugin.toml: first-party AniList plugin (docs/adr/0045).
+# plugins/anilist/plugin.toml: first-party AniList plugin (docs/plugins.md).
 #
 # Follows one public AniList user through AniList's public GraphQL API
 # (no key). Returns new episodes of the shows on their Watching list
@@ -17,3 +17,18 @@ timeout_s = 30
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "name"
+
+[capabilities.name_search]
+mode = "name"
+requires = "none"
+
+[capabilities.preview]
+name = true
+url = true
+
+[behaviours]
+capabilities = ["group_rows"]

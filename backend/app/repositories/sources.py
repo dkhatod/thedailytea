@@ -34,6 +34,7 @@ class Source:
     archived: bool
     health: str
     consecutive_failures: int
+    fetch_policy: str = "stealth"
 
 
 @dataclass(frozen=True)
@@ -52,8 +53,9 @@ class LinkedSource:
     # nothing the paper can print (no full article text).
     last_run_items: int | None = None
     # The short technical note the run recorded (e.g. "http 400"), so the card
-    # can name the evidence instead of only the kind (docs/adr/0061).
+    # can name the evidence instead of only the kind (docs/plugins.md).
     last_run_error_detail: str | None = None
+    desk: str | None = None
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,7 @@ class SourceSettingsBundle:
     source: Source
     secrets_encrypted: bytes | None
     config_schema: dict[str, Any] | None
+    plugin_manifest: dict[str, Any] | None = None
 
 
 class SourceRepository(BaseRepository):
@@ -102,7 +105,7 @@ class SourceRepository(BaseRepository):
         """
         prior = await self._session.execute(
             text(
-                "SELECT archived_at IS NOT NULL AS archived FROM sources"
+                "SELECT removed_at IS NOT NULL AS archived FROM sources"
                 " WHERE user_id = :user_id AND plugin_id = :plugin_id"
                 " AND config_hash = :hash FOR UPDATE"
             ),
@@ -115,7 +118,7 @@ class SourceRepository(BaseRepository):
                 "INSERT INTO sources (user_id, plugin_id, name, config, config_hash, tags)"
                 " VALUES (:user_id, :plugin_id, :name, CAST(:config AS jsonb), :hash, :tags)"
                 " ON CONFLICT (user_id, plugin_id, config_hash) DO UPDATE"
-                " SET archived_at = NULL, enabled = true, updated_at = now()"
+                " SET removed_at = NULL, enabled = true, updated_at = now()"
                 " RETURNING id, (xmax = 0) AS created, updated_at"
             ),
             {
@@ -130,8 +133,11 @@ class SourceRepository(BaseRepository):
         record = row.mappings().one()
         created = bool(record["created"])
         await self._session.execute(
-            text("INSERT INTO source_state (source_id) VALUES (:id) ON CONFLICT DO NOTHING"),
-            {"id": record["id"]},
+            text(
+                "INSERT INTO source_state (source_id, user_id)"
+                " VALUES (:id, :user_id) ON CONFLICT DO NOTHING"
+            ),
+            {"id": record["id"], "user_id": self.user_id},
         )
         if was_archived:
             # A restoration starts fresh: the archived source's old failure
@@ -140,9 +146,7 @@ class SourceRepository(BaseRepository):
             await self._session.execute(
                 text(
                     "UPDATE source_state SET consecutive_failures = 0, health = 'unknown'"
-                    " WHERE source_id = ("
-                    "   SELECT id FROM sources WHERE id = :id AND user_id = :user_id"
-                    " )"
+                    " WHERE source_id = :id AND user_id = :user_id"
                 ),
                 {"id": record["id"], "user_id": self.user_id},
             )
@@ -152,10 +156,13 @@ class SourceRepository(BaseRepository):
         row = await self._session.execute(
             text(
                 "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
-                " s.archived_at IS NOT NULL AS archived,"
+                " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
-                " coalesce(st.consecutive_failures, 0) AS consecutive_failures"
-                " FROM sources s LEFT JOIN source_state st ON st.source_id = s.id"
+                " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
+                " u.fetch_policy"
+                " FROM sources s JOIN users u ON u.id = s.user_id"
+                " LEFT JOIN source_state st"
+                "   ON st.source_id = s.id AND st.user_id = s.user_id"
                 " WHERE s.id = :id AND s.user_id = :user_id"
             ),
             {"id": source_id, "user_id": self.user_id},
@@ -166,7 +173,7 @@ class SourceRepository(BaseRepository):
         return _source(record)
 
     async def get_settings_bundle(self, source_id: uuid.UUID) -> SourceSettingsBundle:
-        """One round-trip for the settings card: row + health + secrets + schema.
+        """One round-trip for the settings card: row + health + secrets + schema + plugin manifest.
 
         The settings read used to be three serial queries — `get`, `get_secrets`
         (the same row again) and a plugins lookup — each a full round-trip to
@@ -179,13 +186,15 @@ class SourceRepository(BaseRepository):
         row = await self._session.execute(
             text(
                 "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
-                " s.archived_at IS NOT NULL AS archived,"
+                " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " s.secrets_encrypted,"
-                " p.manifest -> 'config_schema' AS config_schema"
-                " FROM sources s"
-                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " p.manifest -> 'config_schema' AS config_schema,"
+                " p.manifest AS plugin_manifest,"
+                " u.fetch_policy"
+                " FROM sources s JOIN users u ON u.id = s.user_id"
+                " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " LEFT JOIN plugins p ON p.id = s.plugin_id AND p.loaded"
                 " WHERE s.id = :id AND s.user_id = :user_id"
             ),
@@ -195,10 +204,12 @@ class SourceRepository(BaseRepository):
         if record is None:
             raise NotFoundError("source")
         schema = record["config_schema"]
+        manifest = record.get("plugin_manifest")
         return SourceSettingsBundle(
             _source(record),
             record["secrets_encrypted"],
             schema if isinstance(schema, dict) else None,
+            manifest if isinstance(manifest, dict) else None,
         )
 
     async def link(
@@ -216,10 +227,10 @@ class SourceRepository(BaseRepository):
         await self.lock_profile(profile_id)
         existing = await self._session.execute(
             text(
-                "SELECT source_id, alias FROM profile_sources"
-                " WHERE profile_id = :profile_id AND user_id = :user_id"
+                "SELECT source_id, alias FROM paper_sources"
+                " WHERE paper_id = :paper_id AND user_id = :user_id"
             ),
-            {"profile_id": profile_id, "user_id": self.user_id},
+            {"paper_id": profile_id, "user_id": self.user_id},
         )
         taken: set[str] = set()
         for record in existing.mappings():
@@ -239,12 +250,12 @@ class SourceRepository(BaseRepository):
         # re-reads the winner's alias below instead of unique-violating.
         inserted = await self._session.execute(
             text(
-                "INSERT INTO profile_sources (profile_id, source_id, alias, user_id)"
-                " VALUES (:profile_id, :source_id, :alias, :user_id)"
-                " ON CONFLICT (profile_id, source_id) DO NOTHING RETURNING alias"
+                "INSERT INTO paper_sources (paper_id, source_id, alias, user_id)"
+                " VALUES (:paper_id, :source_id, :alias, :user_id)"
+                " ON CONFLICT (paper_id, source_id) DO NOTHING RETURNING alias"
             ),
             {
-                "profile_id": profile_id,
+                "paper_id": profile_id,
                 "source_id": source_id,
                 "alias": chosen,
                 "user_id": self.user_id,
@@ -252,25 +263,14 @@ class SourceRepository(BaseRepository):
         )
         row = inserted.mappings().first()
         if row is not None:
-            await self._session.execute(
-                text(
-                    "INSERT INTO follow_episodes (user_id, profile_id, source_id)"
-                    " VALUES (:user_id, :profile_id, :source_id)"
-                ),
-                {
-                    "user_id": self.user_id,
-                    "profile_id": profile_id,
-                    "source_id": source_id,
-                },
-            )
             return str(row["alias"]), True
         winner = await self._session.execute(
             text(
-                "SELECT alias FROM profile_sources"
-                " WHERE profile_id = :profile_id AND source_id = :source_id"
+                "SELECT alias FROM paper_sources"
+                " WHERE paper_id = :paper_id AND source_id = :source_id"
                 " AND user_id = :user_id"
             ),
-            {"profile_id": profile_id, "source_id": source_id, "user_id": self.user_id},
+            {"paper_id": profile_id, "source_id": source_id, "user_id": self.user_id},
         )
         existing_row = winner.mappings().first()
         if existing_row is None:  # deleted between the conflict and the re-read
@@ -282,30 +282,32 @@ class SourceRepository(BaseRepository):
         rows = await self._session.execute(
             text(
                 "SELECT s.id, s.plugin_id, s.name, s.config, s.tags, s.enabled,"
-                " s.archived_at IS NOT NULL AS archived,"
+                " s.removed_at IS NOT NULL AS archived,"
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
-                " ps.alias, ps.priority, ps.muted,"
+                " ps.alias, ps.priority, ps.muted, ps.section_key AS desk,"
                 " r.status AS run_status, r.error_code AS run_error,"
                 " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
+                " u.fetch_policy,"
                 " (SELECT max(started_at) FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   AND status IN ('ok', 'partial')) AS success_at"
-                " FROM profile_sources ps"
+                " FROM paper_sources ps"
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
-                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " JOIN users u ON u.id = s.user_id"
+                " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " LEFT JOIN LATERAL ("
                 "   SELECT status, error_code, error_detail, started_at, items_seen"
                 "   FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   ORDER BY started_at DESC LIMIT 1"
                 " ) r ON true"
-                " WHERE ps.profile_id = :profile_id AND ps.user_id = :user_id"
-                " AND s.archived_at IS NULL"
+                " WHERE ps.paper_id = :paper_id AND ps.user_id = :user_id"
+                " AND s.removed_at IS NULL"
                 " ORDER BY ps.alias"
             ),
-            {"profile_id": profile_id, "user_id": self.user_id},
+            {"paper_id": profile_id, "user_id": self.user_id},
         )
         return [
             LinkedSource(
@@ -319,9 +321,27 @@ class SourceRepository(BaseRepository):
                 last_run_at=record["run_at"],
                 last_success_at=record["success_at"],
                 last_run_items=record["run_items"],
+                desk=record["desk"],
             )
             for record in rows.mappings()
         ]
+
+    async def set_initial_home(
+        self, *, profile_id: uuid.UUID, source_id: uuid.UUID, section: str
+    ) -> None:
+        await self._session.execute(
+            text(
+                "UPDATE paper_sources SET section_key = :section"
+                " WHERE paper_id = :paper_id AND source_id = :source_id"
+                " AND user_id = :user_id AND section_key IS NULL"
+            ),
+            {
+                "paper_id": profile_id,
+                "source_id": source_id,
+                "user_id": self.user_id,
+                "section": section,
+            },
+        )
 
     async def archive(self, source_id: uuid.UUID) -> None:
         """Soft-delete a source (docs/data-model.md §4). Another user's is `NotFoundError`.
@@ -332,8 +352,8 @@ class SourceRepository(BaseRepository):
         """
         result = await self._session.execute(
             text(
-                "UPDATE sources SET archived_at = now(), updated_at = now()"
-                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
+                "UPDATE sources SET removed_at = now(), updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id AND removed_at IS NULL"
             ),
             {"id": source_id, "user_id": self.user_id},
         )
@@ -353,8 +373,8 @@ class SourceRepository(BaseRepository):
         """
         result = await self._session.execute(
             text(
-                "UPDATE sources SET archived_at = now(), updated_at = now()"
-                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
+                "UPDATE sources SET removed_at = now(), updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id AND removed_at IS NULL"
                 " AND updated_at = :expected"
             ),
             {
@@ -365,25 +385,14 @@ class SourceRepository(BaseRepository):
         )
         return rowcount(result) == 1
 
-    async def ever_linked(self, profile_id: uuid.UUID) -> bool:
-        """Whether the paper has ever had a source, a removed one included."""
-        row = await self._session.execute(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM profile_sources"
-                " WHERE profile_id = :profile_id AND user_id = :user_id)"
-            ),
-            {"profile_id": profile_id, "user_id": self.user_id},
-        )
-        return bool(row.scalar_one())
-
     async def paper_of(self, source_id: uuid.UUID) -> uuid.UUID:
         """A paper this live source is linked to (the one an on-demand fetch is queued for)."""
         row = await self._session.execute(
             text(
-                "SELECT ps.profile_id FROM profile_sources ps"
+                "SELECT ps.paper_id FROM paper_sources ps"
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
                 " WHERE ps.source_id = :id AND ps.user_id = :user_id"
-                " AND s.archived_at IS NULL ORDER BY ps.created_at LIMIT 1"
+                " AND s.removed_at IS NULL ORDER BY ps.created_at LIMIT 1"
             ),
             {"id": source_id, "user_id": self.user_id},
         )
@@ -393,7 +402,7 @@ class SourceRepository(BaseRepository):
         return profile_id
 
     async def get_secrets(self, source_id: uuid.UUID) -> bytes | None:
-        """The source's encrypted secrets (docs/adr/0014); `None` when it has none.
+        """The source's encrypted secrets (docs/plugins.md); `None` when it has none.
 
         Kept out of `Source` on purpose: secrets never ride along with an
         ordinary read, so they cannot reach a response by accident.
@@ -407,6 +416,21 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return record[0]
 
+    async def list_secret_blobs_for_plugin(self, plugin_id: str) -> list[bytes]:
+        """This user's active source secrets for one plugin, newest first, still encrypted."""
+        rows = await self._session.execute(
+            text(
+                "SELECT secrets_encrypted FROM sources"
+                " WHERE user_id = :user_id AND plugin_id = :plugin_id"
+                " AND removed_at IS NULL AND secrets_encrypted IS NOT NULL"
+                " ORDER BY updated_at DESC"
+            ),
+            {"user_id": self.user_id, "plugin_id": plugin_id},
+        )
+        return [
+            bytes(value) for (value,) in rows if isinstance(value, (bytes, bytearray, memoryview))
+        ]
+
     async def get_plugin_state(self, source_id: uuid.UUID) -> dict[str, Any]:
         """The plugin's small per-source state (ETag, cursor), scoped by the join.
 
@@ -416,7 +440,7 @@ class SourceRepository(BaseRepository):
         row = await self._session.execute(
             text(
                 "SELECT st.state FROM sources s"
-                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
                 " WHERE s.id = :id AND s.user_id = :user_id"
             ),
             {"id": source_id, "user_id": self.user_id},
@@ -431,8 +455,8 @@ class SourceRepository(BaseRepository):
         """Write the plugin's state back through the source's scope."""
         result = await self._session.execute(
             text(
-                "INSERT INTO source_state (source_id, state)"
-                " SELECT s.id, CAST(:state AS jsonb) FROM sources s"
+                "INSERT INTO source_state (source_id, user_id, state)"
+                " SELECT s.id, s.user_id, CAST(:state AS jsonb) FROM sources s"
                 " WHERE s.id = :id AND s.user_id = :user_id"
                 " ON CONFLICT (source_id) DO UPDATE SET state = EXCLUDED.state"
             ),
@@ -446,8 +470,8 @@ class SourceRepository(BaseRepository):
     ) -> Source:
         """Replace a source's config and encrypted secrets. Never touches `config_hash`.
 
-        `config_hash` identifies *which feed this is* (docs/adr/0013); the
-        identity fields are read-only (docs/adr/0014), so an edit never looks
+        `config_hash` identifies *which feed this is* (docs/plugins.md); the
+        identity fields are read-only (docs/plugins.md), so an edit never looks
         like a different source. Another user's source is `NotFoundError`.
         """
         result = await self._session.execute(
@@ -471,13 +495,13 @@ class SourceRepository(BaseRepository):
         """Replace a source's channels. Another user's source is `NotFoundError`.
 
         `channels` and `tags` are the same column: a channel is a tag, named
-        by the reader. A set replaces; assign-across-many is `set_tags_many`.
+        by the reader. A set replaces.
         """
         result = await self._session.execute(
             text(
                 "UPDATE sources SET tags = :tags, updated_at = now()"
                 " WHERE id = :id AND user_id = :user_id"
-                " AND archived_at IS NULL"
+                " AND removed_at IS NULL"
             ),
             {"id": source_id, "user_id": self.user_id, "tags": tags},
         )
@@ -496,35 +520,11 @@ class SourceRepository(BaseRepository):
             text(
                 "SELECT id, tags FROM sources"
                 " WHERE id = ANY(string_to_array(:ids, ',')::uuid[])"
-                " AND user_id = :user_id AND archived_at IS NULL"
+                " AND user_id = :user_id AND removed_at IS NULL"
             ),
             {"ids": ",".join(str(i) for i in source_ids), "user_id": self.user_id},
         )
         return {record["id"]: list(record["tags"]) for record in rows.mappings()}
-
-    async def set_tags_many(self, updates: dict[uuid.UUID, list[str]]) -> int:
-        """Write several sources' channels in one statement; returns rows changed.
-
-        A bulk assign over hundreds of sources would otherwise be one
-        round-trip each.
-        """
-        if not updates:
-            return 0
-        result = await self._session.execute(
-            text(
-                "UPDATE sources AS s SET tags = u.tags, updated_at = now()"
-                " FROM jsonb_to_recordset(CAST(:updates AS jsonb)) AS u(id uuid, tags text[])"
-                " WHERE s.id = u.id AND s.user_id = :user_id"
-                " AND s.archived_at IS NULL"
-            ),
-            {
-                "updates": json.dumps(
-                    [{"id": str(i), "tags": tags} for i, tags in updates.items()]
-                ),
-                "user_id": self.user_id,
-            },
-        )
-        return rowcount(result)
 
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
         """Update fetch health after an ingest (docs/plugins.md §6).
@@ -540,9 +540,7 @@ class SourceRepository(BaseRepository):
                 " health = CASE WHEN :ok THEN 'ok'"
                 "   WHEN consecutive_failures + 1 >= :failure_threshold THEN 'failed'"
                 "   ELSE 'degraded' END"
-                " WHERE source_id = ("
-                "   SELECT id FROM sources WHERE id = :id AND user_id = :user_id"
-                " )"
+                " WHERE source_id = :id AND user_id = :user_id"
             ),
             {
                 "id": source_id,
@@ -564,4 +562,5 @@ def _source(record: RowMapping) -> Source:
         archived=record["archived"],
         health=record["health"],
         consecutive_failures=record["consecutive_failures"],
+        fetch_policy=record.get("fetch_policy") or "stealth",
     )

@@ -25,6 +25,7 @@ import { nextLabel, stepTarget } from './groups';
 import { anchorZoom, clampCamera } from './camera';
 import * as readerModel from './readerModel';
 import { ZOOM_MAX, type ReaderState } from './state.svelte';
+import { sheetKeyOf } from './sheetKey';
 import { beginZoomSession, panBy, setCamera, settleToFit } from './commands/camera';
 import {
 	goPage,
@@ -34,6 +35,7 @@ import {
 	finishPreview,
 	cancelPreview,
 	returnJump,
+	returnFromGallery,
 	scheduleSnap,
 	step,
 	toggleZoomAt,
@@ -398,10 +400,7 @@ export function onPointerUp(r: ReaderState, event: PointerEvent) {
 function onStageClick(r: ReaderState, event: PointerEvent) {
 	const hit = document.elementFromPoint(event.clientX, event.clientY);
 	if (!hit || r.interactive(hit)) return;
-	// A placed sheet names itself by `data-page`; a curated sheet states the camera key
-	// beside a page whose own `data-page` is its number in the plan (Sheet.svelte).
-	const sheet = hit.closest('[data-sheet], [data-page]');
-	const key = sheetKeyOf(sheet);
+	const key = sheetKeyOf(hit);
 	if (r.gallery) {
 		// A tap on a sheet in the contact sheet opens it. The cover is the
 		// magazine's gallery, and a tap on a contents thumbnail opens its
@@ -428,23 +427,6 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 	if (key && !r.activeKeys.includes(key)) jumpTo(r, key);
 }
 
-/**
- * The camera key a sheet states. A placed sheet names itself by `data-page`; a curated
- * sheet states the key beside a page whose own `data-page` is its number in the plan.
- */
-function sheetKeyOf(sheet: Element | null): string {
-	return sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
-}
-
-/**
- * The element a title is drawn on, when the tap or keypress landed on one.
- *
- * Two contracts, one owner: a headline in a heading tag (HeadRows, the renderers),
- * and the element an entry look marks `data-title` — a listings line, a tile
- * caption, an agenda entry, a contents pointer, where the title is not a heading
- * but is still the item's handle. Both paths that open an item — a click and a
- * keypress — read this one function, so they cannot disagree.
- */
 function titleHandle(el: Element | null): Element | null {
 	if (!el) return null;
 	return el.closest('h1, h2, h3') ?? el.closest('[data-title]');
@@ -516,9 +498,9 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	const headline = titleHandle(target);
 	if (headline && (event.key === 'Enter' || event.key === ' ')) {
 		event.preventDefault();
-		const sheet = headline.closest('[data-sheet], [data-page]');
+		const key = sheetKeyOf(headline);
 		if (r.stop === 'shelf') {
-			if (sheet) jumpTo(r, sheetKeyOf(sheet));
+			if (key) jumpTo(r, key);
 			return;
 		}
 		const cell = headline.closest('[data-item]');
@@ -530,11 +512,16 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	if (event.key === 'Escape') {
 		event.preventDefault();
 		if (r.settingsOpen) {
-			r.settingsOpen = false;
+			if (typeof r.closeSettings === 'function') r.closeSettings();
+			else r.settingsOpen = false;
 			return;
 		}
 		if (r.returnTo) {
 			returnJump(r);
+			return;
+		}
+		if (r.mode !== 'magazine' && r.stop === 'shelf') {
+			returnFromGallery(r);
 			return;
 		}
 		if (r.mode !== 'magazine' && r.stop === 'group' && r.zoomed) {

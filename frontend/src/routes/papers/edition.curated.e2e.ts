@@ -11,9 +11,6 @@ import { visibleEdition } from '../../../tests/support/visible-edition';
  * (`tests/fake-api.mjs`) at `GET /v1/editions/{id}/plan`. So the assertions are about the production
  * path: the loader asks for the plan because `composer_version` says `curated/1`, the reader mounts
  * one sheet per plan page, and a title opens the article reader.
- *
- * Two engines, one reader: a legacy edition must still draw its placed sheets, so the negative
- * control asserts that the curated page component is absent there.
  */
 
 const PROFILE = '00000000-0000-4000-8000-000000000001';
@@ -30,11 +27,7 @@ test.beforeEach(async ({ context }) => {
 /** The edition page, once the reader has mounted on the client. */
 async function openEdition(page: Page, id: string, number: number) {
 	await page.goto(`/papers/${id}/editions/${number}`, { waitUntil: 'domcontentloaded' });
-	// The reader decides what to draw on the first frame: a plan, or the placements — and since
-	// the plan arrives over its own route (DK0379 round 14), every case waits for the sheets the
-	// plan draws before it looks at anything the plan put on the page.
 	await expect(page.locator('html[data-js]')).toHaveCount(1);
-	// The reader decides what to draw on the first frame: a plan, or the placements.
 	await page.waitForLoadState('networkidle', { timeout: 30_000 });
 }
 
@@ -132,10 +125,9 @@ test('the first sheet loads its pictures eagerly, later sheets lazily', async ({
 	if ((await later.count()) > 0) await expect(later.first()).toHaveAttribute('loading', 'lazy');
 });
 
-test('a legacy edition draws no curated page', async ({ page }) => {
+test('an edition without a plan shows the reading-order fallback, not curated sheets', async ({ page }) => {
 	await openEdition(page, PROFILE, 2);
-	// The negative control: this edition names no curated version, so no plan is fetched
-	// and the reader draws what it has always drawn.
+	await expect(page.locator('.edition-fallback')).toBeVisible();
 	await expect(page.locator('.curated-sheet')).toHaveCount(0);
 	await expect(page.locator('.curated-page')).toHaveCount(0);
 });
@@ -160,4 +152,165 @@ test('print draws the plan, one sheet per page, in the print palette', async ({ 
 	});
 	// The print palette's stock is white: a screen's stock colour must never reach paper.
 	expect(background).toBe('rgb(255, 255, 255)');
+});
+
+test('reader paper tone changes the composed page and its neighbor, and keeps print white', async ({ page }) => {
+	await openEdition(page, PROFILE, 3);
+	const first = page.locator('.reader-surface .curated-page').first();
+	const neighbor = page.locator('.reader-surface .curated-page[data-page="2"]');
+	await expect(first).toBeVisible();
+	await expect(neighbor).toBeVisible();
+	const background = (target: typeof first) =>
+		target.evaluate((el) => getComputedStyle(el).backgroundColor);
+	expect(await background(first)).toBe('rgb(242, 230, 198)');
+	expect(await background(neighbor)).toBe('rgb(250, 243, 224)');
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.book-page').first()).toHaveCSS('background-color', 'rgb(242, 230, 198)');
+	await page.getByRole('button', { name: 'Newspaper' }).click();
+	await expect(first).toBeVisible();
+	const newsprintPixels = await first.screenshot();
+	await page.getByRole('button', { name: 'Reader settings' }).click();
+	await page.getByRole('button', { name: 'Bright' }).click();
+	await expect(page.locator('.reader-surface')).toHaveAttribute('data-paper', 'bright');
+	await page.keyboard.press('Escape');
+	expect(await background(first)).toBe('rgb(250, 248, 241)');
+	expect(await background(neighbor)).toBe('rgb(255, 254, 251)');
+	expect(Buffer.compare(newsprintPixels, await first.screenshot())).not.toBe(0);
+	expect(
+		await page.locator('.reader-surface').evaluate((el) => getComputedStyle(el).getPropertyValue('--paper').trim())
+	).toBe('#faf8f1');
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.book-page').first()).toHaveCSS('background-color', 'rgb(250, 248, 241)');
+	await page.getByRole('button', { name: 'Newspaper' }).click();
+	const printed = page.locator('.print-edition .curated-print-sheet .curated-page').first();
+	expect(await background(printed)).toBe('rgb(255, 255, 255)');
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(page.locator('html[data-js]')).toHaveCount(1);
+	await page.waitForLoadState('networkidle');
+	await expect(page.locator('.reader-surface')).toHaveAttribute('data-paper', 'bright');
+	expect(await background(page.locator('.reader-surface .curated-page').first())).toBe('rgb(250, 248, 241)');
+});
+
+test.describe('static print without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('the edition back page links to the static print route, which draws every sheet on screen and paper', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/3`);
+		const link = page.getByRole('link', { name: 'Print this edition' });
+		await expect(link).toHaveAttribute('href', `/papers/${PROFILE}/editions/3/print`);
+		await link.click();
+		await expect(page).toHaveURL(`/papers/${PROFILE}/editions/3/print`);
+		await expect(page).toHaveTitle(/My paper · No\. 3/);
+		await expect(page.getByRole('main')).toBeVisible();
+		const sheets = page.locator('.curated-print-sheet');
+		await expect(sheets).toHaveCount(PLAN.pages.length);
+		expect(await sheets.first().isVisible()).toBe(true);
+		await expect(page.getByText('A4 print edition is unavailable')).toHaveCount(0);
+		await expect(page.locator('.edition-fallback')).toHaveCount(0);
+		await expect(page.locator('.curated-sheet')).toHaveCount(0);
+		await expect(page.locator('.mastbar')).toHaveCount(0);
+		await expect(page.locator('.curated-page').first()).toHaveAttribute('aria-label', 'Page 1');
+		const background = await sheets.first().locator('.curated-page').first().evaluate((el) => {
+			return getComputedStyle(el).backgroundColor;
+		});
+		expect(background).toBe('rgb(255, 255, 255)');
+		expect(await sheets.first().evaluate((el) => getComputedStyle(el).breakAfter)).toBe('page');
+		const pdf = await page.pdf({ format: 'A4', printBackground: true });
+		const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+		expect(pages).toBe(PLAN.pages.length);
+	});
+
+	test('the static print route offers the home zine as one A4 landscape sheet with fold marks', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/3/print`);
+		const link = page.getByRole('link', { name: 'Home zine' });
+		await expect(link).toHaveAttribute('href', '?home=1');
+		await link.click();
+		await expect(page).toHaveURL(`/papers/${PROFILE}/editions/3/print?home=1`);
+		await expect(page).toHaveTitle(/My paper · No\. 3 · Home zine/);
+		const sheet = page.locator('.home-print-sheet');
+		await expect(sheet).toHaveCount(1);
+		await expect(sheet).toBeVisible();
+		const panels = page.locator('.home-print-panel');
+		await expect(panels).toHaveCount(8);
+		const labels = await panels.evaluateAll((nodes) =>
+			nodes.map((node) => node.getAttribute('data-booklet-page'))
+		);
+		expect(labels).toEqual(['5', '4', '3', '2', '6', '7', '8', '1']);
+		await expect(page.locator('.home-print-sheet .curated-page')).toHaveCount(PLAN.pages.length);
+		await expect(page.locator('.home-print-panel[data-blank="true"]')).toHaveCount(8 - PLAN.pages.length);
+		await expect(page.locator('.home-print-fold[data-fold="column"]')).toHaveCount(3);
+		await expect(page.locator('.home-print-fold[data-fold="row"]')).toHaveCount(1);
+		await expect(page.locator('.home-print-cut[data-cut="centre"]')).toHaveCount(1);
+		const size = await sheet.evaluate((el) => ({
+			width: getComputedStyle(el).width,
+			height: getComputedStyle(el).height
+		}));
+		expect(size).toEqual({ width: '1123px', height: '794px' });
+		const background = await page
+			.locator('.home-print-sheet .curated-page')
+			.first()
+			.evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(background).toBe('rgb(255, 255, 255)');
+		await expect(page.locator('.curated-print-sheet')).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'A4 pages' })).toBeVisible();
+		const pdf = await page.pdf({
+			format: 'A4',
+			landscape: true,
+			printBackground: true,
+			preferCSSPageSize: true
+		});
+		expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+		const box = pdf
+			.toString('latin1')
+			.match(/\/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]/);
+		expect(box).not.toBeNull();
+		expect(Number(box?.[1])).toBeGreaterThan(Number(box?.[2]));
+	});
+
+	test('the home zine route says an edition has no A4 print output instead of falling back', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/2/print?home=1`);
+		await expect(page.getByText('A4 print edition is unavailable')).toBeVisible();
+		await expect(page.locator('.home-print-sheet')).toHaveCount(0);
+		await expect(page.locator('.edition-fallback')).toHaveCount(0);
+	});
+
+	test('the home zine route keeps a phone viewport free of sideways scroll', async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.goto(`/papers/${PROFILE}/editions/3/print?home=1`);
+		await expect(page.locator('.home-print-sheet')).toBeVisible();
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(1);
+	});
+
+	test('the static print route keeps a phone viewport free of sideways scroll', async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.goto(`/papers/${PROFILE}/editions/3/print`);
+		await expect(page.locator('.curated-print-sheet').first()).toBeVisible();
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow).toBeLessThanOrEqual(1);
+	});
+
+	test('the static print route says an edition has no A4 print output instead of falling back', async ({ page }) => {
+		await page.goto(`/papers/${PROFILE}/editions/2/print`);
+		await expect(page.getByText('A4 print edition is unavailable')).toBeVisible();
+		await expect(page.locator('.curated-print-sheet')).toHaveCount(0);
+		await expect(page.locator('.edition-fallback')).toHaveCount(0);
+	});
+
+	test('the static print route redirects to login without a session', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await page.goto(`${PREVIEW_URL}/papers/${PROFILE}/editions/3/print`);
+		await expect(page).toHaveURL(/\/login$/);
+		await context.close();
+	});
+
+	test('the static print route answers 404 for an unknown edition', async ({ page }) => {
+		const response = await page.goto(`${PREVIEW_URL}/papers/${PROFILE}/editions/99/print`);
+		expect(response?.status()).toBe(404);
+	});
 });

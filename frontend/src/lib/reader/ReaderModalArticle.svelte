@@ -7,8 +7,6 @@
 	let { reader, notebookHref }: { reader: ReaderState; notebookHref: string } = $props();
 	let stateBack = $state<HTMLButtonElement | null>(null);
 
-	// The state dialog owns focus, as ArticleReader does when the body is ready.
-	// One button survives loading -> unavailable, so an unchanged focus is left alone.
 	$effect(() => {
 		if (reader.articleLoad === 'ready' || !stateBack) return;
 		if (document.activeElement !== stateBack) stateBack.focus();
@@ -57,6 +55,8 @@
 				timezone={reader.edition.timezone}
 				onClose={() => void reader.closeArticle()}
 				onWheelBack={() => muteWheel(reader)}
+				notice={reader.returnNotice}
+				focusPassage={reader.returnPassage}
 				onDepth={(depth) => reader.noteDepth(depth)}
 				onDismiss={() => {
 					const item = reader.openItem;
@@ -72,7 +72,8 @@
 					const item = reader.openItem;
 					if (!item?.itemId || !item.itemVersionId) return;
 					try {
-						writeReadingContext(sessionStorage, { path: location.pathname, itemId: item.itemId, versionId: item.itemVersionId });
+						const passage = reader.lastPassage?.versionId === item.itemVersionId ? { blockIndex: reader.lastPassage.blockIndex, startOffset: reader.lastPassage.startOffset, endOffset: reader.lastPassage.endOffset } : undefined;
+						writeReadingContext(sessionStorage, { path: location.pathname, itemId: item.itemId, versionId: item.itemVersionId, ...(passage ? { passage } : {}) });
 					} catch { /* Storage is optional. */ }
 				}}
 				onDelete={(id) => reader.deleteMark(id)}
@@ -82,8 +83,6 @@
 {/if}
 
 <style>
-	/* The saved version is a short wait, or a quiet dead end. Both keep the
-	   paper's own vocabulary and a way back; neither shows an empty article. */
 	.article-state {
 		max-width: 34rem;
 		margin: min(12vh, 7rem) auto;

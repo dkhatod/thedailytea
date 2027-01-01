@@ -36,7 +36,6 @@ async def _counts(session: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
         "editions": "SELECT count(*) FROM editions WHERE user_id = :u",
         "edition_items": "SELECT count(*) FROM edition_items WHERE user_id = :u",
         "edition_cuts": "SELECT count(*) FROM edition_cuts WHERE user_id = :u",
-        "profile_item_seen": "SELECT count(*) FROM profile_item_seen WHERE user_id = :u",
         # A curated compose writes one plan row per frame (ADR-0089 §3), so a curated
         # preview that ran a compose would be counted here.
         "edition_page_plans": "SELECT count(*) FROM edition_page_plans WHERE user_id = :u",
@@ -56,7 +55,7 @@ async def test_a_curated_preview_writes_nothing(
     await auth_cookie(client, session, user)
     before = await _counts(session, user)
 
-    response = await client.post(f"/v1/profiles/{profile}/editions/preview", json={})
+    response = await client.post(f"/v1/papers/{profile}/editions/preview", json={})
     assert response.status_code == 200, response.text
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["number"] == 0

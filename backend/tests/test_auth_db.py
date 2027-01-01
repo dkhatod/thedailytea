@@ -1,6 +1,6 @@
 """Auth service tests against a real Postgres (docs/auth-and-api.md §1-2).
 
-Marked `slow`: `docs/testing-and-deployment.md` §1 forbids SQLite for anything
+Marked `slow`: `docs/development-databases.md#test-database` forbids SQLite for anything
 that touches Postgres semantics. Idle/absolute expiry, `ON DELETE CASCADE` and
 partial unique indexes are all Postgres behavior, so this file needs a real
 database and is excluded from `verify-fast`.

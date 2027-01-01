@@ -186,7 +186,7 @@ def _settings(**overrides: Any) -> Any:
 
 
 def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> None:
-    """Env unset on the default rung (`laptop-shared`, max_njobs 2) resolves two workers.
+    """The default profile composes serially for the 350 MB frame budget.
 
     Reverting `_capacity_width` to `parents[3]` finds no harness table and returns serial.
     """
@@ -194,8 +194,8 @@ def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> N
     monkeypatch.delenv("TDTOBS_PROFILE", raising=False)
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr("app.config.load_settings", lambda: _settings(compose_workers=0))
-    assert fanout.resolve_width() == 2
-    assert fanout.executor().width == 2
+    assert fanout.resolve_width() == 1
+    assert isinstance(fanout.executor(), fanout.SerialExecutor)
 
 
 def test_a_settings_value_reaches_the_executor_and_env_overrides_it(monkeypatch) -> None:
@@ -221,7 +221,7 @@ def test_a_settings_value_reaches_the_executor_and_env_overrides_it(monkeypatch)
 def test_the_walk_serial_fallback_gives_the_same_paper_as_the_batch() -> None:
     """A direct caller's compose carries no `.batch`: the walk measures serially, same paper."""
     from app.curated.flow import settle
-    from tests.test_curated_critic_fixture import FRAME, page, plan_of
+    from tests.curated_critic_fixture import FRAME, page, plan_of
 
     style = load_style()
     day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})

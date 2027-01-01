@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
+import type { components } from '../api/generated/client';
 import { loadEdition } from './editions';
 
 const PROFILE = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
-function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`): EditionSummaryDto {
+type Lookup = components['schemas']['EditionLookupResponse'];
+type LookupSummary = components['schemas']['EditionSummary'];
+type EditionDetailResponse = components['schemas']['EditionDetailResponse'];
+
+function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`): LookupSummary {
 	return {
 		id: `edition-${number}`,
 		number,
+		local_date: composed.slice(0, 10),
 		composed_at: composed,
 		status: 'ready',
 		item_count: 1,
@@ -17,39 +22,34 @@ function summary(number: number, composed = `2026-10-${10 + number}T10:00:00Z`):
 	};
 }
 
-function detail(number: number): EditionDetailDto {
+function detail(number: number): EditionDetailResponse {
 	return {
 		id: `edition-${number}`,
-		profile_id: PROFILE,
+		paper_id: PROFILE,
 		number,
+		local_date: `2026-10-${10 + number}`,
 		composed_at: `2026-10-${10 + number}T10:00:00Z`,
 		status: 'ready',
 		frozen_layout: { schema: 1, name: 'x', sections: [{ key: 'a', title: 'A', span: 12, style: 'list' }] },
 		frozen_sources: { feed: { name: 'The Feed', priority: 3, fresh: true } },
 		cut_window_count: 0,
 		cut_seen_count: 0,
+		owed_pictures: 0,
+		paper_generation: 0,
 		items: [
 			{
 				section_key: 'a',
 				position: 0,
 				title: `Story ${number}`,
 				url: 'https://example.com/s',
+				open_at: 'reader',
 				reasons: [{ kind: 'included', code: 'matched_feed', params: { alias: 'feed' } }]
 			}
 		]
 	};
 }
 
-/** What `GET /v1/profiles/{id}/editions/by-number/{number}` answers (read-path-1). */
-interface Lookup {
-	edition: EditionSummaryDto;
-	previous: EditionSummaryDto | null;
-	next: EditionSummaryDto | null;
-	recent: EditionSummaryDto[];
-	has_more: boolean;
-}
-
-function lookup(editions: EditionSummaryDto[], number: number, hasMore = false): Lookup | null {
+function lookup(editions: LookupSummary[], number: number, hasMore = false): Lookup | null {
 	const edition = editions.find((row) => row.number === number);
 	if (!edition) return null;
 	const older = editions.filter((row) => row.number < number).sort((a, b) => b.number - a.number);
@@ -76,25 +76,43 @@ const SCHEDULE = {
 	timezone: 'America/New_York',
 	next_compose_at: '2026-10-13T11:00:00Z'
 };
-
+const RENDER_RECEIPT = {
+	receipt_version: 1,
+	level: 'render',
+	status: 'match',
+	complete: true,
+	scope: { selection_ran: false, ranking_ran: false, layout_ran: 'none' },
+	identity_digest: null,
+	recipe_recorded: false,
+	checks: [{ name: 'plan', state: 'pass' }],
+	stages: [{ name: 'artifacts', state: 'pass' }],
+	reasons: [
+		{ kind: 'replay', code: 'scope_render_only' },
+		{ kind: 'replay', code: 'recipe_unrecorded' }
+	]
+};
 
 function api(
-	editions: EditionSummaryDto[],
-	details: Record<string, EditionDetailDto>,
+	editions: LookupSummary[],
+	details: Record<string, EditionDetailResponse>,
 	schedule: unknown = SCHEDULE,
-	hasMore = false
+	hasMore = false,
+	replay: unknown = RENDER_RECEIPT
 ) {
 	return vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
 		const url = new URL(String(input));
-		if (url.pathname === `/v1/profiles/${PROFILE}/schedule`) {
+		if (url.pathname === `/v1/papers/${PROFILE}/schedule`) {
 			return schedule ? json(schedule) : json({ code: 'error' }, 500);
 		}
 		const byNumber = url.pathname.match(
-			new RegExp(`^/v1/profiles/${PROFILE}/editions/by-number/(\\d+)$`)
+			new RegExp(`^/v1/papers/${PROFILE}/editions/by-number/(\\d+)$`)
 		);
 		if (byNumber) {
 			const found = lookup(editions, Number(byNumber[1]), hasMore);
 			return found ? json(found) : json({ code: 'not_found' }, 404);
+		}
+		if (url.pathname.endsWith('/replay')) {
+			return typeof replay === 'number' ? json({ code: 'error' }, replay) : json(replay);
 		}
 		const match = url.pathname.match(/^\/v1\/editions\/(.+)$/);
 		const found = match ? details[match[1]] : undefined;
@@ -121,11 +139,11 @@ describe('loadEdition against the API', () => {
 		const data = await loadEdition(reader(fetchFn), PROFILE, 2);
 
 		expect(data.edition.number).toBe(2);
-		// the by-number lookup, the detail and the schedule — three calls, no list scan
-		expect(fetchFn).toHaveBeenCalledTimes(3);
+		expect(fetchFn).toHaveBeenCalledTimes(4);
 		const paths = fetchFn.mock.calls.map((call) => new URL(String(call[0])).pathname);
-		expect(paths).toContain(`/v1/profiles/${PROFILE}/editions/by-number/2`);
-		expect(paths).not.toContain(`/v1/profiles/${PROFILE}/editions`);
+		expect(paths).toContain(`/v1/papers/${PROFILE}/editions/by-number/2`);
+		expect(paths).toContain('/v1/editions/edition-2/replay');
+		expect(paths).not.toContain(`/v1/papers/${PROFILE}/editions`);
 		for (const call of fetchFn.mock.calls) {
 			const init = call[1] as RequestInit;
 			expect(init.headers).toEqual({ cookie: 'tdt_session=session-token' });
@@ -183,8 +201,41 @@ describe('loadEdition against the API', () => {
 		expect(data.edition.number).toBe(1);
 		expect(data.previous).toBeNull();
 		expect(data.next?.number).toBe(2);
-		// the lookup, the detail and the schedule — no paging
-		expect(fetchFn).toHaveBeenCalledTimes(3);
+		expect(fetchFn).toHaveBeenCalledTimes(4);
+	});
+
+	it('carries the server-bound render stamp with the edition', async () => {
+		const fetchFn = api([summary(1)], { 'edition-1': detail(1) });
+		const data = await loadEdition(reader(fetchFn), PROFILE, 1);
+		expect(data.editionStamp).toMatchObject({
+			status: 'match',
+			complete: true,
+			recipeRecorded: false,
+			local: false
+		});
+		expect(data.editionStamp?.reasons.map((reason) => reason.code)).toEqual([
+			'scope_render_only',
+			'recipe_unrecorded'
+		]);
+		const replay = fetchFn.mock.calls.find((call) => String(call[0]).includes('/replay?level=render'));
+		expect(String(replay?.[0])).toBe('http://api.test/v1/editions/edition-1/replay?level=render');
+	});
+
+	it('keeps the edition readable with a local unavailable stamp when the replay read fails', async () => {
+		const fetchFn = api([summary(1)], { 'edition-1': detail(1) }, SCHEDULE, false, 404);
+		const data = await loadEdition(reader(fetchFn), PROFILE, 1);
+		expect(data.edition.number).toBe(1);
+		expect(data.edition.items[0].title).toBe('Story 1');
+		expect(data.editionStamp).toMatchObject({ status: 'unavailable', local: true });
+		expect(data.editionStamp?.reasons[0]).toMatchObject({ kind: 'local', code: 'receipt_unavailable' });
+	});
+
+	it('redirects to login when the replay read says the session expired', async () => {
+		const fetchFn = api([summary(1)], { 'edition-1': detail(1) }, SCHEDULE, false, 401);
+		await expect(loadEdition(reader(fetchFn), PROFILE, 1)).rejects.toMatchObject({
+			status: 303,
+			location: '/login'
+		});
 	});
 
 	it("carries the paper's next scheduled edition", async () => {

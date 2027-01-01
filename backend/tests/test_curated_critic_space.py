@@ -8,7 +8,7 @@ in one piece, two columns end within a line, and only a page that may breathe le
 from __future__ import annotations
 
 from app.curated.contracts.common import FitCode, Reason
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     BOTTOM,
     COLS,
     FRAME,
@@ -176,7 +176,7 @@ def test_room_excuses_the_page_that_reserved_a_frame_the_run_cannot_serve() -> N
     picture the cold cache lacked and neither of which holds a picture).
     """
     from app.curated.contracts.common import Reason
-    from tests.test_curated_critic_fixture import picture, plan_of
+    from tests.curated_critic_fixture import picture, plan_of
 
     url = "https://example.test/p.jpg"
     frame = picture(COLS[0], TOP + 24, 306, 300).model_copy(update={"src": url})

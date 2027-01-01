@@ -57,7 +57,7 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   ).toBeVisible();
 });
 
-test("greeting and summary share the reader local day across midnight", async ({ browser }) => {
+test("greeting follows the reader local day while summary keeps the paper observation", async ({ browser }) => {
   const context = await browser.newContext({ timezoneId: "America/Los_Angeles", baseURL: PREVIEW_URL });
     await context.addCookies([{ name: "tdt_session", value: "e2e", url: PREVIEW_URL }]);
   const page = await context.newPage();
@@ -66,14 +66,14 @@ test("greeting and summary share the reader local day across midnight", async ({
     await page.goto("/home");
     await skipEntrance(page);
     await expect(page.locator("h1#papers")).toHaveText("Good night, reader");
-    // Edition 1 is on the second API page and was composed on local October 12.
-    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
     await page.clock.runFor(60_000);
+    await expect(page.locator("h1#papers")).toHaveText("Good night, reader");
     await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
     await page.clock.setSystemTime(new Date("2026-10-14T12:00:00Z"));
     await page.clock.runFor(60_000);
     await expect(page.locator("h1#papers")).toHaveText("Good morning, reader");
-    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 0 new, 0 quiet");
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
   } finally {
     await context.close();
   }
@@ -254,9 +254,9 @@ test("primary navigation opens sources", async ({ page }) => {
   await page.goto("/home");
   await skipEntrance(page);
   const brand = page.getByRole("banner").getByRole("link", { name: "The Daily Tea" });
-  expect(await brand.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Playfair Display");
+  expect(await brand.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("TDT Playfair");
   const nav = page.getByRole("navigation", { name: "Primary", exact: true });
-  await expect(nav.getByRole("link")).toHaveText(["Home", "My Sources", "Archive", "Profile"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "My Sources", "Archive", "Extensions", "Profile"]);
   await expect(page.getByRole("banner").getByRole("link", { name: "Open local weather settings" })).toHaveCount(0);
   await expect(page.locator('.newsstand').getByRole('link', { name: 'Paper settings', exact: true })).toHaveCount(0);
   await expect(page.getByText('Make time for a little tea.', { exact: true })).toHaveCount(0);
@@ -288,7 +288,7 @@ test("primary navigation opens sources", async ({ page }) => {
   ).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Paper settings", exact: true })).toHaveCount(0);
   await nav.getByRole("link", { name: "My Sources", exact: true }).click();
-  await expect(page).toHaveURL("/sources");
+  await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await expect(page.locator('details.weather-settings')).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "The Daily Tea" })).toBeVisible();
   await expect(

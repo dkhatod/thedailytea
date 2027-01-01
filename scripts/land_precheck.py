@@ -1,7 +1,7 @@
 """land-precheck — the fast merged-tree precheck a lander runs BEFORE the 430 s land-suite.
 
-Rot #4 (`harness-local/agent-workflow/SELF-IMPROVE.md`): after merging N lanes the lander ran the
-whole suite and met cheap, local problems only there — ruff/format/E501, doc-freshness dates, the
+Rotation lesson #4: after merging N lanes the lander ran the whole suite and met cheap, local
+problems only there — ruff/format/E501, doc-freshness dates, the
 static delta, a size delta, a duplicate derived row, the owning tests of files a resolution
 touched, a stale pin. Each of those cost a 430 s run to discover.
 
@@ -70,6 +70,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import static_changed  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import TIMEOUT, Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -221,7 +222,11 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
     the change it hands back the *whole* suite on purpose, and this stage runs nothing: a partial
     selection run under the name "owning tests" is exactly the lie `route()`'s docstring refuses.
     """
-    from land_check import DIST_FLAGS  # pyrefly: ignore[missing-import] - a sibling script
+    from land_check import (  # pyrefly: ignore[missing-import] - a sibling script
+        DIST_FLAGS,
+        clamped_workers,
+        worker_flags,
+    )
 
     from scripts import impact, verify_changed  # pyrefly: ignore[missing-import]
 
@@ -239,7 +244,8 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
             f"{SKIP}the selection is {len(found.tests)} of {found.universe} test file(s) — more "
             f"than this precheck's {MAX_TEST_FILES}; `make land-suite` owns a selection that big"
         )
-    argv = (sys.executable, "-m", "pytest", *found.tests, "-q", "-x", *DIST_FLAGS)
+    parallel = worker_flags(clamped_workers()) if len(found.tests) > 1 else DIST_FLAGS
+    argv = (sys.executable, "-m", "pytest", *found.tests, "-q", "-x", *parallel)
     ran = run(argv, cwd=root, env=_child_env(), timeout=STAGE_TIMEOUT)
     if ran.code == TIMEOUT:
         return 0, (
@@ -289,16 +295,22 @@ def tree_pins(root: Path = ROOT) -> tuple[int, str]:
     return worst, said[-1] if said else "rederive said nothing"
 
 
-def stage_pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
+def _source_mode() -> bool:
+    """Whether this precheck runs source-owned checks: env source wins, rollback disables it."""
+    return not derive_gate.integration_mode() and derive_gate.source_only()
+
+
+def stage_pins(root: Path = ROOT, run: Runner = proc.run, base: str = "") -> tuple[int, str]:
     """(g) The derived pins: rederive's tree-derived steps, then prove the tree did not move.
 
     `land_check.pins` owns the question (the clean-tree refusal and the `git diff` that turns a
     rewritten pin into a red) and this is its `pins_only` mode — the report page and the wall
-    stamps, which a merged tree owes to the lander's next step, are what it leaves out.
+    stamps, which a merged tree owes to the lander's next step, are what it leaves out. Source
+    mode uses the source gate so integration-owned budget/pin exactness is deferred.
     """
     from land_check import pins  # pyrefly: ignore[missing-import] - a sibling script
 
-    return pins(root, run, pins_only=True)
+    return pins(root, run, pins_only=True, source=_source_mode(), base=base)
 
 
 def stages(
@@ -312,7 +324,7 @@ def stages(
         ("static-delta", lambda: stage_static_delta(base, root, run)),
         ("sizes", lambda: stage_sizes(base, root, run)),
         ("owning-tests", lambda: stage_owning_tests(base, root, run)),
-        ("derived-pins", lambda: stage_pins(root, run)),
+        ("derived-pins", lambda: stage_pins(root, run, base=base)),
     ]
 
 

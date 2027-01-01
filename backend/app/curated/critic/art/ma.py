@@ -2,7 +2,7 @@
 
 `docs/art-direction.md` §6: "Air is designed or it is waste. White space is allowed only where
 the shape states it … A column that stops short, a band of empty paper at a page foot or a
-picture floating in a field is an error, not air." `curated-edition-design.md` §13 states the
+picture floating in a field is an error, not air." `docs/art-direction.md` §13 states the
 number: "a page other than the paper's last is never more than 25 % empty".
 
 The plan declares air in one place: `Page.air`, which the composer sets only for the pages

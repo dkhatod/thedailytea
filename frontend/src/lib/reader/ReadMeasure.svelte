@@ -27,7 +27,7 @@
 			const w = host.clientWidth;
 			const h = host.clientHeight - bar;
 			if (reader.viewport.w !== w || reader.viewport.h !== h) {
-				reader.viewport = { w, h };
+				reader.setViewport({ w, h });
 			}
 			if (reader.mounted) {
 				reader.gi = reader.groupFor(page);

@@ -42,7 +42,7 @@ passes, one that is always red) not to be. Run it after any edit to this file. A
 `N` runs with probability `2 * 0.5^N` (0.78% at 8, the selftest's N), so the selftest takes two
 independent attempts: a working instrument fails it with probability about `0.0078^2 = 6e-5`.
 
-Run a real sweep under `harness-local/agent-workflow/memguard.sh <limit_mb> <timeout_s>`: `--jobs 6`
+Run a real sweep under `scripts/memguard.sh <limit_mb> <timeout_s>`: `--jobs 6`
 holds six pytest processes, and a 20-file sweep is ~4000 MB. `--cap-seconds` bounds the wall clock.
 Measured warm: ~0.35 s per file per run for a database-free file, ~2.4 s for a six-node database
 file (dominated by the child's interpreter and fixture setup, not by the 0.15 s clone); the first

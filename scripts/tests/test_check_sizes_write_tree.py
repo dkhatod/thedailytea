@@ -1,12 +1,13 @@
-"""`--write` dry run on the real tree: no recorded >= 50 row moves, and both name sets pinned.
+"""`--write` dry run on the real tree: no recorded >= 50 row moves, and all pins match.
 
-`scripts/size_pins.py` recomputes both hashes with the same `names_50`/`pin` functions this test
-uses, so a train merge re-pins them mechanically after a derived conflict.
+`scripts/size_pins.py` recomputes the three hashes with the same functions this test uses, so a
+train merge re-pins them mechanically after a derived conflict.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -19,7 +20,8 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 import size_pins  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "0cc13e9a20ce7aae8afd8e72e87b37e8c1d3248374d2196aed8fe9a916bdb1d4"
+PINNED_ROWS_50 = "237906f7079f620a8f159b849daec52ba69d7c17d230242a13a955b38d0300c4"
+PINNED_BUDGETS = "22c2268a2f03ea2d19f7c3ea00f6c3b8b86ba6d83c8483c4507bc5f2726c1829"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -28,17 +30,21 @@ PINNED_ROWS_50 = "0cc13e9a20ce7aae8afd8e72e87b37e8c1d3248374d2196aed8fe9a916bdb1
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
 #: land_train.py, test_land_train*.py (pass2); worktree_provision.py, test_land_train_tree.py;
 #: size_pins.py, test_size_pins.py, test_check_sizes_write_tree.py (land-train-derive-budgets).
-PINNED_WRITTEN_50 = "50f7945e8a1dafe08356ff8e151c33722e9b51e778355b069bd58bfe8d60f6a7"
+PINNED_WRITTEN_50 = "237906f7079f620a8f159b849daec52ba69d7c17d230242a13a955b38d0300c4"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Scratch only: the recorded delta is empty and both >= 50 name sets are pinned."""
+    if os.environ.get("DERIVED_GATE_MODE") == "source":
+        return
     real = SCRIPTS / "size_budgets.json"
     recorded = json.loads(real.read_text())
     scratch = tmp_path / "size_budgets.json"
     scratch.write_text(real.read_text(), encoding="utf-8")
+    real_reasons = SCRIPTS / "size_debt_reasons.json"
+    (tmp_path / "size_debt_reasons.json").write_text(real_reasons.read_text(), encoding="utf-8")
     monkeypatch.setattr(check_sizes, "BUDGETS", scratch)
 
     assert check_sizes.main(["--write"]) == 0
@@ -50,3 +56,4 @@ def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
     assert changed == {}  # no recorded >= 50 row raised, dropped, or lowered
     assert size_pins.pin(size_pins.names_50(recorded)) == PINNED_ROWS_50
     assert size_pins.pin(size_pins.names_50(written)) == PINNED_WRITTEN_50
+    assert size_pins.table_pin(recorded) == PINNED_BUDGETS

@@ -11,12 +11,14 @@ let dir = '';
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), 'tdt-web-span-'));
 	process.env.TDT_TELEMETRY_DIR = dir;
-	delete process.env.TDT_TELEMETRY;
+	delete process.env.TDT_LOCAL_TELEMETRY;
+	delete process.env.ENVIRONMENT;
 });
 
 afterEach(async () => {
 	delete process.env.TDT_TELEMETRY_DIR;
-	delete process.env.TDT_TELEMETRY;
+	delete process.env.TDT_LOCAL_TELEMETRY;
+	delete process.env.ENVIRONMENT;
 	if (dir) await rm(dir, { recursive: true, force: true });
 });
 
@@ -128,6 +130,50 @@ describe('the read path hook: compression, ETag and cache policy (read-path-1)',
 		expect(response.headers.get('cache-control')).toBe(EDITION_HTML_CACHE_CONTROL);
 	});
 
+	it('gives a no-store page no ETag and never answers a conditional 304', async () => {
+		const request = new Request('https://paper.test/papers/demo/editions/42/replay', {
+			headers: { 'accept-encoding': 'gzip', 'if-none-match': '*' }
+		});
+		const response = await handle({
+			event: {
+				request,
+				route: { id: '/papers/[slug]/editions/[number]/replay' },
+				url: new URL(request.url)
+			} as unknown as Parameters<typeof handle>[0]['event'],
+			resolve: async () =>
+				new Response(HTML, {
+					status: 200,
+					headers: {
+						'content-type': 'text/html; charset=utf-8',
+						'cache-control': 'private, no-store'
+					}
+				})
+		});
+		expect(response.status).toBe(200);
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		expect(response.headers.get('etag')).toBeNull();
+
+		const missing = await handle({
+			event: {
+				request: new Request('https://paper.test/papers/demo/editions/42/replay'),
+				route: { id: '/papers/[slug]/editions/[number]/replay' },
+				url: new URL('https://paper.test/papers/demo/editions/42/replay')
+			} as unknown as Parameters<typeof handle>[0]['event'],
+			resolve: async () =>
+				new Response('missing', {
+					status: 404,
+					headers: {
+						'content-type': 'text/html; charset=utf-8',
+						'cache-control': 'private, no-store',
+						etag: '"svelte-error"'
+					}
+				})
+		});
+		expect(missing.status).toBe(404);
+		expect(missing.headers.get('cache-control')).toBe('private, no-store');
+		expect(missing.headers.get('etag')).toBeNull();
+	});
+
 	it('does not touch JSON responses', async () => {
 		const response = await call({
 			routeId: '/api/editions/[id]/plan/[frame]',
@@ -194,14 +240,62 @@ describe('SvelteKit web span (open-edition eval row)', () => {
 		expect(row.outcome).toBe('ok');
 	});
 
-	it('writes nothing when telemetry is off', async () => {
-		process.env.TDT_TELEMETRY = 'false';
+	const spanWritten = async () =>
+		readFile(join(dir, 'web_spans.jsonl'), 'utf8').then(
+			() => true,
+			() => false
+		);
+
+	const requestOnce = async () => {
 		const resolve = async () => new Response('ok', { status: 200 });
 		await handle({
 			event: event() as unknown as Parameters<typeof handle>[0]['event'],
 			resolve: resolve as unknown as Parameters<typeof handle>[0]['resolve']
 		});
-		await expect(readFile(join(dir, 'web_spans.jsonl'), 'utf8')).rejects.toThrow();
+	};
+
+	it('writes nothing in production when the switch is unset', async () => {
+		process.env.ENVIRONMENT = 'production';
+		await requestOnce();
+		expect(await spanWritten()).toBe(false);
 	});
+
+	it.each([undefined, 'development', 'test'])(
+		'writes spans by default when ENVIRONMENT is %s',
+		async (environment) => {
+			if (environment !== undefined) process.env.ENVIRONMENT = environment;
+			await requestOnce();
+			expect(await spanWritten()).toBe(true);
+		}
+	);
+
+	it('writes spans in production when TDT_LOCAL_TELEMETRY opts in', async () => {
+		process.env.ENVIRONMENT = 'production';
+		process.env.TDT_LOCAL_TELEMETRY = 'true';
+		await requestOnce();
+		expect(await spanWritten()).toBe(true);
+	});
+
+	const OFF_TOKENS = ['false', 'False', 'FALSE', '0', 'off', 'OFF', 'no', 'f', 'n'];
+	const ON_TOKENS = ['true', 'True', 'TRUE', '1', 'on', 'ON', 'yes', 't', 'y'];
+
+	it.each(OFF_TOKENS.map((token) => [token] as const))(
+		'writes nothing when TDT_LOCAL_TELEMETRY=%s turns telemetry off',
+		async (token) => {
+			process.env.TDT_LOCAL_TELEMETRY = token;
+			await requestOnce();
+			expect(await spanWritten()).toBe(false);
+		}
+	);
+
+	it.each(ON_TOKENS.map((token) => [token] as const))(
+		'writes spans when TDT_LOCAL_TELEMETRY=%s opts in under production',
+		async (token) => {
+			process.env.ENVIRONMENT = 'production';
+			process.env.TDT_LOCAL_TELEMETRY = token;
+			await requestOnce();
+			expect(await spanWritten()).toBe(true);
+		}
+	);
 });
 

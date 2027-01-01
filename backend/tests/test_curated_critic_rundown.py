@@ -15,7 +15,7 @@ from __future__ import annotations
 from app.curated.critic import check
 from app.curated.critic.reading import computed_numbers, edition_pool
 from app.curated.critic.rules import RULES, rule_of
-from tests.test_curated_critic_fixture import (
+from tests.curated_critic_fixture import (
     LEFT,
     TOP,
     facts_document,

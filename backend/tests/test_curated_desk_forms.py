@@ -294,14 +294,10 @@ def test_the_envelope_margin_is_a_parameter() -> None:
 
 def _focused(count: int):
     """The same videos, each still's subject stated off centre: the margin then changes its box."""
-    from tests.curated_editor_fixtures import legacy_picture
-    from tests.wall_fixtures import STILL
+    from tests.wall_fixtures import still
 
     items = videos(count)
-    return [
-        one.model_copy(update={"picture": legacy_picture(**STILL, focus_x=0.2, focus_y=0.5)})
-        for one in items
-    ]
+    return [one.model_copy(update={"picture": still(focus=(0.2, 0.5))}) for one in items]
 
 
 # --------------------------------------------------------------------------- the second consumer
@@ -318,3 +314,24 @@ def test_a_second_desk_states_a_wall_of_its_own_with_pages() -> None:
     assert "desk.page_budget" in _codes(paper), _codes(paper)
     weights = {str(one.params.get("weight")) for one in _stated(paper) if one.code == "wall.band"}
     assert "facts.words" in weights, f"the board's wall is sized by {weights}, not its own fact"
+
+
+def test_no_picture_is_drawn_twice_across_a_desk_s_forms() -> None:
+    """A desk's feature and wall forms share no picture content; the cover keeps its own lead."""
+    from app.curated.contracts.picture_facts import src_key
+
+    items = []
+    for index, one in enumerate(videos(7)):
+        assert one.picture is not None
+        picture = one.picture.model_copy(
+            update={"url": f"https://i.ytimg.com/vi/video{index}/maxresdefault.jpg"}
+        )
+        items.append(one.model_copy(update={"picture": picture}))
+    paper = _paper(items, desks=(FORM_DESK,))
+    srcs = [
+        src_key(one.src)
+        for page in paper.pages
+        for one in page.primitives
+        if one.type == "picture" and one.src and "youtube.com/vi/" in src_key(one.src)
+    ]
+    assert len(srcs) == len(set(srcs)), "one picture content drawn twice in one edition"

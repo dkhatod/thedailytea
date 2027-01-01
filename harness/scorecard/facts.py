@@ -18,7 +18,7 @@ Each reader names the one owner it reads, and what that owner cannot say:
   say nothing about intent, and a detached tree has no branch to be ahead.
 - **trust** — `harness/scorecard/sources/studies.json`, captured from `STUDIES.md`. It cannot say
   more than the clause each study's `today` cell opens with.
-- **interviews** — `harness-local/agent-workflow/records/worklogs/interviews.jsonl`. It cannot
+- **interviews** — `harness-local/evidence/worklogs/interviews.jsonl`. It cannot
   corroborate itself: an interview is a report, not a proof.
 - **lane attribution** — the receipt's `lane` field. It does not exist yet (#170), so no split is
   printed at all.
@@ -63,6 +63,7 @@ from scripts.report_facts import (  # noqa: E402 - after ROOT  # pyrefly: ignore
 )
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
 
 Ran = proc.Ran
 #: How one git question is answered. A test passes its own, so no fixture needs a repository.
@@ -72,11 +73,9 @@ PAGE_DIR = Path("harness") / "scorecard"
 SOURCES = PAGE_DIR / "sources"
 STUDIES = SOURCES / "studies.json"
 RECEIPTS_NAME = "receipts.jsonl"
-WORKFLOW = Path("harness-local/agent-workflow")
-#: The standard is tracked, so it is not under `WORKFLOW` any more (owner ruling 14 Dec):
-#: `harness-local/agent-workflow/` holds evidence and lane artefacts, never the standard's pages.
+LOCAL = Path("harness-local") / "evidence"
 STANDARD = Path("docs/harness")
-INTERVIEWS = WORKFLOW / "records/worklogs/interviews.jsonl"
+INTERVIEWS = LOCAL / "worklogs/interviews.jsonl"
 
 #: Below this, a percentile is not reported: it would be the maximum (or the median of two)
 #: wearing a percentile's clothes, and a reader cannot tell that from a real p95.
@@ -101,7 +100,7 @@ _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # --- the receipts ---------------------------------------------------------------------------
 def receipts_path() -> Path:
     """`<runs>/receipts.jsonl`, from the seam that already owns that path — never a literal."""
-    from tdt_test_visibility.home import run_root
+    from tools.test_visibility.home import run_root
 
     return run_root() / RECEIPTS_NAME
 
@@ -145,19 +144,25 @@ def _cell(
     """One receipt-derived cell: measured when there are rows, else NOT MEASURED with the path."""
     if rows:
         return Cell(text=build(), source=source, live=True)
-    absent = f"no {RECEIPTS_NAME} at {path}" if path else f"no {RECEIPTS_NAME} to read"
+    absent = f"no {RECEIPTS_NAME} at {display(path)}" if path else f"no {RECEIPTS_NAME} to read"
     return Cell(text="", source=source, measured=False, why=absent, live=True)
 
 
 # --- 1. guarded runs, and the cost in the owner's unit --------------------------------------
 def display(path: Path, root: Path | None = None) -> str:
-    """A path a reader can find: relative to the tree when it lives under it, else absolute."""
-    if root is not None:
+    """A reader-findable path: tree, shared checkout, home-relative, else absolute."""
+    for base in (root, shared_checkout(root if root is not None else ROOT)):
+        if base is None:
+            continue
         try:
-            return str(path.relative_to(root))
+            return str(path.relative_to(base))
         except ValueError:
-            pass
-    return str(path)
+            continue
+    try:
+        rel = path.relative_to(Path.home())
+    except ValueError:
+        return str(path)
+    return "~" if rel == Path(".") else f"~/{rel}"
 
 
 def guarded_runs(rows: list[dict[str, Any]], path: Path, root: Path | None = None) -> Cell:
@@ -525,7 +530,7 @@ def trust(root: Path) -> tuple[Row, ...]:
 
 
 def _study_cell(study: dict[str, Any]) -> Cell:
-    source = str(study.get("path") or WORKFLOW / "STUDIES.md")
+    source = str(study.get("path") or STANDARD / "STUDIES.md")
     status = str(study.get("status", ""))
     if not status or status.lower() == "unstarted":
         return Cell(

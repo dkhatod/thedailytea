@@ -15,18 +15,21 @@ missing plate, a timeout) is `None`, the same answer an in-process refusal gave 
 from __future__ import annotations
 
 import contextlib
-import json
 import logging
 import os
 import signal
 import struct
 import subprocess
-import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import psutil
+
 from app.core.matte import MatteRow
+from app.core.matte_child import run as run
+from app.core.matte_child import run_outcome as run_outcome
 from app.core.matte_image import Matte
 from app.core.subject_mask import Figure
 
@@ -37,6 +40,10 @@ LENGTH = struct.Struct(">Q")
 
 #: How long a killed child is given to be reaped before the parent gives up on `communicate`.
 REAP_S = 5.0
+
+WORKER_HEADROOM_MB = 3072
+
+MEMORY_POLL_S = 0.05
 
 
 def backend_root() -> Path:
@@ -157,6 +164,34 @@ def _timeout(timeout_s: float | None) -> float:
     return float(matte.tools().max_seconds)
 
 
+def _watch_memory(
+    proc: subprocess.Popen[bytes],
+    limit_mb: float,
+    exceeded: threading.Event,
+    stop: threading.Event,
+) -> None:
+    try:
+        child = psutil.Process(proc.pid)
+        created = child.create_time()
+    except psutil.Error:
+        return
+    cap = limit_mb * 1024 * 1024
+    while not stop.is_set():
+        if proc.poll() is not None:
+            return
+        try:
+            if child.memory_info().rss > cap:
+                if psutil.Process(proc.pid).create_time() != created:
+                    return
+                exceeded.set()
+                with contextlib.suppress(OSError, ProcessLookupError, PermissionError):
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                return
+        except psutil.Error:
+            return
+        stop.wait(MEMORY_POLL_S)
+
+
 def _kill(proc: subprocess.Popen[bytes]) -> None:
     """Kill the child's whole process group (it is its own session) and reap it: no orphan."""
     try:
@@ -173,44 +208,6 @@ def _kill(proc: subprocess.Popen[bytes]) -> None:
             logger.warning("matte child did not reap after kill pid=%s", proc.pid)
 
 
-def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
-    """One picture cut in a child process, or `None` when the child refuses, fails or times out."""
-    request = json.dumps({"row": row_payload(row), "body_len": len(body)}).encode()
-    payload = LENGTH.pack(len(request)) + request + body
-    limit = _timeout(timeout_s)
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "app.core.matte_worker"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        env=child_env(),
-        start_new_session=True,
-    )
-    try:
-        out, _ = proc.communicate(payload, timeout=limit)
-    except subprocess.TimeoutExpired:
-        _kill(proc)
-        logger.warning("matte child timed out after %.0fs pid=%s", limit, proc.pid)
-        return None
-    except BaseException:
-        _kill(proc)
-        raise
-    if proc.returncode != 0 or len(out) < LENGTH.size:
-        logger.warning("matte child failed rc=%s pid=%s", proc.returncode, proc.pid)
-        return None
-    (header_len,) = LENGTH.unpack(out[: LENGTH.size])
-    rest = out[LENGTH.size :]
-    if len(rest) < header_len:
-        return None
-    try:
-        header = json.loads(rest[:header_len])
-    except ValueError:
-        return None
-    if not isinstance(header, dict) or not header.get("ok"):
-        return None
-    return matte_from_header(header["matte"], rest[header_len:])
-
-
 __all__ = [
     "LENGTH",
     "backend_root",
@@ -220,4 +217,5 @@ __all__ = [
     "row_from_payload",
     "row_payload",
     "run",
+    "run_outcome",
 ]

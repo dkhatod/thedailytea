@@ -577,7 +577,7 @@ const ERRORS: Record<string, ErrorNote> = {
 	rate_limited: { text: 'Asked us to slow down', retries: true },
 	plugin_crash: { text: 'Failed unexpectedly', retries: true },
 	// The host answered and refused, so the note names the status it answered
-	// with and promises nothing about retrying (docs/adr/0061).
+	// with and promises nothing about retrying (docs/plugins.md).
 	refused: {
 		text: 'Refused our request',
 		detail: true,

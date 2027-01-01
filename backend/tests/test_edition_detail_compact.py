@@ -19,7 +19,7 @@ from app.services.composer_record import CURRENT_VERSION, plan_index_rows
 from app.services.picture_facts_store import PictureFactsStore
 from app.services.picture_page_need import printed_owed
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -123,14 +123,25 @@ async def seed_edition(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, composer_plan, user_id)"
-            " VALUES (:e, :p, :n, :d, :now, 'manual', 'ready',"
-            " CAST(:layout AS jsonb), CAST(:sources AS jsonb), :version,"
-            " CAST(:plan AS jsonb), :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, :n, :d, :now, 'manual',"
+            " CAST(:layout AS jsonb), CAST(:sources AS jsonb), CAST(:plan AS jsonb), :version,"
+            " 14, 'page-plan/14', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile_id,
+                number=number,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version=CURRENT_VERSION,
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
+            ),
             "p": profile_id,
             "n": number,
             "d": NOW.date(),
@@ -160,26 +171,11 @@ async def seed_edition(
         rows.append(
             {
                 "edition_id": edition_id,
-                "section_key": "lead" if index == 0 else "more",
+                "rundown_group": "lead" if index == 0 else "more",
                 "position": index,
                 "item_version_id": version_id,
-                "display": {},
                 "reasons": [{"kind": "pool", "code": "matched_feed", "params": {"alias": "alpha"}}],
                 "user_id": user_id,
-                "page": None,
-                "row": None,
-                "col": None,
-                "col_span": None,
-                "row_span": None,
-                "block_key": None,
-                "role": None,
-                "part": None,
-                "parts": None,
-                "continues_on_page": None,
-                "continued_from_page": None,
-                "block_start": None,
-                "block_end": None,
-                "lines": None,
             }
         )
     if rows:
@@ -229,10 +225,6 @@ async def test_detail_owed_semantics_and_compact_queries(
         images=images,
     )
     await session.execute(
-        text("INSERT INTO read_clearings (user_id, scope_key, generation) VALUES (:u, 'user', 4)"),
-        {"u": user},
-    )
-    await session.execute(
         text("INSERT INTO read_clearings (user_id, scope_key, generation) VALUES (:u, :k, 9)"),
         {"u": user, "k": f"paper:{profile}"},
     )
@@ -265,7 +257,7 @@ async def test_detail_owed_semantics_and_compact_queries(
     body = first.json()
     assert body["owed_pictures"] == expected
     assert body["plan_index_rows"] == plan_index_rows(composer) == 12
-    assert body["read_generation"] == 4
+    assert "read_generation" not in body
     assert body["paper_generation"] == 9
     assert len(statements) == 3, [s[:80] for s in statements]
 
@@ -330,7 +322,7 @@ async def test_detail_plan_index_rows_defaults_when_none_valid_and_clearings_def
         body = response.json()
         assert body["plan_index_rows"] is None
         assert body["owed_pictures"] == 0
-        assert body["read_generation"] == 0
+        assert "read_generation" not in body
         assert body["paper_generation"] == 0
         assert body["quiet_sections"] == [
             {"section_key": "lead", "title": "Lead", "empty": "Nothing new today."},
@@ -403,7 +395,7 @@ async def test_detail_compact_reads_stay_constant_as_plan_filler_grows(
     received = (
         await repo.read_edition(user_id=user, edition_id=big_id, version=CURRENT_VERSION) or {}
     )
-    assert {"plan_index_rows", "read_generation"} <= set(received)
+    assert {"plan_index_rows", "paper_generation"} <= set(received)
     assert "composer_plan" not in received and "page_plan" not in received
     transport = cast("Any", client._transport)
     sync_engine = cast("AsyncEngine", transport.app.state.engine).sync_engine

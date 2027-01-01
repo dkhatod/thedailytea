@@ -26,7 +26,7 @@ from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.heavy]
 
 STYLE = load_style()
 

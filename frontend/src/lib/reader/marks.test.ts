@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMarkable, segmentBlock, type Mark } from './marks';
+import { isMarkable, segmentBlock, segmentItems, type Mark } from './marks';
 
 function mark(over: Partial<Mark> = {}): Mark {
 	return {
@@ -95,6 +95,23 @@ describe('segmentBlock whitespace', () => {
 		const segments = segmentBlock('one  two', [mark({ startOffset: 3, endOffset: 5 })]);
 		expect(segments.some((segment) => segment.markId)).toBe(false);
 		expect(segments.map((segment) => segment.text).join('')).toBe('one  two');
+	});
+});
+
+describe('a list of items marked by one concatenated range', () => {
+	it('keeps the item boundaries and prints each marked slice once', () => {
+		const items = ['First step', 'Second step'];
+		const marked = mark({ startOffset: 10, endOffset: 16, quote: 'Second' });
+		const result = segmentItems(items, [marked]);
+		expect(result.map((segments) => segments.map((segment) => segment.text).join(''))).toEqual(items);
+		expect(result.flat().filter((segment) => segment.markId).map((segment) => segment.text)).toEqual(['Second']);
+	});
+
+	it('allows a mark to cross from one item into the next', () => {
+		const items = ['First', 'Second'];
+		const marked = mark({ startOffset: 3, endOffset: 8, quote: 'stSec' });
+		const result = segmentItems(items, [marked]);
+		expect(result.flat().filter((segment) => segment.markId).map((segment) => segment.text)).toEqual(['st', 'Sec']);
 	});
 });
 

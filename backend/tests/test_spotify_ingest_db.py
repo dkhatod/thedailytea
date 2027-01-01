@@ -26,7 +26,7 @@ from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
 from app.services.ingest import IngestResult, run_ingest
 from app.services.instance_app import from_settings
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from app.services.sources import fetch_source_now
 from app.worker import work_tick
 from tests.connect_support import Stack, connect, expire_access_token, signed_in
@@ -36,7 +36,7 @@ from tests.support import app_settings
 from tests.test_image_size import jpeg
 from tests.test_plugin_spotify import NOW, FakeApi
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 SECRETS_KEY = "k" * 32
 APPS = {
@@ -169,8 +169,8 @@ async def test_another_users_connection_cannot_be_used_for_a_source(
         json={"plugin_id": "spotify", "config": {"connection_id": ada_connection}, "name": "x"},
     )
     assert r.status_code == 404
-    listed = (await bob.get("/v1/profiles/default")).json()["id"]
-    assert (await bob.get(f"/v1/profiles/{listed}/sources")).json() == []
+    listed = (await bob.get("/v1/papers/default")).json()["id"]
+    assert (await bob.get(f"/v1/papers/{listed}/sources")).json() == []
 
 
 @pytest.mark.usefixtures("catalog")
@@ -251,7 +251,7 @@ async def test_a_worker_fetch_signs_the_plugin_in_with_the_instances_app(
         app_settings(connections=True)
     ).apps()  # the env form, as worker_main loads it
     assert "spotify" in apps
-    await fetch_source_now(session, user_id=user_id, source_id=source_id, wait_s=0)
+    await fetch_source_now(session, user_id=user_id, source_id=source_id, now=NOW, wait_s=0)
 
     api = FakeApi()
     async with world(stack.fake, api) as http:
@@ -468,7 +468,7 @@ async def test_a_source_cannot_borrow_another_users_connection(
     """Even if a row were written pointing at someone else's connection."""
     _, _, ada_connection, _ = await connected_source(stack, users)
     bob, bob_id = await signed_in(stack, users)
-    paper = (await bob.get("/v1/profiles/default")).json()["id"]
+    paper = (await bob.get("/v1/papers/default")).json()["id"]
     assert paper
     source_id = uuid.uuid4()
     config = {"connection_id": ada_connection}

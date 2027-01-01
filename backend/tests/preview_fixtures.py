@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.db import Database
+from tests.clock_fakes import FixedClock
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.fixtures_app import app_client
 
@@ -47,7 +48,7 @@ LAYOUT = {
 
 @pytest.fixture()
 async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    async with app_client(database) as c:
+    async with app_client(database, clock=FixedClock(NOW)) as c:
         yield c
     # sweeps: the `t…` readers the preview modules mint through `make_user`.
     await session.execute(
@@ -67,27 +68,6 @@ async def auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id:
     )
     await session.commit()
     client.cookies.set(COOKIE, raw)
-
-
-async def paper(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
-    profile = await seed_profile(session, user_id=user_id)
-    source_id = await seed_source(session, user_id=user_id, alias="alpha")
-    await link_source(
-        session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
-    )
-    for index in range(3):
-        await seed_item(
-            session,
-            user_id=user_id,
-            source_id=source_id,
-            external_id=f"a{index}",
-            title=f"Alpha {index}",
-            url=f"https://a.example/{index}",
-            published_at=NOW - timedelta(hours=index + 1),
-            payload={"body": [{"kind": "paragraph", "text": "Sample copy."}]},
-        )
-    await session.commit()
-    return profile
 
 
 def feed_payload(title: str) -> dict[str, object]:

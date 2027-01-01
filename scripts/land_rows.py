@@ -17,8 +17,7 @@ import hashlib
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,16 +27,49 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
-    CORPUS_RECEIPT,
+    SUITE_PATHS,
     corpus_present,
 )
+from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_RECEIPT,
+    EVIDENCE,
+)
+from tools.test_visibility.land_run_pointer import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    published_run_id as published_run_id,
+)
+from tools.test_visibility.land_selection import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    record_landing_selection,
+)
 
-EVIDENCE = ".cache/land/precheck_obligations.json"
+from scripts.landing import red_rows as _red_rows  # noqa: E402
+
+ASSERT_TAIL = _red_rows.ASSERT_TAIL
+ASSERT_WIDTH = _red_rows.ASSERT_WIDTH
+OBSERVER_SUMMARY = _red_rows.OBSERVER_SUMMARY
+RED_TAIL = _red_rows.RED_TAIL
+failed_nodeids = _red_rows.failed_nodeids
+junit_failed = _red_rows.junit_failed
+red_detail = _red_rows.red_detail
+red_nodeids = _red_rows.red_nodeids
+static_red_detail = _red_rows.static_red_detail
+
 EVIDENCE_WRITER = "scripts/land_precheck.py"
 PRECHECK_PREFIX = "land-precheck:"
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def resolve_commit(base: str, root: Path, run: Callable[..., Ran]) -> str:
+    """The full commit sha for ``base``, or ``""`` when it is not a sha in this repo."""
+    if not SHA.fullmatch(base):
+        return ""
+    ran = run(
+        ("git", "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"), cwd=root, timeout=60
+    )
+    return str(ran.stdout).strip() if ran.code == 0 else ""
 
 
 def _unique_pairs(pairs: Sequence[tuple[str, Any]]) -> dict[str, Any]:
@@ -85,7 +117,7 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -130,7 +162,7 @@ def skip_refusal(run_id: str | None) -> str:
         return ""
     try:
         import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -215,7 +247,7 @@ def skipped_rows(run_id: str | None, *, strict: bool = True) -> list[dict[str, s
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
@@ -475,75 +507,10 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
     return ""
 
 
-def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
-    """The failing nodeids of one observed run's `test_results` rows, or `[]`.
-
-    The observer captures the child's output and prints a summary line, so the `FAILED ...`
-    lines `_red_nodeids` reads are not in the caller's stdout when a real observed suite reds;
-    the lake rows are where the nodeids actually live. Fail-soft: a missing lake or table reads
-    as no rows, never a crash.
-    """
-    if not run_id:
-        return []
-    try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
-
-        conn = lake.connect(read_only=True)
-    except Exception:
-        return []
-    try:
-        rows = conn.execute(
-            "SELECT nodeid FROM test_results WHERE run_id = ? AND outcome IN ('failed', 'error')"
-            " ORDER BY nodeid",
-            [run_id],
-        ).fetchall()
-    except Exception:
-        return []
-    finally:
-        with suppress(Exception):
-            conn.close()
-    ids: list[str] = []
-    for (nodeid,) in rows:
-        said = str(nodeid or "")
-        if said and said not in ids:
-            ids.append(said)
-    return ids[:limit]
-
-
-# why: a red child prints at most this many nodeids beside its one-line summary · land_rows
-RED_TAIL = 12
-
-
-def red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
-    """The failing nodeids pytest printed in its short summary, ordered, deduped, capped.
-
-    A red child only printed its one line and exit code before: the child's `FAILED ...` lines
-    were captured and discarded, so a CI log named the gate and none of the tests.
-    """
-    ids: list[str] = []
-    for line in output.splitlines():
-        match = re.match(r"^\s*(?:FAILED|ERROR)\s+(\S+)", line)
-        if match and match.group(1) not in ids:
-            ids.append(match.group(1))
-    return ids[:limit]
-
-
-def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
-    """`classname::name` per failing or erroring testcase in a junit report, or `[]`."""
-    try:
-        root = ET.parse(path).getroot()  # noqa: S314 - our own pytest wrote this junit report
-    except (OSError, ET.ParseError):
-        return []
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    ids: list[str] = []
-    for suite in suites:
-        for case in suite.iter("testcase"):
-            if case.find("failure") is None and case.find("error") is None:
-                continue
-            said = "::".join(one for one in (case.get("classname"), case.get("name")) if one)
-            if said and said not in ids:
-                ids.append(said)
-    return ids[:limit]
+def code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
+    """A `_step` result as the `(exit code, detail)` row this floor prints."""
+    ran, detail = step
+    return ran.code, detail
 
 
 # why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_rows
@@ -557,7 +524,9 @@ def _summary(kind: str, ran: Ran) -> str:
     patterns = {
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
-            r"|no python changed|whole suite|verify-changed: base"
+            r"|no python changed|whole suite|^verify-changed: red\b"
+            r"|verify-changed: derived red\b|verify-changed: derived check\b"
+            r"|verify-changed: (?:base|static red)"
             r"|^verify-changed: exit 2 — NOT MEASURED"
         ),
         "wall-signal": r"^wall-signal: ",
@@ -568,56 +537,102 @@ def _summary(kind: str, ran: Ran) -> str:
         "tip-audit": r"^tip-audit: ",
     }
     found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
-    picked = found[-1] if found else (lines[-1] if lines else "no output")
-    return picked[:160]
+    return _pick_summary(kind, lines, found)[:160]
 
 
-def published_run_id(path: Path) -> str | None:
-    """The run id `observe run` published to the caller's private file, or ``None``."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    run_id = data.get("run") if isinstance(data, dict) else None
-    return run_id if isinstance(run_id, str) and run_id else None
+def _pick_summary(kind: str, lines: list[str], found: list[str]) -> str:
+    """The one line a row leads with: owner-tests prefers a named red over its base line."""
+    if kind == "owner-tests":
+        for pattern in (
+            r"^verify-changed: exit 2 — NOT MEASURED",
+            r"^verify-changed: derived red\b",
+            r"^verify-changed: static red\b",
+            r"^verify-changed: (?:red,|whole suite red)",
+        ):
+            hits = [line for line in lines if re.search(pattern, line)]
+            if hits:
+                return hits[-1]
+        return found[-1] if found else (lines[-1] if lines else "no output")
+    refusal = [line for line in found if line.startswith("verify-changed: exit 2 — NOT MEASURED")]
+    negative = [
+        line for line in found if re.search(r"\bred\b|\b[1-9]\d* failed\b|NOT MEASURED", line)
+    ]
+    if refusal:
+        return refusal[-1]
+    if negative:
+        return negative[-1]
+    return found[-1] if found else (lines[-1] if lines else "no output")
+
+
+def run_steps(
+    steps: Sequence[tuple[str, Callable[[], tuple[int, str]]]],
+    base: str,
+    root: Path,
+    deferred: Mapping[str, str] | None = None,
+) -> int:
+    """Run floor stages in order, stop at the first red, print skipped rows, finish the floor."""
+    rows: list[tuple[str, int, str]] = []
+    stopped: str | None = None
+    for name, action in steps:
+        code, detail = action()
+        rows.append((name, code, detail))
+        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
+        if code != 0:
+            stopped = name
+            break
+    if stopped is not None:
+        seen = {name for name, _code, _detail in rows}
+        for name, _action in steps:
+            if name not in seen:
+                print(f"land-check: {name:<12} · skipped — earlier stage red", flush=True)
+    return finish_floor(rows, base, root, planned=len(steps), stopped=stopped, deferred=deferred)
+
+
+def finish_floor(
+    rows: Sequence[tuple[str, int, str]],
+    base: str,
+    root: Path,
+    planned: int | None = None,
+    stopped: str | None = None,
+    deferred: Mapping[str, str] | None = None,
+) -> int:
+    """Print the floor's verdict from its (name, exit, detail) rows; NOT MEASURED is named.
+
+    A stage that ran no measurement on purpose (the absent private corpus in CI) still returns 0,
+    but the closing line says how many steps were measured and names the omitted one instead of
+    calling every step green. A red or blocking obligation still exits 1.
+    """
+    import land_obligations  # pyrefly: ignore[missing-import] - a sibling script
+
+    exits = {name: code for name, code, _detail in rows}
+    red = sum(1 for _name, code, _detail in rows if code != 0)
+    blocking = land_obligations.report(
+        {f"land-check:{n}": c for n, c in exits.items()}, root, deferred=deferred
+    )
+    if red:
+        total = planned if planned is not None else len(rows)
+        stopped_note = (
+            f" (stopped at {stopped}; {total - len(rows)} stage(s) not run)" if stopped else ""
+        )
+        print(f"land-check: red — {red} of {total} step(s) red against {base}{stopped_note}")
+        return 1
+    if blocking:
+        print(f"land-check: red — {blocking} blocking obligation(s) not PASSED against {base}")
+        return 1
+    unmeasured = [name for name, code, detail in rows if code == 0 and "NOT MEASURED" in detail]
+    if unmeasured:
+        print(
+            f"land-check: measured green — {len(rows) - len(unmeasured)} of {len(rows)}"
+            f" step(s); NOT MEASURED: {', '.join(unmeasured)} against {base}"
+        )
+    else:
+        print(f"land-check: green — {len(rows)} of {len(rows)} step(s) green against {base}")
+    return 0
 
 
 def record_selection(
     base: str, root: Path = ROOT, run=None, python: str | None = None
 ) -> tuple[int, str]:
     """Record this tree's nodeid-level shadow selection with `observe affected --record`."""
-    import land_check  # pyrefly: ignore[missing-import] - a sibling script
-    from harness.core import proc  # pyrefly: ignore[missing-import]
-
     runner = proc.run if run is None else run
-    head = land_check.head_sha(root, runner)
-    if not head:
-        return 1, "no head sha in this tree — selection not recorded"
-    exe = python or sys.executable
-    ran = runner(
-        (
-            exe,
-            str(land_check.OBSERVE),
-            "affected",
-            "--base",
-            base,
-            "--head",
-            head,
-            "--pr",
-            head,
-            "--record",
-            "--json",
-        ),
-        cwd=root,
-        timeout=600,
-    )
-    if ran.code != 0:
-        return ran.code, f"observe affected exited {ran.code} — selection not recorded"
-    try:
-        data = json.loads(ran.stdout)
-    except ValueError:
-        return 1, "observe affected printed no JSON — selection not recorded"
-    selected = len(data.get("selected") or [])
-    return 0, (
-        f"recorded mode={data.get('mode')} · {selected} nodeid(s) at {head[:12]} (pr {head[:12]})"
-    )
+    return record_landing_selection(base, root, SUITE_PATHS, runner, python)

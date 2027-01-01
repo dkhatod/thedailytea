@@ -1,4 +1,4 @@
-"""Source secrets at rest (docs/plugins.md §4, docs/adr/0014).
+"""Source secrets at rest (docs/plugins.md).
 
 A source's secret fields are one JSON object, encrypted with Fernet
 (AES-128-CBC + HMAC-SHA256, from `cryptography`; we write no cryptography)

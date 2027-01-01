@@ -20,7 +20,7 @@ from app.services.instance_app import InstanceApp, InvalidInstanceAppError, from
 def _env(*, client_id: str | None, secret: str | None, base: str | None) -> Settings:
     """Settings carrying only the three environment fields under test."""
     return Settings(
-        database_url="postgresql://unused/unused",
+        database_url="postgresql://user:pass@dead.invalid/unused",
         secrets_key=SecretStr("k" * 32),
         spotify_client_id=client_id,
         spotify_client_secret=SecretStr(secret) if secret else None,

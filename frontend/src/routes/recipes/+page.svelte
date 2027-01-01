@@ -196,7 +196,7 @@
 	}
 	h1 {
 		margin: 0;
-		font: 800 clamp(28px, 3.4vw, 40px) / 1 'Playfair Display', Georgia, serif;
+		font: 800 clamp(28px, 3.4vw, 40px) / 1 'TDT Playfair', Georgia, serif;
 		letter-spacing: -0.02em;
 	}
 	.picker {
@@ -355,7 +355,7 @@
 	}
 	.empty-body h2 {
 		margin: 0;
-		font: 700 30px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 30px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.empty-body p {
 		margin: 10px 0 0;

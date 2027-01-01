@@ -87,7 +87,7 @@
 	.studio.night { background: #241b15; color: #f0e6d2; }
 	.studio::backdrop { background: rgb(20 14 10 / 62%); }
 	.panel { padding: 24px 22px; overflow: auto; font: 400 13.5px/1.45 'Inter', system-ui, sans-serif; border-right: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
-	h2 { font: italic 400 26px/1.1 'Playfair Display', Georgia, serif; margin: 0 0 8px; }
+	h2 { font: italic 400 26px/1.1 'TDT Playfair', Georgia, serif; margin: 0 0 8px; }
 	.lede { font: italic 400 14px/1.45 'Source Serif 4', Georgia, serif; margin: 0 0 16px; opacity: 0.8; }
 	fieldset { border: 0; padding: 0; margin: 0 0 16px; display: grid; gap: 6px; }
 	legend { font-weight: 600; padding: 0; margin-bottom: 6px; }

@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import weakref
 
-from app.curated.contracts.page_plan import Page, drawn_box
+from app.curated.contracts.page_boxes import drawn_box
+from app.curated.contracts.page_plan import Page
 
 _BOXES: dict[int, tuple[weakref.ReferenceType[Page], tuple[object, ...]]] = {}
 _BOXES_MAX = 4096

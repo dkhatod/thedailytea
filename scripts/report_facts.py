@@ -310,7 +310,7 @@ def gates_with_a_decision(run: Runner) -> tuple[Cell, ...]:
 
 
 # --- fact 7: unscored channels -------------------------------------------------------------
-MTTC = "uv run python harness/bin/observe mttc"
+MTTC = "uv run python tools/observe mttc"
 #: The tool's own legend: 0 measured, 3 UNKNOWN, 2 measured nothing, 1 a broken lake. **3 is a
 #: measurement** — "insufficient history" is the finding, and rendering it as NOT MEASURED would
 #: hide it behind the harness's own wording. **2 is not**: a page that turns "measured nothing"
@@ -356,7 +356,7 @@ def s2_specificity(root: Path) -> Cell:
     return _captured(
         root,
         "s2-specificity.txt",
-        "harness-local/.../studies/s2-specificity/RESULT.md",
+        "harness-local/evidence/studies/s2-specificity/RESULT.md",
         lambda line: line,
     )
 
@@ -490,11 +490,11 @@ def _capture_studies(root: Path) -> dict[str, tuple[str, str]]:
     output, so the artefact names the page it was read from instead of inventing a command.
     """
     taken: dict[str, tuple[str, str]] = {}
-    result = root / "harness-local/agent-workflow/records/studies/s2-specificity/RESULT.md"
+    result = root / "harness-local/evidence/studies/s2-specificity/RESULT.md"
     try:
         said = result.read_text(encoding="utf-8", errors="replace")
         taken["s2-specificity.txt"] = (
-            "harness-local/agent-workflow/records/studies/s2-specificity/RESULT.md",
+            "harness-local/evidence/studies/s2-specificity/RESULT.md",
             _sentence(said, "UNSCORABLE"),
         )
     except OSError:

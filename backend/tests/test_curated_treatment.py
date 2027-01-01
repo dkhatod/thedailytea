@@ -1,7 +1,7 @@
 """A paper's treatment of one source: feature it always, or list it only.
 
 The owner's decision (plan §8.0, "Settings at scale", migration 0022): the reader sets
-one treatment on **the paper's link to a source** (`profile_sources.treatment`), so the
+one treatment on **the paper's link to a source** (`paper_sources.treatment`), so the
 same source can be featured in one paper and listed in another. Two values, and each is
 a rule the editor must keep:
 
@@ -172,8 +172,7 @@ async def test_source_treatment_is_read_per_paper_and_user(session: AsyncSession
         )
     await session.execute(
         text(
-            "UPDATE profile_sources SET treatment = 'list_only'"
-            " WHERE profile_id = :p AND user_id = :u"
+            "UPDATE paper_sources SET treatment = 'list_only' WHERE paper_id = :p AND user_id = :u"
         ),
         {"p": paper_a, "u": user},
     )
@@ -191,8 +190,8 @@ async def test_compose_passes_the_paper_treatment_to_the_editor(
     profile = await paper(session, user_id=user)
     result = await session.execute(
         text(
-            "UPDATE profile_sources SET treatment = 'list_only'"
-            " WHERE profile_id = :p RETURNING source_id"
+            "UPDATE paper_sources SET treatment = 'list_only'"
+            " WHERE paper_id = :p RETURNING source_id"
         ),
         {"p": profile},
     )

@@ -1,64 +1,49 @@
 ---
-governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
-verified: 2026-12-21
+governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py scripts/derive_manifest.py scripts/wave_materialize.py
+verified: 2026-12-31
 ---
 
 # Documentation
 
-## Start by task
+One row per task; start at the owner and follow only the next question.
 
-One row per task; the second link is the contract or evidence.
+## Start by task
 
 | Task | Start here | Next question |
 |---|---|---|
-| Run the app | [Development setup](development-setup.md) | [How do I contribute?](../CONTRIBUTING.md) |
-| Understand the product | [Reader goals](product-direction.md) | [Person, paper or edition?](product-architecture.md) |
-| Change Collection, Atlas, Settings | [Collection and discovery](product-architecture.md#collection-and-discovery) | [Design tensions](product-architecture.md#paper-settings-decisions-under-pressure) · [User flows](user-flows.md) |
-| Trace a service | [Technical architecture](ARCHITECTURE.md) | [Authentication and API](auth-and-api.md) |
-| Review the PostgreSQL redesign | [Architecture and proof](postgres-architecture.md) | [Reader scenarios](postgres-design.md) · proposal, not current schema |
-| Implement a database-backed feature | [Agent brief: one slice](postgres-implementation-brief.md) | [Guarantees](data-model.md) · [Seam review](extension-seams.md) |
-| Change stored data | [Data model and invariants](data-model.md) | [SQL and ER diagram](schema.md) |
-| Change a composition stage | [Composition engine](composition-engine.md) | [Cards](agent-context/README.md#composition-cards) · [Decisions](composition-engine-decisions.md) |
-| Add a source plugin | [Plugin SDK and trust boundary](plugins.md) | [Reserved seams](extension-seams.md) |
-| Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
-| Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
-| Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
-| Run the verifier gate | [Tests, CI and deployment](testing-and-deployment.md) | `make verify-changed BASE=<sha>` |
+| Self-host and operate | [README self-host](../README.md#self-host-with-docker) | [Spotify](connect-spotify.md) |
+| Run locally | [Development setup](development-setup.md) | [Databases](development-databases.md) · [Backup and reset](development-databases.md#backup-restore-and-reset) |
+| Product and Settings | [Product](product.md) | [Paper sections](paper-sections.md) |
+| Trace a service or boundary | [Architecture](ARCHITECTURE.md) | [Security and isolation](security-and-isolation.md) |
+| Change auth, roles or API | [Auth and API](auth-and-api.md) | [API errors](api-errors.md) · [Security and isolation](security-and-isolation.md) |
+| Jobs, queue, crash-safe publish | [Jobs and publishing](jobs-and-publishing.md) | [Data model](data-model.md) · [Architecture](ARCHITECTURE.md) |
+| Vision models, cut-outs, matting | [Vision pipeline](vision-pipeline.md) | [Picture facts](picture-facts.md) · [ONNX models & budgets](../backend/app/core/models/README.md) |
+| Inspect telemetry & test lake | [Observability](observability.md) | [Test visibility](testing-visibility.md) |
+| Handle API errors | [API errors](api-errors.md) | [Auth and API](auth-and-api.md) |
+| Change data or migrate | [Data model](data-model.md) | [Migrations](migrations.md) · [Schema](schema.md) |
+| Add a source plugin | [Plugins](plugins.md) | [Seams](extension-seams.md) · [Spotify](connect-spotify.md) |
+| Follow artists and releases | [Music follows](music-follows.md) | [Plugins](plugins.md) · [Data model](data-model.md) |
+| Manage extensions | [Extensions](extensions.md) | [Plugins](plugins.md) · [Seams](extension-seams.md) |
+| Change composition | [Composition engine](composition-engine.md) | [Operating](composition-engine-operating.md) · [Procedural sections](procedural-sections.md) |
+| Style, art, printed pages | [Style authoring](style-authoring.md) | [Composition packs](composition-packs.md) · [Art direction](art-direction.md) · [Drawing vocabulary](drawing-vocabulary.md) |
+| Reader, onboarding or notebook | [Reader](reader.md) | [Notebook](notebook.md) · [Reader boundary](extension-seams.md#reader-extension-boundary) |
+| Explain why a story printed | [Decision ledger](decision-ledger.md) | [Reader](reader.md) |
+| Name a product/code concept | [Terminology](terminology.md) | [Data model](data-model.md) |
+| Verify a change | [Tooling](tooling.md) | [Test visibility](testing-visibility.md) · [Test value](test-value.md) |
+| Agent harness, seams, defect replay | [Harness](../harness/README.md) | [Tooling](tooling.md) · [AGENTS](../AGENTS.md) |
+| Database design rationale | [PostgreSQL architecture](postgres-architecture.md) | [Data model](data-model.md) · [Schema](schema.md) |
+| History/mockups | [Archive](archive/README.md) | [Mockups](mockups/curated-edition/mixed.html) |
+| Contribute/check | [CONTRIBUTING](../CONTRIBUTING.md) | [Tooling](tooling.md) |
+| Report a vulnerability | [SECURITY](../SECURITY.md) | — |
 
-## Read in this order
+Command front door (one route each, no whole-page read first):
 
-**Reader intent → governing contract → current consumer**. Tests establish today. History: [what a paper can prove](data-model.md#what-a-paper-can-prove), [when a choice changes](product-architecture.md#when-a-choice-changes).
+- `make ext` — source plugins: list, scaffold from the checked recipe, offline check ([plugins](plugins.md), [extension seams](extension-seams.md)).
+- `make compose-ext` — desk, style and section packs: list, new, check, preview ([composition packs](composition-packs.md)).
+- `make explain ARGS=--map` — every Make target, what it proves and its cost ([tooling](tooling.md)).
+- `make search TERM="<pattern>"` — find where a string appears; exit 2 means the search did not run ([tooling](tooling.md)).
+- `make concepts` — check the concept ledger (`scripts/concepts.json`, [concepts](concepts.md)) against HEAD; `scripts/concepts.py` exits 1 when stale, `ARGS=--write` regenerates it, `ARGS=--families` prints the UNHOMED shared-last-word signal.
 
-## Current direction
+Skip list: `docs/archive/` is history and `docs/mockups/` is visual reference, never a current contract; `docs/concepts.md` is generated. `docs/mockups/curated-edition/tokens.generated.css` is written by `scripts/export_tokens.py` from `backend/app/curated/styles/magazine/tokens.json` and pinned by `backend/tests/test_curated_tokens.py`; never hand-edit it.
 
-Printed editions: [curated design](curated-edition-design.md), [page kit](curated-edition-page-kit.md), [Edition 1 milestone](curated-edition-design.md#16-the-edition-1-milestone-owner-1-december-2026).
-
-## The drawing vocabulary
-
-[Drawing vocabulary](drawing-vocabulary.md) connects marks to style rows; [mockups](mockups/curated-edition/README.md) guide printed pages, not controls.
-
-## The engine as built
-
-- [Composition engine](composition-engine.md): stages, contracts, style data and `PagePlan`.
-- [Decisions](composition-engine-decisions.md) · [Operating guide](composition-engine-operating.md) · [Gaps](composition-engine-gaps.md).
-
-## Reference
-
-| Concern | Focused reading |
-|---|---|
-| Reader | [Reading modes](reader-rebuild-design.md), [onboarding](onboarding.md) |
-| Personal material | [Notebook discovery](notebook-source-discovery-design.md), [marks](data-model.md), [Notebook study](reading-notebook-design.md) |
-| Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md), [third-party assets](third-party-assets.md) |
-| Composition | [The curated engine](composition-engine.md), [picture facts](picture-facts.md) |
-| Prior work | [Home](homepage-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md) |
-| Find a concept | [Concept index](concepts.md) — ledger, `make search TERM=<term>` |
-
-## Expired documents
-
-**Expired** material and [archived](archive/) pages are history; **partly expired** pages name retired sections. Old plans are not current behavior.
-
-## Conventions
-
-- One owner per topic; link, never copy; preserve incoming anchors.
-- Cite code as `file::symbol` (`repositories/read_state.py::forget`), not line ranges: `scripts/check_doc_citations.py` fails on a dead citation.
-- Declare `governs:` and `verified:` above the first heading; `scripts/check_doc_freshness.py` ages them. `> **Partly expired (DATE).**` is an expiry claim; a retired page says `Expired on DATE`. No secrets.
+Generated (never edit): [concepts](concepts.md) (`scripts/concepts.py --write`), [schema §3](schema.md) (`make schema-doc`); style exports `frontend/src/lib/settingsV5/generated/styleRows.ts` (`scripts/export_style_rows.py --write`) and `frontend/src/lib/curated/curated-fonts.css` plus `frontend/static/fonts/curated/shipped-assets-pins.json` (`scripts/export_faces.py --write`, `make faces-check`); `scripts/derive_manifest.py --ownership` owns every generated path's class, writer and conflict rule; `scripts/rederive.py` refreshes generated pins and `scripts/wave_materialize.py` materializes one source-only wave with a source-equivalence receipt ([tooling](tooling.md#derived-ownership-and-source-only-waves)).

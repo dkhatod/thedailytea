@@ -16,23 +16,31 @@
 	import Shape from './primitives/Shape.svelte';
 	import Text from './primitives/Text.svelte';
 	import './primitives/primitive.css';
-	import type { Palette, Primitive as One } from './page-plan';
-
+	import type { Palette, ReaderPrimitive as One } from './page-plan';
+	import type { PrintedLineRange } from '../reader/printedPassage';
 	interface Props {
 		primitive: One;
 		palette: Palette;
-		/** The first sheet a reader sees: its pictures load now, not when scrolled to. */
+		editionId?: string | null;
 		eager?: boolean;
 		interactive?: boolean;
+		highlight?: PrintedLineRange[] | null;
 	}
 
-	let { primitive, palette, eager = false, interactive = false }: Props = $props();
+	let {
+		primitive,
+		palette,
+		editionId = null,
+		eager = false,
+		interactive = false,
+		highlight = null
+	}: Props = $props();
 </script>
 
 {#if primitive.type === 'text'}
-	<Text {primitive} {palette} {interactive} />
+	<Text {primitive} {palette} {interactive} {highlight} />
 {:else if primitive.type === 'picture'}
-	<Picture {primitive} {palette} {eager} />
+	<Picture {primitive} {palette} {editionId} {eager} />
 {:else if primitive.type === 'shape'}
 	<Shape {primitive} {palette} />
 {:else if primitive.type === 'line' || primitive.type === 'rule'}
@@ -40,7 +48,7 @@
 {:else if primitive.type === 'marks'}
 	<Marks {primitive} {palette} />
 {:else if primitive.type === 'rows'}
-	<Rows {primitive} {palette} />
+	<Rows {primitive} {palette} {highlight} />
 {:else}
 	<PrimitiveArt {primitive} {palette} />
 {/if}

@@ -495,8 +495,7 @@ def test_an_item_that_cannot_fit_under_its_own_head_starts_the_next_page() -> No
     page would leave the same room again, so the stream runs on without it — the same mechanism
     an oversized lead head already uses. Before this, the pour fell through to "an item taller
     than the page prints anyway" and wrote the item into the room that was left, past the foot
-    (fullstory phone page 48: an article head leaving 78 px above a 228 px body picture,
-    `harness-local/agent-workflow/evidence/chrome4/`).
+    (fullstory phone page 48: an article head leaving 78 px above a 228 px body picture).
     """
     room = bottom() - frame().margin_top_px
     head = (
@@ -588,3 +587,42 @@ def test_a_hollow_section_merges_with_the_next_one() -> None:
     first = section(line(), name="lead")
     second = replace(section(line(), name="briefing"), starts_page=True)
     assert len(at(first, second).pages) == 1
+
+
+def test_a_stream_whose_tail_is_gaps_levels_its_last_page_columns() -> None:
+    """A read's last page balances its columns even when its stream ends on spacing gaps.
+
+    The tail's trailing gaps are spacing, not words: fill_column skips them, so the level
+    check that compared its end against the raw stream end fell back to the greedy fill and
+    left the second column a tenth full beside a full first (blind F-002).
+    """
+    items = [line(40, at_=n) for n in range(40)]
+    poured = at(section(*items, gap(12), gap(12)))
+    page = poured.pages[0]
+    left = [
+        text
+        for primitive in page.primitives
+        if primitive.x_px == column_x(page, 0)
+        for line_part in primitive.lines
+        if (text := line_part.text).startswith("line ")
+    ]
+    right = [
+        text
+        for primitive in page.primitives
+        if primitive.x_px == column_x(page, 1)
+        for line_part in primitive.lines
+        if (text := line_part.text).startswith("line ")
+    ]
+    assert len(left) + len(right) == 40
+    assert len(left) >= 16 and len(right) >= 16, (len(left), len(right))
+
+
+def test_a_spanning_item_on_a_continuation_page_terminates_and_prints_once() -> None:
+    """A marker-only fresh page must never loop when the next item spans the columns."""
+    from app.curated.flow.column_items import box_of
+
+    part = _part(900, lines=(TextLine(text="span", width_px=8),))
+    span = box_of((replace(part, w_px=646),), item_id="span")
+    poured = at(section(*[box(400) for _ in range(4)], span))
+    assert len(poured.pages) == 2
+    assert any(part.item_id == "span" for part in poured.pages[1].primitives)

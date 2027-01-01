@@ -28,7 +28,7 @@ from app.services.refresh import refresh_profile_sources
 from app.worker import work_tick
 from tests.feeds import PUBLIC, sign_up
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 STORIES = 6
 AT = dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.UTC)
@@ -86,7 +86,7 @@ async def _paper(api: httpx.AsyncClient, users: list[str]) -> tuple[uuid.UUID, s
     user_id = await sign_up(api, users)
     r = await api.post("/v1/sources/feed", json={"url": "https://stub.test/feed", "verify": False})
     assert r.status_code == 201, r.text
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
     return user_id, paper
 
 
@@ -122,14 +122,14 @@ async def _compose(
     paper: str,
     plugins: dict[str, LoadedPlugin],
 ) -> list[str]:
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
     async with stub.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
     job = (await api.get(f"/v1/jobs/{job_id}")).json()
     assert job["status"] == "succeeded", job
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     return [item["title"] for item in edition["items"]]
 

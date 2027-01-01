@@ -16,7 +16,8 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..block_parts import Part
+from ...runtime import memo as memo_mod
+from ..block_parts import Part, copy_part
 from ..keyed import Keyed, keyed
 from ..measure.block_layout import height_of
 from ..more_entries import MoreEntries, MoreEntry
@@ -30,6 +31,56 @@ from .page_build import Owner, blank, render, written
 #: Furniture words; air and group sizes stay style data.
 TITLE = "More"
 CONTINUED = "continued"
+
+
+def _number_key(number: LedgerNumber) -> tuple[object, ...]:
+    return (
+        number.key,
+        number.value,
+        number.unit,
+        number.sitting_minutes,
+        number.item_ids,
+        number.destination,
+    )
+
+
+def _more_key(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    entries: MoreEntries,
+    frame: Frame,
+    cuts: Mapping[str, Cut],
+    *,
+    first: int = 1,
+    colophon_page: int = 0,
+) -> tuple[object, ...]:
+    return (
+        id(style),
+        id(cuts),
+        id(facts),
+        id(frame),
+        tuple(plan.coming_up),
+        tuple((desk.desk_id, desk.name) for desk in plan.desks),
+        tuple(
+            (
+                entry.item_id,
+                entry.desk_id,
+                entry.source_id,
+                entry.title,
+                entry.source,
+                entry.length.text,
+                tuple(_number_key(number) for number in entry.length.numbers),
+                entry.reason.kind,
+                entry.reason.code,
+                tuple(sorted(entry.reason.params.items())),
+            )
+            for entry in entries.entries
+        ),
+        tuple(_number_key(number) for number in entries.counts),
+        first,
+        colophon_page,
+    )
 
 
 def _monument(entries: MoreEntries) -> Keyed:
@@ -77,7 +128,7 @@ def more_thin_note(
     )
 
 
-def more_pages(
+def _build_more_pages(
     style: Style,
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
@@ -88,7 +139,6 @@ def more_pages(
     first: int = 1,
     colophon_page: int = 0,
 ) -> list[Page]:
-    """The back page and its continuation; a day that owes nothing prints nothing."""
     if entries.is_empty():
         return []
     thin = len(entries.entries) <= _px_label(style, "more.thin.max_rows") and not _monument(entries)
@@ -229,6 +279,60 @@ def more_pages(
                 coming=coming if not left else None,
                 column_top=column_top,
             )
+        )
+    return pages
+
+
+def more_pages(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    entries: MoreEntries,
+    frame: Frame,
+    cuts: Mapping[str, Cut],
+    *,
+    first: int = 1,
+    colophon_page: int = 0,
+) -> list[Page]:
+    """The back page and its continuation; a day that owes nothing prints nothing."""
+    if entries.is_empty():
+        return []
+    memo = memo_mod.active()
+    key = (
+        _more_key(
+            style,
+            plan,
+            facts,
+            entries,
+            frame,
+            cuts,
+            first=first,
+            colophon_page=colophon_page,
+        )
+        if memo is not None
+        else None
+    )
+    if memo is not None and key is not None:
+        remembered = memo.more.get(key)
+        if (
+            remembered is not None
+            and remembered[0] is style
+            and remembered[1] is cuts
+            and remembered[2] is facts
+            and remembered[3] is frame
+        ):
+            memo.more.move_to_end(key)
+            memo.hits["more"] += 1
+            return list(remembered[4])
+    pages = _build_more_pages(
+        style, plan, facts, entries, frame, cuts, first=first, colophon_page=colophon_page
+    )
+    if memo is not None and key is not None:
+        memo.misses["more"] += 1
+        memo.remember_more(
+            key,
+            (style, cuts, facts, frame, tuple(pages)),
+            memo_mod.pages_bytes(pages),
         )
     return pages
 
@@ -406,7 +510,7 @@ def _written(units: list[_Unit]) -> tuple[list[Part], list[Owner]]:
     owners: list[Owner] = []
     y = 0
     for at, unit in enumerate(units):
-        parts.extend(replace(part, y_px=part.y_px + y) for part in unit.parts)
+        parts.extend(copy_part(part, y_px=part.y_px + y) for part in unit.parts)
         owners.extend(unit.owners)
         y += unit.height() + (unit.lead if at + 1 < len(units) else 0)
     return parts, owners
@@ -432,19 +536,19 @@ def _page(
     for side, units in enumerate(columns):
         column, column_owners = _written(units)
         parts.extend(
-            replace(part, x_px=part.x_px + side * (width + gutter), y_px=part.y_px + top)
+            copy_part(part, x_px=part.x_px + side * (width + gutter), y_px=part.y_px + top)
             for part in column
         )
         owners.extend(column_owners)
     base = top + max((_column_height(column) for column in columns), default=0)
     if coming is not None:
         come_y = base + _px_label(style, "more.coming.gap_px")
-        parts.extend(replace(part, y_px=part.y_px + come_y) for part in coming.parts)
+        parts.extend(copy_part(part, y_px=part.y_px + come_y) for part in coming.parts)
         owners.extend(coming.owners)
         base = come_y + coming.height()
     if cue is not None:
         parts.extend(
-            replace(part, y_px=part.y_px + base + _px_label(style, "more.colophon.gap_px"))
+            copy_part(part, y_px=part.y_px + base + _px_label(style, "more.colophon.gap_px"))
             for part in cue.parts
         )
         owners.extend(cue.owners)

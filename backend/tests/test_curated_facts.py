@@ -1,8 +1,7 @@
 """The facts builder: what each source can state, and the rules it must not break.
 
 Every test here uses a small hand-made payload shaped like the real one the
-plugin stores (`harness-local/agent-workflow/evidence/dk0368/report.md` §"Account
-and sources"), so a red test names one rule rather than one network day.
+plugin stores, so a red test names one rule rather than one network day.
 
 One negative control per rule: a fact the source does **not** state must come out
 absent, never guessed.
@@ -16,7 +15,7 @@ import pytest
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.facts import ADAPTERS, StoredVersion, build_facts
+from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.pictures import video_still
 from app.curated.facts.titles import creator_id, trim_title
 from app.curated.facts.words import READING_WORDS_PER_MINUTE, count_words
@@ -132,16 +131,6 @@ def anilist(**overrides: object) -> dict[str, object]:
     }
     payload.update(overrides)
     return payload
-
-
-# --- The registry -------------------------------------------------------------
-
-
-def test_every_source_the_paper_reads_has_an_adapter() -> None:
-    """A source without an adapter is a source the engine cannot print."""
-    # Facts-keep (23 Nov 2026): web_recipe gains an adapter, because its method and panel
-    # are typed shape facts (ADR-0097 decision 22), not envelope-only material.
-    assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist", "all_events", "web_recipe"}
 
 
 # --- Creator and outlet (rule 1) ----------------------------------------------

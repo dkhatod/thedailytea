@@ -18,13 +18,16 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationError, model_validator
 
 from .common import CuratedModel
 from .form_route import FormIds
+from .grid_spec import Grid
+from .token_overrides import apply_overrides
 from .tokens_error import TokenError
 from .tokens_space import RuleTones, Space
 
@@ -54,6 +57,7 @@ OWNED_KEYS = {
         "gutter_px",
         "line_px",
         "folio_bottom_px",
+        "min_width_px",
         "insets",
         "type_scale",
     ),
@@ -127,32 +131,6 @@ class TypeRole(CuratedModel):
     initial_caps_words: int | None = Field(default=None, ge=1)
     a4: Cell
     phone: PhoneCell
-
-
-class Grid(CuratedModel):
-    """One frame's geometry: the page, its margins, its columns, its insets and its folio."""
-
-    width_px: int = Field(gt=0)
-    height_px: int = Field(gt=0)
-    margin_left_px: int = Field(ge=0)
-    margin_right_px: int = Field(ge=0)
-    margin_top_px: int = Field(ge=0)
-    margin_bottom_px: int = Field(ge=0)
-    columns_px: list[int] = Field(min_length=1)
-    gutter_px: int = Field(ge=0)
-    line_px: int = Field(gt=0)
-    folio_bottom_px: int = Field(gt=0)
-    insets: dict[str, dict[str, int]] = Field(default_factory=dict)
-
-    @model_validator(mode="after")
-    def _columns_fill_the_content_width(self) -> Grid:
-        content = self.width_px - self.margin_left_px - self.margin_right_px
-        gaps = self.gutter_px * (len(self.columns_px) - 1)
-        if sum(self.columns_px) + gaps != content:
-            raise TokenError(
-                f"columns {self.columns_px} and {gaps} px of gutters do not fill {content}"
-            )
-        return self
 
 
 class Colour(CuratedModel):
@@ -310,7 +288,14 @@ class TokenSheet(CuratedModel):
     form: FormIds = Field(default_factory=lambda: FormIds(root={}))
 
     @classmethod
-    def load(cls, path: Path | str | None = None) -> TokenSheet:
+    def load(
+        cls,
+        path: Path | str | None = None,
+        *,
+        overrides: Mapping[str, Any] | None = None,
+        where: str = "tokens.json",
+        allow_new_type_roles: bool = False,
+    ) -> TokenSheet:
         """Read and validate the sheet. A malformed sheet raises, naming the file."""
         source = Path(path) if path is not None else DEFAULT_SHEET
         try:
@@ -319,7 +304,20 @@ class TokenSheet(CuratedModel):
             raise TokenError(f"no token sheet at {source}") from error
         except json.JSONDecodeError as error:
             raise TokenError(f"{source} is not JSON: {error}") from error
-        return cls.model_validate(data)
+        if overrides is not None:
+            apply_overrides(data, overrides, where, allow_new_type_roles=allow_new_type_roles)
+        try:
+            return cls.model_validate(data)
+        except ValidationError as error:
+            if overrides is None:
+                raise
+            first = error.errors()[0]
+            at = ".".join(str(one) for one in first.get("loc", ())) or "tokens"
+            raise TokenError(
+                f"{where}: token override refused at {at}: {first.get('msg')}",
+                code="token_override_invalid",
+                fix=f"State a valid value for {at} on the token sheet.",
+            ) from error
 
     # ---- references -------------------------------------------------------------------
     def value(self, path: str) -> Any:
@@ -472,7 +470,19 @@ def _whole(value: float) -> int:
     return round(value)
 
 
-def sheet_for(document: dict[str, Any], path: Path | str | None = None) -> dict[str, Any]:
+def sheet_for(
+    document: dict[str, Any],
+    path: Path | str | None = None,
+    *,
+    overrides: Mapping[str, Any] | None = None,
+    where: str = "tokens.json",
+    allow_new_type_roles: bool = False,
+) -> dict[str, Any]:
     """Resolve a merged style document's references and apply the sheet."""
-    sheet = TokenSheet.load(path)
+    sheet = TokenSheet.load(
+        path,
+        overrides=overrides,
+        where=where,
+        allow_new_type_roles=allow_new_type_roles,
+    )
     return sheet.apply(sheet.resolve(document, where="style"))

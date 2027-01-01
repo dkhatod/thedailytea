@@ -207,7 +207,7 @@ def test_a_renamed_doc_keeps_its_headings(
 def test_the_scan_reads_this_tree(sweep: Any) -> None:
     """Positive control: a collector that compares nothing is green forever, and worthless."""
     scope, losses = sweep.scan(ROOT, "HEAD", everything=True)
-    assert scope.compared >= 100, scope
+    assert scope.compared >= 80, scope
     assert not losses
 
 

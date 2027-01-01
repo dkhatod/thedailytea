@@ -1,4 +1,4 @@
-"""One refresh's fetch batches: run sources concurrently, defer what the deadline cut.
+"""One refresh's fetch batches: run sources with bounded concurrency, defer what the deadline cut.
 
 Split from `refresh.py` when it hit its recorded budget; the caller keeps the due-source
 selection and this module owns the per-source transaction, the deadline wait, and the
@@ -24,9 +24,11 @@ from app.plugins.sdk import RenderedPage
 from app.services.ingest import run_ingest
 from app.services.ingest_result import IngestResult
 from app.services.refresh_defer import record_deferrals
-from app.services.refresh_wait import wait_for_sources
+from app.services.refresh_wait import TaskWait, wait_for_sources
 
 logger = logging.getLogger("app.refresh")
+
+REFRESH_SOURCE_CONCURRENCY = 8
 
 
 async def run_batch(
@@ -45,58 +47,63 @@ async def run_batch(
     on_source: Callable[[uuid.UUID, int, str], None] | None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None,
     fence: tuple[int, str, int] | None,
+    wait: TaskWait | None = None,
 ) -> tuple[list[IngestResult], list[uuid.UUID]]:
-    """Fetch `source_ids` concurrently, one transaction each; return results and cut ids."""
+    """Fetch `source_ids` with bounded concurrency and one transaction each; return results."""
     deferred: list[uuid.UUID] = []
+    semaphore = asyncio.Semaphore(min(REFRESH_SOURCE_CONCURRENCY, len(source_ids)))
 
     async def one(source_id: uuid.UUID) -> IngestResult | None:
         started = time.monotonic() if on_source is not None else 0.0
         outcome = "failed"
-        async with session_factory() as session:
-            try:
-                result = await run_ingest(
-                    session,
-                    user_id=user_id,
-                    source_id=source_id,
-                    plugins=plugins,
-                    http=http,
-                    now=now,
-                    secrets_key=secrets_key,
-                    render=render,
-                    provider_apps=provider_apps,
-                    on_stage=(
-                        (
-                            lambda stage, duration, status: on_stage(
-                                source_id, stage, duration, status
+        try:
+            async with semaphore, session_factory() as session:
+                try:
+                    result = await run_ingest(
+                        session,
+                        user_id=user_id,
+                        source_id=source_id,
+                        plugins=plugins,
+                        http=http,
+                        now=now,
+                        secrets_key=secrets_key,
+                        render=render,
+                        provider_apps=provider_apps,
+                        on_stage=(
+                            (
+                                lambda stage, duration, status: on_stage(
+                                    source_id, stage, duration, status
+                                )
                             )
-                        )
-                        if on_stage is not None
-                        else None
-                    ),
-                    fence=fence,
-                )
-                await session.commit()
-                outcome = result.status
-                return result
-            except asyncio.CancelledError:
-                outcome = "deferred"
-                deferred.append(source_id)
-                raise
-            except Exception as exc:  # a database error on one source stays there
-                await session.rollback()
-                logger.warning("refresh source=%s error=%s", source_id, type(exc).__name__)
-                return None
-            finally:
-                if on_source is not None:
-                    try:
-                        on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
-                    except Exception as exc:
-                        logger.warning("source telemetry failed: %s", type(exc).__name__)
+                            if on_stage is not None
+                            else None
+                        ),
+                        fence=fence,
+                    )
+                    await session.commit()
+                    outcome = result.status
+                    return result
+                except Exception as exc:  # a database error on one source stays there
+                    await session.rollback()
+                    logger.warning("refresh source=%s error=%s", source_id, type(exc).__name__)
+                    return None
+        except asyncio.CancelledError:
+            outcome = "deferred"
+            deferred.append(source_id)
+            raise
+        finally:
+            if on_source is not None:
+                try:
+                    on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
+                except Exception as exc:
+                    logger.warning("source telemetry failed: %s", type(exc).__name__)
 
     tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
     if not tasks:
         return [], []
-    done = await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)
+    done = await wait_for_sources(
+        tasks, deadline_s=deadline_s, settle_after_s=settle_after_s, wait=wait
+    )
     return done, deferred
 
 
@@ -116,6 +123,7 @@ async def run_with_backfill(
     on_source: Callable[[uuid.UUID, int, str], None] | None,
     on_stage: Callable[[uuid.UUID, str, int, str], None] | None,
     fence: tuple[int, str, int] | None,
+    wait: TaskWait | None = None,
 ) -> list[IngestResult]:
     """Run the batches for one refresh, with one priority backfill for bounded deferrals."""
     params = {
@@ -131,6 +139,7 @@ async def run_with_backfill(
         "on_source": on_source,
         "on_stage": on_stage,
         "fence": fence,
+        "wait": wait,
     }
     results, deferred = await run_batch(session_factory, source_ids=source_ids, **params)
     backfill = await record_deferrals(

@@ -25,13 +25,13 @@ export async function loadPreferences(fetcher: typeof fetch = fetch, signal?: Ab
 	const prefs = data?.preferences;
 	if (typeof data?.saved !== 'boolean' || typeof data?.user_id !== 'string' || !data.user_id || typeof data?.write_token !== 'string' || !data.write_token || !prefs || (prefs.unit !== 'F' && prefs.unit !== 'C')) throw new Error('Invalid weather preferences');
 
-	if (prefs.mode !== undefined && prefs.mode !== 'manual' && prefs.mode !== 'device') throw new Error('Invalid weather mode');
+	if (prefs.mode !== 'manual' && prefs.mode !== 'device') throw new Error('Invalid weather mode');
 	let location: WeatherLocation | null = null;
 	if (prefs.location !== null) {
 		if (!prefs.location || prefs.location.version !== 1 || typeof prefs.location.label !== 'string') throw new Error('Invalid weather location');
 		location = locationRecord(prefs.location.label, prefs.location.latitude, prefs.location.longitude);
 	}
-	return { location, unit: prefs.unit, mode: prefs.mode ?? 'manual', userId: data.user_id, writeToken: data.write_token };
+	return { location, unit: prefs.unit, mode: prefs.mode, userId: data.user_id, writeToken: data.write_token };
 }
 
 /** A layout-scoped owner orders reads and writes across panel mounts. */

@@ -73,7 +73,11 @@
 	@media (max-width: 720px) {
 		.controls { width: auto; pointer-events: auto; }
 		.line, .ghosts, .plant, .miss, .chips { display: none; }
-		.row { gap: 8px; }
+		.row { flex-wrap: wrap; gap: 6px 8px; }
+		.back { padding: 6px 0; }
+		.keepsake { padding: 6px 14px; }
+		.lens { order: 2; flex: 1 1 100%; display: flex; box-sizing: border-box; }
+		.lens button { flex: 1 1 0; padding: 6px 8px; }
 		.back::before { content: ''; }
 	}
 </style>

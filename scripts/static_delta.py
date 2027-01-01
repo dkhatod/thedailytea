@@ -43,13 +43,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_TOOL_DIR = ROOT / "harness" / "bin"
-if str(_TOOL_DIR) not in sys.path:
-    # The ANSI/OSC-8 stripper has one owner in the visibility library, and this script imports it
-    # rather than keeping a second pattern (a copy here and one in `vitest_list` already drifted).
-    # Appended, never inserted at 0: `harness/bin/harness.py` would shadow the `harness` package for
-    # anything importing `harness.core` in this process (13 Dec).
-    sys.path.append(str(_TOOL_DIR))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 # Two neighbours, one job each. The page lives in its own module: this file sat exactly on its size
 # budget, and *measuring* (which tool said what, in which tree) and *saying* (which of it is yours)
@@ -68,7 +63,7 @@ from static_delta_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
     render,
     summary,
 )
-from tdt_test_visibility.text import ANSI  # noqa: E402 - after the path line above
+from tools.test_visibility.text import ANSI  # noqa: E402 - after the path line above
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PYREFLY_EXCLUDES = (

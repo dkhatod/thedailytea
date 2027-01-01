@@ -20,6 +20,9 @@ KIT_TIMEOUT ?= 300
 KIT_GUARD = MEMGUARD_KIT=$@ sh scripts/memguard.sh $(KIT_CAP) $(KIT_TIMEOUT)
 verify-fast: KIT_CAP := 6144
 verify-fast: KIT_TIMEOUT := 2400
+# Local smoke keeps fail-fast; verify-changed's whole-suite fallback exports 0 so every failure
+# is reported in one run (scripts/verify_changed.py::_run_stage).
+VERIFY_FAIL_FAST ?= 1
 
 # --- Setup (README.md, Setup) ---
 # setup.sh bootstraps uv if missing, then runs scripts/setup.py.
@@ -47,17 +50,32 @@ dev-worker:
 	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
-# A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
+# A build step, not a hand run: the cuts and their width tables, the reader's sheet, then the settings rows.
 # `faces-check` proves the committed files are the ones the style's rows state, offline;
 # `FACES_WRITE=1 make faces-check` rebuilds them first, then checks them.
 .PHONY: faces-check
 faces-check:
 	$(if $(FACES_WRITE),uv run python scripts/instance_curated_fonts.py && )uv run python scripts/instance_curated_fonts.py --check
 	$(if $(FACES_WRITE),uv run python scripts/export_faces.py && )uv run python scripts/export_faces.py --check
+	$(if $(FACES_WRITE),uv run python scripts/export_style_rows.py && )uv run python scripts/export_style_rows.py --check
 
-# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
+.PHONY: compose-ext
+compose-ext:
+	uv run python scripts/compose_ext.py $(if $(ARGS),$(ARGS),list)
+
+# --- Source plugin front door: list, new from the checked recipe, check offline (scripts/ext.py) ---
+# One route for a human and an agent: `make ext` lists, `make ext ARGS="new source <id> --dir <dir>"`
+# renders scripts/ext_recipe/source atomically, `make ext ARGS="check [<folder>]"` checks one plugin
+# or the whole repo (docs/extension-seams.md). Run scripts/ext.py directly for exit 0/1/2; make maps
+# any failure to 2. The shared example and drift tests live under scripts/tests/test_ext.py.
+.PHONY: ext
+ext:
+	uv run python scripts/ext.py $(if $(ARGS),$(ARGS),list)
+
+# --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py over tools/schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
-# exits 1 on drift. It needs a migrated database and prints a skip, exit 0, without one.
+# exits 1 on drift. Fail-closed: a database unreachable or not at this tree's Alembic head exits 2
+# NOT MEASURED (never a skipped pass); `ARGS=--fresh-db` creates, migrates and drops a disposable DB.
 .PHONY: schema-doc
 schema-doc:
 	uv run python scripts/gen_schema_doc.py $(ARGS)
@@ -71,15 +89,18 @@ setup-browsers:
 # file starts at its ceiling. A file already over a ceiling at its recorded budget is named debt, not
 # a failure (docs/decisions.md rule 4). Generated code and dev-only experiments are exempt by name in
 # scripts/check_sizes.py.
+DERIVED_MODE_SH = mode="$${DERIVED_GATE_MODE:-}"; if [ -z "$$mode" ]; then if [ "$${DERIVED_SOURCE_ONLY:-1}" = "0" ]; then mode=integration; else mode=source; fi; fi;
 check-sizes:
-	uv run python scripts/check_sizes.py
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes; else uv run python scripts/check_sizes.py; fi
 
-# The perf gate: the measured eval snapshot (harness/perf/eval.json) against the committed
-# baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, CI-safe (no database). Red
-# names the family share or the journey numbers; exit 2 is NOT MEASURED / NOT COMPARABLE (a
-# re-frozen pool is a new baseline, never a green comparison). `--write` records lower values
-# only; a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json. The loop and
-# its limits are docs/harness/PERF.md; `make explain ARGS=check-perf` says the same to a stranger.
+# The perf snapshot pin: compare the committed eval snapshot (harness/perf/eval.json) against
+# the committed baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, no database.
+# It does not measure and is not a live gate; a fresh `make eval ARGS=--record` measures.
+# Red names the family share or journey/p95/rss numbers; exit 2 is NOT MEASURED / NOT COMPARABLE
+# (missing/null p95 or rss_mb fields, or a re-frozen pool, are never green). `--write` records
+# lower values only; a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json.
+# Owner data: harness/perf/journeys.toml ([contract], [targets]) and scripts/perf_baseline.json;
+# docs owner: docs/tooling.md (Performance snapshot pin); `make explain ARGS=check-perf` says the same.
 .PHONY: check-perf
 check-perf:
 	uv run python scripts/check_perf.py $(ARGS)
@@ -102,7 +123,11 @@ check-comments:
 # PR gate must still see the whole tree. With no base and nothing uncommitted the tool refuses and
 # exits 2 rather than print a green it did not earn: it measured nothing, so a lane has no verdict.
 check-sizes-changed:
-	uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',) $(if $(filter command line,$(origin BASE)),--base '$(BASE)',)
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then \
+		uv run python scripts/derive_gate.py sizes $(if $(filter command line,$(origin BASE)),--base '$(BASE)',); \
+	else \
+		uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',) $(if $(filter command line,$(origin BASE)),--base '$(BASE)',); \
+	fi
 
 # A lane's number as a table, without the gate: for the changed files only, `now N  budget B
 # ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second
@@ -137,7 +162,7 @@ reachable:
 # default origin/main: a recipe passes BASE=<ref> only when a caller names it on the command line
 # (`CALLER_BASE_ARG`), and with no BASE the scripts resolve through `scripts/base_refusal.py::
 # start_sha()` (merge-base HEAD @{upstream}) or refuse exit 2 with `pass BASE=<sha>`.
-CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+CALLER_BASE_ARG = $(if $(and $(filter command line,$(origin BASE)),$(strip $(BASE))),--base '$(strip $(BASE))',)
 verify-docs:
 	uv run harness/bin/harness.py check --fail-on-seam $(CALLER_BASE_ARG)
 	uv run harness/bin/harness.py scrub
@@ -164,6 +189,14 @@ export SCRIPTS_TESTS := scripts/tests
 # corpus test pays the 300 s per-test guard on a miss.
 warm-compose:
 	uv run python -c "from app.curated.probes.review import build_real_bundles; build_real_bundles()"
+
+# Compose-cache retention: dry-run by default; ARGS=--apply removes. Policy comes from COMPOSE_CACHE_TTL_DAYS
+# (14), COMPOSE_CACHE_MAX_BYTES (2 GiB) and COMPOSE_CACHE_ACTIVE_GRACE_SECONDS (300); docs/tooling.md owns the contract.
+.PHONY: cache-prune cache-clear
+cache-prune:
+	uv run python scripts/edition_reel/cache_retention.py prune $(ARGS)
+cache-clear:
+	uv run python scripts/edition_reel/cache_retention.py clear $(ARGS)
 
 # The static lane of verify-fast, on its own: lint, format, types and file
 # sizes in seconds, with no test suite, corpus warm-up or frontend install.
@@ -238,7 +271,7 @@ ifeq ($(strip $(FILES)),)
 # `backend/app`, and a script nothing runs was invisible to both (`scripts/test_value.py` passed
 # every guard we owned while no gate read its answer). Whole-tree only, like the two doc sweeps: a
 # file list cannot select it. 1.6 s (557 files parsed), no suite.
-	uv run python scripts/reachable.py --check
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py reachable; else uv run python scripts/reachable.py --check; fi
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
@@ -260,7 +293,7 @@ ifeq ($(strip $(FILES)),)
 # worse" and "the checker changed" looked the same. The specifier is exact in pyproject.toml now;
 # this makes the version visible in the one place a reader of a red gate actually looks.
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
-	uv run python scripts/check_sizes.py
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes; else uv run python scripts/check_sizes.py; fi
 	uv run python scripts/check_perf.py
 	uv run python scripts/check_comments.py
 else
@@ -296,7 +329,7 @@ endif
 # (stated, not fatal) — the second is the one a lane cannot get from its own scope.
 verify-static-delta:
 	@echo "verify-static-delta: $(if $(filter command line,$(origin BASE)),comparing $(BASE) with the working tree,current state only — pass BASE=<sha> to attribute)"
-	uv run python scripts/static_delta.py $(CALLER_BASE_ARG)
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/static_delta.py --only ruff --only format --only pyrefly $(CALLER_BASE_ARG); else uv run python scripts/static_delta.py $(CALLER_BASE_ARG); fi
 
 # verify-static-changed selects the branch, not the working tree: the scoped form above, over the
 # python files this lane changed - committed on the branch and not yet, tracked or untracked. The
@@ -345,8 +378,10 @@ verify-contracts:
 # exit code), so every red ahead of this snippet stopped reddening the gate. Inside braces the
 # whole snippet is one command in the chain: a red ahead of it stops it.
 VULTURE_RATCHET_SCOPED = { touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi; }
+LAYOUT_INVARIANTS_GATE = { touched="$$(git diff --name-only "$$base")"; if printf '%s\n' "$$touched" | grep -Eq '^(backend/app/curated/|styles/|scripts/layout_invariants.py|backend/tests/curated_layout_invariants_fixtures.py)'; then echo "verify-static-changed: layout-invariant calibration (curated/style diff)"; uv run python scripts/layout_invariants.py --fixtures || exit $$?; else echo "verify-static-changed: layout-invariant calibration skipped — no curated/style file changed"; fi; }
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
+	git diff --check "$$base" || { echo "verify-static-changed: git diff --check red against $$base — fix trailing whitespace, conflict markers or blank lines at EOF"; exit 1; }; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
@@ -359,6 +394,7 @@ verify-static-changed:
 		$(VULTURE_RATCHET_SCOPED); \
 		uv run python scripts/check_doc_citations.py || exit $$?; \
 		$(CONTRACT_CHECK) --base "$$base" || exit $$?; \
+		$(LAYOUT_INVARIANTS_GATE); \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
@@ -366,9 +402,10 @@ verify-static-changed:
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
 	$(VULTURE_RATCHET_SCOPED) && \
-	uv run python scripts/check_sizes.py --changed "$$base" --base "$$base" && \
+	{ $(DERIVED_MODE_SH) if [ "$$mode" = "source" ]; then uv run python scripts/derive_gate.py sizes --base "$$base"; else uv run python scripts/check_sizes.py --changed "$$base" --base "$$base"; fi; } && \
 	$(CONTRACT_CHECK) --base "$$base" && \
 	uv run python scripts/check_comments.py --changed "$$base" && \
+	$(LAYOUT_INVARIANTS_GATE) && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
@@ -396,8 +433,8 @@ verify-static-changed:
 # before `verify_changed.py` resolves a base or runs any child.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
-	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	@$(DERIVED_MODE_SH) if [ "$$mode" != "source" ]; then case "$(ARGS)" in *--scope*) ;; *) uv run python scripts/tip_stamps.py --signal || exit $$?;; esac; fi; \
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG) $(ARGS)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
@@ -414,7 +451,7 @@ verify-fast:
 	  --advisory "faces-check=$(MK) --no-print-directory faces-check" \
 	  --stage "static=$(MK) --no-print-directory verify-static" \
 	  --stage "imports=uv run lint-imports" \
-	  --stage "suite=$(KIT_GUARD) uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) -x -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
+	  --stage "suite=$(KIT_GUARD) uv run python tools/observe run verify-fast -- uv run pytest backend/tests harness/tests $(REEL_TESTS) $(SCRIPTS_TESTS) $(if $(filter 0,$(VERIFY_FAIL_FAST)),,-x) -q -m 'not slow' -n auto --dist loadfile -p no:randomly" \
 	  --stage "frontend=cd frontend && npm run check"
 
 # The engine A/B instrument (docs/composition-engine-operating.md). One day composed two ways,
@@ -468,7 +505,8 @@ grab-probe:
 bench:
 	uv run python scripts/probes/compose_bench.py $(ARGS)
 
-# The visible evaluation loop (docs/harness/PERF.md; perf-loop-design + ecosystem-scout §(b)):
+# The visible evaluation loop (owner: scripts/probes/eval.py, harness/perf/journeys.toml,
+# docs/tooling.md; perf-loop-design + ecosystem-scout §(b)):
 # scorecard (journeys x stages), bottleneck leaderboard and the 10x ladder. One command answers
 # "where does the reader's wait go, and how far are we from 10x?".
 #
@@ -561,9 +599,8 @@ reel-loop:
 	uv run python scripts/edition_reel/loop.py $(ARGS)
 
 # --- One showcase page, poured from a definition and shot by the real reader (scripts/showcase_png.py; docs/drawing-vocabulary.md) ---
-# `ARGS="--showcase atelier"` names a definition under
-# harness-local/agent-workflow/evidence/foundation/showcases/. Frames, port and output directory are
-# its own flags (`--frames a4,phone`, `--port 0`, `--out`).
+# `ARGS="--showcase atelier"` names a local showcase definition. Frames, port and output
+# directory are its own flags (`--frames a4,phone`, `--port 0`, `--out`).
 showcase-png:
 	uv run python scripts/showcase_png.py $(ARGS)
 
@@ -603,7 +640,7 @@ verify-commit:
 # `$(CURDIR)` wrote a worktree's runs into a lake nobody reads.
 .PHONY: test-visible
 test-visible:
-	uv run python harness/bin/observe run test-visible -- \
+	uv run python tools/observe run test-visible -- \
 		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
 		--dist loadfile -p no:randomly
 
@@ -740,6 +777,10 @@ test-env-stripped:
 		backend/tests/test_facts_brief.py \
 		backend/tests/test_facts_chrome_blocks.py \
 		backend/tests/test_facts_discussion.py
+	env -i PATH="$$PATH" HOME="$$HOME" uv run pytest -q -rs \
+		backend/tests/test_account.py \
+		backend/tests/test_connections_rules.py \
+		backend/tests/test_setup_no_docker.py
 
 # --- Bombadil trial: the source-settings card (docs/bombadil-trial-design.md) ---
 # Nightly only, never on a pull request: one surface, one invariant (a source's
@@ -809,10 +850,10 @@ impact-base:
 REPORT ?= slow
 .PHONY: visibility-ingest visibility-report
 visibility-ingest:
-	uv run python harness/bin/observe ingest
+	uv run python tools/observe ingest
 
 visibility-report:
-	uv run python harness/bin/observe report $(REPORT)
+	uv run python tools/observe report $(REPORT)
 
 # MTTC: the harness's own number — a test file's first red to the run that attributed it
 # (docs/testing-visibility.md §1). The tool has four states and four codes; make returns 2 for
@@ -820,7 +861,7 @@ visibility-report:
 MTTC_LEGEND ?= 0 = measured report; 3 = UNKNOWN, insufficient history; 2 = measured nothing; 1 = broken lake
 .PHONY: mttc
 mttc:
-	@uv run python harness/bin/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
+	@uv run python tools/observe mttc; rc=$$?; echo "mttc: exit $$rc — $(MTTC_LEGEND)" >&2; exit $$rc
 
 # Fault-injection drills: prove stated fallbacks under injected faults
 # (absent corpus, absent models, shrunk ceiling parameter, drifted DB) — env-level
@@ -848,7 +889,13 @@ docs: docs-openapi docs-validate
 # artefacts differ. It does not depend on `docs-validate`, so a missing validator
 # cannot block the drift check.
 docs-drift: docs-openapi
-	git diff --exit-code openapi.json frontend/src/lib/api/generated
+	@$(DERIVED_MODE_SH) if [ "$$mode" = "source" ] && [ "$${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then \
+		changed="$$(git diff --name-only -- openapi.json frontend/src/lib/api/generated)"; \
+		echo "docs-openapi source mode: generation succeeded; integration regenerates committed output ($${changed:-unchanged})"; \
+		git checkout -- openapi.json frontend/src/lib/api/generated; \
+	else \
+		git diff --exit-code openapi.json frontend/src/lib/api/generated; \
+	fi
 
 # Sabotage: prove every guard *can* fail. Each entry mutates one file, asserts
 # the gate goes red for that guard's own reason string, restores the file byte
@@ -949,35 +996,55 @@ walls-refresh:
 	uv run python scripts/tip_stamps.py --refresh $(ARGS)
 
 # --- The landing floor: one command a lander runs (`scripts/land_check.py`) ---------------
-# `make land-check BASE=<sha>` sequences the existing verbs -- the owner tests by the diff, the
+# `make land-check [BASE=<sha>]` sequences the existing verbs -- the owner tests by the diff, the
 # parity trio, `check_sizes --changed`, the static delta, `check_comments.py` whole tree (the
 # unmarked-comment pins; 2 s, and the only place CI ran no whole-tree pin gate), the pins
 # re-derived and `tip-audit --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
-# exit 2 NOT MEASURED when BASE is missing or is not a sha. `LANE=<lane>` (or
+# exit 2 NOT MEASURED when BASE is not a sha. `verify.yml`'s backend job runs it; the lane's
+# local pre-push route is `make prepush`. Bare, it resolves the branch base through
+# `scripts/static_changed.py --print-base`
+# (claim sha, else upstream merge-base; `BASE=<sha>` overrides), so a stacked PR diffs its own
+# PR base, never the last landed receipt. CI passes the PR base from `scripts/land_floor.py` for
+# pull requests and the bounded push before sha (or a landed floor at/after it) for pushes. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
-# touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
+# touching code needs a landable review verdict in the local review ledger
 # (docs/config only owes none). LANE is the channel that does not collide with ARGS:
 # GNU Make 3.81 exports a command-line override into the recipe environment as well as
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
 # `verify.yml` calls it on every pull request and push; the landing gate is
 # `make verify-changed BASE=<sha>` and `land-check` keeps owner-tests=verify-changed. `make
-# land-suite` is an optional/manual whole Python truth run (every pytest root in
+# land-suite [BASE=<sha>]` is an optional/manual whole Python truth run (every pytest root in
 # `land_suite_config.SUITE_PATHS`) on a clean tree in parallel (`-n auto --dist loadfile -p
 # no:randomly`; `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2),
 # writing `.cache/land/suite_green.json` `{digest, sha, scope, passed, failed, skipped, xfail,
 # corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the
 # receipt); it is not a landing obligation and no local floor or push/PR CI reads or requires the
-# receipt (verify.yml's land-suite job is workflow_dispatch-only). No check re-reads it and
+# receipt (verify.yml's land-suite job is workflow_dispatch-only). Passing BASE=<merge sha>
+# forwards --base to land_check --suite so the landing's shadow selection is recorded at the
+# clean tree's head sha beside the truth run; `make escape-rate` joins them. No check re-reads it and
 # `walls-refresh` never does. One script hosts both modes and owns the argv nightly's
 # `scripts/known_reds.py` reuses; the verbs and gates are unchanged. `make land-corpus` runs
 # every corpus-referencing test file
 # where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
 # the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
+# --- The local prepush gate (scripts/prepush.py) ---
+# `make prepush [BASE=<sha>] [ARGS=--dry-run]` is the one local pre-push route: `git diff --check`,
+# the static docs-example layer and the CI floor with read-only pins (`scripts/rederive.py
+# --check`, never rewriting the tree) with one line per stage. It labels CI work not reproduced
+# locally; `--dry-run` audits nightly/verify triggers and prints the plan, CI jobs and aggregator
+# note. Exit 0 green, 1 red, 2 NOT MEASURED, and red outranks NOT MEASURED; `scripts/prepush.py`
+# owns the contract. Bounded: skips corpus-quality and never runs land-suite or verify-full. CI
+# remains the gate; this is its local preflight.
+.PHONY: prepush
+prepush:
+	uv run python scripts/prepush.py $(CALLER_BASE_ARG) $(ARGS)
+
 .PHONY: land-check land-suite land-corpus
 land-check:
-	uv run python scripts/land_check.py $(CALLER_BASE_ARG) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
+	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
+	uv run python scripts/land_check.py --base "$$base" $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 land-suite:
-	uv run python scripts/land_check.py --suite
+	uv run python scripts/land_check.py --suite $(CALLER_BASE_ARG)
 land-corpus:
 	uv run python scripts/land_check.py --corpus
 
@@ -1130,7 +1197,7 @@ explain:
 
 # --- The agent-facing gate, set up thin: frozen plain-English obligations with a checker and a ---
 # witness each (`scripts/obligations_check.py`, `harness/obligations.toml`). Not wired into
-# verify-static: the gate decision follows review of the spike (docs/harness/OBLIGATIONS.md).
+# verify-static: the gate decision follows review of the spike.
 # With no ARGS every rule runs and prints its state + cost; `ARGS="--base <sha>"` runs only rules
 # whose applies_to matches the diff; `ARGS=--verify-witnesses` checks every witness exists;
 # `ARGS="--freeze --version <N>"` is the owner action that bumps the version and the digest.
@@ -1172,15 +1239,15 @@ worktrees:
 # names no field · 2 NOT MEASURED the model could not be imported or read.
 .PHONY: config
 config:
-	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
+	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),) $(if $(PROFILE),--profile $(PROFILE),)
 
 # --- The door: `make help` is six static lines pointing at the four agent verbs and the routers ---
 # A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`
 # was `No rule to make target 'help'`, and `make explain` -- the full inventory -- was announced by
 # nothing, so the door was only found by choosing to read a page. The generated card that used to
 # render here was a third router and was deleted by the owner's ruling (16 Dec); this door is a
-# static echo of the four agent verbs in `docs/harness/MAP.md`, the full inventory (`make explain
-# ARGS=--map`) and the question router (`docs/harness/README.md`), and nothing else.
+# static echo of the four agent verbs, the full inventory (`make explain ARGS=--map`) and the
+# question router (`docs/README.md`), and nothing else.
 # `scripts/tests/test_tool_inventory.py::test_first_minute` holds it: exit 0, three or more commands
 # in the output that `make -n` resolves, and no more lines than this static ceiling.
 .PHONY: help
@@ -1193,7 +1260,7 @@ help:
 	@echo "The task map: docs/README.md"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
-# The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
+# The instrument maintenance bar says an instrument is maintained when it is
 # invoked, consumed, and *proven able to refuse*. The first two are a grep; the third is a run, and
 # on 14 Dec it was a person: a blind reviewer spent 75 minutes finding a `capacity-report` that
 # printed `—` in every cpu_s column of a real receipts file and exited 0. This runs one malformed
@@ -1260,12 +1327,11 @@ concepts:
 # greps for 'enlarge'." Every row is derived on the run from five sources (contracts, the critic
 # rule registry, decision functions, constants and style rows, and the tests that assert them) with
 # `file:line`, the identifier it is called by there, and the kind of ownership -- no hand-written
-# map. A word with no contract owner also gets the tree's own word for it: the words written on the
-# same prose line anywhere in `backend/app` (a shared line is the tree's claim that two words name
-# one thing, and the row prints that line, so a reader can disagree), which is how a reader's
-# `enlarge` reaches `contracts/picture_scale.py`, whose words are `upscaled` and `max_factor`. A
-# word nothing owns exits 2 and names the nearest words the index does hold, never a green empty
-# table.
+# map. A term also gets the tree's own words for it: the words written on the defining prose line
+# in `backend/app` (a shared line is the tree's claim that two words name one thing, and the row
+# prints that line, so a reader can disagree); that links `enlarge` to `upscaled`, which is how
+# `contracts/picture_scale.py` states the rule beside its `enlarged_*` fields. A word nothing owns
+# exits 2 and names the nearest words the index does hold, never a green empty table.
 #   make owns TERM=enlarge            # the owners, the bridge, and no prose
 #   make owns TERM=caption ARGS=--all # every row, not the first ten
 #   make owns TERM=air ARGS=--json    # the rows as data, for a caller
@@ -1302,16 +1368,11 @@ measure:
 	uv run python scripts/measure.py "$(TERM)" $(ARGS)
 
 # --- Search truth: is a search's silence an answer, or a blind spot? ---------------------------
-# On 15 Dec a blind lane searched for a phrase, got nothing, and spent five minutes re-running with
-# different flags: an empty result and a broken search print the same nothing. Two facts made that
-# undecidable — `.gitignore:12` hides `harness-local/` (so a root search cannot see the standard or
-# the briefs, and said so nowhere), and an `rg` exit code of 1 (searched, absent) and 2 (never ran)
-# arrive with the same empty stdout. This page proves both halves on a phrase known to be in a known
-# file and a phrase known not to exist, then prints the paths a search does *not* look at. It also
-# fails when the `.ignore` whitelist widens back onto corpus/cache/review (the whitelist used to
-# re-include all of `harness-local/`: 5709 files, 3.4 GB per root search) and when the `.ignore` is
-# missing from a worktree (prose invisible: 442 files, 373 of them briefs). Exit 0 every half held ·
-# 1 a half is blind, named on the page · 2 nothing could be measured — never green.
+# An empty result and a broken search print the same nothing. This page proves both halves on a
+# phrase known to be in a known file and one known not to exist, then prints the paths a search
+# does *not* look at. It fails when a default search walks per-developer local material or hides
+# product docs. Exit 0 every half held · 1 a half is blind, named on the page · 2 nothing could be
+# measured — never green.
 .PHONY: search-selftest
 search-selftest:
 	$(KIT_GUARD) uv run python scripts/check_search_truth.py $(ARGS); rc=$$?; echo "search-selftest: exit $$rc — 0 every half held · 1 a half is blind · 2 not measured" >&2; exit $$rc
@@ -1322,7 +1383,7 @@ search-selftest:
 # re-derived after it had landed, "25/26 guards bit" over two unmeasurable gates, a dedupe key
 # that collapses six runs. The premise index above answers the tree; this answers ONE brief's own
 # `| premise | command |` rows, before the lane reads four files, and refuses rather than warns.
-# The lane's second command: `make brief-check BRIEF=harness-local/agent-workflow/briefs/x.md`.
+# The lane's second command: `make brief-check BRIEF=<path>`.
 # Exit 0 every verifiable row OK · 1 a row ABSENT/DRIFTED (named, with its exit code) · 2 nothing
 # was verifiable (no table, or a table of prose). BRIEF= empty sweeps the active set and counts.
 BRIEF ?=
@@ -1394,7 +1455,7 @@ verdict:
 # `scripts/` or `harness/` (coverage_collect skips both), or a red already on your base.
 # 0 green, 1 red, 2 could not be measured (and no stage is red) -- see the named stage; a dirty
 # tree is reported, never fatal. make reports 2 for any failed recipe, so the tool's own code is
-# the last line it prints. See docs/harness/HOWTO-tooling.md and `make explain ARGS=quick`.
+# the last line it prints. See `make explain ARGS=quick`.
 # ADR 0195 puts the two recordable populations here, where a lane asks what the affected stage can
 # see: `scripts/denominator.py`'s `recordable_line`, the facts the deleted `quick` registry row held.
 .PHONY: quick
@@ -1406,7 +1467,7 @@ quick:
 # 21 make targets were named in tooling pages and defined nowhere (`make board`, `make impact`,
 # `make interview`, `make routine`, `make worktrees`): the page said "use this", the tool said
 # "there is no this", and the agent either invented a substitute or spent a turn guessing.
-# Enforced on what a lane reads NOW (`docs/harness/`, `AGENTS.md`, `briefs/HEAD.md`); a prompt for
+# Enforced on what a lane reads NOW (`docs/`, `AGENTS.md`, `harness/README.md`); a prompt for
 # a finished lane is history and only printed. Backticks are the heuristic -- `make the page valid`
 # is English, `` `make selftest` `` is an instruction -- so prose cannot red this gate.
 .PHONY: vocabulary
@@ -1480,7 +1541,7 @@ cost:
 	uv run python scripts/cost.py $(ARGS) -- $(CMD)
 
 # --- Capacity: what each command class costs, then the rung the queue books (docs/testing-visibility.md) ---
-# The design of record is `docs/harness/CAPACITY.md`, and the correction that
+# The design of record is `harness/harness.toml`, and the correction that
 # governs it is the owner's: the scarce resource is **CPU, not RAM**. Tests were saturating the
 # machine and slowing the owner's own work while the 2.3 GB peaks never hurt, so this reads `cpu_s`
 # (utime+stime, written by `scripts/memguard.sh` since the capacity lane) beside wall `seconds`.
@@ -1646,16 +1707,6 @@ ops:
 	@$(or $(wildcard .venv/bin/python),uv run python) scripts/ops.py $(ARGS); rc=$$?; echo "ops: exit $$rc — $(OPS_LEGEND)" >&2; exit $$rc
 
 
-
-# --- The private briefs gate (harness-local/agent-workflow/briefs/lint.py) ---
-# `harness-local/` is not versioned, so no CI can run this and a clone without the private tree has
-# no briefs to check: the script exits 2 there rather than green, the same rule `make verdict` uses
-# when its lake is absent. Active briefs only — `archive/` is history and passing it through today's
-# markers would demand that the past be rewritten. Exits 1 on a brief missing a marker or a
-# read-first doc at or above 4 096 B, 2 when it measured nothing.
-.PHONY: briefs-lint
-briefs-lint:
-	$(or $(wildcard .venv/bin/python),uv run python) harness-local/agent-workflow/briefs/lint.py
 
 # --- Review stacks: one PR, three questions (scripts/pr_stack.py) ---
 # Hundreds of commits in one diff is a submission, not a review. scripts/stack_rules.json says which

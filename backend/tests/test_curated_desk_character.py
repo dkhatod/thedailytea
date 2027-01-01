@@ -22,10 +22,10 @@ from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.plan_assemble import palette_for_look
 from app.curated.styles import style_document
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import drawn_picture, edition, facts
+from tests.curated_editor_fixtures import edition, facts
+from tests.curated_picture_fixtures import drawn_picture
 
 #: The Anime desk as a Watching subsection: five values, and the route that draws it.
-#:
 #: The id is the fixture's own (`anime.sub`), not `anime`: the shipped style holds an Anime desk
 #: since ADR-0148, and a fixture that reused the id could not load its own row.
 ANIME_DESK = {

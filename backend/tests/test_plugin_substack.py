@@ -104,7 +104,7 @@ async def test_include_paid_keeps_paid_posts_and_asks_the_archive(substack) -> N
     """On, the previews are stored; the paper refuses them, not the plugin.
 
     The archive is still asked: a free post must keep printing, and only the
-    archive can prove which posts are free (docs/adr/0070).
+    archive can prove which posts are free (docs/plugins.md).
     """
     web = FakeSubstack(feed(*POSTS, generator="Substack"))
     result = await substack.fetch(web.ctx(), {"url": FEED_URL, "include_paid": True})
@@ -126,7 +126,7 @@ async def test_a_post_the_archive_does_not_list_is_kept_and_marked_unverified(
     The archive answers one page of the newest 25 (no `offset`), so a post it
     does not mention may be old, or may be newer than its snapshot. The plugin
     stores what it read and says it could not prove it; the paper refuses it and
-    the edition's source snapshot counts it (docs/adr/0070).
+    the edition's source snapshot counts it (docs/plugins.md).
     """
     web = FakeSubstack(feed(*POSTS, ("unlisted", "Unlisted"), generator="Substack"))
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
@@ -159,8 +159,8 @@ async def test_an_unreadable_archive_stores_every_post_unverified(substack, arch
 
     It used to fail the run: five sources fetched perfectly and showed an error
     instead, because a lookup nobody can act on was treated as the source's own
-    failure (docs/adr/0061). It still does not fail the run; now it also does
-    not claim a body is whole (docs/adr/0070).
+    failure (docs/plugins.md). It still does not fail the run; now it also does
+    not claim a body is whole (docs/plugins.md).
     """
     web = FakeSubstack(feed(*POSTS, generator="Substack"), archive)
     result = await substack.fetch(web.ctx(), {"url": FEED_URL})
@@ -176,7 +176,7 @@ async def test_an_archive_network_failure_is_a_lost_proof_not_a_failed_source(
 
     The exception must not escape the plugin: the ingest host would turn it into
     `unreachable` and mark a source failed whose feed fetched perfectly
-    (docs/adr/0061), and the posts would not even be stored for the count.
+    (docs/plugins.md), and the posts would not even be stored for the count.
     """
     document = feed(*POSTS, generator="Substack")
 

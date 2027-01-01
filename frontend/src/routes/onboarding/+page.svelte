@@ -1,13 +1,27 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { buttonClass, linkClass } from '#lib';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
+	import SettingsPopup from '../../lib/settings/SettingsPopup.svelte';
+	import SourceSetupCard from '../../lib/settings/SourceSetupCard.svelte';
+	import type { FieldError } from '../../lib/settings/validate';
 	import CreatePaperForm from './CreatePaperForm.svelte';
 	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const setupResult = $derived(
+		form && form.action === 'setupSource'
+			? (form as { message?: string; errors?: FieldError[] })
+			: null
+	);
+
+	function closeSetup(event?: MouseEvent) {
+		event?.preventDefault();
+		void goto('/onboarding');
+	}
 
 	const working = $derived(
 		data.stage === 'progress' && ['pending', 'running'].includes(data.job.status)
@@ -54,8 +68,8 @@
 			<section class="mx-auto mt-10 max-w-2xl" aria-live="polite">
 				<div class="rounded-md border border-(--pp-red) p-6" role="alert">
 					<h2 class="text-xl font-bold">We couldn’t finish your first edition</h2>
-					<p class="mt-2">{(data.stage === 'progress' && pageLimitMessage(data.job.error)) || 'Your paper and sources are saved. You can try composing again.'}</p>
-					{#if data.stage === 'progress' && data.job.error === 'edition_page_limit'}
+					<p class="mt-2">{(data.stage === 'progress' && pageLimitMessage(data.job.error?.code)) || 'Your paper and sources are saved. You can try composing again.'}</p>
+					{#if data.stage === 'progress' && data.job.error?.code === 'edition_page_limit'}
 						<a href="/sources" class={linkClass}>Review paper settings</a>
 					{/if}
 					<form method="POST" action="?/createPaper" class="mt-5">
@@ -104,4 +118,19 @@
 			{/if}
 		</div>
 	</main>
+{/if}
+
+{#if data.stage === 'welcome' && data.openSetup}
+	<SettingsPopup onclose={() => closeSetup()}>
+		{#key `${data.openSetup.id}:${data.setupLink ?? ''}`}
+			<SourceSetupCard
+				plugin={data.openSetup}
+				link={data.setupLink ?? ''}
+				result={setupResult}
+				action="?/setupSource"
+				closeHref="/onboarding"
+				onclose={closeSetup}
+			/>
+		{/key}
+	</SettingsPopup>
 {/if}

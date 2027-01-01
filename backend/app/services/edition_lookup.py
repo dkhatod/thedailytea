@@ -1,5 +1,3 @@
-"""The by-number edition lookup for the open path (read-path-1)."""
-
 from __future__ import annotations
 
 import uuid
@@ -8,7 +6,6 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.edition_lookup import EditionLookupRepo
-from app.services.editions import list_editions
 
 
 async def edition_by_number(
@@ -19,34 +16,20 @@ async def edition_by_number(
     number: int,
     recent_limit: int,
 ) -> dict[str, Any] | None:
-    """The edition with that number, its neighbours, and the newest sidebar page.
-
-    `None` means the paper has no such edition for this reader (unknown number, or a
-    paper that belongs to someone else — both answer 404).
-    """
-    repo = EditionLookupRepo(session)
-    match = await repo.by_number(profile_id=profile_id, user_id=user_id, number=number)
+    """One edition by number, its nearest neighbours and recent page; None when absent."""
+    rows = await EditionLookupRepo(session).opening(
+        profile_id=profile_id, user_id=user_id, number=number, recent_limit=recent_limit
+    )
+    match = next((row for row in rows if row["is_match"]), None)
     if match is None:
         return None
-    previous_number = match["previous_number"]
-    next_number = match["next_number"]
-    neighbours = await repo.neighbours(
-        profile_id=profile_id,
-        user_id=user_id,
-        previous=int(previous_number) if previous_number is not None else None,
-        next=int(next_number) if next_number is not None else None,
-    )
-    recent = await list_editions(
-        session,
-        profile_id=profile_id,
-        user_id=user_id,
-        limit=recent_limit,
-        cursor=None,
-    )
+    previous = next((row for row in rows if row["is_previous"]), None)
+    following = next((row for row in rows if row["is_next"]), None)
+    recent = [dict(row) for row in rows if row["is_recent"]]
     return {
         "edition": dict(match),
-        "previous": dict(neighbours[int(previous_number)]) if previous_number is not None else None,
-        "next": dict(neighbours[int(next_number)]) if next_number is not None else None,
-        "recent": [dict(row) for row in recent],
+        "previous": dict(previous) if previous is not None else None,
+        "next": dict(following) if following is not None else None,
+        "recent": recent,
         "has_more": len(recent) == recent_limit,
     }

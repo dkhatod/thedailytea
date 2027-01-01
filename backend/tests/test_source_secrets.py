@@ -1,4 +1,4 @@
-"""Source secrets at rest (docs/adr/0014). Pure; no database."""
+"""Source secrets at rest (docs/plugins.md). Pure; no database."""
 
 from __future__ import annotations
 

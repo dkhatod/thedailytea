@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import WeatherControl from '#lib/weather/WeatherControl.svelte';
 		import WeatherBackdrop from '#lib/weather/WeatherBackdrop.svelte';
-	import { provideHomeWeather, type HomeWeather } from '../lib/weather/context';
+	import { isWeatherPage, provideHomeWeather, type HomeWeather } from '../lib/weather/context';
 	import AppearanceProvider from '#lib/weather/AppearanceProvider.svelte';
 	import './night.css';
 
@@ -16,7 +16,7 @@
 	import RevealCurtain from '../lib/onboarding/RevealCurtain.svelte';
 
 	provideDeliveryLifecycle(createDeliveryLifecycle(() => window.sessionStorage));
-	const weather = $state<HomeWeather>({ theme: 'neutral', delivering: false });
+	const weather = $state<HomeWeather>({ theme: 'neutral' });
 	provideHomeWeather(weather);
 
 	const reveal = createRevealLifecycle();
@@ -37,13 +37,13 @@
 		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
 	);
 
-	const weatherPage = $derived(['/home', '/archive', '/profile', '/sources'].includes(page.url.pathname));
+	const weatherPage = $derived(isWeatherPage(page.url.pathname, page.route.id));
 	// The recipe box is a workspace too: writing a recipe needs the room, and a
 	// fifth primary destination would crowd the four the paper already has.
 	const settingsWorkspace = $derived(
 		page.route.id === '/papers/[slug]/settings' || page.route.id === '/papers/[slug]/atlas' || page.route.id === '/recipes'
 	);
-	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
+	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]' || page.route.id === '/papers/[slug]/editions/[number]/print');
 	let { children }: LayoutProps = $props();
 </script>
 
@@ -53,7 +53,7 @@
 
 <AppearanceProvider>
 {#if !desk && !settingsWorkspace && !editionReader && !authRoute && page.url.pathname !== '/onboarding'}
-<Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
+<Mastbar inert={phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if weatherPage}
 			<WeatherControl />

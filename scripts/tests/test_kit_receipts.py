@@ -208,7 +208,11 @@ def test_the_kit_verb_crosses_under_a_name_the_app_does_not_police(
     for other in sorted(os.environ):
         if other.upper().startswith("TDT_") and other.upper() not in known:
             monkeypatch.delenv(other)
-    app_settings = {"database_url": "postgresql://dead.invalid/db", "secrets_key": "k" * 32}
+    app_settings = {
+        "database_url": "postgresql://user:pass@dead.invalid/db",
+        "database_direct_url": "postgresql://user:pass@dead.invalid/db",
+        "secrets_key": "k" * 32,
+    }
     monkeypatch.setenv(name, "verify-fast")
     assert Settings(telemetry_dir="", **app_settings).environment == "development"
 
@@ -352,7 +356,7 @@ def test_a_typoed_setting_is_not_popped_while_a_real_setting_is_kept(tmp_path: P
     )
     assert done.code == 0, (done.code, done.stderr[-800:])
     assert done.stdout.strip().splitlines()[-1] == (
-        '["TDT_TELEMETRY_DIR", "TDT_TYPOED_SETTING_NAME"]'
+        '["TDT_API_HOST", "TDT_TELEMETRY_DIR", "TDT_TYPOED_SETTING_NAME"]'
     ), (done.stdout, done.stderr)
 
 
@@ -409,14 +413,10 @@ def test_a_nested_guard_keeps_the_callers_own_parameters_in_the_inner_row(tmp_pa
     )
 
 
-def test_a_name_the_app_reads_outside_the_scanned_dirs_is_popped(tmp_path: Path) -> None:
-    """`TDT_API_HOST` is read by `backend/app/main.py`, outside `scripts/` and `harness/`.
-
-    Measured at 34514ebd3: `TDT_API_HOST=0.0.0.0` survived the scrub and the guarded child's
-    `Settings` refused it (`SETTINGS_REFUSED unknown environment variable(s): TDT_API_HOST`).
-    The scan now covers `backend/app` non-test sources too, with declared `Settings` names exempt.
-    """
-    assert "TDT_API_HOST" in derived_tdt_names()
+def test_a_declared_setting_read_outside_the_scanned_dirs_is_kept(tmp_path: Path) -> None:
+    """`TDT_API_HOST` is a declared `Settings` field, so the guard leaves it for the app."""
+    assert "TDT_API_HOST" in app_known_tdt_names()
+    assert "TDT_API_HOST" not in derived_tdt_names()
     rows = tmp_path / "receipts.jsonl"
     env = {
         "MEMGUARD_RECEIPT": str(tmp_path / "receipt.txt"),
@@ -430,8 +430,8 @@ def test_a_name_the_app_reads_outside_the_scanned_dirs_is_popped(tmp_path: Path)
         "import json, os, sys\n"
         f"sys.path.insert(0, {str(REPO / 'backend')!r})\n"
         "from app.config import Settings\n"
-        "app = Settings(telemetry_dir='', database_url='postgresql://dead.invalid/db',"
-        " secrets_key='k' * 32)\n"
+        "app = Settings(telemetry_dir='', database_url='postgresql://user:pass@dead.invalid/db',"
+        " database_direct_url='postgresql://user:pass@dead.invalid/db', secrets_key='k' * 32)\n"
         "print(json.dumps(sorted(k for k in os.environ if k.startswith('TDT_'))))\n"
         "print(app.environment)"
     )
@@ -443,7 +443,10 @@ def test_a_name_the_app_reads_outside_the_scanned_dirs_is_popped(tmp_path: Path)
     )
     assert done.code == 0, (done.code, done.stderr[-800:])
     lines = done.stdout.strip().splitlines()
-    assert "[]" in lines and lines[-1] == "development", (lines, done.stderr[-400:])
+    assert '["TDT_API_HOST"]' in lines and lines[-1] == "development", (
+        lines,
+        done.stderr[-400:],
+    )
     assert "SETTINGS_REFUSED" not in done.stderr, done.stderr
 
 

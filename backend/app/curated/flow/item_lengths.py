@@ -21,6 +21,7 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
+from app.curated.contracts.title_key import display_title
 
 from .item_description import _description
 from .keyed import Keyed, keyed
@@ -124,7 +125,7 @@ def item_words(
     # alone. `short_entry_block` names the row that prints it.
     brief = (deck or facts.brief) if facts.unrecoverable is not None else (facts.brief or deck)
     return {
-        "item.title": facts.title,
+        "item.title": display_title(facts.title),
         "item.creator": creator,
         "item.outlet": source,
         "item.deck": deck,

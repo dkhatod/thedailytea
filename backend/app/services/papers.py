@@ -13,9 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import LinkedSource, SourceRepository
-from app.services.paper_creation import PaperCreateError as PaperCreateError
 from app.services.paper_creation import create_paper as create_paper
 from app.services.paper_creation import get_or_create_default as get_or_create_default
+from app.services.paper_errors import PaperCreateError as PaperCreateError
 
 
 async def list_papers(session: AsyncSession, *, user_id: uuid.UUID) -> list[Profile]:

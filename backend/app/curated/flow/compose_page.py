@@ -24,13 +24,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from . import spine
+from . import column_fill, spine
 from .block_parts import Part
 from .cell_parts import already_on_a_page, render_block, shift
 from .column_items import box_of, item_words, picture_aspect, quote_of, src_key
@@ -40,7 +41,8 @@ from .makeup_row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .makeup_row import _sentences as sentences_of
 from .measure.block_layout import height_of
 from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
-from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved, without_tail_rule
+from .placement_errors import FlowError
+from .spine import FOOT_RULE_PX, Measured, foot_rule, moved, without_tail_rule
 
 #: A page is full when both its columns reach this share of the body box, and an empty band
 #: taller than this many body lines is a defect (`critic.rhythm`, the owner's numbers).
@@ -121,6 +123,10 @@ class PageFiller:
     """The picture addresses the edition has already drawn (`pieces.src_key`), shared with
     the sections the builder prints: a page never draws one file twice, and a still the
     spread already carries is not a candidate for another cell (the owner's rule, 17 Nov)."""
+    format: FormatSpec | None = None
+    """The desk format whose declared row and module blocks this page's template zones read."""
+    body_px: int | None = None
+    """The full page body height, so a fresh page can refuse a block taller than any page."""
 
     def __post_init__(self) -> None:
         self.remaining: list[str] = [one for one in self.ids if one in self.facts]
@@ -144,8 +150,8 @@ class PageFiller:
 
         The page does not pack to the last line to prove that it is full. It fills to its foot
         within a line or two, and the room between the datum and the foot is composed air, not
-        leftover: the mockup's own reading of a page (`docs/curated-edition-design.md` §12.4, the
-        owner's ruling of 19 November).
+        leftover: the mockup's own reading of a page (`docs/composition-engine-decisions.md`
+        §12.4, the owner's ruling of 19 November).
         """
         return max(room_px - self.breath_px, 0)
 
@@ -201,13 +207,13 @@ class PageFiller:
                 continue
             if measured.height_px > room_left:
                 break
-            if self._leaves_a_column_short(measured, out, y + lead):
+            if column_fill.leaves_column_short(self, measured, out, y + lead):
                 # A spine whose day ran out prints one column alone. Under a band that
                 # already raised both, that is a page-level hole the band's own foot rule
                 # cannot see: the eye reads the two columns of the page together. Set the
                 # same rows across the measure instead of closing on long standfirsts,
                 # which would spend pages the desk did not have (the heft law).
-                spanned = self._span_short_column(measured, band, y + lead, room_left)
+                spanned = column_fill.span_short_column(self, measured, band, y + lead, room_left)
                 if spanned is not None:
                     rows, row_items, row_height = spanned
                     out.extend(rows)
@@ -223,71 +229,43 @@ class PageFiller:
         if not taken and self.remaining:
             # A page always prints: one row at the page measure, whatever the room.
             forced = self._close(max(room_px, 0), taken) or self._close(self.line_px * 30, taken)
-            if forced is not None:
+            if forced is not None and forced.height_px <= max(room_px, 0):
                 out.extend(forced.parts)
                 taken.extend(forced.taken)
+            elif self.format is not None and self.body_px is not None and room_px >= self.body_px:
+                raise self.no_fit(room_px, forced)
         return out, taken
 
-    def _leaves_a_column_short(self, measured: Measured, out: Sequence[Part], top: int) -> bool:
-        """Whether one spine band would leave the page's other column high and dry.
-
-        A one-column spine is a rest when the page has one column of ink: that is how a quiet
-        day ends. It is a hole when both columns have already printed and this band carries
-        one of them past the other by more than the reader's allowance. Rules are furniture;
-        the measure runs to the last word of ink, as `spine.hole_px` does.
-        """
-        if self.content_px <= self.column_px or len(measured.cells) != 1:
-            return False
-        ink = [part for part in measured.parts if part.type != "rule" and part.item_id]
-        if not ink:
-            return False
-        band_left = max(part.x_px for part in ink) < self.column_px
-        prior = [
-            part.y_px + part.height_px
-            for part in out
-            if part.type != "rule" and part.item_id and (part.x_px < self.column_px) != band_left
-        ]
-        if not prior:
-            return False
-        return top + max(part.y_px + part.height_px for part in ink) - max(prior) > SPINE_HOLE_PX
-
-    def _span_short_column(
-        self, measured: Measured, frame: Frame, top: int, room: int
-    ) -> tuple[list[Part], list[str], int] | None:
-        """A one-column brief band's rows, set at the page measure so both columns end.
-
-        The band's own rows are already copyfitted to a column; their words are re-set at
-        the page measure with the same line counts, so the page spends no extra words and
-        no extra pages. Only a brief column may do this: a picture or digest column never
-        changes kind to reach a datum (the Law of Modular Purity, r10).
-        """
-        if not isinstance(frame, Spine) or not measured.taken:
-            return None
-        ink = [part for part in measured.parts if part.type != "rule" and part.item_id]
-        if not ink:
-            return None
-        column = frame.left if max(part.x_px for part in ink) < self.column_px else frame.right
-        if not column:
-            return None
-        zone = column[-1]
-        if not (zone.fit == "brief" or zone.block == BRIEF_BLOCK):
-            return None
-        span = replace(zone, span=2)
-        rows: list[Part] = []
-        y = 0
-        for item_id in measured.taken:
-            rendered = self.block_parts(
-                span, item_id, self.content_px, lines=self.fill_lines.get(item_id)
+    def resolve_zone(self, zone: Zone) -> Zone:
+        """Bind a template zone's declared row or module slot to this desk format's block."""
+        if self.format is None or zone.slot is None:
+            return zone
+        block = {
+            "row": self.format.row_block,
+            "module": self.format.module_block,
+            "module_narrow": self.format.module_block_narrow,
+        }[zone.slot]
+        if block == zone.block:
+            return zone
+        if block not in self.style.blocks:
+            raise FlowError(
+                f"desk {self.desk_id!r}: format block {block!r} is missing from blocks.json; "
+                "Fix: add that block row or name a block the style states."
             )
-            if not rendered:
-                return None
-            height = height_of(rendered)
-            rows.extend(moved(rendered, 0, top + y, item_id, self.group_of(item_id)))
-            y += height
-        if not y or y > room:
-            return None
-        self.note_drawn(rows)
-        return rows, list(measured.taken), y
+        return replace(zone, block=block)
+
+    def no_fit(self, room_px: int, forced: Measured | None) -> FlowError:
+        """A fresh page cannot print the format's declared block: refuse with the fix."""
+        named = (
+            f"row_block {self.format.row_block!r}, module_block {self.format.module_block!r}"
+            if self.format is not None
+            else "template block"
+        )
+        needed = f" needs {forced.height_px}px" if forced is not None else ""
+        return FlowError(
+            f"desk {self.desk_id!r}: {named}{needed} cannot fit the {room_px}px page box; "
+            "Fix: shorten the block's glue, picture floor or type roles, or correct the format row."
+        )
 
     def _close_foot(
         self, out: list[Part], taken: list[str], y: int, room_px: int
@@ -376,7 +354,8 @@ class PageFiller:
         tallest = 0
         cells: list[tuple[int, str, int]] = []
         cell_heights: list[int] = []
-        for zone in frame.zones:
+        for raw_zone in frame.zones:
+            zone = self.resolve_zone(raw_zone)
             width = self.width_of(zone)
             if zone.min_px and width < zone.min_px:
                 # The block cannot draw in a measure this narrow (the phone's one column):
@@ -419,6 +398,7 @@ class PageFiller:
         refusal. Both the horizontal band and the spine read a zone through here, so the
         treatment is one rule and the two shapes cannot drift.
         """
+        zone = self.resolve_zone(zone)
         width = self.width_of(zone)
         if zone.min_px and width < zone.min_px:
             return None
@@ -430,7 +410,8 @@ class PageFiller:
             # The day has no still left for this zone: the zone prints the same item as a
             # brief row instead, so the band keeps its two columns and the page its grid
             # (a pictureless day prints a paper of briefs, not a page of air, rule 6).
-            zone = replace(zone, block=BRIEF_BLOCK, needs="text")
+            row_block = self.format.row_block if self.format is not None else BRIEF_BLOCK
+            zone = replace(zone, block=row_block, needs="text", slot="row" if self.format else None)
             item_id = self.pick(zone, seen)
         if item_id is None:
             return None
@@ -470,9 +451,14 @@ class PageFiller:
         A spine's fill candidate is measured before it is accepted, and a picture it renders
         must not register as printed until the band prints it. `_zone` is this plus the note.
         """
+        zone = self.resolve_zone(zone)
         item = self.facts[item_id]
         values = {**item_words(self.style, item, self.ledger), "item.meta": meta_words(item)}
-        if zone.fit == "brief" or zone.block == BRIEF_BLOCK:
+        if (
+            zone.fit == "brief"
+            or zone.block == BRIEF_BLOCK
+            or (self.format is not None and zone.slot == "row")
+        ):
             values["item.brief"] = fit_brief(
                 self.style,
                 self.cuts,
@@ -496,7 +482,7 @@ class PageFiller:
             item,
             width,
             self.type_scale,
-            rows=item.tracks if zone.tracks else (),
+            rows=item.rows if zone.tracks else (),
         )
 
     def note_drawn(self, parts: Sequence[Part]) -> None:
@@ -511,6 +497,7 @@ class PageFiller:
             return None
         best: Measured | None = None
         for band in (CLOSE, CLOSE_TIGHT):
+            band_zone = self.resolve_zone(band.zones[0])
             for item_id in self.remaining:
                 if item_id in seen:
                     continue
@@ -524,17 +511,17 @@ class PageFiller:
                         **item_words(self.style, item, self.ledger),
                         "item.meta": meta_words(item),
                     }
-                    if band is CLOSE:
+                    if band is CLOSE or (self.format is not None and band_zone.slot == "row"):
                         values["item.brief"] = fit_brief(
                             self.style, self.cuts, item, self.content_px, self.type_scale, lines
                         )
                     parts = render_block(
                         self.style,
                         self.cuts,
-                        band.zones[0].block,
+                        band_zone.block,
                         values,
                         item,
-                        self.width_of(band.zones[0]),
+                        self.width_of(band_zone),
                         self.type_scale,
                     )
                     if parts is None:
@@ -591,7 +578,7 @@ class PageFiller:
             # The block sets the item's own deck as a display statement: a deck of one clause
             # is a brief, and a display band with no prose is a box the page pretends to fill.
             return False
-        if zone.tracks and not item.tracks:
+        if zone.tracks and not item.rows:
             return False
         if zone.quote and quote_of(item) is None:
             # The poster anchor prints a source pull-quote: an item with no quote fills it

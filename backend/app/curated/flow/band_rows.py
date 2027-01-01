@@ -109,6 +109,40 @@ def more_offers(
     return out
 
 
+def without_transfers(plan: Any, moved: frozenset[str] | set[str]) -> Any:
+    """The plan after a band takes its stories out of More's source rows."""
+    if not moved:
+        return plan
+    moved_set = set(moved)
+    entries = []
+    for entry in plan.rundown_more:
+        kept = [item_id for item_id in entry.item_ids if item_id not in moved_set]
+        dropped = len(entry.item_ids) - len(kept)
+        if not dropped:
+            entries.append(entry)
+            continue
+        count = entry.count - dropped
+        if count <= 0:
+            continue
+        entries.append(entry.model_copy(update={"item_ids": kept, "count": count}))
+    numbers = {}
+    for key, number in plan.ledger.numbers.items():
+        if number.destination != "More" or not (set(number.item_ids) & moved_set):
+            numbers[key] = number
+            continue
+        kept = tuple(item_id for item_id in number.item_ids if item_id not in moved_set)
+        value = float(len(kept)) if number.unit == "items" else number.value
+        numbers[key] = number.model_copy(
+            update={
+                "item_ids": kept,
+                "value": value,
+                "destination": "More" if kept else None,
+            }
+        )
+    ledger = plan.ledger.model_copy(update={"numbers": numbers})
+    return plan.model_copy(update={"rundown_more": entries, "ledger": ledger})
+
+
 def printed_elsewhere(pages: Sequence[Any]) -> frozenset[str]:
     """Every printed id except a More row: those rows become the band's offers."""
     views = [

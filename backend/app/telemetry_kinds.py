@@ -1,7 +1,7 @@
 """The kinds the local telemetry recorder can write, and the table each lands in.
 
 `TDT_TELEMETRY_KINDS` is a selector *inside* the one master switch
-(`TDT_TELEMETRY`). Adding a future kind is a row in `KIND_TABLES`, never a new
+(`TDT_LOCAL_TELEMETRY`). Adding a future kind is a row in `KIND_TABLES`, never a new
 setting key; the recorder already owns one fixed table per kind.
 """
 

@@ -3,16 +3,17 @@
 A stored plan is the whole artifact: the ledger, findings, the critic's score,
 provenance and each page's fit records are read by the judge/critic and review
 station (`app.curated.critic`, `app.curated.probes.review`) off the stored row. The
-reader draws a much smaller document: only the fields `frontend/src/lib/curated/
-page-plan.ts` declares and the reader's components read (ADR-0197). This module is
-the one owner of that projection, the per-page split and the canonical bytes:
+reader draws a much smaller document: the projected wire types `ReaderPagePlan`,
+`ReaderPage` and `ReaderPrimitive` in `frontend/src/lib/curated/page-plan.ts`
+(ADR-0197). This module is the one owner of that projection, the per-page split and
+the canonical bytes:
 
 - `reader_plan(stored)` keeps the reader's fields and drops every judge field; the
   field set is pinned to `page-plan.ts` by `backend/tests/test_reader_plan.py`.
 - `slice_plan(projected, n)` returns one page's slice (metadata + that page's
   reading-order refs), so the first sheet travels alone (~1-2 kB gzip).
 - `wire_artifacts(stored)` builds the canonical JSON, its gzip-9 bytes and a strong
-  ETag per slice. `edition_writer` stores them at publish (`edition_plan_wire`);
+  ETag per slice. `edition_publish` stores them at publish (`edition_plan_wire`);
   the API answers a cached read from the stored bytes and never compresses per
   request.
 
@@ -25,13 +26,13 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-#: Top-level fields the reader wire carries (pinned to `PagePlan` in page-plan.ts).
 READER_PLAN_FIELDS = (
     "schema_version",
     "edition_id",
@@ -82,7 +83,6 @@ DROPPED_PAGE_FIELDS = (
     "continued_on",
 )
 
-#: Primitive fields the reader's components and drawing helpers read (`Primitive`).
 READER_PRIMITIVE_FIELDS = (
     "type",
     "x_px",
@@ -108,12 +108,15 @@ READER_PRIMITIVE_FIELDS = (
     "edges",
     "picture_focal",
     "picture_scale",
+    "picture_rendition",
     "anchor",
     "picture_item_id",
     "group_id",
     "alt",
     "credit",
     "src",
+    "picture_digest",
+    "picture_placeholder",
     "play",
     "badge",
     "marks_filled",
@@ -134,8 +137,6 @@ READER_PRIMITIVE_FIELDS = (
     "stroke_tone",
 )
 
-#: Primitive fields the reader never reads: four declared on its type but unused,
-#: three contract fields its type never declared, and any removed legacy field.
 DROPPED_PRIMITIVE_FIELDS = (
     "block_index",
     "initial_w_px",
@@ -143,7 +144,6 @@ DROPPED_PRIMITIVE_FIELDS = (
     "note_n",
     "kind",
     "numbers",
-    "picture_rendition",
 )
 
 _PAGE_FIELDS = frozenset(READER_PAGE_FIELDS)
@@ -171,8 +171,20 @@ def reader_page(page: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def reader_primitive(primitive: Mapping[str, Any]) -> dict[str, Any]:
-    """One primitive's reader fields (nested drawing values stay whole)."""
-    return {key: value for key, value in primitive.items() if key in _PRIMITIVE_FIELDS}
+    """One primitive's reader fields (nested drawing values stay whole).
+
+    `picture_rendition` travels only when it states an edition-bound `stored` or
+    `missing` identity. A plan stored before edition custody keeps the old w/h/box
+    rendition, and unmeasured plans keep a null state; their frozen wire bytes
+    predate the field and must project exactly as they did.
+    """
+    out = {key: value for key, value in primitive.items() if key in _PRIMITIVE_FIELDS}
+    rendition = primitive.get("picture_rendition")
+    if "picture_rendition" in out and (
+        not isinstance(rendition, Mapping) or rendition.get("state") not in ("stored", "missing")
+    ):
+        del out["picture_rendition"]
+    return out
 
 
 def reader_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
@@ -217,6 +229,63 @@ def slice_plan(projected: Mapping[str, Any], page_n: int | None) -> dict[str, An
     return out
 
 
+class PlanSlicer:
+    def __init__(self, projected: Mapping[str, Any]) -> None:
+        self._projected = projected
+        self._pages = projected.get("pages", [])
+        self._page_map: dict[object, list[Any]] | None = {}
+        try:
+            for page in self._pages:
+                self._page_map.setdefault(page.get("n"), []).append(page)
+        except (AttributeError, TypeError):
+            self._page_map = None
+        self._has_order = "reading_order" in projected
+        self._order: Any = projected["reading_order"] if self._has_order else []
+        self._ref_map: dict[object, list[Any]] | None = {}
+        if self._has_order:
+            try:
+                for ref in self._order:
+                    self._ref_map.setdefault(ref.get("page_n"), []).append(ref)
+            except (AttributeError, TypeError):
+                self._ref_map = None
+
+    def slice(self, page_n: int | None) -> dict[str, Any] | None:
+        if page_n is None:
+            return dict(self._projected)
+        chosen = self._chosen_pages(page_n)
+        if not chosen:
+            return None
+        out = {
+            key: value
+            for key, value in self._projected.items()
+            if key not in ("pages", "reading_order")
+        }
+        if self._has_order:
+            out["reading_order"] = self._chosen_refs(page_n)
+        out["pages"] = chosen
+        return out
+
+    def _chosen_pages(self, page_n: int | None) -> list[Any]:
+        if self._page_map is not None:
+            try:
+                return list(self._page_map.get(page_n, []))
+            except TypeError:
+                pass
+        return [page for page in self._pages if page.get("n") == page_n]
+
+    def _chosen_refs(self, page_n: int | None) -> list[Any]:
+        if self._ref_map is not None:
+            try:
+                return list(self._ref_map.get(page_n, []))
+            except TypeError:
+                pass
+        return [ref for ref in self._order if ref.get("page_n") == page_n]
+
+
+def plan_slicer(projected: Mapping[str, Any]) -> PlanSlicer:
+    return PlanSlicer(projected)
+
+
 def json_bytes(document: Mapping[str, Any]) -> bytes:
     """Canonical JSON bytes: sorted keys, compact separators, UTF-8.
 
@@ -236,6 +305,44 @@ def gzip_bytes(body: bytes) -> bytes:
 def etag_for(body: bytes) -> str:
     """A strong ETag naming these exact bytes."""
     return '"' + hashlib.sha256(body).hexdigest() + '"'
+
+
+_SCHEMA_TAIL = re.compile(rb',"schema_version":"((?:[^"\\]|\\.)*)"\}$')
+
+
+def plan_envelope_bytes(edition_id: str, frame_id: str, page_plan: bytes) -> bytes:
+    """Canonical `/plan` envelope around already-canonical `page_plan` bytes."""
+    schema_version: str | None = None
+    if page_plan.startswith(b"{"):
+        match = _SCHEMA_TAIL.search(page_plan[-512:])
+        if match is not None and b"\\" not in match.group(1):
+            try:
+                schema_version = match.group(1).decode("utf-8")
+            except UnicodeDecodeError:
+                schema_version = None
+    if schema_version is None:
+        try:
+            document = json.loads(page_plan)
+        except (ValueError, TypeError) as error:
+            raise ValueError("page_plan is not JSON") from error
+        if not isinstance(document, Mapping):
+            raise ValueError("page_plan is not a JSON object")
+        schema_version = str(document.get("schema_version", ""))
+    return (
+        b'{"edition_id":'
+        + _json_string_bytes(edition_id)
+        + b',"frame_id":'
+        + _json_string_bytes(frame_id)
+        + b',"page_plan":'
+        + page_plan
+        + b',"schema_version":'
+        + _json_string_bytes(schema_version)
+        + b"}"
+    )
+
+
+def _json_string_bytes(value: str) -> bytes:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def wire_body(plan: Mapping[str, Any], page_n: int | None = None) -> bytes:

@@ -14,7 +14,7 @@ import pytest
 
 from app.curated.contracts.picture_scale import PictureScale
 from app.curated.critic import RULES
-from tests.test_curated_critic_fixture import PLENTY, page, picture, world_of
+from tests.curated_critic_fixture import PLENTY, page, picture, world_of
 
 
 def _scale(

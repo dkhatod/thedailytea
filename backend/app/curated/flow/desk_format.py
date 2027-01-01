@@ -67,6 +67,26 @@ def format_name(style: Style, desk: DeskPlan) -> str:
     return _label(style, f"desk.format.{desk.format}", desk.format.replace("_", " ").title())
 
 
+def _minute_key(ledger: Ledger | None, desk_id: str) -> str | None:
+    """The ledger key a desk line prints: the allocated display share when settled.
+
+    A raw plan's read shares are zero while its printed weights are set, and a desk that
+    printed no minutes has a zero printed key whatever a stale read share says. So the
+    printed key wins when it is zero, the read share when it is positive, else printed.
+    """
+    read = f"desk.{desk_id}.read"
+    printed = f"desk.{desk_id}.printed"
+    if ledger is None:
+        return None
+    if printed in ledger.numbers and ledger.number(printed).value <= 0:
+        return printed
+    if read in ledger.numbers and ledger.number(read).value > 0:
+        return read
+    if printed in ledger.numbers:
+        return printed
+    return read if read in ledger.numbers else None
+
+
 def reading_minutes(ledger: Ledger | None, desk_id: str, fallback: float) -> float | int:
     """The settled minutes a reading desk prints, from its ledger key.
 
@@ -74,8 +94,8 @@ def reading_minutes(ledger: Ledger | None, desk_id: str, fallback: float) -> flo
     both the sitting and the item lines; the ledger's printed cost is the only
     authority now (ADR amendment 10 §1).
     """
-    key = f"desk.{desk_id}.printed"
-    return ledger.number(key).value if ledger is not None and key in ledger.numbers else fallback
+    key = _minute_key(ledger, desk_id)
+    return ledger.number(key).value if ledger is not None and key is not None else fallback
 
 
 def desk_page(desk: DeskPlan, pages: Mapping[str, int]) -> int | None:
@@ -114,6 +134,7 @@ def detail(
         if ledger is not None and left_key in ledger.numbers
         else None
     )
+    minute_key = _minute_key(ledger, desk.desk_id)
     raw_minutes = reading_minutes(ledger, desk.desk_id, desk.given_minutes)
     minutes = format_minutes(raw_minutes) if raw_minutes is not None else ""
     key = format_spec(style, desk).detail_key
@@ -135,7 +156,11 @@ def detail(
     )
     numbers: list[str] = [f"desk.{desk.desk_id}.held"]
     if format_spec(style, desk).printed_minutes:
-        numbers.append(f"desk.{desk.desk_id}.printed")
+        printed_key = f"desk.{desk.desk_id}.printed"
+        if ledger is not None and printed_key in ledger.numbers:
+            numbers.append(printed_key)
+        if minute_key is not None and minute_key not in numbers:
+            numbers.append(minute_key)
     if left is not None:
         numbers.append(f"desk.{desk.desk_id}.left")
     keys = [ledger.numbers[key] for key in numbers if ledger and key in ledger.numbers]

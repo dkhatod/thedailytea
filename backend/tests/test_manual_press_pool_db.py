@@ -17,14 +17,14 @@ from app.plugins.host import LoadedPlugin
 from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 
 async def _setup(api: httpx.AsyncClient, users: list[str]) -> str:
     await sign_up(api, users)
     r = await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     assert r.status_code == 201, r.text
-    return (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get("/v1/papers/default")).json()["id"]
 
 
 async def _press(
@@ -35,7 +35,7 @@ async def _press(
     *,
     plugins: dict[str, LoadedPlugin] | None,
 ) -> dict:
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
     async with web.client() as http:
@@ -59,7 +59,7 @@ async def _drain_ingest(
 
 
 async def _latest(api: httpx.AsyncClient, paper: str) -> tuple[dict, list[str]]:
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     return summary, [item["title"] for item in edition["items"]]
 
@@ -79,7 +79,7 @@ async def test_a_second_press_composes_the_pool_as_it_stands_and_a_background_in
         ("three", "Third post"), ("two", "Second post"), ("one", "First post")
     )
     status = await _press(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None, "reason": None}
+    assert status == {"status": "succeeded", "error": None}
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 2
     assert sorted(titles) == ["First post", "Second post"], (
@@ -122,5 +122,5 @@ async def test_a_failing_refresh_after_a_non_empty_pool_still_prints_rather_than
     assert summary["number"] == 2 and titles == ["First post"]
 
     await _drain_ingest(database, web, plugins)
-    sources = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    sources = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert sources[0]["last_run_status"] == "failed", "the background ingest states the failure"

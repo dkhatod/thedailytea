@@ -20,8 +20,8 @@ from app.curated.flow.column_items import item_words
 from app.curated.flow.measure.block_layout import render
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import drawn_picture
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+from tests.curated_picture_fixtures import drawn_picture
 
 
 @cache

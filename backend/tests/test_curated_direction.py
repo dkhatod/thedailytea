@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import ArtDirection, ArtMove, Feature
 from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.picture_facts import PictureCapacity
 from app.curated.contracts.style import Style
 from app.curated.editor.direction import (
     ART_ORDER,
@@ -27,8 +28,9 @@ from app.curated.editor.direction import (
 )
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans, stored_plans
-from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_fixture import load_editions, load_facts
+from tests.curated_picture_fixtures import stated_picture
 
 
 def feature(item_id: str, weight: int = 100, mode: str = "full") -> Feature:
@@ -47,12 +49,14 @@ def pictured(
     """One item whose picture states the shape a poster test moves around."""
     return facts(item_id, picture=True).model_copy(
         update={
-            "picture": legacy_picture(
+            "picture": stated_picture(
                 url="https://example.test/p.jpg",
                 kind="photograph",
-                aspect=aspect,
-                px_w=size[0],
-                px_h=size[1],
+                capacity=PictureCapacity(
+                    aspect_label=aspect,
+                    px_w=size[0],
+                    px_h=size[1],
+                ),
             )
         }
     )

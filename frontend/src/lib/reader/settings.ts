@@ -1,5 +1,5 @@
 /**
- * The reader's own settings (docs/reader-rebuild-design.md (Persistence)).
+ * The reader's own settings (docs/reader.md (Persistence)).
  *
  * Pure: no storage, no DOM, no API. Slice R1 reads these from `localStorage` and
  * falls back to device defaults; slice R2 moves the same record into

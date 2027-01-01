@@ -8,7 +8,7 @@
  * the other way round.
  */
 import { tick } from 'svelte';
-import { anchorZoom, clampCamera, nearestTop, topAligned } from '../camera';
+import { clampCamera, nearestTop, topAligned } from '../camera';
 import { zoomBeat } from './camera';
 import { changeGalleryScene, changeMagazineScene, cutScaledMotion } from './magazineScene';
 import {
@@ -90,7 +90,7 @@ export function goPage(r: ReaderState, index: number, keepScale = r.zoomed) {
 	r.cover = false;
 	const sheet = r.desk.sheets[index];
 	const scale = keepScale ? Math.max(r.singleScale(), r.cam.s) : r.singleScale();
-	moveTo(r, topAligned(sheet, r.viewport, scale, { x: 24, y: 44 }));
+	moveTo(r, topAligned(sheet, r.viewport, scale, r.singlePad()));
 }
 
 export function goShelf(r: ReaderState, instant = false) {
@@ -229,44 +229,6 @@ function landOnPage(r: ReaderState, key: string, instant = false) {
 	if (!instant) r.beginGlide();
 	if (instant) setCamera(r, r.frameCurrent());
 	else moveTo(r, r.frameCurrent());
-}
-
-export function followPage(r: ReaderState, pageKey: string) {
-	r.settleHero();
-	cancelCoverOpen(r);
-	const pageIndex = r.pageIndexOf(pageKey);
-	if (pageIndex < 0) return;
-	const sourceKey = r.pages[r.currentPageIndex()]?.key ?? '';
-	r.returnTo = {
-		settings: { ...r.settings },
-		stop: r.stop,
-		gi: r.gi,
-		cover: r.cover,
-		cam: { ...r.cam },
-		label: sourceKey
-	};
-	const group = r.groupFor(pageIndex);
-	r.cover = false;
-	r.stop = 'group';
-	r.gi = group;
-	r.clearEdge();
-	r.clearPull();
-	moveTo(r, r.frameCurrent());
-	r.targetKey = pageKey;
-	r.after('target', 1700, () => (r.targetKey = null));
-	// A continuation is a reading act, so it may zoom in slightly. It never
-	// zooms out from a magnification the reader chose.
-	const base = r.frameCurrent();
-	if (r.cam.s < base.s * 1.18) {
-		requestAnimationFrame(() => {
-			const next = anchorZoom(r.cam, 1.18, { x: r.viewport.w / 2, y: r.viewport.h * 0.55 });
-			moveTo(r, clampToBox(r, next));
-		});
-	}
-}
-
-function clampToBox(r: ReaderState, cam: ReturnType<typeof anchorZoom>) {
-	return clampCamera(cam, r.currentBox(), r.viewport, { x: 24, y: 24 });
 }
 
 export function returnJump(r: ReaderState) {
@@ -590,7 +552,7 @@ export function scheduleSnap(r: ReaderState) {
 		if (found.distance < Math.min(r.viewport.h * 0.34, r.pageSize.h * r.cam.s * 0.42)) {
 			const sheet = r.desk.sheets[found.index];
 			r.gi = found.index;
-			moveTo(r, topAligned(sheet, r.viewport, r.cam.s, { x: 24, y: 44 }));
+			moveTo(r, topAligned(sheet, r.viewport, r.cam.s, r.singlePad()));
 		} else updateActiveFromScroll(r);
 	});
 }

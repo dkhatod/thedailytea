@@ -5,16 +5,20 @@
  * the geometry that read it. The layers above are a DAG: `commands/*` mutate
  * this, `input.ts` calls the commands, and `Reader.svelte` renders it. Nothing
  * here imports a command or an input handler, so the model can be built and
- * tested on its own (docs/reader-rebuild-design.md).
+ * tested on its own (docs/reader.md).
  */
+import { frameForWidth, planUrlForFrame, PRINT_FRAME_ID } from '../layout/frames';
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 import { planFrame, planPages } from '../curated/reader';
-import type { PagePlan } from '../curated/page-plan';
+import type { ReaderPagePlan } from '../curated/page-plan';
+import type { PassageTarget, PrintedPassage } from './printedPassage';
+import { paperToneCss } from './paperTone';
 import type { Mark } from './marks';
-import { mapFramePage } from './frameContinuity';
+import { mapFramePosition } from './frameContinuity';
+import { sheetKeyOf } from './sheetKey';
 import { deskLayout, type Desk } from './desk';
-import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
+import { isMagnified, nearestTop, type Box, type Camera, type Pad, type Viewport } from './camera';
 import * as readerModel from './readerModel';
 import type { PageRef, ReaderGeom, ReaderPos } from './readerModel';
 import type { Flip } from './flip';
@@ -26,6 +30,7 @@ import {
 	fromPrefsPayload,
 	isDefaultSettings,
 	modeOf,
+	PAIR_MIN_WIDTH,
 	settingsForMode,
 	stepTextSize,
 	type ArticleFont,
@@ -99,18 +104,22 @@ export class ReaderState {
 	 * arrives after the reader mounts (`loadPlan`) reaches this derived value, the sheets
 	 * and the print output at once.
 	 */
-	get plan(): PagePlan | null {
+	get plan(): ReaderPagePlan | null {
 		return this.edition.pagePlan ?? null;
 	}
 	/** The plan read `load()` started, so a caller can wait for the page source to settle. */
 	planRead: Promise<void> = Promise.resolve();
- printPlan = $state<PagePlan | null>(null);
- pendingFrame = $state<PagePlan | null>(null);
+ printPlan = $state<ReaderPagePlan | null>(null);
+ pendingFrame = $state<ReaderPagePlan | null>(null);
  private awaitingInitialPlan = false;
  frameNotice = $state<string | null>(null);
  printNotice = $state<string | null>(null);
+ printedPassage = $state<PrintedPassage | null>(null);
+ returnNotice = $state<string | null>(null);
+ returnPassage = $state<PassageTarget | null>(null);
+ lastPassage: PassageTarget | null = null;
  private frameIntent = 0;
- private requestedFrame: 'a4' | 'phone' | null = null;
+ private requestedFrame: string | null = null;
 	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));
 	readonly pageSize = $derived(
@@ -151,6 +160,8 @@ export class ReaderState {
 	host = $state<HTMLDivElement | null>(null);
 	barHeight = $state(58);
 	viewport = $state<Viewport>({ w: 1440, h: 900 });
+	private resizeZoomRatio: number | null = null;
+	private frameZoomRatio: number | null = null;
 	mounted = $state(false);
 	/** True once the reader has touched the paper: fit no longer overrides a zoom. */
 	interacted = false;
@@ -170,12 +181,11 @@ export class ReaderState {
 	readonly reduced = $derived(prefersStill(this.settings.motion, { matches: this.systemStill }));
 	readonly paperSize = $derived(this.grid?.size_px ?? 17);
 	readonly paperLeading = $derived(this.grid ? this.gridBox.row_px / this.grid.size_px : 1.42);
-	/** A phone has no room for two columns of A4, so the book is one page wide. */
-	readonly narrow = $derived(this.viewport.w < 700);
+	readonly narrow = $derived(this.viewport.w < PAIR_MIN_WIDTH);
 	readonly style = $derived(
 		`--reader-size: ${this.paperSize}px; --reader-leading: ${this.paperLeading};` +
 			` --page-margin-x: ${this.marginX}px; --page-margin-y: ${this.marginY}px;` +
-			` --bar-h: ${this.barHeight}px; ${motionCss()}`
+			` --bar-h: ${this.barHeight}px; ${paperToneCss(this.view.paper)} ${motionCss()}`
 	);
 
 	// ---- the rung ----------------------------------------------------------
@@ -212,6 +222,12 @@ export class ReaderState {
 			return this.stop === 'shelf'
 				? deskLayout(keys, this.pageSize, 1, { columns: keys.length > 6 ? 3 : 2, gap: 56 })
 				: deskLayout(keys, this.pageSize, 1, { columns: 1, gap: 56 });
+		}
+		if (this.narrow) {
+			return deskLayout(keys, this.pageSize, 1, {
+				columns: this.stop === 'shelf' ? (keys.length > 6 ? 3 : 2) : 1,
+				gap: 56
+			});
 		}
 		// Reading keeps two pages side by side, so a spread is never a pair that
 		// straddles a row. The gallery re-flows the same sheets into a contact
@@ -257,7 +273,7 @@ export class ReaderState {
 				? 'Turn the cover, or tap a page.'
 				: 'Arrow keys turn. Esc steps out.'
 			: this.stop === 'shelf'
-				? 'Pick a page, or use the arrows.'
+				? 'Pick a page. Esc returns.'
 				: this.mode === 'single'
 					? 'Scroll the stack. ← → jump pages. Esc opens all pages.'
 					: 'Arrow keys move the way they point. Esc opens all pages.'
@@ -414,8 +430,37 @@ export class ReaderState {
 		return readerModel.singleScale(this.geom);
 	}
 
+	singlePad(): Pad {
+		return readerModel.singlePad(this.narrow);
+	}
+
 	frameCurrent(): Camera {
 		return readerModel.frameCurrent(this.geom, this.pos());
+	}
+
+	setViewport(next: Viewport) {
+		if (next.w === this.viewport.w && next.h === this.viewport.h) return;
+		const fit = this.frameCurrent().s;
+		if (this.resizeZoomRatio === null) {
+			this.resizeZoomRatio = fit > 0 && Number.isFinite(fit) ? this.cam.s / fit : 1;
+		}
+		this.viewport = next;
+	}
+
+	peekResizeZoomRatio(): number | null {
+		return this.resizeZoomRatio;
+	}
+
+	takeResizeZoomRatio(): number | null {
+		const ratio = this.resizeZoomRatio;
+		this.resizeZoomRatio = null;
+		return ratio;
+	}
+
+	takeFrameZoomRatio(): number | null {
+		const ratio = this.frameZoomRatio;
+		this.frameZoomRatio = null;
+		return ratio;
 	}
 
 	pageIndexOf(key: string): number {
@@ -439,7 +484,7 @@ export class ReaderState {
 	pageAt(x: number, y: number): string | null {
 		const rect = this.host?.getBoundingClientRect();
 		const hit = document.elementFromPoint(x + (rect?.left ?? 0), y + (rect?.top ?? 0));
-		return hit?.closest('[data-page]')?.getAttribute('data-page') ?? null;
+		return sheetKeyOf(hit) || null;
 	}
 
 	/** True for a point on chrome the reader is allowed to press. */
@@ -589,9 +634,16 @@ export class ReaderState {
 		persistView(this.view);
 	}
 
-	/** The settings a mode implies: a phone pairs one page, never two. */
 	settingsForMode(next: ReaderMode): ReaderSettings {
 		return settingsForMode(this.settings, next);
+	}
+
+	closeSettings() {
+		this.settingsOpen = false;
+		if (typeof document === 'undefined') return;
+		requestAnimationFrame(() => {
+			document.querySelector<HTMLElement>('.reader-bar .settings')?.focus({ preventScroll: true });
+		});
 	}
 
 	setTextSize(direction: -1 | 1) {
@@ -643,8 +695,10 @@ export class ReaderState {
 			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
 			: control && !matches ? null : focused;
 		this.openItem = item;
-		// Marks belong to the article they were read for. Clear them before the
-		// overlay mounts so the previous article's highlights never flash here.
+		this.printedPassage = null;
+		this.returnNotice = null;
+		this.returnPassage = null;
+		this.lastPassage = null;
 		this.marks = [];
 		const markBatch = this.marks;
 		// Every stored edition is current curated (ADR-0088 amendment 38): its detail omits
@@ -690,7 +744,7 @@ export class ReaderState {
 		const editionId = this.source.editionId;
 		if (!editionId || !item.itemId || this.recordedReads.has(item.itemId)) return;
 		this.recordedReads.add(item.itemId);
-		void markRead(editionId, item.itemId, this.edition.readGeneration, this.edition.paperGeneration);
+		void markRead(editionId, item.itemId, this.edition.paperGeneration);
 	}
 
 	/** A new reading of the piece: how far it has been read is measured from here. */
@@ -712,7 +766,7 @@ export class ReaderState {
 		const step = nextDepthStep(visit.deepest, visit.sent);
 		if (step === null) return;
 		visit.sent = step;
-		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step, paper_generation: this.edition.paperGeneration });
 	}
 
 	/**
@@ -728,7 +782,7 @@ export class ReaderState {
 		if (visit.deepest > visit.sent) act.depth_bp = visit.deepest;
 		if (quickLeave(visit.openedAt, Date.now())) act.passed = true;
 		if (Object.keys(act).length === 0) return;
-		void recordRead(editionId, visit.itemId, { opened: true, ...act, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+		void recordRead(editionId, visit.itemId, { opened: true, ...act, paper_generation: this.edition.paperGeneration });
 	}
 
 	/**
@@ -751,7 +805,7 @@ export class ReaderState {
 		for (const itemId of itemIds) {
 			if (!itemId || this.recordedReads.has(itemId) || this.recordedSeen.has(itemId)) continue;
 			this.recordedSeen.add(itemId);
-			void recordRead(editionId, itemId, { seen: true, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+			void recordRead(editionId, itemId, { seen: true, paper_generation: this.edition.paperGeneration });
 		}
 	}
 
@@ -762,13 +816,15 @@ export class ReaderState {
 	dismiss(itemId: string) {
 		const editionId = this.source.editionId;
 		if (!editionId || !itemId) return;
-		void recordRead(editionId, itemId, { dismissed: true, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
+		void recordRead(editionId, itemId, { dismissed: true, paper_generation: this.edition.paperGeneration });
 	}
 
 	async closeArticle() {
 		this.openRequest++;
 		this.finishRead();
 		this.openItem = null;
+		this.returnNotice = null;
+		this.returnPassage = null;
 		this.articleLoad = 'ready';
 		await tick();
 		const address = this.lastArticleControl;
@@ -790,7 +846,7 @@ export class ReaderState {
 		if (!item?.itemVersionId) return null;
 		const stored = await createMarkRequest(item.itemVersionId, mark, this.source.editionId);
 		if (!stored) return null;
-		// 200 means the reader already had this range; keep one copy.
+		this.lastPassage = { versionId: item.itemVersionId, blockIndex: stored.blockIndex, startOffset: stored.startOffset, endOffset: stored.endOffset };
 		this.marks = [...this.marks.filter((entry) => entry.id !== stored.id), stored].sort(
 			(a, b) => a.blockIndex - b.blockIndex || a.startOffset - b.startOffset
 		);
@@ -841,35 +897,73 @@ export class ReaderState {
  async selectFrame(width: number, retry = false): Promise<void> {
   const base = this.edition.planUrl;
   if (!base || width <= 0) return;
-  const frame = width < 700 ? 'phone' : 'a4';
+  const selected = frameForWidth(this.edition.frames ?? null, width);
+  if (!selected) {
+   this.requestedFrame = null;
+   this.frameNotice = 'The edition could not be loaded. Try again.';
+   return;
+  }
+  const frame = selected.frameId;
   if (!retry && this.requestedFrame === frame) return;
   this.requestedFrame = frame;
+  this.printedPassage = null;
   const intent = ++this.frameIntent;
   this.pendingFrame = null;
   this.frameNotice = null;
-  const url = (name: string, page?: number) => `${base.replace(/[^/]+$/, name)}${page === undefined ? '' : `?page=${page}`}`;
-  const read = async (name: string, page?: number) => {
-   // `include` matches the head preload's `crossorigin="use-credentials"` so the
-   // preloaded plan is reused instead of fetched a second time (read-path-1).
-   const response = await fetch(url(name, page), { credentials: 'include' });
-   if (!response.ok) return { status: response.status, plan: null };
-   const plan = await response.json() as PagePlan;
-   const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
-   const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
-   if (plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) throw new Error('Invalid plan');
-   return { status: response.status, plan };
+  const url = (name: string, page?: number) => `${planUrlForFrame(base, name)}${page === undefined ? '' : `?page=${page}`}`;
+  type PlanRead = { status: number; plan: ReaderPagePlan | null; retryable: boolean };
+  const readOnce = async (name: string, page: number | undefined, reload: boolean): Promise<PlanRead> => {
+   try {
+    const response = await fetch(url(name, page), {
+     credentials: 'include',
+     ...(reload ? { cache: 'reload' as const } : {})
+    });
+    if (!response.ok) return { status: response.status, plan: null, retryable: response.status >= 500 || response.status === 408 || response.status === 429 };
+    const text = await response.text();
+    if (!text.trim()) return { status: response.status, plan: null, retryable: true };
+    let plan: ReaderPagePlan;
+    try {
+     plan = JSON.parse(text) as ReaderPagePlan;
+    } catch {
+     return { status: response.status, plan: null, retryable: true };
+    }
+    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
+    const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
+    if (!plan || typeof plan.frame_id !== 'string' || plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) {
+     return { status: response.status, plan: null, retryable: true };
+    }
+    return { status: response.status, plan, retryable: false };
+   } catch {
+    return { status: 0, plan: null, retryable: true };
+   }
+  };
+  const read = async (name: string, page?: number, maxAttempts = 3): Promise<PlanRead> => {
+   let last: PlanRead = { status: 0, plan: null, retryable: false };
+   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (intent !== this.frameIntent) return last;
+    // `include` matches the head preload's `crossorigin="use-credentials"` so the
+    // preloaded plan is reused instead of fetched a second time (read-path-1).
+    const result = await readOnce(name, page, retry || attempt > 0);
+    if (intent !== this.frameIntent) return result;
+    last = result;
+    if (result.plan || !result.retryable) return result;
+    if (attempt + 1 < maxAttempts) await new Promise((resolve) => setTimeout(resolve, 80));
+   }
+   return last;
   };
   try {
    // The first open reads the first sheet alone (`?page=1`); the rest arrives per page.
    // A frame switch needs the whole plan to match the reader's place, so it reads it whole.
    const old = this.plan;
    const firstPage = old ? undefined : 1;
+   let served = frame;
    let result = await read(frame, firstPage);
    if (intent !== this.frameIntent) return;
-   if (frame === 'phone' && result.status === 404) {
-    result = await read('a4', firstPage);
+   if (frame !== PRINT_FRAME_ID && result.status === 404) {
+    served = PRINT_FRAME_ID;
+    result = await read(PRINT_FRAME_ID, firstPage);
     if (intent !== this.frameIntent) return;
-    this.frameNotice = 'The phone edition is not available. Showing A4 instead.';
+    this.frameNotice = `The ${frame} edition is not available. Showing ${PRINT_FRAME_ID.toUpperCase()} instead.`;
    }
    if (!result.plan) {
     this.frameNotice = 'The edition could not be loaded. Try again.';
@@ -877,9 +971,9 @@ export class ReaderState {
    }
    const plan = result.plan;
    const pages = plan.page_count ?? plan.pages.length;
-   if (plan.frame_id === 'a4') { this.printPlan = plan; this.printNotice = null; }
-   if (frame === 'phone' && !this.printPlan) {
-    void read('a4').then((print) => {
+   if (plan.frame_id === PRINT_FRAME_ID) { this.printPlan = plan; this.printNotice = null; }
+   if (frame !== PRINT_FRAME_ID && !this.printPlan) {
+    void read(PRINT_FRAME_ID, undefined, 1).then((print) => {
      if (intent !== this.frameIntent) return;
      if (print.plan) { this.printPlan = print.plan; this.printNotice = null; }
      else this.printNotice = 'The A4 print edition could not be loaded. Try again.';
@@ -887,22 +981,35 @@ export class ReaderState {
      if (intent === this.frameIntent) this.printNotice = 'The A4 print edition could not be loaded. Try again.';
     });
    }
-   const remembered = this.awaitingInitialPlan && !this.interacted
+   const restoringInitial = this.awaitingInitialPlan && !this.interacted;
+   const remembered = restoringInitial
     ? readPosition(this.editionKey, pages, plan.frame_id) : null;
-   const index = old ? mapFramePage(old, this.currentPageIndex(), plan) : remembered ?? 0;
-   if ((old && old.frame_id !== plan.frame_id && index === null) || (!old && this.interacted)) {
+   const currentIndex = this.currentPageIndex();
+   const switched = !!old && old.frame_id !== plan.frame_id;
+   const baseIndex = restoringInitial && remembered !== null && !switched ? remembered : currentIndex;
+   const index = old
+    ? (switched ? mapFramePosition(old, baseIndex, plan) : baseIndex)
+    : remembered ?? 0;
+   if (!old && this.interacted) {
     this.pendingFrame = plan;
     this.frameNotice = 'Your place could not be matched in the other layout.';
     return;
    }
+   const applyRestore = !old || restoringInitial;
+   this.frameZoomRatio = switched
+    ? Math.max(1, this.peekResizeZoomRatio() ?? this.cam.s / Math.max(1e-6, this.frameCurrent().s))
+    : null;
    this.source.edition.pagePlan = plan;
-   this.awaitingInitialPlan = false;
-   if (index !== null) this.gi = this.groupFor(index);
-   if (old || plan.pages.length >= pages) return;
+   if (old || plan.pages.length >= pages) {
+    this.awaitingInitialPlan = false;
+    if (index !== null && (!applyRestore || !this.interacted)) this.gi = this.groupFor(index);
+    return;
+   }
+   // why: the desk holds only page 1 until every slice lands, so remembering now would overwrite the saved place with 0 · docs/reader.md
    let loaded = plan;
    for (let n = loaded.pages.length + 1; n <= pages; n++) {
     if (intent !== this.frameIntent) return;
-    const next = await read(frame, n);
+    const next = await read(served, n);
     if (intent !== this.frameIntent) return;
     const page = next.plan?.pages.find((candidate) => candidate.n === n);
     if (!page) {
@@ -919,8 +1026,10 @@ export class ReaderState {
      ...(order.length > 0 ? { reading_order: [...(loaded.reading_order ?? []), ...order] } : {})
     };
     this.source.edition.pagePlan = loaded;
-    if (loaded.frame_id === 'a4') this.printPlan = loaded;
+    if (loaded.frame_id === PRINT_FRAME_ID) this.printPlan = loaded;
    }
+   this.awaitingInitialPlan = false;
+   if (index !== null && (!applyRestore || !this.interacted)) this.gi = this.groupFor(index);
   } catch {
    if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
   }

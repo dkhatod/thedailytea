@@ -73,7 +73,7 @@ the shapes cover the *mechanical* class (44 of 55 instances in `evidence/facts.j
 the semantic one.
 
 `scripts/facts.py` is the other half and a different job: it generates `evidence/facts.jsonl`
-from seeds over the whole tree, and `briefs/lint.py` calls its `--lint` to warn when a brief
+from seeds over the whole tree, and a briefs lint warns when a brief
 quotes a path a fact owns. This file checks **one brief's own rows**, and it runs the row's own
 command. Same word (premise), one home each.
 
@@ -83,9 +83,7 @@ command. Same word (premise), one home each.
 `brief-check: exit <code> -- <the two strengths> -- <refused>, <prose>`, and that is where the code
 is read, the same idiom `make denominator` uses.
 
-Not `make briefs-lint`: that is the linter over every brief's markers and claims (and its own skip
-list reds at `870136f90`: it still names `HEAD.md` and six other files that moved to
-`docs/harness/`). This is one brief's premises, as the lane's second command.
+This checks one brief's premises; it does not lint every brief's markers and claims.
 """
 
 from __future__ import annotations
@@ -338,7 +336,7 @@ def report(brief: Path, root: Path, banner: bool = False) -> Outcome:
 
 def _briefs(root: Path) -> list[Path]:
     """The active set this checkout carries, however many that is (0 in a foreign worktree)."""
-    directory = root / "harness-local/agent-workflow/briefs"
+    directory = root / "harness-local/briefs"
     return sorted(directory.glob("*.md")) if directory.is_dir() else []
 
 

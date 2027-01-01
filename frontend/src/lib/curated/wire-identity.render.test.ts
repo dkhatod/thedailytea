@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import PageView from './Page.svelte';
-import { frameOf, orderedPrimitives, textLines, type PagePlan } from './page-plan';
+import { frameOf, orderedPrimitives, textLines, type PagePlan, type ReaderPagePlan } from './page-plan';
 import { mapFramePage } from '../reader/frameContinuity';
 import { seenItemIds } from '../reader/memory';
 import type { ReaderGeom } from '../reader/readerModel';
@@ -21,9 +21,9 @@ const stored = JSON.parse(
 ) as PagePlan;
 const reader = JSON.parse(
 	readFileSync(new URL('./fixtures/lead-reader.json', import.meta.url), 'utf8')
-) as { full: PagePlan; pages: PagePlan[] };
+) as { full: ReaderPagePlan; pages: ReaderPagePlan[] };
 
-function draw(plan: PagePlan, pageIndex: number): string {
+function draw(plan: ReaderPagePlan, pageIndex: number): string {
 	const page = plan.pages[pageIndex];
 	return render(PageView, {
 		props: {
@@ -50,7 +50,7 @@ describe('the projected + split page plan draws the stored plan', () => {
 	});
 
 	it('answers the same document when the slices are assembled', () => {
-		const assembled: PagePlan = {
+		const assembled: ReaderPagePlan = {
 			...reader.full,
 			pages: reader.pages.flatMap((slice) => slice.pages),
 			reading_order: reader.pages.flatMap((slice) => slice.reading_order ?? [])
@@ -60,7 +60,7 @@ describe('the projected + split page plan draws the stored plan', () => {
 	});
 
 	it('keeps the reader helpers identical: order, frame, text lines, frame continuity', () => {
-		const order = (plan: PagePlan, page: PagePlan['pages'][number]) =>
+		const order = (plan: ReaderPagePlan, page: ReaderPagePlan['pages'][number]) =>
 			orderedPrimitives(plan, page).map((primitive) => [
 				primitive.type,
 				primitive.role,

@@ -6,6 +6,7 @@ Split from test_land_check.py when the whole-suite receipt change found the file
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -18,10 +19,10 @@ if str(SCRIPTS) not in sys.path:
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     impact_numbers,
 )
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _git(root: Path, *args: str) -> None:
@@ -36,6 +37,11 @@ def _git(root: Path, *args: str) -> None:
 def _repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir(parents=True)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n'
+        "\n[tool.tdt.seam_checks]\n",
+        encoding="utf-8",
+    )
     _git(root, "init", "-q")
     (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
     (root / "evidence").mkdir()
@@ -83,6 +89,11 @@ def _landing_repo(tmp: Path, tests_source: str) -> tuple[Path, str]:
     """A temp repo whose base commit holds `tests_source`; HEAD changes `a.py` only."""
     root = tmp / "repo"
     root.mkdir(parents=True)
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["", "."]\nscan_roots = ["."]\n'
+        "\n[tool.tdt.seam_checks]\n",
+        encoding="utf-8",
+    )
     _git(root, "init", "-q")
     (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
     (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n", encoding="utf-8")
@@ -120,7 +131,7 @@ def _landing_repo(tmp: Path, tests_source: str) -> tuple[Path, str]:
 @pytest.mark.parametrize(
     ("tests_source", "expected_code", "judged", "pairs", "escaped"),
     [
-        ("def test_ok():\n    assert True\n", 0, 1, 0, 0),
+        ("def test_ok():\n    assert True\n", 0, 0, 0, 0),
         ("def test_blind():\n    assert False\n", 1, 1, 1, 1),
     ],
 )
@@ -143,10 +154,10 @@ def test_run_suite_with_base_records_the_selection_and_escape_report_scores_it(
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
     monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
 
-    assert land_check.run_suite(root=root, base=base) == expected_code
+    assert land_check.run_suite(root=root, base=base[:9]) == expected_code
     out = capsys.readouterr().out
     assert "land-suite: selection · exit 0 · recorded mode=" in out, out
-    assert f"nodeid(s) at {head[:12]}" in out, out
+    assert f"nodeid(s) at {head[:12]}" in out and "source=collection_manifest" in out, out
     if expected_code == 0:
         assert (root / land_check.RECEIPT).is_file()
     else:
@@ -154,11 +165,11 @@ def test_run_suite_with_base_records_the_selection_and_escape_report_scores_it(
 
     conn = _lake(tmp_path / "vis" / "visibility.duckdb")
     try:
-        selections = conn.execute("SELECT pr, head_sha FROM selection_runs").fetchall()
+        selections = conn.execute("SELECT pr, head_sha, base_sha FROM selection_runs").fetchall()
         report = impact_numbers.escape_report(conn)
     finally:
         conn.close()
-    assert selections == [(head, head)], selections
+    assert selections == [(head, head, base)], selections
     assert (report["selections"], report["judged"], report["pairs"], report["escaped"]) == (
         1,
         judged,
@@ -172,3 +183,30 @@ def test_missing_or_non_sha_base_is_exit_2_not_measured(capsys: pytest.CaptureFi
     assert "NOT MEASURED" in capsys.readouterr().out
     assert land_check.main(["--base", "origin/main"]) == 2
     assert "NOT MEASURED" in capsys.readouterr().out
+
+
+def test_run_suite_refuses_a_base_that_is_not_a_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    assert land_check.run_suite(root=root, base="origin/main") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "origin/main" in out, out
+
+
+def test_make_land_suite_forwards_an_explicit_base_and_ignores_an_empty_one() -> None:
+    root = SCRIPTS.parent
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"BASE", "MAKEFLAGS", "MFLAGS", "MAKELEVEL"}
+    }
+    explicit = proc.run(("make", "-n", "land-suite", "BASE=abc1234"), cwd=root, timeout=60, env=env)
+    assert explicit.code == 0, explicit.stderr
+    assert "scripts/land_check.py --suite --base 'abc1234'" in explicit.stdout, explicit.stdout
+    for command in (("make", "-n", "land-suite"), ("make", "-n", "land-suite", "BASE=")):
+        ran = proc.run(command, cwd=root, timeout=60, env=env)
+        assert ran.code == 0, ran.stderr
+        assert "scripts/land_check.py --suite" in ran.stdout, ran.stdout
+        assert "--base" not in ran.stdout, ran.stdout

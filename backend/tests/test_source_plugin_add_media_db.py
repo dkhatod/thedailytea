@@ -16,12 +16,12 @@ from sqlalchemy import text
 from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage
-from app.services.plugins import record_loaded_plugins
+from app.services.plugin_quality import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
 from tests.source_plugin_support import _listed, _post_with_worker
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 
 
 @pytest.fixture()
@@ -39,7 +39,7 @@ async def catalog(session, plugins: dict[str, LoadedPlugin]):
 
 @pytest.fixture()
 def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(*_args: object, **_kwargs: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)
@@ -48,7 +48,7 @@ def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
 def fake_render() -> Any:
     """A stand-in RenderService: these plugins never render a page."""
 
-    async def render(url: str) -> RenderedPage:
+    async def render(url: str, **_: object) -> RenderedPage:
         return RenderedPage(html="<html><body></body></html>", final_url=url, status=200)
 
     return SimpleNamespace(render=render)
@@ -138,17 +138,16 @@ async def test_a_youtube_channel_is_added_and_a_key_fills_it_in(
 
     # The worker decrypts the key with the instance's SECRETS_KEY (ADR-0014).
     secrets_key = app_settings().secrets_key.get_secret_value()
-    r = await api.post(f"/v1/sources/{source_id}/fetch")
+    r = await _post_with_worker(
+        api,
+        database,
+        web,
+        plugins,
+        None,
+        route=f"/v1/sources/{source_id}/fetch",
+        secrets_key=secrets_key,
+    )
     assert r.status_code in (200, 202), r.text
-    async with web.client() as http:
-        for _ in range(20):
-            await work_tick(
-                database.session_factory,
-                "test-worker",
-                plugins=plugins,
-                http=http,
-                secrets_key=secrets_key,
-            )
     async with database.session_factory() as session:
         rows = (
             (
@@ -263,12 +262,12 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     settings = (await api.get(f"/v1/sources/{listed[0]['id']}/settings")).json()
     assert (settings["config"]["edition"], settings["config"]["limit"]) == ("US:en", 15)
 
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    r = await api.post(f"/v1/profiles/{paper}/editions")
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    r = await api.post(f"/v1/papers/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:
         await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
-    summary = (await api.get(f"/v1/profiles/{paper}/editions")).json()["items"][0]
+    summary = (await api.get(f"/v1/papers/{paper}/editions")).json()["items"][0]
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     titles = {item["title"] for item in edition["items"]}
     assert "Migratory Plight of These Deer Is Spurred by Climate Change" in titles

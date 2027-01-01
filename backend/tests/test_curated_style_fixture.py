@@ -218,7 +218,7 @@ def test_the_covers_fragment_extends_the_block_map() -> None:
     """
     import json
 
-    from app.curated.styles import STYLES
+    from app.curated.style_packs import STYLES
 
     base = json.loads((STYLES / "magazine" / "blocks.json").read_text())["blocks"]
     covers = json.loads((STYLES / "magazine" / "covers.json").read_text())["blocks"]
@@ -238,7 +238,7 @@ def test_a_block_id_stated_twice_is_refused_by_name() -> None:
     """A fragment that restates a block id is a silent overwrite, so the loader names it."""
     import json
 
-    from app.curated.styles import STYLES, merge_fragment
+    from app.curated.style_packs import STYLES, merge_fragment
 
     covers = json.loads((STYLES / "magazine" / "covers.json").read_text())["blocks"]
     stated = next(one for one in covers if one["id"] == "cover-lead")
@@ -250,7 +250,7 @@ def test_a_block_id_stated_twice_is_refused_by_name() -> None:
 
 def test_a_list_in_a_later_fragment_extends_the_earlier_list() -> None:
     """The loader's other extending rule: two lists of the same key join, in fragment order."""
-    from app.curated.styles import merge_fragment
+    from app.curated.style_packs import merge_fragment
 
     document: dict[str, object] = {"moves": [1]}
     merge_fragment(document, "covers", {"moves": [2, 3]})
@@ -264,7 +264,7 @@ def test_the_covers_lane_owns_its_blocks() -> None:
     """
     import json
 
-    from app.curated.styles import STYLES
+    from app.curated.style_packs import STYLES
 
     base = json.loads((STYLES / "magazine" / "blocks.json").read_text())["blocks"]
     covers = json.loads((STYLES / "magazine" / "covers.json").read_text())["blocks"]

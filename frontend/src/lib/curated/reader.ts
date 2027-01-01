@@ -8,7 +8,7 @@
  * already consumes, and nothing here measures type or decides geometry.
  */
 import type { DrawnPage } from '../layout/page';
-import { frameOf, type Frame, type PagePlan } from '../curated/page-plan';
+import { frameOf, type Frame, type ReaderPagePlan } from '../curated/page-plan';
 
 /**
  * One sheet per plan page, in the order the plan prints them.
@@ -16,7 +16,7 @@ import { frameOf, type Frame, type PagePlan } from '../curated/page-plan';
  * The key is `P<n>`, which groups nothing and joins nothing: the plan states the
  * order, so a key is only ever compared with itself (`groups.ts` joins keys).
  */
-export function planPages(plan: PagePlan): DrawnPage[] {
+export function planPages(plan: ReaderPagePlan): DrawnPage[] {
 	return plan.pages.map((page) => ({
 		key: planKeyOfPage(page.n),
 		// A plan page belongs to no legacy section. The running head is drawn by the
@@ -29,12 +29,12 @@ export function planPages(plan: PagePlan): DrawnPage[] {
 }
 
 /** The box a plan's pages are drawn in: its frame, at 96 dpi. */
-export function planFrame(plan: PagePlan): Frame {
+export function planFrame(plan: ReaderPagePlan): Frame {
 	return frameOf(plan);
 }
 
 /** The page a sheet key names, from the key this module minted (`P<n>`). */
-export function planPageOf(plan: PagePlan, key: string) {
+export function planPageOf(plan: ReaderPagePlan, key: string) {
 	const n = Number(key.slice(1));
 	return plan.pages.find((page) => page.n === n) ?? null;
 }

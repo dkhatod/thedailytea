@@ -34,8 +34,8 @@ every 0.5 s (so a very short run reports a peak of 0 MB) and its clock is whole 
 why the summary line prints `41 s` and not `41.2 s` -- one clock for the number the lake stores.
 
 **The selected run is parallel at the profile clamp.** More than one selected file runs pytest
-through xdist with the shared `land_check.worker_flags` (`-n 2` on `laptop-shared`, `-n 4` on
-`laptop-solo`, `-n auto` on `ci`); one file stays serial. A 28-file selection that took 249.5 s
+through xdist with the shared `land_check.worker_flags` (`-n 3` on `laptop-shared`, `-n 4` on
+`laptop-solo`, logical cores on `ci`); one file stays serial. A 28-file selection that took 249.5 s
 serially is the reason: the selection path was the last serial suite in the tree.
 
 Usage:
@@ -59,6 +59,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import tests_reds  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from harness.core.capacity_profile import nproc  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_check import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
     SuiteConfigError,
     clamped_workers,
@@ -86,7 +87,7 @@ PARALLEL_FROM = 2
 #: When `verify-changed` sets `TDTOBS_TESTS_OBSERVE=<stage>`, the guarded pytest runs through
 #: `observe run <stage>` so the run carries per-test rows; a bare `make tests` stays receipt-only.
 OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
-OBSERVE = ("uv", "run", "python", "harness/bin/observe", "run")
+OBSERVE = ("uv", "run", "python", "tools/observe", "run")
 
 
 def observed(argv: Sequence[str]) -> list[str]:
@@ -127,7 +128,7 @@ def child(
     nothing here changes what pytest decides -- `scripts/pytest_counts.py` only records it.
 
     A selection of two or more files runs in parallel at the profile clamp with the shared
-    `land_check.worker_flags` (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci` --
+    `land_check.worker_flags` (`-n 3` laptop-shared, `-n 4` laptop-solo, logical cores on `ci` --
     `width` defaults to `land_check.clamped_workers()`); a single file stays serial because xdist
     would only add worker startup to a run that is one process anyway.
     """
@@ -140,7 +141,12 @@ def child(
 
 
 def summary_line(
-    counts: dict[str, int] | None, *, seconds: int | None, peak_mb: int | None, code: int
+    counts: dict[str, int] | None,
+    *,
+    seconds: int | None,
+    peak_mb: int | None,
+    code: int,
+    workers: str | None = None,
 ) -> str:
     """The one line: five counts, the guard's seconds and peak, and the child's exit.
 
@@ -157,7 +163,8 @@ def summary_line(
         )
     took = "s not measured" if seconds is None else f"{seconds} s"
     peak = "peak not measured" if peak_mb is None else f"peak {peak_mb} MB"
-    return f"{head} · {took} · {peak} · exit {code}"
+    scale = f" · {workers}" if workers else ""
+    return f"{head} · {took} · {peak}{scale} · exit {code}"
 
 
 def ignored_deselect_line(deselects: Sequence[str], counts: dict[str, int] | None) -> str | None:
@@ -255,7 +262,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         guard, counts = guard_of(receipt), counts_of(receipt)
         took, peak = (guard.seconds, guard.peak_mb) if guard else (None, None)
-        print(summary_line(counts, seconds=took, peak_mb=peak, code=code))
+        workers = (
+            f"xdist -n {width} on {nproc()} core(s)"
+            if len(files) >= PARALLEL_FROM
+            else f"serial on {nproc()} core(s)"
+        )
+        print(summary_line(counts, seconds=took, peak_mb=peak, code=code, workers=workers))
         text = tests_reds.with_observer_logs(output)
         reds = tests_reds.red_lines(text, tests_reds.RED_SHOWN)
         for line in [*reds, *deselect_lines(deselects, args.why)]:

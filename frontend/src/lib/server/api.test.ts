@@ -89,7 +89,6 @@ describe('messageFor / fieldFor', () => {
 			'validation_error',
 			'invalid_username',
 			'password_policy',
-			'invalid_email',
 			'invalid_timezone',
 			'username_taken',
 			'signup_closed',
@@ -104,6 +103,11 @@ describe('messageFor / fieldFor', () => {
 	it('maps codes to form fields', () => {
 		expect(fieldFor('username_taken')).toBe('username');
 		expect(fieldFor('rate_limited')).toBeUndefined();
+	});
+
+	it('has no email copy or field for the retired email error', () => {
+		expect(messageFor('invalid_email')).toBe('Something went wrong. Try again.');
+		expect(fieldFor('invalid_email')).toBeUndefined();
 	});
 });
 

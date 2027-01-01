@@ -118,9 +118,9 @@
   unicode-range: U+0100-012B,U+012E-0130,U+0134-0151,U+0154-0165,U+0168-017F,U+018F,U+0192,U+01A0-01A1,U+01AF-01B0,U+01CD-01DC,U+01E6-01E7,U+01F8-01F9,U+0218-021B,U+0237,U+0251,U+0259,U+0261;
 }
 
-/* playfair-display 400 normal core (11548B, 102 glyphs) */
+/* playfair-display 400 normal core (11504B, 102 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -128,9 +128,9 @@
   unicode-range: U+0020-007E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026;
 }
 
-/* playfair-display 400 normal ext-latin1 (7452B, 109 glyphs) */
+/* playfair-display 400 normal ext-latin1 (7484B, 109 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -138,9 +138,9 @@
   unicode-range: U+00A0-00B4,U+00B6-00FF,U+2009,U+201A,U+201E,U+2022,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212;
 }
 
-/* playfair-display 400 normal ext-latina (8692B, 157 glyphs) */
+/* playfair-display 400 normal ext-latina (8716B, 157 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -148,9 +148,9 @@
   unicode-range: U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+01A0-01A1,U+01AF-01B0,U+01B7,U+01CD-01CE,U+01D3-01D4,U+01E4-01E9,U+01EE-01EF,U+01F4-01F5,U+01FE-01FF,U+0218-021B,U+021E-021F,U+0237,U+0259,U+0292;
 }
 
-/* playfair-display 600 normal core (12396B, 102 glyphs) */
+/* playfair-display 600 normal core (12392B, 102 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
@@ -158,9 +158,9 @@
   unicode-range: U+0020-007E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026;
 }
 
-/* playfair-display 600 normal ext-latin1 (7716B, 109 glyphs) */
+/* playfair-display 600 normal ext-latin1 (7712B, 109 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
@@ -168,9 +168,9 @@
   unicode-range: U+00A0-00B4,U+00B6-00FF,U+2009,U+201A,U+201E,U+2022,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212;
 }
 
-/* playfair-display 600 normal ext-latina (9132B, 157 glyphs) */
+/* playfair-display 600 normal ext-latina (9164B, 157 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
@@ -178,9 +178,9 @@
   unicode-range: U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+01A0-01A1,U+01AF-01B0,U+01B7,U+01CD-01CE,U+01D3-01D4,U+01E4-01E9,U+01EE-01EF,U+01F4-01F5,U+01FE-01FF,U+0218-021B,U+021E-021F,U+0237,U+0259,U+0292;
 }
 
-/* playfair-display 700 normal core (12384B, 102 glyphs) */
+/* playfair-display 700 normal core (12404B, 102 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
@@ -188,9 +188,9 @@
   unicode-range: U+0020-007E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026;
 }
 
-/* playfair-display 700 normal ext-latin1 (7632B, 109 glyphs) */
+/* playfair-display 700 normal ext-latin1 (7656B, 109 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
@@ -198,9 +198,9 @@
   unicode-range: U+00A0-00B4,U+00B6-00FF,U+2009,U+201A,U+201E,U+2022,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212;
 }
 
-/* playfair-display 700 normal ext-latina (9180B, 157 glyphs) */
+/* playfair-display 700 normal ext-latina (9208B, 157 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
@@ -210,7 +210,7 @@
 
 /* playfair-display 800 normal core (12384B, 102 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 800;
   font-display: swap;
@@ -220,7 +220,7 @@
 
 /* playfair-display 800 normal ext-latin1 (7800B, 109 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 800;
   font-display: swap;
@@ -228,9 +228,9 @@
   unicode-range: U+00A0-00B4,U+00B6-00FF,U+2009,U+201A,U+201E,U+2022,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212;
 }
 
-/* playfair-display 800 normal ext-latina (9224B, 157 glyphs) */
+/* playfair-display 800 normal ext-latina (9284B, 157 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 800;
   font-display: swap;
@@ -238,9 +238,9 @@
   unicode-range: U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+01A0-01A1,U+01AF-01B0,U+01B7,U+01CD-01CE,U+01D3-01D4,U+01E4-01E9,U+01EE-01EF,U+01F4-01F5,U+01FE-01FF,U+0218-021B,U+021E-021F,U+0237,U+0259,U+0292;
 }
 
-/* playfair-display 900 normal core (11796B, 102 glyphs) */
+/* playfair-display 900 normal core (11860B, 102 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 900;
   font-display: swap;
@@ -248,9 +248,9 @@
   unicode-range: U+0020-007E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026;
 }
 
-/* playfair-display 900 normal ext-latin1 (7552B, 109 glyphs) */
+/* playfair-display 900 normal ext-latin1 (7580B, 109 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 900;
   font-display: swap;
@@ -258,9 +258,9 @@
   unicode-range: U+00A0-00B4,U+00B6-00FF,U+2009,U+201A,U+201E,U+2022,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212;
 }
 
-/* playfair-display 900 normal ext-latina (8928B, 157 glyphs) */
+/* playfair-display 900 normal ext-latina (8944B, 157 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: normal;
   font-weight: 900;
   font-display: swap;
@@ -268,9 +268,9 @@
   unicode-range: U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+01A0-01A1,U+01AF-01B0,U+01B7,U+01CD-01CE,U+01D3-01D4,U+01E4-01E9,U+01EE-01EF,U+01F4-01F5,U+01FE-01FF,U+0218-021B,U+021E-021F,U+0237,U+0259,U+0292;
 }
 
-/* playfair-display 400 italic core (12232B, 102 glyphs) */
+/* playfair-display 400 italic core (12272B, 102 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
@@ -278,9 +278,9 @@
   unicode-range: U+0020-007E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026;
 }
 
-/* playfair-display 400 italic ext-latin1 (7616B, 109 glyphs) */
+/* playfair-display 400 italic ext-latin1 (7628B, 109 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
@@ -288,9 +288,9 @@
   unicode-range: U+00A0-00B4,U+00B6-00FF,U+2009,U+201A,U+201E,U+2022,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212;
 }
 
-/* playfair-display 400 italic ext-latina (10164B, 157 glyphs) */
+/* playfair-display 400 italic ext-latina (10144B, 157 glyphs) */
 @font-face {
-  font-family: 'Playfair Display';
+  font-family: 'TDT Playfair';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
@@ -478,9 +478,9 @@
   unicode-range: U+0100-0130,U+0132-0151,U+0154-017E,U+018F,U+0192,U+01C4-01CC,U+01D4,U+01E5,U+01E7,U+01E9-01EB,U+01EF,U+01F1-01F5,U+01FA-021B,U+021F,U+0237,U+0259,U+0292;
 }
 
-/* unifrakturmaguntia 400 normal core (18632B, 102 glyphs) */
+/* unifrakturmaguntia 400 normal core (18612B, 102 glyphs) */
 @font-face {
-  font-family: 'UnifrakturMaguntia';
+  font-family: 'TDT Maguntia';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -488,9 +488,9 @@
   unicode-range: U+0020-007E,U+2013-2014,U+2018-2019,U+201C-201D,U+2026;
 }
 
-/* unifrakturmaguntia 400 normal ext-latin1 (14036B, 102 glyphs) */
+/* unifrakturmaguntia 400 normal ext-latin1 (14028B, 102 glyphs) */
 @font-face {
-  font-family: 'UnifrakturMaguntia';
+  font-family: 'TDT Maguntia';
   font-style: normal;
   font-weight: 400;
   font-display: swap;

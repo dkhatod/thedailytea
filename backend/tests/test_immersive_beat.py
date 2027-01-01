@@ -10,7 +10,7 @@ alone, and the pool it reads is the first story's spent pool.
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, cast
 
 from app.curated.contracts.beat import BeatFormRow, BeatStyle
 from app.curated.contracts.picture_facts import PictureFacts
@@ -22,19 +22,20 @@ from app.curated.flow.beat import (
     scene_quality,
 )
 from tests.beat_style import with_beat
-from tests.curated_editor_fixtures import drawn_picture
+from tests.curated_picture_fixtures import drawn_picture
 
 
 def measured(**capacity: object) -> PictureFacts:
-    """A measured still, the way ingest states one; the test states its quiet room."""
-    cap: dict[str, object] = {"px_w": 1000, "px_h": 667, "aspect_label": "3:2"}
-    cap.update(capacity)
-    return PictureFacts.model_validate(
-        {
-            "capacity": cap,
-            "affordance": {"usable_work_art": True, "refusal": None, "measured": True},
-        }
-    )
+    """A measured still through the shared scene fixture, with any stated scene facts."""
+    values: dict[str, Any] = dict(capacity)
+    width = int(cast(int, values.pop("px_w", 1000)))
+    height = int(cast(int, values.pop("px_h", 667)))
+    aspect = cast(str, values.pop("aspect_label", "3:2"))
+    if "baked_text" in values:
+        values["lettering"] = values.pop("baked_text")
+    return drawn_picture(
+        url="https://example.test/scene.jpg", aspect=aspect, size=(width, height), **values
+    ).facts
 
 
 def still(
@@ -131,13 +132,10 @@ def test_a_refused_scene_does_not_price() -> None:
     """The scene gate: a picture the engine cannot see is not a scene."""
     blind = still(
         "https://a.test/blind.jpg",
-        facts=PictureFacts.model_validate(
-            {
-                "capacity": {"px_w": 1000, "px_h": 667},
-                "affordance": {"usable_work_art": False, "refusal": None, "measured": False},
-            }
-        ),
+        facts=drawn_picture(url="https://a.test/blind.jpg", aspect="3:2", measured=False).facts,
     )
+    assert blind.facts.affordance.measured is False
+    assert blind.facts.capacity.quiet_region is None
     pool = BeatPool([blind])
     assert (
         negotiate_beat(
@@ -209,8 +207,7 @@ def _palette(night: str = "#0a1420", **values: object) -> object:
 
 def room_still(url: str, *, night: str = "#0a1420") -> BeatStill:
     """A tall still that fills the page, whose palette votes the room's night tone."""
-    facts = measured(px_w=667, px_h=1000, aspect_label="2:3")
-    facts = facts.model_copy(update={"palette": _palette(night)})
+    facts = measured(px_w=667, px_h=1000, aspect_label="2:3", palette=_palette(night))
     return still(url, facts=facts)
 
 

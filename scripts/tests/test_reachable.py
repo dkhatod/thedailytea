@@ -23,6 +23,7 @@ import ast
 import json
 import os
 import sys
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO))
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_edges  # noqa: E402  # pyrefly: ignore[missing-import]
 import reachable_graph  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -40,8 +42,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 def _tree(root: Path, modules: dict[str, str], recipes: str = "", pins: dict | None = None) -> Path:
     """A scratch checkout: `harness.toml` for the roots, a Makefile, and the modules asked for."""
     (root / "harness").mkdir(parents=True, exist_ok=True)
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
     )
     for rel, text in modules.items():
         path = root / rel
@@ -63,6 +65,9 @@ def _pins(live: int, manual: int, orphan: int, one_shot: int = 0, **tables: dict
 
 def test_this_tree_is_as_pinned() -> None:
     """The real tree: no problem line at all. The gate `verify-static` runs, re-stated as a test."""
+    if not derive_gate.integration_mode():
+        assert derive_gate.reachable_problems(REPO) == []
+        return
     verdicts, live = reachable.judged()
     assert reachable.check_lines(verdicts, reachable.pins_of(), live) == []
 
@@ -72,6 +77,9 @@ def test_every_state_is_counted_and_named() -> None:
     verdicts, live = reachable.judged()
     table = reachable.counts(verdicts)
     assert sum(table.values()) == len(reachable_graph.modules())
+    if not derive_gate.integration_mode():
+        assert derive_gate.reachable_problems(REPO) == []
+        return
     page = reachable.report_lines(verdicts, reachable.pins_of(), live)
     assert page[0].startswith(f"live {table[reachable.LIVE]}")
     named = ("manual ", "one-shot ", "orphan ")
@@ -371,13 +379,46 @@ def test_a_doc_that_only_discusses_a_module_is_not_a_command(tmp_path: Path) -> 
 
 def test_the_expiries_are_dated_ahead() -> None:
     """No manual row may be late on the tree that lands this: the count that lapses is 0."""
-    assert reachable.expiring_soon(reachable.pins_of()) == []
+    assert reachable._expiry_problems(reachable.pins_of()) == []
+
+
+def test_expiring_soon_names_the_seven_day_boundary() -> None:
+    """The review warning is the inclusive seven-day window, with no ambient clock."""
+    pins = {"manual": {"scripts/kept.py": {"why": "planted", "expires": "2027-01-05"}}}
+    assert reachable.expiring_soon(pins, today=date(2026, 12, 28)) == []
+    assert reachable.expiring_soon(pins, today=date(2026, 12, 29)) == [
+        "scripts/kept.py expires in 7 day(s), on 2027-01-05"
+    ]
+    assert reachable.expiring_soon(pins, today=date(2027, 1, 5)) == [
+        "scripts/kept.py expires in 0 day(s), on 2027-01-05"
+    ]
+    assert reachable.expiring_soon(pins, today=date(2027, 1, 6)) == []
+
+
+def test_expiry_lapses_on_its_utc_day_and_ignores_host_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate turns over on the UTC day and does not read the host's local date."""
+    pins = {"manual": {"scripts/kept.py": {"why": "planted", "expires": "2027-01-05"}}}
+    assert reachable._expiry_problems(pins, today=date(2027, 1, 4)) == []
+    lapsed = reachable._expiry_problems(pins, today=date(2027, 1, 5))
+    assert any("expiry 2027-01-05 has passed" in line for line in lapsed), lapsed
+
+    class UtcClock:
+        @staticmethod
+        def now(tz: object) -> datetime:
+            assert tz is UTC
+            return datetime(2026, 12, 29, 0, 30, tzinfo=UTC)
+
+    monkeypatch.setattr(reachable, "datetime", UtcClock)
+    assert reachable.expiring_soon(pins) == ["scripts/kept.py expires in 7 day(s), on 2027-01-05"]
+    assert reachable._expiry_problems(pins) == []
 
 
 def _cache_tree(root: Path, live_one: str) -> Path:
     (root / "harness").mkdir(parents=True, exist_ok=True)
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["harness/", "scripts/", ""]\n'
     )
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     (root / "scripts" / "live_one.py").write_text(live_one)
@@ -434,17 +475,49 @@ def test_pass_cache_distinct_roots_and_same_size_content_do_not_collide(
     assert _cache_states(first)["scripts/quiet.py"] == reachable.ORPHAN
 
 
-def test_pass_cache_directory_is_removed_at_exit() -> None:
-    """A child that starts a pass leaves no cache directory behind when it exits."""
+def test_pass_cache_directory_is_removed_at_scope_exit() -> None:
+    """A pass scope leaves no cache directory or environment variable behind when it ends."""
     env = {k: v for k, v in os.environ.items() if k != "TDT_PASS_CACHE_DIR"}
     code = (
-        "import os, sys; sys.path.insert(0, 'scripts'); import reachable; "
-        "reachable.pass_cache(); d = os.environ['TDT_PASS_CACHE_DIR']; "
-        "print(d, os.path.isdir(d), sep='|')"
+        "import os, sys; sys.path.insert(0, 'scripts'); import reachable\n"
+        "with reachable.pass_cache():\n"
+        "    d = os.environ['TDT_PASS_CACHE_DIR']\n"
+        "    print(d, os.path.isdir(d), sep='|')\n"
+        "print(os.environ.get('TDT_PASS_CACHE_DIR') is None)\n"
     )
     run = proc.run([sys.executable, "-c", code], cwd=REPO, env=env, timeout=30)
     assert run.code == 0, run.stderr
-    directory, present = run.stdout.strip().split("|")
+    lines = run.stdout.strip().splitlines()
+    directory, present = lines[0].split("|")
     assert present == "True"
+    assert lines[-1] == "True"
     assert Path(directory).name.startswith("tdt-rederive-pass-")
     assert not Path(directory).exists()
+
+
+def test_a_rederive_step_restores_pass_cache_env_for_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rederive step run in-process must not leak TDT_PASS_CACHE_DIR into Settings."""
+    monkeypatch.delenv("TDT_PASS_CACHE_DIR", raising=False)
+    backend = REPO / "backend"
+    if str(backend) not in sys.path:
+        sys.path.append(str(backend))
+    from harness.core.rederive_step import step  # pyrefly: ignore[missing-import]
+
+    from app.config import Settings
+
+    script = tmp_path / "scripts" / "green.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("raise SystemExit(0)\n", encoding="utf-8")
+    assert step(tmp_path, lambda *_: None, "x", "scripts/green.py", ("p",)) == 0
+    assert "TDT_PASS_CACHE_DIR" not in os.environ
+    assert (
+        Settings(
+            telemetry_dir="",
+            database_url="postgresql://user:pass@dead.invalid/db",
+            database_direct_url="postgresql://user:pass@dead.invalid/db",
+            secrets_key="k" * 32,
+        ).environment
+        == "development"
+    )

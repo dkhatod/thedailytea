@@ -1,6 +1,6 @@
 import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
-import { CITY, EDITION, LATEST, LOCATION_KEY, UNIT_KEY, PARIS, backdropCases, delayedForecast, expectTheme, iconPaths, mockWeather, mockWeatherPrefs, openWeather, selectCity, skipEntrance } from './homepage-support';
+import { CITY, EDITION, LATEST, LOCATION_KEY, UNIT_KEY, PAPER_ID, PARIS, backdropCases, delayedForecast, expectTheme, iconPaths, mockDayAppearance, mockWeather, mockWeatherPrefs, openWeather, selectCity, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
@@ -56,22 +56,6 @@ test("weather is opt-in, explicitly selected, remembered and cleared on the home
   ).toBeVisible();
 });
 
-test('legacy browser weather is not imported or uploaded', async ({ page }) => {
-  const requests = await mockWeather(page);
-  await page.addInitScript(({ locationKey, unitKey, location }) => {
-    localStorage.setItem(locationKey, JSON.stringify(location));
-    localStorage.setItem(unitKey, 'C');
-  }, { locationKey: LOCATION_KEY, unitKey: UNIT_KEY, location: PARIS });
-  await page.goto('/home');
-  await skipEntrance(page);
-  await openWeather(page);
-  await expect(page.getByRole('button', { name: 'Fahrenheit' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('City name')).toBeEnabled();
-  expect(requests.account.writes).toBe(0);
-  expect(requests.account.preferences).toEqual({ location: null, unit: 'F' });
-  expect(requests.forecasts).toBe(0);
-});
-
 test('account weather survives a new session and is isolated from another account', async ({ browser }) => {
   const token = `weather-${Date.now()}`;
   const first = await browser.newContext();
@@ -83,12 +67,12 @@ test('account weather survives a new session and is isolated from another accoun
     }
     const firstPrefs = await (await first.request.get('http://localhost:4173/api/weather/prefs')).json();
     const save = await first.request.put('http://localhost:4173/api/weather/prefs', {
-      headers: { origin: 'http://localhost:4173', 'x-weather-token': firstPrefs.write_token }, data: { location: PARIS, unit: 'C' }
+      headers: { origin: 'http://localhost:4173', 'x-weather-token': firstPrefs.write_token }, data: { location: PARIS, unit: 'C', mode: 'manual' }
     });
     expect(save.status()).toBe(200);
     const restored = await second.request.get('http://localhost:4173/api/weather/prefs');
     const restoredPrefs = await restored.json();
-    expect(restoredPrefs).toMatchObject({ saved: true, preferences: { location: PARIS, unit: 'C' } });
+    expect(restoredPrefs).toMatchObject({ saved: true, preferences: { location: PARIS, unit: 'C', mode: 'manual' } });
     expect(restoredPrefs.write_token).not.toBe(firstPrefs.write_token);
     const restoredPage = await second.newPage();
     await restoredPage.route('https://api.open-meteo.com/**', route => route.fulfill({ json: {
@@ -97,12 +81,12 @@ test('account weather survives a new session and is isolated from another accoun
     await restoredPage.goto('http://localhost:4173/home');
     await expect(restoredPage.locator('summary.wxchip')).toContainText('21°C · Light rain');
     const isolated = await other.request.get('http://localhost:4173/api/weather/prefs');
-    expect(await isolated.json()).toMatchObject({ saved: false, preferences: { location: null, unit: 'F' } });
+    expect(await isolated.json()).toMatchObject({ saved: false, preferences: { location: null, unit: 'F', mode: 'manual' } });
     const clear = await second.request.put('http://localhost:4173/api/weather/prefs', {
-      headers: { origin: 'http://localhost:4173', 'x-weather-token': restoredPrefs.write_token }, data: { location: null, unit: 'C' }
+      headers: { origin: 'http://localhost:4173', 'x-weather-token': restoredPrefs.write_token }, data: { location: null, unit: 'C', mode: 'manual' }
     });
     expect(clear.status()).toBe(200);
-    expect(await (await first.request.get('http://localhost:4173/api/weather/prefs')).json()).toMatchObject({ saved: true, preferences: { location: null, unit: 'C' } });
+    expect(await (await first.request.get('http://localhost:4173/api/weather/prefs')).json()).toMatchObject({ saved: true, preferences: { location: null, unit: 'C', mode: 'manual' } });
   } finally {
     await Promise.all([first.close(), second.close(), other.close()]);
   }
@@ -906,7 +890,7 @@ test("temperature preference persists through reload and navigation independentl
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "My Sources", exact: true })
     .click();
-  await expect(page).toHaveURL("/sources");
+  await expect(page).toHaveURL(`/papers/${PAPER_ID}/sources`);
   await page.goBack();
   await expect(page).toHaveURL("/home");
   await openWeather(page);
@@ -938,6 +922,7 @@ for (const weather of backdropCases) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await mockWeatherPrefs(page, { location: PARIS, unit: 'F' });
+    await mockDayAppearance(page);
     await page.route("https://api.open-meteo.com/**", (route) =>
       route.fulfill({
         json: {
@@ -951,6 +936,7 @@ for (const weather of backdropCases) {
       }),
     );
     await page.goto("/home");
+    await expect(page.locator("body")).toHaveAttribute("data-time", "day");
     await expectTheme(page, weather.theme);
     const backdrop = page.locator(".backdrop");
     const newsstand = page.locator(".newsstand");

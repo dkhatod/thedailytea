@@ -21,6 +21,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
 import concepts  # noqa: E402  # pyrefly: ignore[missing-import]
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] - after SCRIPTS
 
 #: One module with four kinds of top-level name: an imported class, an imported function, a
@@ -270,8 +271,8 @@ def test_a_sql_fragment_is_indexed_with_the_constant_as_its_symbol(tmp_path, mon
         tmp_path,
         monkeypatch,
         {
-            "harness/bin/tdt_test_visibility/reports_sql/core.py": SQL_MODULE,
-            "harness/bin/tdt_test_visibility/reports_sql/usage.py": (
+            "tools/test_visibility/reports_sql/core.py": SQL_MODULE,
+            "tools/test_visibility/reports_sql/usage.py": (
                 "from .core import PAIR_LINES\n\nprint(PAIR_LINES)\n"
             ),
         },
@@ -311,8 +312,8 @@ def test_a_named_report_spec_is_indexed_by_its_name_and_its_own_description(tmp_
         tmp_path,
         monkeypatch,
         {
-            "harness/bin/tdt_test_visibility/reports_sql/core.py": SPEC_MODULE,
-            "harness/bin/tdt_test_visibility/reports_sql/routes.py": 'print("slow")\n',
+            "tools/test_visibility/reports_sql/core.py": SPEC_MODULE,
+            "tools/test_visibility/reports_sql/routes.py": 'print("slow")\n',
         },
     )
     found = by_name(concepts.spec_concepts(concepts.survey()))
@@ -368,7 +369,22 @@ def test_the_ledger_holds_only_shared_concepts_grouped_by_area_and_ordered_by_us
     assert data["counts"] == {"shared": 3, "inline": 3, "total": 6}
 
 
-def test_the_committed_ledger_is_not_stale():
+def _ledger_freshness(code: int, detail: str, *, integration: bool) -> tuple[str, str]:
+    """Integration/wave grades exact ledger bytes; source defers the stale owned ledger."""
+    if code == 0:
+        return "fresh", detail
+    if code == 1:
+        if integration:
+            return "stale", detail
+        deferred = (
+            "DEFERRED/UNKNOWN: concepts ledger is integration/wave-owned; integration/wave must run"
+            " `make concepts ARGS=--write` at the clean tip"
+        )
+        return "deferred", f"{deferred}: {detail}"
+    return "blocked", detail
+
+
+def test_the_committed_ledger_is_not_stale(record_property, capsys):
     assert concepts.CONCEPTS_JSON.is_file(), "scripts/concepts.json missing: run `make concepts`"
     assert concepts.CONCEPTS_MD.is_file(), "docs/concepts.md missing: run `make concepts`"
     data = json.loads(concepts.CONCEPTS_JSON.read_text(encoding="utf-8"))
@@ -376,7 +392,39 @@ def test_the_committed_ledger_is_not_stale():
     doc = concepts.CONCEPTS_MD.read_text(encoding="utf-8")
     assert len(doc.encode("utf-8")) <= 2048, "docs/concepts.md is a <= 2 KB index, not the ledger"
     assert "scripts/concepts.json" in doc and "ARGS=--write" in doc and "barrel" in doc
-    assert concepts.main(["--check"]) == 0
+    code = concepts.main(["--check"])
+    detail = capsys.readouterr().out.strip()
+    state, rendered = _ledger_freshness(code, detail, integration=derive_gate.integration_mode())
+    if state == "deferred":
+        record_property(
+            "concepts_ledger_freshness", "DEFERRED/UNKNOWN:deferred_to_integration_wave"
+        )
+        print(rendered)
+        assert code == 1, detail
+        return
+    assert code == 0, f"concepts ledger is stale: {detail}"
+
+
+def test_source_mode_defers_stale_concepts_ledger_as_unknown() -> None:
+    stale = (
+        "scripts/concepts.json is stale — run `make concepts ARGS=--write` and commit the result"
+    )
+    state, detail = _ledger_freshness(1, stale, integration=False)
+    assert state == "deferred"
+    assert "DEFERRED/UNKNOWN" in detail and "integration/wave" in detail
+    assert "is stale" in detail and "matches the tree" not in detail
+    fresh = _ledger_freshness(0, "the ledger matches the tree", integration=False)
+    assert fresh == ("fresh", "the ledger matches the tree")
+    assert _ledger_freshness(2, "refused", integration=False)[0] == "blocked"
+
+
+def test_integration_mode_keeps_exact_concepts_ledger_freshness() -> None:
+    stale = (
+        "scripts/concepts.json is stale — run `make concepts ARGS=--write` and commit the result"
+    )
+    assert _ledger_freshness(1, stale, integration=True) == ("stale", stale)
+    assert _ledger_freshness(0, "matches", integration=True) == ("fresh", "matches")
+    assert _ledger_freshness(2, "refused", integration=True) == ("blocked", "refused")
 
 
 def test_check_reports_stale_when_a_concept_is_added(tmp_path, monkeypatch):

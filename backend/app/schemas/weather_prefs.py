@@ -36,8 +36,7 @@ class WeatherPrefsPayload(BaseModel):
     location: WeatherLocationPayload | None
     unit: Literal["F", "C"]
     mode: Literal["manual", "device"] = Field(
-        default="manual",
-        description="Location source; omitted by older clients defaults to manual.",
+        description="Location source: manual or device.",
     )
 
     @model_validator(mode="after")

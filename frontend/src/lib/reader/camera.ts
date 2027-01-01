@@ -1,5 +1,5 @@
 /**
- * The reader's camera (docs/reader-rebuild-design.md (Camera and movement)).
+ * The reader's camera (docs/reader.md (Camera and movement)).
  *
  * A camera is `{x, y, s}` applied to the sheets as a translate and a scale. Pure
  * arithmetic: the component owns the animation, this owns the rules. The one

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PLACED } from '../../server/fixtures';
+import { PLACED, PLACED_PLAN } from '../../server/fixtures';
 import { ReaderState } from '../state.svelte';
-import { cancelPreview, goShelf, onGallery, previewLeaf, returnFromGallery, zoomAround } from './navigate';
+import { cancelPreview, goShelf, onGallery, previewLeaf, returnFromGallery, zoom, zoomAround } from './navigate';
 import { cutScaledMotion } from './magazineScene';
-import { openAtDefault } from './camera';
+import { land, openAtDefault, panBy } from './camera';
 import type { EditionPageData } from '../../layout/types';
 
 const DATA: EditionPageData = {
@@ -120,6 +120,83 @@ describe('a pinch across the gallery rung', () => {
 	});
 });
 
+describe('the shelf fit when the plan grows under it', () => {
+	it('refits the open gallery as pages arrive', () => {
+		const r = new ReaderState(
+			{ ...DATA, edition: { ...PLACED, pagePlan: PLACED_PLAN } } as EditionPageData,
+			null
+		);
+		r.load({ matches: false }, 1440);
+		goShelf(r, true);
+		r.interacted = true;
+		r.stopMotion();
+		const before = r.cam.s;
+		const pages = Array.from({ length: 29 }, (_, i) => ({
+			...PLACED_PLAN.pages[i % PLACED_PLAN.pages.length],
+			n: i + 1
+		}));
+		r.source.edition.pagePlan = { ...PLACED_PLAN, page_count: 29, pages };
+		land(r, true, 1, true);
+		expect(r.frameCurrent().s).toBeLessThan(before);
+		expect(r.cam).toEqual(r.frameCurrent());
+	});
+});
+
+describe('the gallery pinch key boundary', () => {
+	const pageHit = (sheetKey: string | null, pageNumber: string) => {
+		const wrapper = sheetKey
+			? { getAttribute: (name: string) => (name === 'data-sheet' ? sheetKey : null) }
+			: null;
+		const page: Element = {
+			getAttribute: (name: string) => (name === 'data-page' ? pageNumber : null),
+			closest: (selector: string) =>
+				selector === '[data-sheet], [data-page]'
+					? page
+					: selector === '[data-sheet]'
+						? wrapper
+						: selector === '[data-page]'
+							? page
+							: null
+		} as unknown as Element;
+		return { target: page };
+	};
+
+	it('opens the curated sheet key under the pointer from the gallery', () => {
+		const { target } = pageHit('P1', '1');
+		vi.stubGlobal('document', { elementFromPoint: () => target });
+		try {
+			const r = new ReaderState(
+				{ ...DATA, edition: { ...PLACED, pagePlan: PLACED_PLAN } } as EditionPageData,
+				null
+			);
+			r.load({ matches: false }, 1440);
+			r.viewport = { w: 1440, h: 900 };
+			r.host = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as unknown as HTMLDivElement;
+			goShelf(r, true);
+			expect(r.gallery).toBe(true);
+			expect(r.pageAt(10, 10)).toBe('P1');
+			zoomAround(r, 1.2, 10, 10);
+			expect(r.gallery).toBe(false);
+			expect(r.activeKeys).toContain('P1');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('keeps the bare data-page key when no sheet wrapper names the camera key', () => {
+		const { target } = pageHit(null, 'A1');
+		vi.stubGlobal('document', { elementFromPoint: () => target });
+		try {
+			const r = reader();
+			r.viewport = { w: 1440, h: 900 };
+			r.host = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as unknown as HTMLDivElement;
+			expect(r.pageAt(10, 10)).toBe('A1');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});
+
 describe('the Gecko path', () => {
 	it('detects Gecko by capability, not user-agent', () => {
 		const original = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
@@ -151,5 +228,84 @@ describe('the Gecko path', () => {
 			if (original) Object.defineProperty(globalThis, 'CSS', original);
 			else Reflect.deleteProperty(globalThis, 'CSS');
 		}
+	});
+});
+
+describe('the zoom ladder keeps the current page in frame', () => {
+	const tallPlan = {
+		...PLACED_PLAN,
+		edition_id: 'placed',
+		frame_id: 'a4',
+		page_count: 12,
+		pages: Array.from({ length: 12 }, (_, index) => ({ ...PLACED_PLAN.pages[0], n: index + 1 }))
+	};
+
+	function tallReader() {
+		const state = new ReaderState(
+			{ ...DATA, edition: { ...PLACED, pagePlan: tallPlan } } as EditionPageData,
+			null
+		);
+		state.load({ matches: false }, 794);
+		state.settings = { ...state.settingsForMode('newspaper'), motion: 'reduce' };
+		state.viewport = { w: 794, h: 1038 };
+		state.stop = 'group';
+		state.cover = false;
+		state.gi = 10;
+		openAtDefault(state);
+		return state;
+	}
+
+	function pageRect(state: ReaderState) {
+		const sheet = state.desk.sheets[state.gi];
+		const top = state.cam.y + sheet.y * state.cam.s;
+		const left = state.cam.x + sheet.x * state.cam.s;
+		return {
+			top,
+			bottom: top + sheet.h * state.cam.s,
+			left,
+			right: left + sheet.w * state.cam.s
+		};
+	}
+
+	function expectInFrame(state: ReaderState) {
+		const rect = pageRect(state);
+		expect(rect.bottom).toBeGreaterThan(0);
+		expect(rect.top).toBeLessThan(state.viewport.h);
+		expect(rect.right).toBeGreaterThan(0);
+		expect(rect.left).toBeLessThan(state.viewport.w);
+		expect(rect.top).toBeLessThanOrEqual(state.viewport.h / 2);
+		expect(rect.bottom).toBeGreaterThanOrEqual(state.viewport.h / 2);
+	}
+
+	it('keeps the active page visible at max zoom and through zoom-out to fit and overview', () => {
+		const state = tallReader();
+		expectInFrame(state);
+		for (let step = 0; step < 4; step += 1) {
+			zoom(state, 1);
+			expectInFrame(state);
+		}
+		panBy(state, 0, 1200);
+		expectInFrame(state);
+		zoom(state, 1);
+		expect(Math.round((state.cam.s / state.fitCam.s) * 100)).toBe(240);
+		expectInFrame(state);
+		for (let step = 0; step < 4; step += 1) {
+			zoom(state, -1);
+			expect(state.zoomed).toBe(true);
+			expectInFrame(state);
+		}
+		zoom(state, -1);
+		expect(state.zoomed).toBe(false);
+		expectInFrame(state);
+		zoom(state, -1);
+		expect(state.gallery).toBe(true);
+	});
+
+	it('preserves relative zoom when landing a frame at a ratio', () => {
+		const state = tallReader();
+		land(state, false, 1, true, 2);
+		expect(state.cam.s).toBeCloseTo(state.frameCurrent().s * 2, 6);
+		land(state, false, 1, true, 1);
+		expect(state.cam.s).toBeCloseTo(state.frameCurrent().s, 6);
 	});
 });

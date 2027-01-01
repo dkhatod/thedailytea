@@ -28,7 +28,7 @@ BASE_URL = "http://127.0.0.1:5173"
 def _settings(*, secrets_key: str = KEY, env: bool = False) -> Settings:
     """Settings isolated from the developer's `.env` (conftest's reason)."""
     return Settings(
-        database_url="postgresql://unused/unused",
+        database_url="postgresql://user:pass@dead.invalid/unused",
         secrets_key=secrets_key,
         spotify_client_id="env-client-id" if env else None,
         spotify_client_secret="env-client-secret" if env else None,

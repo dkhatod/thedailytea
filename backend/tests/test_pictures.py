@@ -11,11 +11,8 @@ import zlib
 import pytest
 
 from app.services.pictures import (
-    FORMAT,
     QUALITY,
     WIDTHS,
-    Cache,
-    cache_key,
     resize,
     snap_width,
     width_for,
@@ -50,42 +47,6 @@ def test_a_reading_box_asks_for_its_device_pixels() -> None:
     # A browser that reports a fractional density is not enlarged past 1: a phone at 1.5x
     # asking for 470 px wants 705, not 470.
     assert width_for(470, 1.5) == 960
-
-
-def test_the_cache_names_a_file_by_its_url_hash_and_width(tmp_path: object) -> None:
-    url = "https://example.test/a/very/long/path/with?query=1&and=2"
-    name = cache_key(url, 960)
-    assert name.endswith(f"-960.{FORMAT}")
-    assert "/" not in name and "?" not in name, "a url never becomes a path segment"
-    assert cache_key(url, 960) == name, "the same picture at the same width is the same file"
-    assert cache_key(url, 480) != name
-    assert cache_key(url + "x", 960) != name
-
-
-def test_a_stored_picture_reads_back_and_a_missing_one_is_none(tmp_path: object) -> None:
-    cache = Cache.at(str(tmp_path), max_bytes=1024)
-    assert cache.read("https://example.test/a.webp", 480) is None
-    cache.write("https://example.test/a.webp", 480, b"body")
-    assert cache.read("https://example.test/a.webp", 480) == b"body"
-    # The temporary file the atomic write uses is not left behind as an entry.
-    assert [path.name for path, _size, _at in cache.entries()] == [
-        cache_key("https://example.test/a.webp", 480)
-    ]
-
-
-def test_the_cache_evicts_the_oldest_until_it_is_under_its_ceiling(tmp_path: object) -> None:
-    """A disposable cache with a cap: the oldest files go, and the newest stay readable."""
-    cache = Cache.at(str(tmp_path), max_bytes=10)
-    cache.write("https://example.test/old", 480, b"012345")
-    import os
-
-    os.utime(cache.path("https://example.test/old", 480), (1_000_000, 1_000_000))
-    cache.write("https://example.test/new", 480, b"012345")
-    assert cache.size() == 12
-    assert cache.evict() == 1
-    assert cache.size() == 6
-    assert cache.read("https://example.test/new", 480) == b"012345"
-    assert cache.read("https://example.test/old", 480) is None
 
 
 def png(width: int, height: int) -> bytes:

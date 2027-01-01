@@ -1,4 +1,4 @@
-# plugins/google_news/plugin.toml: first-party Google News plugin (docs/adr/0078).
+# plugins/google_news/plugin.toml: first-party Google News plugin (docs/plugins.md).
 #
 # Reads one Google News topic (World, Technology, ...) or search, in a chosen
 # country edition, from Google News's public RSS, and returns one `article@1`
@@ -16,3 +16,15 @@ timeout_s = 30
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "words"
+
+[capabilities.name_search]
+mode = "query"
+requires = "none"
+
+[capabilities.preview]
+name = true
+url = true

@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import uuid
-
 from fastapi import APIRouter, Cookie, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.api.clock import NowDep
 from app.api.deps import (
     SESSION_COOKIE,
     client_address,
@@ -19,36 +17,16 @@ from app.api.deps import (
 )
 from app.config import Settings
 from app.core.auth.service import AuthenticatedUser
-from app.services import account
+from app.schemas.account import AccountResponse, AccountUpdate, PasswordChange
+from app.services import account, avatars
 from app.services.login import count_login_attempt
 
 router = APIRouter(prefix="/v1/me", tags=["account"], dependencies=[Depends(require_same_origin)])
 
 
-class AccountResponse(BaseModel):
-    id: uuid.UUID
-    username: str
-    timezone: str
-    role: str
-    onboarded: bool
-    avatar_url: str | None
-
-
-class AccountUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    username: str | None = Field(default=None, max_length=256)
-    timezone: str | None = Field(default=None, max_length=64)
-
-    @model_validator(mode="after")
-    def reject_null(self) -> AccountUpdate:
-        if any(getattr(self, key) is None for key in self.model_fields_set):
-            raise ValueError("supplied fields must not be null")
-        return self
-
-
 async def account_view(session: AsyncSession, settings: Settings, user: AuthenticatedUser):
     values = await account.get_account(session, user_id=user.id)
-    present = await run_in_threadpool(account.avatar_path(settings.avatars_dir, user.id).is_file)
+    present = await run_in_threadpool(avatars.avatar_path(settings.avatars_dir, user.id).is_file)
     return AccountResponse(**values, avatar_url="/v1/me/avatar" if present else None)
 
 
@@ -67,6 +45,7 @@ async def get_me(
 async def patch_me(
     body: AccountUpdate,
     response: Response,
+    now: NowDep,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
@@ -75,6 +54,7 @@ async def patch_me(
         session,
         user_id=user.id,
         values=body.model_dump(exclude_unset=True),
+        now=now,
     )
     await session.commit()
     response.headers["Cache-Control"] = "private, no-store"
@@ -86,7 +66,7 @@ async def get_avatar(
     user: AuthenticatedUser = Depends(current_user),
     settings: Settings = Depends(get_settings),
 ) -> Response:
-    data = await run_in_threadpool(account.read_avatar, settings.avatars_dir, user.id)
+    data = await run_in_threadpool(avatars.read_avatar, settings.avatars_dir, user.id)
     return Response(
         data,
         media_type="image/png",
@@ -118,13 +98,13 @@ async def put_avatar(
     settings: Settings = Depends(get_settings),
 ) -> Response:
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "image/png":
-        raise account.InvalidAvatarError("Content-Type must be image/png")
+        raise avatars.InvalidAvatarError("Content-Type must be image/png")
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > settings.max_avatar_bytes:
-            raise account.AvatarTooLargeError("avatar exceeds the upload limit")
+            raise avatars.AvatarTooLargeError("avatar exceeds the upload limit")
         data.extend(chunk)
-    await run_in_threadpool(account.store_avatar, settings.avatars_dir, user.id, bytes(data))
+    await run_in_threadpool(avatars.store_avatar, settings.avatars_dir, user.id, bytes(data))
     return Response(status_code=204, headers={"Cache-Control": "private, no-store"})
 
 
@@ -133,14 +113,8 @@ async def delete_avatar(
     user: AuthenticatedUser = Depends(current_user),
     settings: Settings = Depends(get_settings),
 ) -> Response:
-    await run_in_threadpool(account.remove_avatar, settings.avatars_dir, user.id)
+    await run_in_threadpool(avatars.remove_avatar, settings.avatars_dir, user.id)
     return Response(status_code=204, headers={"Cache-Control": "private, no-store"})
-
-
-class PasswordChange(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    current_password: SecretStr = Field(max_length=1024)
-    new_password: SecretStr = Field(max_length=1024)
 
 
 @router.post("/password", status_code=204)

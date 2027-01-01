@@ -19,13 +19,13 @@ it.) This one generates breaks mechanically over a whole module and answers "how
 module's behaviour is *detectable*?" — a rate, priced per mutant. Both were needed; neither answers
 the other's question.
 
-**Why the tests are cheap.** `harness/bin/tdt_test_visibility` already stores per-test line ranges
+**Why the tests are cheap.** `tools/test_visibility` already stores per-test line ranges
 in its lake (`test_coverage.line_ranges`). A mutation at line 120 therefore costs the *one* test
 file that executed line 120, not the suite. Without that map the tool would have to run every
 importer of the module for every mutant, and the measurement would not fit in a coffee break.
 The lake is read, never written: populate it with
 
-    TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run coverage -- uv run pytest <files>
+    TDT_COVERAGE_NIGHTLY=1 uv run python tools/observe run coverage -- uv run pytest <files>
 
 and the probe picks it up. With no lake rows for the module it falls back to the test files that
 *import* the module, says so (`source=importers`), and keeps working — a slow measurement, but a
@@ -409,7 +409,7 @@ def report_module(module: Path, args: argparse.Namespace, root: Path) -> Report:
     if source == "importers":
         print(
             "# no per-test coverage for this module: map it once with\n"
-            "#   TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run coverage -- "
+            "#   TDT_COVERAGE_NIGHTLY=1 uv run python tools/observe run coverage -- "
             "uv run pytest <its test files>"
         )
     why = baseline(

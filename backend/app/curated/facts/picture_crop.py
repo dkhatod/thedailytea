@@ -2,7 +2,7 @@
 
 Today a plate's crop follows the picture's focus and hopes. FX3 measured what that costs: at a 3:2
 plate 47 % of the four nights' pictures lose their subject, and the sheet of 26 real pictures
-(`harness-local/agent-workflow/evidence/crops/sc1/`) shows the three ways it happens — a burned-in
+shows the three ways it happens — a burned-in
 title cut to "PRISE UKRAINE VI", a logotype cut to "pv", a product's temple arm cut off.
 
 The geometry is not this module's: `contracts/windows.crop_window` is the one window chooser every

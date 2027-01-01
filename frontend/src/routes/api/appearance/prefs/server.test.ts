@@ -28,15 +28,6 @@ describe('appearance preference proxy', () => {
 		expect(request.fetch).toHaveBeenCalledWith(expect.stringContaining('/v1/me/appearance'), expect.objectContaining({ method: 'PUT', body, headers: expect.objectContaining({ origin: 'https://paper.test', 'x-forwarded-host': 'paper.test', 'x-appearance-token': 'session-bound-token' }) }));
 	});
 
-	it('forwards a create-only precondition and preserves a private conflict', async () => {
-		const request = event('PUT', '{"time_preference":"night"}');
-		request.request.headers.set('if-none-match', '*');
-		vi.mocked(request.fetch).mockResolvedValueOnce(Response.json({ code: 'already_saved' }, { status: 412 }));
-		const response = await PUT(request);
-		expect(response.status).toBe(412);
-		expect(response.headers.get('cache-control')).toBe('private, no-store');
-		expect(request.fetch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ headers: expect.objectContaining({ 'if-none-match': '*' }) }));
-	});
 	it('preserves a session conflict from upstream', async () => {
 		const request = event('PUT', '{"time_preference":"night"}');
 		request.request.headers.set('x-appearance-token', 'old-token');
@@ -45,13 +36,6 @@ describe('appearance preference proxy', () => {
 		expect(response.status).toBe(409); expect(response.headers.get('cache-control')).toBe('private, no-store');
 		expect(await response.json()).toEqual({ code: 'session_changed' });
 	});
-	it('rejects unsupported preconditions without forwarding', async () => {
-		const request = event('PUT', '{"time_preference":"night"}');
-		request.request.headers.set('if-none-match', '"version"');
-		expect((await PUT(request)).status).toBe(400);
-		expect(request.fetch).not.toHaveBeenCalled();
-	});
-
 	it('rejects anonymous and malformed requests and returns private upstream errors', async () => {
 		const anonymous = event(); anonymous.cookies.get = () => undefined;
 		expect((await GET(anonymous)).status).toBe(401);

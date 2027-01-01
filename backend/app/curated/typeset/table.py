@@ -3,7 +3,7 @@
 A table states the advance of every codepoint in **font units**, the em they divide,
 and the file they were read from. Font units, not thousandths of an em: the font
 scout measured the rounding at 0.6-0.7 px per title line, most of step 1's 1 px
-budget before kerning (`harness-local/agent-workflow/evidence/dk0370/font-cuts.md`).
+budget before kerning.
 """
 
 from __future__ import annotations

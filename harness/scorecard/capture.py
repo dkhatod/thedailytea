@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT))
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from harness.scorecard.facts import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    LOCAL,
     STANDARD,
     STUDIES,
-    WORKFLOW,
     Ran,
     Runner,
 )
@@ -96,7 +96,7 @@ def parse_studies(text: str, root: Path = ROOT) -> list[dict[str, str]]:
 
 def _study_path(ident: str, root: Path) -> str:
     """Where the study's own record lives: its result file when one exists, else the table's row."""
-    directory = root / WORKFLOW / "evidence/studies"
+    directory = root / LOCAL / "studies"
     prefix = ident.split()[0].lower() if ident else ""
     found = (
         sorted(path for path in directory.glob(f"{prefix}*") if (path / "RESULT.md").is_file())

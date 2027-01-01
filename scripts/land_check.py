@@ -3,12 +3,13 @@
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
 sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same HEAD-stamp signal
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
-copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
-`check_sizes.py --changed <base> --base <base>`, the static delta, `check_comments.py` (the
-unmarked-comment pins, whole tree: 2 s, and the ratchet `make verify-static` alone never ran in CI
--- the +428 drift the 18 Dec rebaseline reconciled), the pins re-derived from this tree,
-`make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one line per step
-with its exit code.
+copy), the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta,
+`check_comments.py` (the unmarked-comment pins, whole tree: 2 s, and the ratchet
+`make verify-static` alone never ran in CI -- the +428 drift the 18 Dec rebaseline reconciled),
+the pins re-derived from this tree, `make tip-audit ARGS=--require-tip`, `verify_changed.py`
+(the owner tests by the diff), and the corpus-quality stage -- and prints one line per step with
+its exit code. Cheap stages run before owner-tests and the first red stage stops the floor;
+remaining stages print their skipped line.
 Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
@@ -28,7 +29,8 @@ head sha before the suite so `make escape-rate` can join the two. A failing suit
 at
 all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the
 receipt and recomputes the digest; that check is `suite_green`
-and lives here because this module owns the receipt's shape and digest rule.
+and lives here; the receipt's shape is owned here and its digest rule by
+`tools/test_visibility/land_digest.py`.
 
 The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
 `suite_argv`, also used by `scripts/known_reds.py`'s nightly `scripts-tests`, which passes its own
@@ -41,7 +43,7 @@ clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not 
 
 `--lane <lane>` (`make land-check BASE=<sha> LANE=<lane>`, or `ARGS='--lane <lane>'`) adds the
 review-verdict rule in front of the nine stages: a diff that touches code (not docs/config only)
-needs `harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and
+needs `harness-local/review/verdicts/<lane>.json` with a landable verdict and
 `blockers: []`, read through `scripts/review_verdict.py` (the validator that already owns the
 shape). A workflow YAML under `.github/workflows/` is code too: a change there moves the gate
 itself, so it owes a verdict like a script. The file is untracked and local, so a missing one is
@@ -57,16 +59,14 @@ variable, while whole-file private-material guards stay green-allowed.
 
 `worker_flags` and `clamped_workers` are the one owner of the xdist flags and that clamp:
 `suite_argv` passes the knob text through, and `scripts/tests_cmd.py`'s selected run states the
-clamped width in its argv (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`).
+clamped width in its argv (`-n 3` laptop-shared, `-n 4` laptop-solo, logical cores on `ci`).
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
-import re
 import sys
 import tempfile
 import time
@@ -79,31 +79,35 @@ for _path in (str(ROOT),):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import derive_gate  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
-import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_corpus import corpus_step, run_corpus  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    EVIDENCE,
     _summary,
+    code_summary,
     corpus_receipt_refusal,
     corpus_skipped,
     failed_nodeids,
     junit_failed,
     published_run_id,
     record_selection,
+    red_detail,
     red_nodeids,
+    resolve_commit,
     run_row,
     skip_refusal,
 )
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
-    CORPUS_RECEIPT,
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     OWNER_TESTS_CAP_ENV,
+    PARITY_TRIO_FILES,
+    PARITY_TRIO_OWNED_ENV,
     SUITE_PATHS,
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
@@ -115,9 +119,23 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     suite_workers,
     worker_flags,  # noqa: F401
 )
+from tools.test_visibility.land_digest import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_RECEIPT,  # noqa: F401
+    RECEIPT,
+    tree_digest,
+)
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
-RECEIPT = ".cache/land/suite_green.json"
+from scripts.landing.review_gate import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CODE_NAMES,  # noqa: F401 - re-exported for callers and tests
+    CODE_PATTERNS,  # noqa: F401 - re-exported for callers and tests
+    CODE_SUFFIXES,  # noqa: F401 - re-exported for callers and tests
+    REVIEWS,  # noqa: F401 - re-exported for callers and tests
+    is_code,  # noqa: F401 - re-exported for callers and tests
+    lane_stem,  # noqa: F401 - re-exported for callers and tests
+    review_gate,
+)
+
 JUNIT = ".cache/land_suite_junit.xml"
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
@@ -133,38 +151,12 @@ CHECK_STAGES: tuple[str, ...] = (
     "tip-audit",
     "corpus-quality",
 )
-#: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
+#: This tree's observer CLI (`tools/observe`): the one owner of `observe run` and
 #: `observe affected --record`.
-OBSERVE = ROOT / "harness" / "bin" / "observe"
+OBSERVE = ROOT / "tools" / "observe"
+SHA = land_rows.SHA
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
-SHA = re.compile(r"^[0-9a-f]{7,40}$")
-
-#: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
-#: JSON per lane, named by the lane's branch without its `lane/` prefix.
-REVIEWS = Path("harness-local/agent-workflow/reviews")
-#: What counts as code for the review-verdict rule. A diff of docs, config (json/toml/yaml/md) and
-#: evidence owes no verdict; anything a reader runs does. A GitHub Actions workflow is the gate
-#: itself, so `.github/workflows/*.yml` is code even though it is YAML; the linter and harness
-#: configs and the API schema stay config (a contract change, not a gate change).
-CODE_SUFFIXES = (
-    ".py",
-    ".pyi",
-    ".ts",
-    ".tsx",
-    ".js",
-    ".mjs",
-    ".cjs",
-    ".svelte",
-    ".css",
-    ".html",
-    ".sh",
-    ".sql",
-    ".j2",
-    ".jinja",
-)
-CODE_NAMES = ("Makefile", "Dockerfile")
-CODE_PATTERNS = (re.compile(r"^\.github/workflows/[^/]+\.ya?ml$"),)
 
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
@@ -179,24 +171,6 @@ def dirty(root: Path = ROOT, run: Runner = proc.run) -> bool:
     """Whether the tree has any staged, unstaged or untracked change."""
     ran = git(root, "status", "--porcelain", run=run)
     return ran.code != 0 or bool(ran.stdout.strip())
-
-
-def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
-    """sha256 over the sorted `git ls-files -s` lines, minus the receipt artifacts.
-
-    Content-addressed, not date- or sha-addressed: committing a receipt changes HEAD and adds
-    one tracked line, and both are dropped from the digest on purpose, so the tree a receipt
-    certified is the tree this recomputes at.
-    """
-    ran = git(root, "ls-files", "-s", run=run)
-    if ran.code != 0:
-        return ""
-    lines = []
-    for line in ran.stdout.splitlines():
-        _meta, _, path = line.partition("\t")
-        if line.strip() and path not in (RECEIPT, CORPUS_RECEIPT, EVIDENCE):
-            lines.append(line)
-    return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
 
 def head_sha(root: Path = ROOT, run: Runner = proc.run) -> str:
@@ -279,9 +253,9 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             audit.ok("suite", subject)
 
 
-# why: owner-tests fallback measured ~995 s on 4-vCPU PR-base (rot #15) · owner-approved 18 Dec 2026
-# why: 1200 s leaves ~205 s headroom; other stages keep 900 s default · owner-approved 18 Dec 2026
-OWNER_TESTS_CAP = 1200
+# why: 1500 s fits PR #146 push ~1185 s (960 Py + 190 FE + 35 static); 1200 killed it · land_check
+# why: raised provisional 22 Dec; owner-approved 1200 was 18 Dec; others keep 900 s · land_check
+OWNER_TESTS_CAP = 1500
 
 
 def _step(
@@ -293,16 +267,22 @@ def _step(
     env: dict[str, str] | None = None,
 ):
     started = time.monotonic()
-    extra = {"env": env} if env is not None else {}
+    extra = {"env": {**os.environ, **env}} if env is not None else {}
     ran = run(tuple(argv), cwd=root, timeout=timeout, **extra)
     detail = f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
     if ran.code != 0:
-        ids = red_nodeids(ran.stdout + "\n" + ran.stderr)
-        detail += "".join(f"\n  red: {one}" for one in ids)
+        detail += red_detail(ran.stdout + "\n" + ran.stderr)
     return ran, detail
 
 
-def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> tuple[int, str]:
+def pins(
+    root: Path = ROOT,
+    run: Runner = proc.run,
+    pins_only: bool = False,
+    source: bool = False,
+    base: str = "",
+    delegate_static: bool = False,
+) -> tuple[int, str]:
     """Re-derive the pins and prove the tree did not move: a stale pin is rewritten and red.
 
     `pins_only` is `scripts/land_precheck.py`'s mode: the tree-derived pins (census, `EXPECTED`,
@@ -315,6 +295,8 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
     bytes identical (exit 0); a stale pin is rewritten and `git diff` names the files, which the
     lane commits.
     """
+    if source:
+        return derive_gate.source_pins_run(root, run, base)
     if dirty(root, run):
         return 1, "tree is dirty — commit first, then re-derive the pins"
     code, said = 0, ""
@@ -325,7 +307,10 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
 
         code, said = land_precheck.tree_pins(root)
     else:
-        ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
+        argv = (sys.executable, "scripts/rederive.py")
+        if delegate_static:
+            argv = (*argv, "--skip-static-owned")
+        ran = run(argv, cwd=root, timeout=600)
         code = ran.code
         if code != 0:
             tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
@@ -342,50 +327,10 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
     return 0, f"pins match this tree (rederive{mode} byte-identical)"
 
 
-def is_code(path: str) -> bool:
-    """Whether a changed path owes a review verdict: code, not docs/config/evidence."""
-    return (
-        path.endswith(CODE_SUFFIXES)
-        or Path(path).name in CODE_NAMES
-        or any(pattern.match(path) for pattern in CODE_PATTERNS)
-    )
-
-
-def lane_stem(lane: str) -> str:
-    """`lane/x` or `x` -> `x`: the verdict file's stem, or empty for a name that escapes the dir."""
-    stem = lane.removeprefix("lane/")
-    if not stem or "/" in stem or "\\" in stem or ".." in stem:
-        return ""
-    return stem
-
-
-def review_gate(base: str, lane: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """A code diff needs a landable blind-review verdict; docs/config only owes none.
-
-    The verdict file is `harness-local/agent-workflow/reviews/<lane>.json` -- untracked and local,
-    so a missing one is exit 2 NOT MEASURED (the same convention `review_verdict.py` uses), a
-    refusal from the validator is exit 1, and a diff with no code path passes without asking.
-    """
-    stem = lane_stem(lane)
-    if not stem:
-        return NOT_MEASURED, f"NOT MEASURED: {lane!r} is not a lane name (one path segment)"
-    ran = git(root, "diff", "--name-only", f"{base}..HEAD", run=run)
-    if ran.code != 0:
-        return NOT_MEASURED, f"NOT MEASURED: git diff against {base} failed (exit {ran.code})"
-    code = [one for one in ran.stdout.splitlines() if one.strip() and is_code(one)]
-    if not code:
-        return 0, "no code path in the diff — no verdict owed"
-    rel = REVIEWS / f"{stem}.json"
-    try:
-        data = review_verdict.load(root / rel)
-        return 0, review_verdict.check(data)
-    except FileNotFoundError:
-        return NOT_MEASURED, (
-            f"NOT MEASURED: {len(code)} code path(s) in the diff and no {rel}: the reviewer "
-            "writes it (docs/harness/REVIEW.md)"
-        )
-    except review_verdict.Refused as refused:
-        return 1, f"{rel}: {refused.reason}"
+def _sizes_stage(python: str, base: str, source: bool) -> tuple[str, ...]:
+    if source:
+        return (python, "scripts/derive_gate.py", "sizes", "--base", base)
+    return (python, *sizes_argv(base))
 
 
 def run_checks(
@@ -393,15 +338,15 @@ def run_checks(
     root: Path = ROOT,
     run: Runner = proc.run,
     lane: str | None = None,
+    include_corpus: bool = True,
+    source: bool = False,
+    include_owner_tests: bool = True,
 ) -> int:
     """Sequence the existing verbs, print one line per step, and return the verdict."""
     if not base:
         print("land-check: exit 2 — NOT MEASURED: no BASE given; pass BASE=<sha>")
         return NOT_MEASURED
-    if (
-        not SHA.fullmatch(base)
-        or git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", run=run).code != 0
-    ):
+    if not resolve_commit(base, root, run):
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
     if lane is not None:
@@ -411,105 +356,111 @@ def run_checks(
             print(f"land-check: red — review refused against {base}; the nine stages did not run")
             return code
     python = sys.executable
+    source = source and derive_gate.source_only()
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    delegate_static = not include_owner_tests and event not in ("", "pull_request")
+    env = derive_gate.stage_env(source, base)
+    wall_step = derive_gate.wall_step(python, source)
     steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
         (
             "wall-signal",
-            lambda: _code_summary(
-                _step("wall-signal", (python, "scripts/tip_stamps.py", "--signal"), root, run)
-            ),
-        ),
-        (
-            "owner-tests",
-            lambda: _code_summary(
-                _step(
-                    "owner-tests",
-                    (python, "scripts/verify_changed.py", "--base", base),
-                    root,
-                    run,
-                    timeout=OWNER_TESTS_CAP,
-                    env={**os.environ, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
-                )
-            ),
+            lambda: code_summary(_step("wall-signal", wall_step, root, run, env=env)),
         ),
         (
             "parity trio",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step(
                     "parity",
-                    (
-                        python,
-                        "-m",
-                        "pytest",
-                        "scripts/tests/test_static_argv_parity.py",
-                        "harness/tests/test_selftest.py",
-                        "harness/tests/test_primitive_duplication.py",
-                        "-q",
-                    ),
+                    (python, "-m", "pytest", *PARITY_TRIO_FILES, "-q"),
                     root,
                     run,
                     timeout=600,
+                    env=env,
                 )
             ),
         ),
         (
             "sizes",
-            lambda: _code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
+            lambda: code_summary(
+                _step("sizes", _sizes_stage(python, base, source), root, run, env=env)
+            ),
         ),
         (
             "static delta",
-            lambda: _code_summary(
+            lambda: code_summary(
                 _step(
                     "static-delta",
-                    (python, "scripts/static_delta.py", "--base", base),
+                    derive_gate.static_delta_stage(python, base, source),
                     root,
                     run,
                     timeout=1800,
+                    env=env,
                 )
             ),
         ),
         (
             "comments",
-            lambda: _code_summary(
-                _step("comments", (python, "scripts/check_comments.py"), root, run)
+            lambda: code_summary(
+                _step("comments", (python, "scripts/check_comments.py"), root, run, env=env)
             ),
         ),
-        ("pins", lambda: pins(root, run)),
+        (
+            "pins",
+            lambda: pins(root, run, source=source, base=base, delegate_static=delegate_static),
+        ),
         (
             "tip-audit",
-            lambda: _code_summary(
-                _step(
-                    "tip-audit",
-                    ("make", "tip-audit", "ARGS=--require-tip"),
-                    root,
-                    run,
-                    timeout=600,
+            lambda: (
+                (0, f"source mode: {derive_gate.CERTIFICATE_DEFERRAL}")
+                if source
+                else code_summary(
+                    _step(
+                        "tip-audit",
+                        ("make", "tip-audit", "ARGS=--require-tip"),
+                        root,
+                        run,
+                        timeout=600,
+                        env=env,
+                    )
                 )
             ),
         ),
-        ("corpus-quality", lambda: corpus_step(root, run, python)),
+        *(
+            [
+                (
+                    "owner-tests",
+                    lambda: code_summary(
+                        _step(
+                            "owner-tests",
+                            (python, "scripts/verify_changed.py", "--base", base),
+                            root,
+                            run,
+                            timeout=OWNER_TESTS_CAP,
+                            env={
+                                **env,
+                                OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP),
+                                PARITY_TRIO_OWNED_ENV: "1",
+                            },
+                        )
+                    ),
+                )
+            ]
+            if include_owner_tests
+            else []
+        ),
+        *([("corpus-quality", lambda: corpus_step(root, run, python))] if include_corpus else []),
     ]
-    red = 0
-    exits: dict[str, int] = {}
-    for name, action in steps:
-        code, detail = action()
-        exits[name] = code
-        if code != 0:
-            red += 1
-        print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
-    blocking = land_obligations.report({f"land-check:{n}": c for n, c in exits.items()}, root)
-    if red:
-        print(f"land-check: red — {red} of {len(steps)} step(s) red against {base}")
-        return 1
-    if blocking:
-        print(f"land-check: red — {blocking} blocking obligation(s) not PASSED against {base}")
-        return 1
-    print(f"land-check: green — {len(steps)} of {len(steps)} step(s) green against {base}")
-    return 0
-
-
-def _code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
-    ran, detail = step
-    return ran.code, detail
+    deferred = (
+        {}
+        if include_owner_tests
+        else {
+            "land-check:owner-tests": (
+                "owner tests run by CI backend-test/backend-fallback; aggregate backend"
+                " requires them"
+            )
+        }
+    )
+    return land_rows.run_steps(steps, base, root, deferred=deferred)
 
 
 def run_suite(
@@ -536,8 +487,16 @@ def run_suite(
         print(f"land-suite: exit 2 — NOT MEASURED: {exc}")
         return NOT_MEASURED
     if base:
+        resolved = resolve_commit(base, root, run)
+        if not resolved:
+            print(f"land-suite: exit 2 — NOT MEASURED: BASE {base!r} is not a sha")
+            return NOT_MEASURED
+        base = resolved
         code, detail = record_selection(base, root, run, python=exe)
         print(f"land-suite: selection · exit {code} · {detail}", flush=True)
+        if code != 0:
+            print("land-suite: exit 2 — NOT MEASURED: selection not recorded; run not started")
+            return NOT_MEASURED
     else:
         print(
             "land-suite: selection not recorded — no BASE given (pass BASE=<integration tip>"
@@ -657,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
         "--lane",
         metavar="LANE",
         help="the lane's name: a diff touching code (including .github/workflows/*.yml) then "
-        "needs a landable verdict in harness-local/agent-workflow/reviews/<lane>.json "
+        "needs a landable verdict in harness-local/review/verdicts/<lane>.json "
         "(docs/config only owes none)",
     )
     parser.add_argument(
@@ -672,9 +631,19 @@ def main(argv: list[str] | None = None) -> int:
         "bounded stages, stopping at the first red; --base is the pre-merge sha",
     )
     parser.add_argument("--corpus", action="store_true", help="run the corpus-quality stage")
+    parser.add_argument(
+        "--without-owner-tests",
+        action="store_true",
+        help="run the floor checks without the owner-tests stage (CI checks job)",
+    )
+    parser.add_argument(
+        "--source",
+        action="store_true",
+        help="source gate: validate source truth without committed integration-derived files",
+    )
     args = parser.parse_args(argv)
     modes = [on for on in (args.suite, bool(args.lane), args.precheck, args.corpus) if on]
-    if len(modes) > 1:
+    if len(modes) > 1 or (args.source and modes):
         print("land-check: exit 2 — NOT MEASURED: mode flags differ in mode")
         return NOT_MEASURED
     if args.suite:
@@ -685,7 +654,17 @@ def main(argv: list[str] | None = None) -> int:
         import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
 
         return land_precheck.run_precheck(args.base)
-    return run_checks(args.base, lane=args.lane)
+    source = (
+        args.source
+        or os.environ.get(derive_gate.MODE_ENV) == "source"
+        or derive_gate.pull_request_source(args.base)
+    )
+    return run_checks(
+        args.base,
+        lane=args.lane,
+        source=source,
+        include_owner_tests=not args.without_owner_tests,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point

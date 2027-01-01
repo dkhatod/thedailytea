@@ -29,6 +29,7 @@ from app.migrations import (
     release_lock,
     run_migrations,
 )
+from tests.db_server import db_url
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,30 +60,16 @@ class FakeConnection:
 
 
 def _local_test_engine() -> Any:
-    """A real engine against the local Postgres, or skip.
+    """A real engine against the disposable test database from TEST_DATABASE_URL.
 
     §13 forbids SQLite: the queue, SKIP LOCKED, RESTRICT rules and advisory locks
-    are Postgres semantics. `connect()` genuinely connects, so these tests need a
-    live server: `docker compose up -d postgres`.
+    are Postgres semantics. The shared db_url() fails loudly on a bad URL or auth
+    and skips with the documented reason only when TEST_DATABASE_URL is unset.
     """
     from sqlalchemy import create_engine
     from sqlalchemy.pool import NullPool
 
-    url = os.environ.get(
-        "TEST_DATABASE_URL",
-        "postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea",
-    )
-    engine = create_engine(url, poolclass=NullPool, connect_args={"connect_timeout": 2})
-    try:
-        with engine.connect():
-            pass
-    except Exception:
-        # Any connection failure means no usable database here. The specific
-        # exception type varies by driver and by whether the port is closed or
-        # the host is missing, so it is not worth enumerating.
-        engine.dispose()
-        pytest.skip("no local Postgres; run `docker compose up -d postgres`")
-    return engine
+    return create_engine(db_url(), poolclass=NullPool, connect_args={"connect_timeout": 2})
 
 
 @pytest.mark.slow
@@ -294,27 +281,50 @@ def test_warning_mentions_the_consequence(caplog: pytest.LogCaptureFixture) -> N
 # --- CLI --------------------------------------------------------------------
 
 
-def test_cli_help_exits_zero() -> None:
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, str(ROOT / "scripts" / "migrate.py"), "--help"],
+def _run_cli(
+    *args: str, cwd: Path | None = None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "scripts" / "migrate.py"), *args],
         capture_output=True,
         text=True,
+        cwd=str(cwd) if cwd is not None else None,
+        env=env,
         check=False,
     )
+
+
+def test_cli_help_exits_zero() -> None:
+    result = _run_cli("--help")
     assert result.returncode == 0
     assert "--check" in result.stdout
 
 
 def test_cli_requires_credentials(tmp_path: Path) -> None:
     """Fail-fast (§10): no DATABASE_URL, no migration run."""
-    # Both arguments are hardcoded paths, not external input.
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, str(ROOT / "scripts" / "migrate.py"), "--check"],
-        capture_output=True,
-        text=True,
-        # cwd outside the repo, so no .env can supply credentials.
-        cwd=str(tmp_path),
+    result = _run_cli(
+        "--check",
+        cwd=tmp_path,
         env={"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path)},
-        check=False,
     )
+    assert result.returncode != 0
+
+
+def test_cli_does_not_refuse_when_test_database_aliases_the_migration_target(
+    tmp_path: Path,
+) -> None:
+    url = "postgresql+psycopg://user:pass@localhost:1/nodb"
+    result = _run_cli(
+        "--check",
+        cwd=tmp_path,
+        env={
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(tmp_path),
+            "DATABASE_URL": url,
+            "DATABASE_DIRECT_URL": url,
+            "TEST_DATABASE_URL": url,
+            "SECRETS_KEY": "k" * 32,
+        },
+    )
+    assert "must name a disposable database" not in result.stderr
     assert result.returncode != 0

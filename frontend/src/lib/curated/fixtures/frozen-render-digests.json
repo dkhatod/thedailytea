@@ -1,0 +1,38 @@
+{
+  "frontend/src/lib/curated/fixtures/lead.json": {
+    "pages": 3,
+    "width": 794,
+    "height": 1123,
+    "sha256": "909c81212b1ef1c54b5f64e0e01db3534e03ee683cb92ddbdef79cc9ea1c0ba0"
+  },
+  "frontend/src/lib/curated/fixtures/parity-skeleton.json": {
+    "pages": 2,
+    "width": 794,
+    "height": 1123,
+    "sha256": "1a54c742b6b6180a51b772646ff1ec937390374df39bb10900b0333b1e8d95bc"
+  },
+  "frontend/src/lib/server/fixtures/placed-plan.json": {
+    "pages": 5,
+    "width": 794,
+    "height": 1123,
+    "sha256": "e9b7345102d1289e8c782384e624b5f18dc8e530789dc6b23d25ee43fef972a4"
+  },
+  "backend/tests/fixtures/plan_demo.json": {
+    "pages": 9,
+    "width": 794,
+    "height": 1123,
+    "sha256": "5e6215213279ba2c4a8dfd3537f28142d1779a99f9c36699751ed1c81143e636"
+  },
+  "backend/tests/fixtures/plan_artpaper.json": {
+    "pages": 9,
+    "width": 794,
+    "height": 1123,
+    "sha256": "c86ac770fd63d2f017b3d2ba84bf0b940a65db00e2efe2be4dabd9f1c346374a"
+  },
+  "backend/tests/curated_fixture/lead-v1.json": {
+    "pages": 2,
+    "width": 794,
+    "height": 1123,
+    "sha256": "1064c1f58138c312043f05eeaa66fecd769140f24a3f943fd1b92fa989322890"
+  }
+}

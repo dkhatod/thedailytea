@@ -3,7 +3,7 @@
 `make tests` ran pytest serially while `make land-suite` was already parallel: a 28-file
 selection cost 249.5 s and a 254-file selection hit the guard's 600 s timebox. More than one
 selected file now carries the shared `land_check.worker_flags` at `land_check.clamped_workers()`
-(`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`); one file stays serial and pays no
+(`-n 3` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`); one file stays serial and pays no
 xdist startup. Counts come from the same `scripts/pytest_counts.py` runner and must not move;
 `observe run` must still record one test-bearing run with per-test rows.
 """
@@ -20,8 +20,14 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
+import land_suite_config  # noqa: E402  # pyrefly: ignore[missing-import]
 import tests_cmd  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+
+
+@pytest.fixture(autouse=True)
+def _clean_worker_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
 
 
 def _three_probe_files(tmp_path: Path) -> list[Path]:
@@ -40,7 +46,7 @@ def test_a_multi_file_selection_carries_the_shared_worker_flags(
 ) -> None:
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
     argv = tests_cmd.child(["a.py", "b.py"], [])
-    assert argv[argv.index("-n") + 1] == "2"
+    assert argv[argv.index("-n") + 1] == "3"
     assert argv[argv.index("--dist") + 1] == "loadfile"
     assert argv[argv.index("-p") + 1] == "no:randomly"
 
@@ -57,8 +63,9 @@ def test_the_parallel_width_follows_the_profile_rung(monkeypatch: pytest.MonkeyP
     argv = tests_cmd.child(["a.py", "b.py"], [])
     assert argv[argv.index("-n") + 1] == "4"
     monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    monkeypatch.setattr(land_suite_config, "nproc", lambda: 4)
     argv = tests_cmd.child(["a.py", "b.py"], [])
-    assert argv[argv.index("-n") + 1] == "auto", "ci names no width: no clamp"
+    assert argv[argv.index("-n") + 1] == "4", "ci auto resolves logical cores, not xdist physical"
 
 
 def test_a_malformed_worker_knob_refuses_before_anything_runs(
@@ -91,7 +98,7 @@ def test_xdist_counts_match_serial_counts_on_a_three_file_selection(
     serial = _counts_for(files, tmp_path, [], "counts-serial")
     argv = tests_cmd.child([str(one) for one in files], [])
     flags = argv[argv.index("-n") :]
-    assert flags == ["-n", "2", "--dist", "loadfile", "-p", "no:randomly"], argv
+    assert flags == ["-n", "3", "--dist", "loadfile", "-p", "no:randomly"], argv
     parallel = _counts_for(files, tmp_path, flags, "counts-parallel")
 
     assert parallel == serial
@@ -114,9 +121,10 @@ def test_an_observed_parallel_selection_still_records_one_test_bearing_run(
     lines = capsys.readouterr().out.splitlines()
     assert code == 0, lines
     assert lines[0].startswith("tests: 6 passed, 0 failed"), lines
+    assert "xdist -n 3 on" in lines[0], lines
 
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     conn = lake.connect(read_only=True)
     try:

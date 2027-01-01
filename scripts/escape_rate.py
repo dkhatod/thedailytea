@@ -1,33 +1,25 @@
-"""`scripts/escape_rate.py`: did the landing's shadow selection miss a test the truth run failed?
+"""`scripts/escape_rate.py`: did the recorded selection miss a test the truth run failed?
 
 The loop the study (`records/studies/escape-evaluation-2026-12-16.md`) lit: `make land-suite`
-runs the whole Python suite (`scripts/tests`, `backend/tests`, `harness/tests`) through
-`observe run land-suite`, and the landing records its
-nodeid-level shadow selection (`observe affected --record --base <integration tip> --pr <sha>`)
-at the same clean tree. Both land in one lake at one sha, so this reader joins a recorded
-selection to the truth run at its sha with no federation.
+runs the whole Python suite through `observe run land-suite`, and the landing records its
+nodeid-level shadow selection at the same clean tree; every `verify-changed` run also records
+its file-level gate selection. Both policies score against the clean full `stage='land-suite'`
+truth run at the selection's sha.
 
-Three states, never a bare `0 %` (the wording is `impact_numbers.escape_line`'s, one printer):
-**NOT MEASURED** when no recorded selection has a clean full `stage='land-suite'` truth run at its
-sha; **judged -- 0 not-selected failure pairs** when a truth run judged it and every failure was
-inside the selection; and **K of N not-selected failure pairs** otherwise, over *all* not-selected
-pairs, with the excused / pre-existing split and the over-selection (selected nodeids that passed
-over selected nodeids the truth run contained).
-
-One scorer, one denominator: every number is `impact_numbers.escape_scores` / `escape_totals`
-over `escape_scoring.compute_escapes`, the functions `observe affected`'s `escapes:` line prints.
-A reader, not a gate: exit 0 on every answer, NOT MEASURED included; exit 2 only for an argument
-this tool cannot honour.
+Honest states, never a bare `0 %` (the wording is `impact_numbers.escape_line`'s, one printer):
+**NOT MEASURED** when no recorded selection has a truth run at its sha; **NOT PROVEN** when a
+truth run joined but had zero failures, so recall has no failing case; **judged** otherwise,
+with `failures_total`, the excused / pre-existing split and the over-selection reported.
 
     make escape-rate                  # the last 20 recorded selections
     make escape-rate ARGS="--last 5"  # a shorter window over the newest selections
     make escape-rate ARGS=--json      # the same facts as data
     make escape-rate ARGS="--from /path/visibility.duckdb"
 
-**What it cannot see.** Federation cannot carry `selection_runs` (`schema.TABLES` leaves it
-`travels=False`), so nightly's "Compute selector escapes (shadow)" step -- which reads the
-accumulated `nightly-lake-*` chain -- is dead by construction: it prints "no recorded selections
-yet" every night. The wiring stays; the landing's own lake is the only place the join exists.
+**What it needs.** Both rows must be in the lake read: a recorded nodeid selection and a clean
+full `land-suite` truth run at its `head_sha`. `selection_runs` travels across federation, so
+an accumulated nightly lake carrying a truth run can judge selections from merged lakes; when
+no truth run exists at the selection's sha the answer stays NOT MEASURED.
 """
 
 from __future__ import annotations
@@ -42,14 +34,17 @@ ROOT = SCRIPTS.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     lake as lake_mod,
 )
-from harness.bin.tdt_test_visibility.impact_numbers import (  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility.escape_landing import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    landing_line,
+)
+from tools.test_visibility.impact_numbers import (  # noqa: E402  # pyrefly: ignore[missing-import]
     ESCAPE_SCAN_LIMIT,
     escape_line,
     escape_scores,
-    escape_totals,
+    report_totals,
 )
 
 USAGE = "usage: escape-rate [--last N] [--from <visibility.duckdb>] [--json]"
@@ -95,29 +90,12 @@ def _connect(source: Path | None) -> tuple[Any | None, str]:
     return lake_mod.connect(read_only=True), f"{lake_mod.lake_path()}"
 
 
-def _landing_line(scored: dict[str, Any]) -> str:
-    """One landing: what the truth run said about one recorded selection."""
-    head = f" at {str(scored.get('head_sha') or '?')[:12]}" if scored.get("head_sha") else ""
-    prefix = f"landing pr={scored['pr']} run={scored['run_id']}"
-    if not scored["judged"]:
-        return (
-            f"{prefix} NOT MEASURED{head}: no clean full `land-suite` truth run"
-            " (`git_snapshots.sha == head_sha`, dirty=false)"
-        )
-    return (
-        f"{prefix} pairs={scored['failures']} escaped={scored['escaped']}"
-        f" excused={scored['excused']} pre-existing={scored['pre_existing']}"
-        f" over-selection {scored['selected_passed']}/{scored['selected_in_run']}"
-        f" ({scored['truth_runs']} truth run(s){head})"
-    )
-
-
 def render(conn: Any, label: str, limit: int) -> tuple[str, dict[str, Any]]:
     """The page text and the same facts as data: ``escape_totals`` over ``escape_scores``."""
     rows = escape_scores(conn, limit=limit)
-    report = escape_totals(rows)
+    report = report_totals(rows)
     lines = [f"escape-rate: lake {label} · last {limit} selection(s)"]
-    lines.extend(_landing_line(scored) for scored in rows)
+    lines.extend(landing_line(scored) for scored in rows)
     lines.append(escape_line(report))
     data = {"lake": label, "last": limit, "report": report, "landings": rows}
     return "\n".join(lines), data

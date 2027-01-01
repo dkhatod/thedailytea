@@ -64,7 +64,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "private briefs - so nothing invokes it and no code reads the refusal; the reader is the "
         "lane that typed it as its second command",
     ),
-    Provenance("briefs-lint", "none", 0, "manual"),
     Provenance(
         "bombadil-sources",
         "harness-local/scratch/bombadil-sources/run-<n>.trace",
@@ -165,7 +164,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         0,
         "manual",
         declared="it prints a static six-line echo of the four agent verbs, the `make explain "
-        "ARGS=--map` inventory pointer and `docs/harness/README.md`; no script reads it and no "
+        "ARGS=--map` inventory pointer and `docs/README.md`; no script reads it and no "
         "gate or workflow invokes `make help` - the row shows in the deletion queue",
     ),
     Provenance(
@@ -191,7 +190,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         1,
         "manual",
         declared="read by `scripts/life.py`, where `covered_by_gate` rises on that row "
-        "(docs/harness/LIFECYCLE.md); `harness/selftest.toml` registers it rather than running it, "
+        "(scripts/life.py); `harness/selftest.toml` registers it rather than running it, "
         "so the lander types it after a merge",
     ),
     Provenance("land-check", "none", 0, "ci:verify.yml"),
@@ -484,6 +483,22 @@ PROVENANCE: tuple[Provenance, ...] = (
         "reader, and the deletion queue is right to ask. It is not a candidate for retirement: "
         "deleting it leaves `certs()` pointing at a four-step recipe no lane retypes under "
         "pressure, and `--record` alone certifies walls nobody read",
+    ),
+    Provenance(
+        "cache-prune",
+        "the compose cache directory `harness-local/cache/compose`",
+        3,
+        "manual",
+        declared="real_cache.py, compose_days.py and night_compose_shared.py read the cache "
+        "this maintains, while docs/tooling.md owns the command and no gate invokes it",
+    ),
+    Provenance(
+        "cache-clear",
+        "the compose cache directory `harness-local/cache/compose`",
+        3,
+        "manual",
+        declared="the same three cache readers consume what it frees; it is an explicit local "
+        "disk operation and no gate or workflow runs it",
     ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
     Provenance("worktrees", "none", 0, "manual"),

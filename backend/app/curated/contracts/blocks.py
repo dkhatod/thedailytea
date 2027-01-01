@@ -10,8 +10,7 @@ body itself (`docs/archive/curated-edition-implementation-plan-2026-11.md` §2.1
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Any, Literal, Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -22,11 +21,9 @@ from .picture_facts import (
 )
 from .picture_facts import (
     MIN_PICTURE_PX,
-    PictureCapacity,
     PictureFacts,
     PicturePalette,
     UnmeasuredReason,
-    facts_for,
     of,
     shape_of,
     unmeasured,
@@ -57,53 +54,13 @@ CreditLabel = Literal[
     "photo", "photograph", "image", "illustration", "video", "credit", "copyright"
 ]
 
-#: The flat keys a payload or a hand-built fixture may still state. They are lifted into
-#: `Picture.facts` once, at construction; the stored model has no second authority.
-LEGACY_FACT_KEYS = (
-    "aspect",
-    "px_w",
-    "px_h",
-    "colour",
-    "palette",
-    "missing",
-    "sharpness",
-    "focus_x",
-    "focus_y",
-    "contrast",
-    "ink",
-    "flat",
-    "edge",
-    "shape",
-)
-
-
-def _legacy_capacity(values: dict[str, Any]) -> PictureCapacity:
-    focus = (
-        (values["focus_x"], values["focus_y"])
-        if values.get("focus_x") is not None and values.get("focus_y") is not None
-        else None
-    )
-    return PictureCapacity(
-        px_w=values.get("px_w"),
-        px_h=values.get("px_h"),
-        aspect_label=values.get("aspect"),
-        shape=values.get("shape"),
-        focus=focus,
-        sharpness=values.get("sharpness"),
-        contrast=values.get("contrast"),
-        ink=values.get("ink"),
-        flat=values.get("flat"),
-        edge=values.get("edge"),
-    )
-
 
 class Picture(CuratedModel):
     """A picture's identity and the one fact record measured from its own pixels.
 
     An item's lead picture states what it is and where it came from. Everything a layout
     needs to place it — pixels, shape, focus, tones, palette and the first refusal — lives in
-    `facts`. The flat keys are accepted at the boundary so a stored payload or an older test
-    fixture states the same fact once; they are not stored on the model.
+    `facts`.
     """
 
     kind: PictureKind | None = None
@@ -122,94 +79,6 @@ class Picture(CuratedModel):
         description="The word the caption put before the credit: a stated medium, not a guess.",
     )
     facts: PictureFacts = Field(default_factory=unmeasured)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _lift_facts(cls, data: Any) -> Any:
-        if not isinstance(data, dict):
-            return data
-        if "facts" in data:
-            return data
-        legacy = {key: data[key] for key in LEGACY_FACT_KEYS if key in data}
-        if not legacy:
-            return {**data, "facts": facts_for(url=data.get("url")).model_dump()}
-        palette = legacy.get("palette")
-        if isinstance(palette, dict):
-            palette = PicturePalette.model_validate(palette)
-        kept = {key: value for key, value in data.items() if key not in legacy}
-        return {
-            **kept,
-            "facts": facts_for(
-                url=data.get("url"),
-                capacity=_legacy_capacity(legacy),
-                palette=palette,
-                colour=legacy.get("colour"),
-                missing=bool(legacy.get("missing")),
-            ).model_dump(),
-        }
-
-    def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Picture:
-        """Keep a copied picture's facts authoritative when a flat key is updated.
-
-        A frozen model cannot recompute its facts on a plain field update. Test fixtures and
-        stored payload copies use this boundary; product code writes a whole `PictureFacts`.
-        """
-        if not update:
-            return super().model_copy(update=update, deep=deep)
-        changed = set(update) & (set(LEGACY_FACT_KEYS) | {"url", "facts"})
-        if not changed or "facts" in update:
-            return super().model_copy(update=update, deep=deep)
-        data: dict[str, Any] = {
-            "kind": self.kind,
-            "url": self.url,
-            "label": self.label,
-            "credit": self.credit,
-            "caption": self.caption,
-            "credit_label": self.credit_label,
-            "facts": self.facts.model_dump(),
-        }
-        capacity = dict(data["facts"]["capacity"])
-        for key, value in update.items():
-            if key in LEGACY_FACT_KEYS:
-                if key in ("px_w", "px_h", "sharpness", "contrast", "ink", "flat", "edge", "shape"):
-                    capacity[key] = value
-                elif key == "aspect":
-                    capacity["aspect_label"] = value
-                elif key in ("focus_x", "focus_y"):
-                    focus = list(capacity.get("focus") or (None, None))
-                    focus[0 if key == "focus_x" else 1] = value
-                    capacity["focus"] = tuple(focus) if all(v is not None for v in focus) else None
-                elif key == "missing":
-                    data["missing"] = value
-                elif key in ("palette", "colour"):
-                    data["facts"][key] = value
-            elif key in ("kind", "url", "label", "credit", "caption", "credit_label", "facts"):
-                data[key] = value
-        data["facts"]["capacity"] = capacity
-        facts = PictureFacts.model_validate(data["facts"])
-        prior = facts.affordance.refusal
-        # A chrome refusal is stated by the JSON rules; every measured one is recomputed.
-        chrome = prior if prior in ("author_image", "source_chrome") else None
-        palette = facts.palette
-        if isinstance(palette, dict):
-            palette = PicturePalette.model_validate(palette)
-        stated = facts_for(
-            url=data.get("url"),
-            capacity=PictureCapacity.model_validate(capacity),
-            palette=palette,
-            colour=facts.colour,
-            missing=bool(update.get("missing", prior == "missing_file")),
-            refusal=chrome,
-        )
-        return Picture.model_validate(
-            {
-                **{
-                    key: data[key]
-                    for key in ("kind", "url", "label", "credit", "caption", "credit_label")
-                },
-                "facts": stated.model_dump(),
-            }
-        )
 
     @property
     def aspect(self) -> str | None:
@@ -341,6 +210,20 @@ class BodyBlock(CuratedModel):
     divider_copies: int | None = Field(default=None, ge=1, description="Marks collapsed into one.")
     header: list[str] = Field(default_factory=list, description="A table block's header cells.")
     rows: list[TableRow] = Field(default_factory=list, description="A table block's rows.")
+    source_index: int | None = Field(
+        default=None,
+        ge=0,
+        exclude=True,
+        description=(
+            "The block's index in the stored item version payload body, printed as its "
+            "`body:N` group. Facts-only handoff, never serialized into a plan or wire."
+        ),
+    )
+
+    def source_group(self, index: int) -> str:
+        """The printed group id: the stored payload index when known, else the facts index."""
+        source = self.source_index if self.source_index is not None else index
+        return f"body:{source}"
 
     @model_validator(mode="after")
     def _holds_what_its_kind_needs(self) -> Self:
@@ -403,35 +286,3 @@ class BodyBlock(CuratedModel):
         if self.kind == "table" and self.caption:
             texts.append(self.caption)
         return tuple(text for text in texts if text)
-
-
-def without_edge_dividers(blocks: Sequence[BodyBlock]) -> list[BodyBlock]:
-    """One author break per run, and none where a body starts or ends.
-
-    A break at the first or last block separates nothing: it is ornament at a column
-    edge, not a section the author made. Consecutive pictures become one break.
-
-    The rule belongs to the body, not to a layer: the facts keep a built body this way
-    (`facts.body`), and a page that derives a body from facts — the page end's tail, a
-    read's cut — keeps it the same way rather than resting on a second copy. `BodyBlock`
-    lives here, and the flow may import the contracts and not the facts.
-    """
-    kept: list[BodyBlock] = []
-    for block in blocks:
-        if block.kind != "divider":
-            kept.append(block)
-            continue
-        if not kept:
-            continue
-        if kept[-1].kind == "divider":
-            previous = kept[-1]
-            kept[-1] = previous.model_copy(
-                update={
-                    "divider_copies": (previous.divider_copies or 1) + (block.divider_copies or 1)
-                }
-            )
-        else:
-            kept.append(block)
-    while kept and kept[-1].kind == "divider":
-        kept.pop()
-    return kept

@@ -25,9 +25,9 @@ import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations as lo  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.bin.tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from tools.test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _ledger() -> lo.Ledger:
@@ -245,8 +245,8 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
     by_id = {one.id: one for one in clean}
     assert by_id["wall-signal"].state == lo.PASSED
     assert by_id["ci-land-check"].state == lo.UNKNOWN
-    assert (
-        by_id["ci-land-check"].why == "not measured here — must be run on <tree> by verify:backend"
+    assert by_id["ci-land-check"].why == (
+        "not measured here — must be run on <tree> by verify:backend-floor"
     )
     assert by_id["ci-land-check"].blocking is False, (
         "another landing path owns it: deferred, not green"
@@ -269,6 +269,24 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
     assert "land-check: obligation sizes-changed · FAILED · land-check:sizes exited 1" in out
     assert "land-check: obligation wall-signal · PASSED" in out
     assert "land-check: obligations red — blocking: sizes-changed (FAILED:" in out
+
+
+def test_floor_owner_tests_absent_blocks_unless_explicitly_deferred() -> None:
+    ledger = _ledger()
+    exits = _land_check_exits()
+    del exits["land-check:owner-tests"]
+    strict = {one.id: one for one in lo.evaluate(ledger, exits)}
+    assert strict["owner-tests"].state == lo.UNKNOWN
+    assert strict["owner-tests"].blocking is True
+    assert "stage absent" in strict["owner-tests"].why
+    reason = "owner tests run by CI backend-test/backend-fallback; aggregate backend requires them"
+    relaxed = {
+        one.id: one
+        for one in lo.evaluate(ledger, exits, deferred={"land-check:owner-tests": reason})
+    }
+    assert relaxed["owner-tests"].state == lo.UNKNOWN
+    assert relaxed["owner-tests"].blocking is False
+    assert relaxed["owner-tests"].why == reason
 
 
 def test_a_report_with_no_ledger_is_red_not_silently_green(

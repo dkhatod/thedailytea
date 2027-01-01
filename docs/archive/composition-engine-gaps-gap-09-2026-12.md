@@ -1,4 +1,4 @@
-**TL;DR:** archived 17 December 2026 from `docs/composition-engine-gaps.md` GAP-09: the dated red-test snapshot of 7–16 December 2026, history not a live red list — recheck the current revision before trusting a row.
+**TL;DR:** archived 17 December 2026 from `docs/archive/composition-engine-gaps-2026-12.md` GAP-09: the dated red-test snapshot of 7–16 December 2026, history not a live red list — recheck the current revision before trusting a row.
 
 # Composition engine gaps — GAP-09 Known red tests (archived)
 

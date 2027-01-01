@@ -6,8 +6,17 @@ inside each). The measured-pure caches (`fit_brief`, block `render`, the band fo
 the request, so no cache outlives the paper it measured and no mutable global grows across
 requests in a long-lived worker.
 
+**The stores are bounded.** One `BoundedStore` owns each measured store's entries, weights and
+running byte total: render/band stores evict by estimated retained bytes
+(`MAX_MEASURED_BYTES`), composed papers by count and estimated bytes
+(`MAX_COMPOSED`, `MAX_COMPOSED_BYTES`), More back pages by count and estimated bytes
+(`MAX_MORE`, `MAX_MORE_BYTES`), and briefs by entry count (`MAX_MEASURED`). An entry
+over budget is refused after dropping any stale value for its key.
+
 **The keys are exact.** A wrong key silently changes the page, so each key carries every
-input its function reads:
+input its function reads. Two helpers, the style's cut tables and a facts mapping's picture
+provenance, reuse one answer per object identity inside the request (MAX_REUSED each) and
+hold the object in the entry so an id cannot be recycled while its answer lives:
 
 - a measure cache keys on the *identity* of the immutable objects it reads (style, cuts
   mapping, the item's `ItemFacts`, the frame's `TypeScale`) and holds strong references to
@@ -35,9 +44,86 @@ from typing import Any
 #: Composed papers kept for an equal input inside one request: enough for the settle's
 #: immediate retries and a frame's repeated trial, small enough to bound memory (a paper
 #: plan is the largest object the composer holds).
-MAX_COMPOSED = 8
-#: Measured-pure entries kept per request before the oldest are dropped.
+MAX_COMPOSED = 2
+MAX_COMPOSED_BYTES = 16 * 1024 * 1024
+COMPOSED_BYTES_BASE = 300_000
+PAGE_BYTES = 2_000
+PRIMITIVE_BYTES = 3_500
 MAX_MEASURED = 50_000
+MAX_MEASURED_BYTES = 16 * 1024 * 1024
+MAX_MORE = 1
+MAX_MORE_BYTES = 8 * 1024 * 1024
+MAX_REUSED = 2
+ENTRY_BYTES = 1_024
+PART_BYTES = 3_200
+LINE_BYTES = 440
+
+
+def entry_bytes(parts: Sequence[Any]) -> int:
+    total = ENTRY_BYTES
+    for part in parts:
+        total += PART_BYTES
+        for line in getattr(part, "lines", ()):
+            total += LINE_BYTES + len(getattr(line, "text", ""))
+    return total
+
+
+def answer_bytes(answer: Any) -> int:
+    parts = getattr(answer, "parts", None)
+    if parts is not None:
+        return entry_bytes(parts)
+    if isinstance(answer, str):
+        return ENTRY_BYTES + len(answer)
+    return ENTRY_BYTES
+
+
+def composed_bytes(paper: Any) -> int:
+    pages = getattr(paper, "pages", None)
+    if not isinstance(pages, Sequence) or isinstance(pages, (str, bytes)):
+        return COMPOSED_BYTES_BASE
+    primitives = sum(len(getattr(page, "primitives", ())) for page in pages)
+    return COMPOSED_BYTES_BASE + len(pages) * PAGE_BYTES + primitives * PRIMITIVE_BYTES
+
+
+def pages_bytes(pages: Sequence[Any]) -> int:
+    primitives = sum(len(getattr(page, "primitives", ())) for page in pages)
+    return ENTRY_BYTES + len(pages) * PAGE_BYTES + primitives * PRIMITIVE_BYTES
+
+
+class BoundedStore:
+    """One measured LRU store: its entries, their byte weights and the running byte total."""
+
+    def __init__(self) -> None:
+        self.entries: OrderedDict[Any, Any] = OrderedDict()
+        self._weights: dict[Any, int] = {}
+        self.bytes = 0
+
+    def remember(
+        self,
+        key: Any,
+        entry: Any,
+        weight: int,
+        *,
+        max_bytes: int,
+        max_count: int | None = None,
+    ) -> None:
+        """Store the entry within both budgets; an oversize value drops any stale key."""
+        self._drop(key)
+        if weight > max_bytes:
+            return
+        self.entries[key] = entry
+        self._weights[key] = weight
+        self.bytes += weight
+        while self.entries and (
+            self.bytes > max_bytes or (max_count is not None and len(self.entries) > max_count)
+        ):
+            old, _ = self.entries.popitem(last=False)
+            self.bytes -= self._weights.pop(old, 0)
+
+    def _drop(self, key: Any) -> None:
+        if key in self.entries:
+            del self.entries[key]
+            self.bytes -= self._weights.pop(key, 0)
 
 
 class MeasureMemo:
@@ -45,15 +131,35 @@ class MeasureMemo:
 
     def __init__(self) -> None:
         self.briefs: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
-        self.renders: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
-        self.bands: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
-        self.composed: OrderedDict[str, Any] = OrderedDict()
         self._digests: dict[int, tuple[object, str]] = {}
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
         self._identities: dict[tuple[Any, ...], tuple[object, str]] = {}
-        self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0}
-        self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0}
+        self._reused: dict[str, OrderedDict[int, tuple[object, Any]]] = {}
+        self._stores = {
+            "render": BoundedStore(),
+            "band": BoundedStore(),
+            "compose": BoundedStore(),
+            "more": BoundedStore(),
+        }
+        self.hits = {
+            "brief": 0,
+            "render": 0,
+            "band": 0,
+            "compose": 0,
+            "more": 0,
+            "cuts": 0,
+            "provenance": 0,
+        }
+        self.misses = {
+            "brief": 0,
+            "render": 0,
+            "band": 0,
+            "compose": 0,
+            "more": 0,
+            "cuts": 0,
+            "provenance": 0,
+        }
 
     # ---- identity digests (canonical content, computed once per object) ------
     def digest(self, obj: Any) -> str:
@@ -134,12 +240,75 @@ class MeasureMemo:
         self._candidate_keys[key] = (candidate, value)
         return value
 
+    def reuse(self, slot: str, obj: Any, build: Callable[[], Any]) -> Any:
+        """One request-scoped answer per object identity, bounded per slot by MAX_REUSED.
+
+        The entry holds the object itself, so a hit proves the same frozen input and an id
+        cannot be recycled while its answer lives. A store never outlives the request.
+        """
+        store = self._reused.setdefault(slot, OrderedDict())
+        key = id(obj)
+        hit = store.get(key)
+        if hit is not None and hit[0] is obj:
+            store.move_to_end(key)
+            self.hits[slot] += 1
+            return hit[1]
+        value = build()
+        store[key] = (obj, value)
+        store.move_to_end(key)
+        while len(store) > MAX_REUSED:
+            store.popitem(last=False)
+        self.misses[slot] += 1
+        return value
+
     # ---- bounded stores ------------------------------------------------------
+    @property
+    def renders(self) -> OrderedDict[Any, Any]:
+        return self._stores["render"].entries
+
+    @property
+    def bands(self) -> OrderedDict[Any, Any]:
+        return self._stores["band"].entries
+
+    @property
+    def composed(self) -> OrderedDict[Any, Any]:
+        return self._stores["compose"].entries
+
+    @property
+    def more(self) -> OrderedDict[Any, Any]:
+        return self._stores["more"].entries
+
+    @property
+    def render_bytes(self) -> int:
+        return self._stores["render"].bytes
+
+    @property
+    def band_bytes(self) -> int:
+        return self._stores["band"].bytes
+
+    @property
+    def compose_bytes(self) -> int:
+        return self._stores["compose"].bytes
+
     def remember_compose(self, key: str, paper: Any) -> None:
-        self.composed[key] = paper
-        self.composed.move_to_end(key)
-        while len(self.composed) > MAX_COMPOSED:
-            self.composed.popitem(last=False)
+        self._stores["compose"].remember(
+            key,
+            paper,
+            composed_bytes(paper),
+            max_bytes=MAX_COMPOSED_BYTES,
+            max_count=MAX_COMPOSED,
+        )
+
+    def remember_more(self, key: Any, entry: Any, weight: int) -> None:
+        self._stores["more"].remember(
+            key, entry, weight, max_bytes=MAX_MORE_BYTES, max_count=MAX_MORE
+        )
+
+    def remember_render(self, key: Any, entry: Any, weight: int) -> None:
+        self._stores["render"].remember(key, entry, weight, max_bytes=MAX_MEASURED_BYTES)
+
+    def remember_band(self, key: Any, entry: Any, weight: int) -> None:
+        self._stores["band"].remember(key, entry, weight, max_bytes=MAX_MEASURED_BYTES)
 
     @staticmethod
     def _bounded(store: OrderedDict[Any, Any]) -> None:
@@ -291,6 +460,5 @@ def band_answer(
         type_scale=type_scale,
     )
     memo.misses["band"] += 1
-    memo.bands[key] = (style, cuts, facts, type_scale, shape, answer)
-    memo._bounded(memo.bands)
+    memo.remember_band(key, (style, cuts, facts, type_scale, shape, answer), answer_bytes(answer))
     return answer

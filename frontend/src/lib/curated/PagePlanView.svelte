@@ -5,11 +5,11 @@
 	 * measures nothing and knows no block (plan §2.2).
 	 */
 	import Page from './Page.svelte';
-	import { frameOf, type PagePlan } from './page-plan';
+	import { frameOf, type ReaderPagePlan } from './page-plan';
 	import { useRawPictures, type PictureMode } from './picture-mode';
 
 	interface Props {
-		plan: PagePlan;
+		plan: ReaderPagePlan;
 		/** How pictures are drawn. A surface with no session states `raw`; the default is the
 		 *  reader's proxy, so the proxy path can be exercised in a browser (FD1b, ADR-0125). */
 		pictures?: PictureMode;

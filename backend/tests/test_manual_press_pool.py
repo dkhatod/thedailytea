@@ -33,7 +33,7 @@ def test_a_manual_press_waits_only_for_an_empty_pool_or_a_first_edition() -> Non
 
 @dataclass
 class Reads:
-    async def next_edition_number(self, profile_id: uuid.UUID) -> int:
+    async def next_edition_number(self, profile_id: uuid.UUID, *, user_id: uuid.UUID) -> int:
         return 7
 
 
@@ -52,7 +52,12 @@ def candidate(alias: str, *, story_state: str | None = None) -> PoolCandidate:
         kind="article",
     )
     return PoolCandidate(
-        ref=ref, source_id=uuid.uuid4(), title="T", url="https://news.test/a", payload=payload
+        ref=ref,
+        source_id=uuid.uuid4(),
+        title="T",
+        url="https://news.test/a",
+        payload=payload,
+        content_hash=b"\x01" * 32,
     )
 
 

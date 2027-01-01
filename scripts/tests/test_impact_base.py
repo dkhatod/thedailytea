@@ -11,7 +11,7 @@ The attribution ladder is `scripts/impact.py`'s `select()`: imports, then pytest
 a changed test file, a helper nothing names in a test directory), then a deletion's importers
 (statements still in the tree and files that named the path at `base`). What
 is left is the fallback: a declared load site, a file nothing imports, and a tree that declares no
-`[visibility]` layout.
+`[tool.tdt.visibility]` layout.
 """
 
 from __future__ import annotations
@@ -55,10 +55,8 @@ def _committed(tmp_path: Path, **files: str) -> Path:
     _write(root, "scripts/tests/test_mod.py", TEST)
     _write(
         root,
-        "harness/harness.toml",
-        # A checkout declares where its own python lives (`[visibility]`); the graph library
-        # holds no product directory in a constant, so a fixture says what this repo says.
-        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
+        "pyproject.toml",
+        '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
     )
     for rel, text in files.items():
         _write(root, rel.replace("__", "/"), text)
@@ -103,22 +101,61 @@ def test_a_module_nothing_imports_falls_back_with_its_reason(tmp_path: Path) -> 
 def test_a_module_directly_under_a_scan_root_is_not_a_helper_for_top_level_tests(
     tmp_path: Path,
 ) -> None:
-    """Top-level ``scripts/test_*.py`` does not turn the scan root into a test directory.
+    """A declared scan root is not a test directory even when it sits above test files.
 
-    impact-recall ``scripts/seam_impact.py:64``: ``scripts/`` holds production CLIs *and* a few
-    top-level tests, so an unimported module directly under it was called a test helper and the
-    selection covered every test under ``scripts/`` (148 files) -- while ``test_seam_impact.py``,
-    which loads `seam_impact.py` by path, was not among them. The fallback is the honest answer.
+    impact-recall ``scripts/seam_impact.py:64``: without the scan-root subtraction an unimported
+    module directly under a ``[visibility] scan_roots`` entry that holds tests was called a test
+    helper and the selection covered every test beside it. The fallback is the honest answer.
     """
     root = _committed(
-        tmp_path, **{"scripts__test_top.py": "def test_top() -> None:\n    assert True\n"}
+        tmp_path,
+        **{
+            "pyproject.toml": (
+                '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\n'
+                'scan_roots = ["scripts", "scripts/tests"]\n'
+            )
+        },
     )
-    _write(root, "scripts/lonely.py", "VALUE = 2\n")
+    _write(root, "scripts/tests/lonely.py", "VALUE = 2\n")
     found = impact.select(root, "HEAD")
-    assert found.changed == ("scripts/lonely.py",)
+    assert found.changed == ("scripts/tests/lonely.py",)
     assert found.fallback.startswith("no importer:"), found.fallback
-    assert "scripts/lonely.py" in found.fallback
+    assert "scripts/tests/lonely.py" in found.fallback
     assert found.tests == (), found.tests
+
+
+def test_a_changed_tool_script_named_test_selects_its_owning_test_not_the_tool(
+    tmp_path: Path,
+) -> None:
+    """Top-level `scripts/test_*.py` is a tool module, not a pytest file `verify-changed` runs.
+
+    The taxonomy tool and its report formatter were selected as tests that ran themselves, so the
+    gate asked pytest for files with zero tests and the skip guard refused NOT MEASURED. The real
+    owning test imports the tool and must be the only selected file.
+    """
+    root = _committed(
+        tmp_path,
+        **{
+            "scripts__test_taxonomy.py": MODULE,
+            "scripts__test_taxonomy_report.py": (
+                "from scripts.test_taxonomy import VALUE\n\nREPORT = VALUE\n"
+            ),
+            "scripts__tests__test_taxonomy.py": (
+                "from scripts.test_taxonomy import VALUE\n\n\n"
+                "def test_value():\n    assert VALUE == 1\n"
+            ),
+        },
+    )
+    _write(root, "scripts/test_taxonomy.py", MODULE + "OTHER = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == ("scripts/test_taxonomy.py",)
+    assert found.tests == ("scripts/tests/test_taxonomy.py",)
+    assert found.fallback == "", found.fallback
+    assert verify_changed.route(found) == verify_changed.SELECTED
+    plan = "\n".join(verify_changed.plan_lines(found))
+    assert "make tests FILES=scripts/tests/test_taxonomy.py" in plan, plan
+    assert "FILES=scripts/test_taxonomy.py" not in plan, plan
+    assert "FILES=scripts/test_taxonomy_report.py" not in plan, plan
 
 
 def test_a_helper_under_a_test_directory_still_covers_the_tests_there(tmp_path: Path) -> None:
@@ -296,15 +333,15 @@ def test_a_deletion_does_not_widen_to_an_unrelated_surviving_test(tmp_path: Path
 def test_a_deleted_declared_data_file_still_selects_its_declared_test(tmp_path: Path) -> None:
     """The `--diff-filter=ACMRD` data-edge deletion path (`blind-selection-edges-pass2`) holds."""
     edge = (
-        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
-        '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
+        '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+        '\n[[tool.tdt.visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
         'tests = ["scripts/tests/test_mod.py"]\n'
         'why = "opened by path in the test; nothing imports it"\n'
     )
     root = _committed(
         tmp_path,
         **{
-            "harness/harness.toml": edge,
+            "pyproject.toml": edge,
             "evidence/projection/census.json": '{"counts": {}}\n',
         },
     )
@@ -482,11 +519,12 @@ def test_a_rename_importer_does_not_answer_for_a_true_deletion(tmp_path: Path) -
 # The fixture layout a plugin tree needs: `plugins/` is a path root and a scan root, because the
 # path-opened package's own `from .shorts import ...` is an edge the graph must see.
 PLUGIN_LAYOUT = (
-    '[visibility]\npath_roots = ["scripts/", "", "plugins/"]\nscan_roots = ["scripts", "plugins"]\n'
+    '[tool.tdt.visibility]\npath_roots = ["scripts/", "", "plugins/"]\n'
+    'scan_roots = ["scripts", "plugins"]\n'
 )
 NO_EDGE = PLUGIN_LAYOUT
 PLUGIN_EDGE = (
-    PLUGIN_LAYOUT + '\n[[visibility.data_edges]]\nglob = "plugins/desks/**"\n'
+    PLUGIN_LAYOUT + '\n[[tool.tdt.visibility.data_edges]]\nglob = "plugins/desks/**"\n'
     'tests = ["scripts/tests/test_mod.py"]\n'
     'why = "the plugin host opens the package by path; this test loads it through the host"\n'
 )
@@ -504,7 +542,7 @@ def test_a_declared_plugin_load_site_selects_and_removing_the_edge_falls_back(
 ) -> None:
     """The host opens __init__.py by path; a declared row selects, and removing it falls back."""
     root = _committed(tmp_path)
-    _write(root, "harness/harness.toml", PLUGIN_EDGE)
+    _write(root, "pyproject.toml", PLUGIN_EDGE)
     _write(root, PLUGIN_INIT, "VALUE = 1\n")
     _write(root, "plugins/desks/plugin.toml", 'id = "parlour"\n')
     found = impact.select(root, "HEAD")
@@ -514,7 +552,7 @@ def test_a_declared_plugin_load_site_selects_and_removing_the_edge_falls_back(
     assert verify_changed.route(found) == verify_changed.SELECTED
     assert verify_changed.print_plan(found) == 0
 
-    _write(root, "harness/harness.toml", NO_EDGE)
+    _write(root, "pyproject.toml", NO_EDGE)
     back = impact.select(root, "HEAD")
     assert back.fallback.startswith("load site:"), back.fallback
     assert PLUGIN_INIT in back.fallback
@@ -525,7 +563,7 @@ def test_a_declared_plugin_load_site_selects_and_removing_the_edge_falls_back(
 def test_a_declared_plugin_submodule_selects_its_owning_tests(tmp_path: Path) -> None:
     """A plugin submodule is reached only through its path-opened package; the row names it too."""
     root = _committed(tmp_path)
-    _write(root, "harness/harness.toml", PLUGIN_EDGE)
+    _write(root, "pyproject.toml", PLUGIN_EDGE)
     _write(root, PLUGIN_INIT, "from .shorts import VALUE\n")
     _write(root, PLUGIN_SUBMODULE, "VALUE = 1\n")
     _commit_all(root, "plugin package")
@@ -537,7 +575,7 @@ def test_a_declared_plugin_submodule_selects_its_owning_tests(tmp_path: Path) ->
     assert found.tests == ("scripts/tests/test_mod.py",), found.tests
     assert found.rule.startswith("declared"), found.rule
 
-    _write(root, "harness/harness.toml", NO_EDGE)
+    _write(root, "pyproject.toml", NO_EDGE)
     bare = impact.select(root, "HEAD")
     assert bare.fallback == "", bare.fallback
     assert bare.tests == (), bare.tests
@@ -553,8 +591,8 @@ def test_the_plugin_loader_is_attributed_by_imports_not_a_load_site_fallback(
     test = "scripts/tests/test_host.py"
     _write(
         root,
-        "harness/harness.toml",
-        '[visibility]\npath_roots = ["scripts/", "", "backend/"]\n'
+        "pyproject.toml",
+        '[tool.tdt.visibility]\npath_roots = ["scripts/", "", "backend/"]\n'
         'scan_roots = ["scripts", "backend"]\n',
     )
     _write(root, host, "def load(path):\n    return path\n")
@@ -579,8 +617,8 @@ def test_the_plugin_loader_is_attributed_by_imports_not_a_load_site_fallback(
 # --- a data file a test opens by path: declared, because no import names it ------------------
 
 EDGE = (
-    '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
-    '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
+    '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+    '\n[[tool.tdt.visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
     'tests = ["scripts/tests/test_mod.py"]\n'
     'why = "written by a script and opened by path in the test; no import statement names it"\n'
 )
@@ -592,13 +630,13 @@ def test_a_declared_data_file_change_selects_the_test_that_opens_it(tmp_path: Pa
     `evidence/projection/census.json` is opened by path in `test_projection_census.py`: a branch
     that re-derived it selected nothing for it and left the guard's red outside the composed gate
     (reviews/surface-ratchet.json, reviews/p7-night-dispatch.json). The edge is declared in
-    `[visibility] data_edges` -- one row per data file -- and selected as its own rung.
+    `[tool.tdt.visibility] data_edges` -- one row per data file -- and selected as its own rung.
     """
     root = _committed(
         tmp_path,
         **{
             "evidence__projection__census.json": '{"counts": {}}\n',
-            "harness__harness.toml": EDGE,
+            "pyproject.toml": EDGE,
         },
     )
     _write(root, "evidence/projection/census.json", '{"counts": {"universe": 2}}\n')
@@ -626,7 +664,7 @@ def test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass(
         **{
             "data__unclaimed.json": "{}\n",
             "evidence__projection__census.json": '{"counts": {}}\n',
-            "harness__harness.toml": EDGE,
+            "pyproject.toml": EDGE,
         },
     )
     _write(root, "data/unclaimed.json", '{"x": 1}\n')
@@ -652,7 +690,7 @@ def test_this_checkout_declares_the_vulture_whitelist_data_edge() -> None:
         ),
         None,
     )
-    assert row is not None, "no [visibility] data edge claims backend/vulture_whitelist.py"
+    assert row is not None, "no [tool.tdt.visibility] data edge claims backend/vulture_whitelist.py"
     assert "scripts/tests/test_vulture_ratchet.py" in row.tests, row.tests
     assert row.why.strip(), "a declared edge says why it is declared, not inferred"
     for test in row.tests:

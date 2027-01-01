@@ -1,6 +1,6 @@
 """Which skipped tests make a gate NOT MEASURED, and which are honest private-material guards.
 
-Measured 18 Dec (SELF-IMPROVE rot #9, review-edition-api-leak-1): `make verify-changed` without
+Measured 18 Dec (rotation lesson #9, review-edition-api-leak-1): `make verify-changed` without
 `TEST_DATABASE_URL` exited 0 and printed green — 44 passed, 20 skipped — while the 19 selected
 `test_edition_api.py` DB tests skipped invisibly. A gate that treats a skipped owning test as a
 pass is a false-green oracle, the same failure class as a blind gate.
@@ -80,6 +80,7 @@ PRIVATE_MATERIAL_MARKERS = (
     "saved day is not local",
     "saved watching day is not local",
     "real review bundle is not local",
+    "local review bundle",
     "taste ledger is not local",
     "owner has not tapped a verdict",
     "owner has not exported an answer key",
@@ -87,7 +88,7 @@ PRIVATE_MATERIAL_MARKERS = (
     # Path-prefix shapes: a concrete asset under the untracked directory, never the bare token.
     "harness-local/corpus",
     "harness-local/review",
-    "harness-local/agent-workflow",
+    "harness-local/evidence",
     "harness-local/answer-key",
 )
 

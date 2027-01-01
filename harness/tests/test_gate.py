@@ -10,7 +10,6 @@ CLI through subprocess.
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -43,14 +42,10 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _set_seam_checks(repo: Path, checks: dict[str, list[str]]) -> None:
-    """Replace the [seam_checks] table in the fixture copy of harness.toml."""
-    config = repo / "harness" / "harness.toml"
-    text = config.read_text()
-    text = re.sub(r"\[seam_checks\].*?(?=\n\[|\Z)", "", text, flags=re.S)
-    lines = ["[seam_checks]"]
+    lines = ["[tool.tdt.seam_checks]"]
     for key, commands in checks.items():
         lines.append(f"{json.dumps(key)} = {json.dumps(commands)}")
-    config.write_text(text.rstrip() + "\n\n" + "\n".join(lines) + "\n")
+    (repo / "pyproject.toml").write_text("\n".join(lines) + "\n")
 
 
 def _head(repo: Path) -> str:
@@ -80,7 +75,7 @@ def harness_repo(tmp_path: Path) -> Path:
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     shutil.copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
-    (tmp_path / "README.md").write_text("fixture\n")
+    _set_seam_checks(tmp_path, {})
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "base")
@@ -90,14 +85,13 @@ def harness_repo(tmp_path: Path) -> Path:
 def test_only_relevant_guidance_appears_once_even_outside_executable_seams(
     harness_repo: Path,
 ) -> None:
-    for name in ("one.py", "two.py"):
-        path = harness_repo / "backend/app/features" / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
+    path = harness_repo / "backend/app/rankers/x.py"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("flow\n", encoding="utf-8")
     r = _run(harness_repo, "check")
     assert r.returncode == 0
-    assert r.stderr.count("[spec]") == 1
-    assert "human review" in r.stderr
+    assert r.stderr.count("[gated]") == 1
+    assert "reason-code appendix" in r.stderr
     assert "Plugin boundary" not in r.stderr
 
 

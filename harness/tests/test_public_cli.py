@@ -11,6 +11,7 @@ def test_cold_checkout(tmp_path: Path) -> None:
     harness = tmp_path / "harness"
     shutil.copytree(source / "bin", harness / "bin", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(source / "harness.toml", harness)
+    (tmp_path / "pyproject.toml").write_text("[tool.tdt.seam_checks]\n")
 
     def run(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

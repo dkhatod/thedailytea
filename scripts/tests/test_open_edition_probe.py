@@ -12,10 +12,10 @@ sys.path.insert(0, str(SCRIPTS / "probes"))
 import open_edition_probe  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
-def test_default_output_is_the_shared_records_data_dir() -> None:
+def test_default_output_is_the_shared_evidence_data_dir() -> None:
     out = open_edition_probe.DEFAULT_OUT
     assert out.parts[-5:] == (
-        "records",
+        "evidence",
         "studies",
         "data",
         "open-edition-eval-1",

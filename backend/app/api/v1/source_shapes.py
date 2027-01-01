@@ -16,83 +16,13 @@ import datetime as dt
 import uuid
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.services.sources import CHANNELS_MAX
-
-
-class SettingsSourceChoice(BaseModel):
-    id: uuid.UUID
-    alias: str
-    name: str
-    tags: list[str]
-    channels: list[str]
-
-
-class SettingsSourcePage(BaseModel):
-    items: list[SettingsSourceChoice]
-    next_cursor: str | None
-
-
-class SettingsTagPage(BaseModel):
-    items: list[str]
-    next_cursor: str | None
-
-
-class SettingsLookupIn(BaseModel):
-    aliases: list[Annotated[str, Field(max_length=256)]] = Field(max_length=100)
-
-
-class SettingsLookupOut(BaseModel):
-    items: list[SettingsSourceChoice]
-
-
-class DraftSectionIn(BaseModel):
-    key: str = Field(max_length=128)
-    aliases: list[Annotated[str, Field(max_length=256)]] = Field(max_length=1000)
-    tags: list[Annotated[str, Field(max_length=256)]] = Field(max_length=1000)
-
-
-class DraftCoverageIn(BaseModel):
-    sections: list[DraftSectionIn] = Field(max_length=24)
-
-
-class SectionCoverageOut(BaseModel):
-    key: str
-    sources: int
-
-
-class DraftCoverageOut(BaseModel):
-    total: int
-    routed: int
-    silent: int
-    sections: list[SectionCoverageOut]
-
+from app.api.v1.quality_shapes import SourceQualityOut
+from app.services.source_channels import CHANNELS_MAX
 
 # A secret is a token or password, not a document.
 SECRET_MAX = 4096
-
-
-class PaperOut(BaseModel):
-    id: uuid.UUID
-    name: str
-
-
-class PaperCreate(BaseModel):
-    """Create a paper: a name.
-
-    Its schedule starts from the reader's default cadence (changeable
-    afterwards in Paper Settings); the curated engine composes every paper."""
-
-    name: str = Field(min_length=1, max_length=80)
-
-    @field_validator("name", mode="after")
-    @classmethod
-    def name_cannot_be_blank(cls, value: str) -> str:
-        clean = value.strip()
-        if not clean:
-            raise ValueError("a paper needs a name")
-        return clean
 
 
 class SourceOut(BaseModel):
@@ -131,7 +61,7 @@ class AddSubstackRequest(BaseModel):
 
     handle_or_url: str = Field(min_length=1, max_length=512)
     # Omitted: the user's default paper (created if they have none).
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Omitted: the name is taken from the address. A catalog entry sends its own.
     name: str | None = Field(default=None, min_length=1, max_length=100)
     # Fetch it once before keeping it, so a link nothing can read is refused. A
@@ -146,7 +76,7 @@ class AddFeedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(min_length=1, max_length=2048)
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Fetch it once before keeping it, so a link nothing can read is refused.
     verify: bool = True
     # Omitted or empty: the source starts as `feed`. Given: the reader's own
@@ -161,7 +91,7 @@ class AddPluginRequest(BaseModel):
 
     plugin_id: str = Field(min_length=1, max_length=100)
     config: dict[str, Any]
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Omitted: the alias is derived from the name.
     alias: str | None = Field(default=None, min_length=1, max_length=32)
     # There is no address to take it from, so the caller names the source.
@@ -179,7 +109,7 @@ class AddRecipeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     recipe_id: uuid.UUID
-    profile_id: uuid.UUID | None = None
+    paper_id: uuid.UUID | None = None
     # Omitted: the source takes the recipe's name.
     name: str | None = Field(default=None, min_length=1, max_length=100)
     verify: bool = True
@@ -195,7 +125,7 @@ class AddSourceResponse(BaseModel):
     """
 
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     name: str
     # None for a configured plugin source: its address is not a feed.
@@ -224,6 +154,7 @@ class SourceSettingsOut(BaseModel):
     channels: list[str]
     # unknown | ok | degraded | failed (docs/plugins.md §6)
     health: str
+    quality: SourceQualityOut
     # The plugin's config.schema.json: drives the form and the JSON editor.
     config_schema: dict[str, Any]
     # The non-secret config.
@@ -255,22 +186,6 @@ class SetTagsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     tags: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-
-
-class AssignTagsRequest(BaseModel):
-    """One channel added and/or removed across many sources, in one request."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    source_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
-    add: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-    remove: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list)
-
-
-class AssignTagsResponse(BaseModel):
-    # Sources whose channel list changed. A source that already had the channel
-    # is unchanged and not counted.
-    updated: int
 
 
 class LibrarySourceOut(BaseModel):
@@ -311,7 +226,7 @@ class LibraryPageOut(BaseModel):
     total: int
     next_name: str | None
     next_id: uuid.UUID | None
-    summary: LibrarySummaryOut
+    summary: LibrarySummaryOut | None = None
 
 
 class PaperSourceChange(BaseModel):
@@ -326,7 +241,7 @@ class PaperSourceChange(BaseModel):
 
 class PaperSourceOut(BaseModel):
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     desk: str | None
     treatment: str | None

@@ -4,7 +4,7 @@ A paywalled publication hands out one post in two shapes: the whole text to a
 reader who may read it, and a preview that stops mid-sentence to everyone else.
 The preview is not a shorter story, it is a fragment of one. Printed with no
 mark, it reads as a complete post that happens to end oddly, which is the shape
-of the complaint this module answers (docs/adr/0070).
+of the complaint this module answers (docs/plugins.md).
 
 The plugin that reads a paywalled source knows which shape it holds, and
 **stores that knowing** on the item version's payload, under `paywall`:
@@ -24,7 +24,7 @@ a free post, or a paid post the reader's own login fetched in full. It does not
 print when the body is a preview (half a story) or unknown (the source could not
 say which shape this is). `state: "paid"` alone never refuses a post — refusing
 it would undo the login path that exists to bring a subscriber what they pay for
-(docs/adr/0044), and that path's body is complete.
+(docs/plugins.md), and that path's body is complete.
 
 **Absent means "this type has no paywall".** The key is written only by a plugin
 that can meet a paywall, so an RSS or recipe item keeps printing exactly as it

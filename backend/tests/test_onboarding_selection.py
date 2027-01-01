@@ -18,14 +18,12 @@ async def test_selection_unlinks_only_unselected_sources_from_this_paper(monkeyp
     await onboarding_setup.apply_initial_source_selection(
         session, user_id=user_id, profile_id=profile_id, shown={keep, drop}, selected={keep}
     )
-    # One unlink writer (LibraryRepository.remove_links): lock the paper,
-    # close the episode, delete the link — in that order, same transaction.
     calls = session.execute.await_args_list
-    assert len(calls) == 3
-    assert "DELETE FROM profile_sources" in str(calls[-1].args[0])
+    assert len(calls) == 2
+    assert "DELETE FROM paper_sources" in str(calls[-1].args[0])
     assert calls[-1].args[1] == {
         "user_id": user_id,
-        "profile_id": profile_id,
+        "paper_id": profile_id,
         "ids": [drop],
     }
 
@@ -50,7 +48,7 @@ async def test_newly_added_sources_not_shown_are_left_alone(monkeypatch) -> None
         session, user_id=user_id, profile_id=profile_id, shown={shown}, selected=set()
     )
     calls = session.execute.await_args_list
-    assert len(calls) == 3
+    assert len(calls) == 2
     assert calls[-1].args[1]["ids"] == [shown]
 
 

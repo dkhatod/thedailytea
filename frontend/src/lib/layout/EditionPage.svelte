@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Colophon from './Colophon.svelte';
+	import EditionStamp from './EditionStamp.svelte';
+	import { stampHeaderOf } from './editionStamp';
+	import { labHref } from './replayLab';
 	import { orderClass } from './columns';
 	import QuietNotice from './QuietNotice.svelte';
 	import EndOfEdition from './EndOfEdition.svelte';
@@ -8,16 +11,17 @@
 	import { formatShortDate, formatWeekday } from './format';
 	import { assignColumns, buildPagePlan, pageIdFor, sheetLetter } from './plan';
 	import type { PlacedSection } from './plan';
-	import { readerBase, readerPath, settingsPath } from '../paper/routes';
+	import { printPath, readerBase, readerPath, settingsPath } from '../paper/routes';
 	import SectionBlock from './SectionBlock.svelte';
 	import Sheet from './Sheet.svelte';
 	import { popoverOwnsEscape } from './why';
 	import type { EditionPageData } from './types';
 
-	let { slug, edition, previous, editions, hasMore, nextEdition = null }: EditionPageData =
+	let { slug, edition, previous, editions, hasMore, nextEdition = null, editionStamp = null }: EditionPageData =
 		$props();
 
 	const plan = $derived(buildPagePlan(edition));
+	const stampHeader = $derived(stampHeaderOf(edition));
 	const base = $derived(readerBase(slug));
 	const here = $derived(readerPath(slug, edition.number));
 
@@ -75,7 +79,6 @@
 		location.hash = heading ?? '';
 	}
 
-	// Printing needs JavaScript, so print buttons only exist once it can work.
 	let canPrint = $state(false);
 	onMount(() => {
 		canPrint = true;
@@ -110,9 +113,17 @@
 					weekday={formatWeekday(edition.localDate)}
 					finishAction="{here}/finish"
 					{canPrint}
+					printHref={printPath(slug, edition.number)}
 					{nextEdition}
 					settingsHref={settingsPath(slug)}
 				/>
+				<EditionStamp stamp={editionStamp} header={stampHeader} />
+				<p class="mt-2 text-[12px] print:hidden">
+					<a
+						class="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
+						href={labHref(slug, edition.number)}>Replay lab</a
+					>
+				</p>
 				<Colophon
 					items={edition.items}
 					cuts={edition.cuts}
@@ -121,6 +132,7 @@
 					timezone={edition.timezone}
 					{previous}
 					{base}
+					credits={edition.credits ?? []}
 				/>
 			</Sheet>
 		{:else}

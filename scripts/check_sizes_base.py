@@ -12,10 +12,12 @@ also points this at the same repo.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -69,6 +71,91 @@ def floor_counts(
     if not ref:
         return {}
     return lines_at_ref(ref, None if files is None else {rel for rel, _s, _c in files})
+
+
+def budgets_at_ref(root: Path, ref: str) -> dict[str, int]:
+    """The recorded budget table at `ref`, or an empty mapping when the ref has none."""
+    done = proc.run(("git", "show", f"{ref}:scripts/size_budgets.json"), cwd=root)
+    if done.code != 0:
+        return {}
+    try:
+        data = json.loads(done.text_out or done.stdout or "")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def reasons_at_ref(root: Path, ref: str) -> dict[str, str]:
+    """The written reasons at `ref`, or an empty mapping when the ref has none."""
+    done = proc.run(("git", "show", f"{ref}:scripts/size_debt_reasons.json"), cwd=root)
+    if done.code != 0:
+        return {}
+    try:
+        data = json.loads(done.text_out or done.stdout or "")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def budget_raises(root: Path, ref: str, budgets: Mapping[str, int]) -> list[tuple[str, int, int]]:
+    """Rows whose recorded budget rose above `ref` as (path, old, new)."""
+    old = budgets_at_ref(root, ref)
+    small = check_sizes.SMALL_FILE_LINES
+    return [
+        (rel, old[rel], budgets[rel])
+        for rel in sorted(budgets)
+        if isinstance(old.get(rel), int)
+        and old[rel] >= small
+        and isinstance(budgets[rel], int)
+        and budgets[rel] > old[rel]
+    ]
+
+
+def refuse_unreasoned_budget_raises(
+    ref: str | None,
+    budgets: Mapping[str, int],
+    *,
+    root: Path | None = None,
+    reasons_path: Path | None = None,
+) -> None:
+    """Refuse a budget raised above `ref` with no fresh written reason.
+
+    A reason already present at `ref` is stale for a later raise: only a reason that is
+    absent at the base or changed since then authorizes the raise.
+    """
+    if not ref:
+        return
+    scan = check_sizes.ROOT if root is None else root
+    raised = budget_raises(scan, ref, budgets)
+    if not raised:
+        return
+    path = (
+        check_sizes.BUDGETS.with_name("size_debt_reasons.json")
+        if reasons_path is None
+        else reasons_path
+    )
+    reasons = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    base_reasons = reasons_at_ref(scan, ref)
+    unreasoned = [
+        (rel, old, new)
+        for rel, old, new in raised
+        if not isinstance(reasons.get(rel), str)
+        or not reasons[rel].strip()
+        or reasons[rel] == base_reasons.get(rel)
+    ]
+    if not unreasoned:
+        return
+    for rel, old, new in unreasoned:
+        print(
+            f"size: refused: {rel}: recorded budget raised {old} -> {new} with no written reason "
+            "for this raise (absent or unchanged since the base ref)",
+            file=sys.stderr,
+        )
+    raise SystemExit(
+        "size: a recorded budget may rise only with a fresh written reason: use "
+        "scripts/size_pins.py --write --why '<reason>' within the ceiling (700 Python, 1900 "
+        "Svelte), or split the file"
+    )
 
 
 #: A ref that spells this checkout's HEAD itself: `HEAD`, `@`, `HEAD~0`, `@{0}`, `HEAD^0`.

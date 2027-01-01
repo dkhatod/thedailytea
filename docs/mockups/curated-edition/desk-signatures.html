@@ -28,8 +28,8 @@
   owner decided on 22 November (#e0b26a on dark stock, #876223 on cream); a sand stock deep
   enough to see forces Daylight's front one step deeper (#70551a, 4.95:1), and nothing else
   moves. The whole derivation, with every ratio, is
-  harness-local/agent-workflow/evidence/signatures/derive.py; the browser re-measures what it
-  paints (harness-local/agent-workflow/tools/shoot-signatures.mjs).
+  the private design study's derive.py; the browser re-measures what it paints (local browser
+  measuring script).
 
   Daylight's two grounds are PROPOSED here (it ships stock == paper today): a sand front
   #e6d8b6 and an alabaster paper #f9f6ef, 1.31:1 apart.
@@ -610,11 +610,11 @@
 <!-- The token table, machine-readable: the lane that builds `looks.json` reads this block and
      the shooter verifies every painted colour against it. One row per desk x Look x ground;
      `optionC` is the exception option C draws. Written by
-     harness-local/agent-workflow/evidence/signatures/derive.py: python3 derive.py --json. -->
+     the private design study's derive.py: python3 derive.py --json. -->
 <script type="application/json" id="desk-signatures-tokens">
 {
  "schema": "desk-signatures/1",
- "source": "harness-local/agent-workflow/evidence/signatures/derive.py",
+ "source": "private-design-study/derive.py",
  "rule": "a desk owns a hue and a saturation; its lightness is the smallest step that clears 4.5:1 on the worst ground of its text class; one hex per class unless a ground fails it, and then that Look takes its own step",
  "floors": {
   "text": 4.5,

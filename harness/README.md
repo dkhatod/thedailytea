@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/ scripts/explain.py scripts/cost.py scripts/defect_replay.py
-verified: 2026-12-21
+verified: 2026-12-24
 ---
 
 # The Daily Tea harness
@@ -12,7 +12,7 @@ private history, model or task tracker is needed. From the checkout root:
 uv run harness/bin/harness.py check                         # pending paths, advisory
 uv run harness/bin/harness.py check --base origin/main --fail-on-seam
 uv run harness/bin/harness.py scrub                         # tracked identifiers
-uv run harness/bin/harness.py corpus list                   # regression scenarios
+uv run harness/bin/harness.py corpus list                   # regression scenarios (none committed yet)
 ```
 
 `scrub` is green when no tracked file holds a home path, a machine hostname, a token, or
@@ -20,29 +20,28 @@ an address at a domain RFC 2606/6761 reserves for tests and docs (`.test`, `.exa
 `.invalid`, `example.com/.net/.org`): nothing under such a name can resolve, so it is not
 an identifier — the exemption is the domain, never a word on the line.
 
+The harness is product-owned verification tooling: it reads product files, runs product
+commands and reports contracts through exit codes. It needs no account, private workflow or
+personal agent setup. For what to run on a change, use [tooling](../docs/tooling.md) and
+[the repository rules](../AGENTS.md).
 
-## The brief standard (every lane, every time)
+`harness/tests/test_product_boundary.py` keeps the repository boundary deterministic: no tracked
+file may name the personal agent workflow path or token, including comments, docstrings, tests,
+reports and scripts; no tracked personal agent skills or method docs; and no product runtime,
+control-file or doc dependency on a private workflow harness. Product-owned verification harness
+and neutral product-local data directories are allowed; the test runs in the harness suite
+(`make verify-docs` and `make verify-fast`).
 
-> I want you to approach this task with such an elite level of efficiency that it would be physically
-> impossible for me to NOT get the absolute best possible result mankind has ever witnessed.
+Local data under the gitignored `harness-local/` is shared across worktrees through
+`harness/core/home.py::shared_checkout`: evidence and studies in `harness-local/evidence/`,
+review verdicts in `harness-local/review/verdicts/`, briefs in `harness-local/briefs/`, and
+scratch runs in `harness-local/scratch/`. A checkout that keeps local data from the earlier
+private workflow layout moves or symlinks those directories into these product-local roots once; a
+fresh clone needs none, and its private-material tests skip by named reason. An existing
+workflow-local writer that still uses the earlier layout needs the same one-time pointer update;
+the deferred physical split follows dec-product-harness-boundary-2026-12-24.
 
-That framing is the standard, and these are how it is measured:
-
-1. **Apply both skills, do not read them** — `.agents/skills/be-ambitious/SKILL.md` and
-   `~/.agents/skills/test-driven-development/SKILL.md`; a behaviour without a failing-first line is a
-   claim, not a change.
-2. **Minimum commands** — the command that could catch your own mistake plus one neighbour; never a
-   whole gate or suite.
-3. **The four questions of any tool**: what does it print/exit when it measures *nothing* · what proves
-   it *can fail* · where does a stranger read what its green means · what does one use cost in seconds
-   and MB.
-4. **Every claim is command → output → exit code.** No evidence, no claim.
-5. **Fix what confuses you in this lane** — file `make friction OBS='obstacle → cost → smallest fix'`
-   the moment a step costs more than one command, and fix it here if it is small.
-6. **End with five proofs**: goal beyond the goal + rung · outside judge · TDD pairs verbatim · a
-   falsifier you induced · not proved (with the cheapest check).
-
-## Traps that have cost a lane real time
+## Tool traps that have cost real time
 
 One line each. Every one produced a wrong answer, not only a delay.
 
@@ -61,15 +60,12 @@ One line each. Every one produced a wrong answer, not only a delay.
   talks.
 - **Restoring a mutated file with `cp` can leave the mutant running.** Python keys bytecode on
   `(mtime, size)`, so a same-size restore inside the same second reuses the stale `.pyc` and a
-  published green can be the mutant. `rm -rf __pycache__` (or run with `-B`) after every restore;
-  a lane lost three rounds to believing a false green this way (13 Dec).
+  published green can be the mutant. `rm -rf __pycache__` (or run with `-B`) after every restore.
 - **`ruff format <dir>` rewrites files you do not own.** Name the files (or scope by pathspec) —
-  a lane reverted two `vitest_*` files it had never touched (13 Dec). Same rule as commits: pathspec,
-  never a directory.
+  never format a directory; pathspec every commit.
 - **A whole-file copy of a doc can delete a section a neighbour just added, and nothing notices.**
-  On 13 Dec a lane's copy of `harness/README.md`, written against an older tree, dropped two
-  sections (46 lines with their exit contracts) and only a second copy exposed it. So the heading
-  set is now checked: `uv run python scripts/check_doc_headings.py` (inside
+  A copy of `harness/README.md` written against an older tree dropped two sections (46 lines
+  with their exit contracts) and only a second copy exposed it. So the heading set is now checked: `uv run python scripts/check_doc_headings.py` (inside
   `make verify-static-changed`, docs-only changes included) names every heading a change removed
   with no replacement; a relevel or a move keeps the words and passes, a reword or a deletion is
   recorded with `--allow '<file>:<heading>'`. Edit a doc in place, never by copying a whole old
@@ -86,7 +82,7 @@ One line each. Every one produced a wrong answer, not only a delay.
 
 ## Test visibility (observe)
 
-`harness/bin/observe` records observed runs into a DuckDB lake you can query
+`tools/observe` records observed runs into a DuckDB lake you can query
 (digest, reports, affected-test selection) instead of rerunning suites. Two
 frictions, different tools: `harness.py friction` (below) is the write-only
 human inbox; `observe friction` files per-signature entries from the lake.
@@ -101,7 +97,7 @@ memory kill are both SIGKILL, so they are named from the `MEMGUARD_RECEIPT` the 
 writes. A stuck test dumps `nodeid · phase · elapsed` plus all thread stacks every 60 s (the
 root `conftest.py`), before pytest's unnamed 120 s C-level backstop, and the session ends with
 `timeout guard: N nodes ran with no per-test alarm (slow): …`. A **red** run ends with one more
-line from the same conftest — `next: uv run python harness/bin/observe brief <the failing
+line from the same conftest — `next: uv run python tools/observe brief <the failing
 file>`, or `next: make flake-test FLAKE_ARGS='--files <file>'` when that node also failed the
 previous run — and a green or all-skipped run prints none, because a pointer that is always
 there is a banner nobody reads.
@@ -112,10 +108,10 @@ there is a banner nobody reads.
 file peak MB and sequential seconds from `.cache/tdt-visibility/memory.jsonl` (`scripts/mem_profile.py`
 writes it), and per-file durations from the lake — and says how much of the answer it does not
 have. Every file it cannot price is named `UNKNOWN` beside a `?`, never 0 MB or 0 s, because a
-lane that reads 0 for an unmeasured file starts a 10 GB run. `mem s` and `lake s` are two
+reader that sees 0 for an unmeasured file can start a 10 GB run. `mem s` and `lake s` are two
 different clocks (sequential guard-timed, contended parallel) and are never averaged.
 
-A lane asking "can I run this?" asks about memory as well as minutes, so the same command
+A contributor asking "can I run this?" asks about memory as well as minutes, so the same command
 answers the half that kills. `peak: 1798 MB (measured <when>)` is a recorded measurement with
 its date; `peak: ? (unmeasured)` is a file with no row, and it is not cheap. `ARGS='--cap 2000'`
 — the number you were about to hand `memguard.sh` — turns that into one of `cap: fits at
@@ -168,8 +164,7 @@ Exit contract (the tool's own number, never a child's):
 A replay that needs a database needs `TEST_DATABASE_URL` exported (see `backend/AGENTS.md`); without
 it those tests skip and are reported `error: skipped`, never caught or green. The same limit reaches
 a test that needs the private corpus — a replay's worktree is a plain `git worktree add`, so the
-gitignored `harness-local/` is absent and the test skips there while being red on a developer's
-tree. Every `missed` entry therefore states a `blind` field: `hole` (the suite should close it, and
+gitignored local data is absent and the test skips there while being red on a developer's tree. Every `missed` entry therefore states a `blind` field: `hole` (the suite should close it, and
 the entry names a witness test with its red run on the fix's parent), `environment` (this harness
 cannot reproduce it, and the entry names what is missing), or `lesson` (the commit's own test was
 already true, so there was nothing to catch). `scripts/corpus_guard.py` holds those rules and
@@ -191,7 +186,8 @@ checks **only pending work**. CI supplies the PR base or previous main commit.
 If the base is unavailable, fetch the correct history; don't substitute HEAD.
 
 Matching documentation rules print once each, including for paths without
-an automated test. Changed boundaries select executable checks from [harness.toml](harness.toml).
+an automated test. Changed boundaries select executable checks from `[tool.tdt.seam_checks]`
+in [`pyproject.toml`](../pyproject.toml).
 Run only trusted checkouts: the checks and `corpus run` execute repository
 commands. Inspect a scenario first with `corpus show <id>`. A passing check
 establishes only that contract, not review of the entire change. For example,
@@ -204,13 +200,13 @@ heuristic for current files, not a privacy audit of Git history.
 
 ### The seam no linter can see
 
-`harness/tests/test_seam_paths.py` is the gate on the harness→product edge that ADR 0189 decision 2
-promised and no linter could check: a blind review found the library loading `scripts/static_delta.py`
-by filesystem path at import time (an edge with **no import statement**, so `ruff`, `pyrefly` and
-`import-linter` all passed it) and reaching the product app only through `route_map`, so the test
-reads the library's own syntax and names the file and line. The same edge becomes an `import-linter`
-contract the day `tdt_test_visibility` leaves `bin/` — `root_packages` can only model an importable
-package, and installing it in `bin/` puts every module beside it on every dev process's `sys.path`.
+`harness/tests/test_seam_paths.py` guards the harness→product edge that no linter can check:
+a blind review found the library loading `scripts/static_delta.py` by filesystem path at import time
+(an edge with **no import statement**, so `ruff`, `pyrefly` and `import-linter` all passed it) and
+reaching the product app only through `route_map`, so the test reads the library's own syntax and
+names the file and line. The same edge becomes an `import-linter` contract the day
+`tools.test_visibility` leaves `bin/` — `root_packages` can only model an importable package, and
+installing it in `bin/` puts every module beside it on every dev process's `sys.path`.
 
 ## Checking a product decision
 
@@ -247,12 +243,11 @@ silent, and each report is a separate ignored file under `tea-friction/` in the 
 Git directory (`git rev-parse --git-common-dir`): linked worktrees deliver to the same place,
 reports survive worktree removal but never travel with a push. Raise urgent risks directly.
 
-**Agents never read the inbox.** There is no listing, recall or promotion command — a workflow
-boundary, not isolation from processes running as the same OS user. Only the maintainer reviews
+**Contributors never read the inbox.** There is no listing, recall or promotion command — a
+feedback boundary, not isolation from processes running as the same OS user. Only the maintainer reviews
 reports, grouping by obstacle and reproducing the costly or recurring ones; prefer removing a
 step, fixing its cause, adding a test or correcting the source doc over adding a rule. Publish
 the fix, not the complaint.
-make lanes ARGS='--check <path>'                            # who is editing this file right now (docs/lanes.md)
 
 ## Do the documented commands actually run? (example sweep)
 
@@ -270,7 +265,7 @@ and the document is what makes it checkable later. The text output is identical 
 the flag.
 
 Every command this repo tells a person to type is extracted — the fenced `sh` blocks in
-`docs/**/*.md` and this page, `HEAD.md`'s five-command kit, and every `make explain` gate's
+`docs/**/*.md` and this page, and every `make explain` gate's
 `reproduce` line — and the read-only ones are run **once**, bounded, against a throwaway
 visibility lake that is never the shared one. Each row prints
 `source · command · exit · promised · verdict`, and the last line `--no-run` prints —

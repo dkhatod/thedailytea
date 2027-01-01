@@ -253,30 +253,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sources/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Put Tags Bulk
-         * @description Add or remove one channel across many sources, in one request.
-         *
-         *     At 10,000 sources a per-source decision is unusable, so naming a channel
-         *     once and assigning it in bulk is the scale path. All-or-nothing: one
-         *     source the user cannot see makes the whole request 404.
-         */
-        put: operations["put_tags_bulk_v1_sources_tags_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -329,7 +305,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles": {
+    "/v1/papers": {
         parameters: {
             query?: never;
             header?: never;
@@ -337,20 +313,20 @@ export interface paths {
             cookie?: never;
         };
         /** List User Papers */
-        get: operations["list_user_papers_v1_profiles_get"];
+        get: operations["list_user_papers_v1_papers_get"];
         put?: never;
         /**
          * Post Paper
          * @description Create another paper for this reader (slice D3; frontend wiring later).
          */
-        post: operations["post_paper_v1_profiles_post"];
+        post: operations["post_paper_v1_papers_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/default": {
+    "/v1/papers/default": {
         parameters: {
             query?: never;
             header?: never;
@@ -358,7 +334,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Default Paper */
-        get: operations["get_default_paper_v1_profiles_default_get"];
+        get: operations["get_default_paper_v1_papers_default_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -367,7 +343,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}": {
+    "/v1/papers/{paper_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -375,7 +351,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Owned Paper */
-        get: operations["get_owned_paper_v1_profiles__profile_id__get"];
+        get: operations["get_owned_paper_v1_papers__paper_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -384,75 +360,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/settings/sources/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Lookup Settings Sources */
-        post: operations["lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Get Settings Coverage */
-        post: operations["get_settings_coverage_v1_profiles__profile_id__settings_coverage_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings Sources */
-        get: operations["get_settings_sources_v1_profiles__profile_id__settings_sources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/settings/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Settings Tags */
-        get: operations["get_settings_tags_v1_profiles__profile_id__settings_tags_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/sources": {
+    "/v1/papers/{paper_id}/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -460,7 +368,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Paper Sources */
-        get: operations["get_paper_sources_v1_profiles__profile_id__sources_get"];
+        get: operations["get_paper_sources_v1_papers__paper_id__sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -469,7 +377,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/library/sources": {
+    "/v1/sources/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Source Preview
+         * @description Preview a URL or provider-name query; creates and stores nothing.
+         */
+        post: operations["post_source_preview_v1_sources_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/library/sources": {
         parameters: {
             query?: never;
             header?: never;
@@ -478,13 +406,11 @@ export interface paths {
         };
         /**
          * Get Library Sources
-         * @description One keyset page of this paper's Library, with counts for the scope.
+         * @description One keyset page of this paper's Library; the first page carries the summary.
          *
-         *     The page is sorted on `lower(name), id`, so the cursor is the lowercased
-         *     name of the last row. `all_sources` reaches the whole account; the link
-         *     fields still describe this paper.
+         *     Sorted on `lower(name), id`; `all_sources` covers the account; link fields stay this paper's.
          */
-        get: operations["get_library_sources_v1_profiles__profile_id__library_sources_get"];
+        get: operations["get_library_sources_v1_papers__paper_id__library_sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -493,7 +419,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/sources/{source_id}": {
+    "/v1/papers/{paper_id}/sources/{source_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -509,19 +435,23 @@ export interface paths {
          *     while an omission does not. The service rejects an unknown treatment; the
          *     paper and source are scoped by the caller's user id.
          */
-        put: operations["put_paper_source_v1_profiles__profile_id__sources__source_id__put"];
-        post?: never;
+        put: operations["put_paper_source_v1_papers__paper_id__sources__source_id__put"];
+        /**
+         * Post Paper Source
+         * @description Follow or restore one live account source on this paper with its saved choices.
+         */
+        post: operations["post_paper_source_v1_papers__paper_id__sources__source_id__post"];
         /**
          * Delete Paper Source
          * @description Remove this paper's link. The account keeps the source.
          */
-        delete: operations["delete_paper_source_v1_profiles__profile_id__sources__source_id__delete"];
+        delete: operations["delete_paper_source_v1_papers__paper_id__sources__source_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/memory": {
+    "/v1/papers/{paper_id}/memory": {
         parameters: {
             query?: never;
             header?: never;
@@ -532,14 +462,14 @@ export interface paths {
          * Get Paper Memory
          * @description This paper's recent editions and this reader's opens, never another paper's.
          */
-        get: operations["get_paper_memory_v1_profiles__profile_id__memory_get"];
+        get: operations["get_paper_memory_v1_papers__paper_id__memory_get"];
         put?: never;
         post?: never;
         /**
          * Forget Paper What I Opened
          * @description Forget this reader's opens in this paper; printed editions are untouched.
          */
-        delete: operations["forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete"];
+        delete: operations["forget_paper_what_i_opened_v1_papers__paper_id__memory_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -660,29 +590,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/items/{item_id}/picture": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Picture
-         * @description One picture at one width, or 404 with no detail about why.
-         *
-         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
-         *     wants the largest width the paper draws, not a 422.
-         */
-        get: operations["get_picture_v1_items__item_id__picture_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/items/{item_id}/cutout": {
         parameters: {
             query?: never;
@@ -707,7 +614,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions/by-number/{number}": {
+    "/v1/items/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description One picture at one width, or 404 with no detail about why.
+         *
+         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
+         *     wants the largest width the paper draws, not a 422. A bound `digest` refuses changed source
+         *     bytes.
+         */
+        get: operations["get_picture_v1_items__item_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/pictures/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Picture
+         * @description One stored picture of a reader's own edition, or 404 with no detail about why.
+         */
+        get: operations["get_edition_picture_v1_editions__edition_id__pictures__digest__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/editions/by-number/{number}": {
         parameters: {
             query?: never;
             header?: never;
@@ -715,7 +666,75 @@ export interface paths {
             cookie?: never;
         };
         /** Get Edition By Number */
-        get: operations["get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get"];
+        get: operations["get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Verify */
+        get: operations["get_edition_verify_v1_editions__edition_id__verify_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/provenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Provenance */
+        get: operations["get_edition_provenance_v1_editions__edition_id__provenance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Bundle */
+        get: operations["get_edition_bundle_v1_editions__edition_id__bundle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/epub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Edition Epub */
+        get: operations["get_edition_epub_v1_editions__edition_id__epub_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -734,14 +753,6 @@ export interface paths {
         /**
          * Get Edition Plan
          * @description One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0197).
-         *
-         *     The wire is the reader's projection (`app.services.reader_plan`): only the fields
-         *     `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
-         *     or fit records — those stay on the stored row for the judge/critic view. `page`
-         *     answers one page of the plan (`1..page_count`); without it the whole projected plan
-         *     is answered. The plan row is the artifact, so the read is the scope: another reader's
-         *     edition has no plan and answers 404, exactly as an unknown frame or page does.
-         *     Nothing is composed here; the plan was frozen with its edition.
          */
         get: operations["get_edition_plan_v1_editions__edition_id__plan_get"];
         put?: never;
@@ -762,12 +773,6 @@ export interface paths {
         /**
          * Get Edition Plan Wire
          * @description The reader's wire slice, precompressed at publish (ADR-0197).
-         *
-         *     This is the internal hop the SvelteKit plan route reads. The body is the
-         *     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-         *     stored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)
-         *     or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-         *     one-year private immutable cache and a 304 on a matching `If-None-Match`.
          */
         get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
         put?: never;
@@ -778,48 +783,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions": {
+    "/v1/editions/{edition_id}/replay": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Editions */
-        get: operations["list_editions_v1_profiles__profile_id__editions_get"];
+        /** Get Edition Replay */
+        get: operations["get_edition_replay_v1_editions__edition_id__replay_get"];
         put?: never;
-        /** Post Editions */
-        post: operations["post_editions_v1_profiles__profile_id__editions_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/editions/preview": {
+    "/v1/editions/{edition_id}/why": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Post Edition Preview
-         * @description Draw the paper the next edition would print, and write nothing.
-         *
-         *     Preview is curated-only: `services.curated_preview.preview` runs the same
-         *     engine a compose does and returns the plan it decided. A draft `layout` is
-         *     refused with `preview_layout_unsupported` (422) and is never composed; a
-         *     `sketch` request is refused as an unknown mode (`invalid_preview_mode`).
-         *
-         *     `mode` chooses the question: `today` (default) shows what the next edition
-         *     prints; `fullest` shows one desk when it is full, with that desk's window
-         *     and seen set off and every cap kept. Both answer with `fill`, so a short
-         *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
+         * Get Edition Why
+         * @description Project stored reasons and frozen metadata into reader words; write nothing.
          */
-        post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
+        get: operations["get_edition_why_v1_editions__edition_id__why_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -854,6 +848,71 @@ export interface paths {
         get: operations["get_job_v1_jobs__job_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Job */
+        post: operations["cancel_job_v1_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Editions */
+        get: operations["list_editions_v1_papers__paper_id__editions_get"];
+        put?: never;
+        /** Post Editions */
+        post: operations["post_editions_v1_papers__paper_id__editions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/editions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Edition Preview
+         * @description Draw the paper the next edition would print, and write nothing.
+         *
+         *     Preview is curated-only: `services.curated_preview.preview` runs the same
+         *     engine a compose does and returns the plan it decided. A draft `layout` is
+         *     refused with `preview_layout_unsupported` (422) and is never composed; a
+         *     `sketch` request is refused as an unknown mode (`invalid_preview_mode`).
+         *
+         *     `mode` chooses the question: `today` (default) shows what the next edition
+         *     prints; `fullest` shows one desk when it is full, with that desk's window
+         *     and seen set off and every cap kept. Both answer with `fill`, so a short
+         *     desk can say *why* it is short instead of looking broken (TASK-DK0123).
+         */
+        post: operations["post_edition_preview_v1_papers__paper_id__editions_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -904,9 +963,6 @@ export interface paths {
         /**
          * Get Onboarding Catalog
          * @description The starter catalog: suggestions for the add field, not a requirement.
-         *
-         *     Static (a curated list, no database), so it answers even before the worker
-         *     has written the plugin catalog. The loaded plugins are `GET /v1/plugins`.
          */
         get: operations["get_onboarding_catalog_v1_onboarding_catalog_get"];
         put?: never;
@@ -930,7 +986,7 @@ export interface paths {
          *
          *     Idempotent: the first call creates it, later calls return the same paper
          *     and never re-add a source the user removed. It builds no edition; that is
-         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/profiles/default`.)
+         *     `POST /v1/onboarding`. (A GET that writes, like `GET /v1/papers/default`.)
          */
         get: operations["get_onboarding_paper_v1_onboarding_paper_get"];
         put?: never;
@@ -970,6 +1026,26 @@ export interface paths {
          * @description Every loaded plugin. An empty list is a startup state, not an error.
          */
         get: operations["get_plugins_v1_plugins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extensions
+         * @description One catalog of extension packages and their capabilities, scoped to this user.
+         */
+        get: operations["get_extensions_v1_extensions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1357,7 +1433,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/reads": {
+    "/v1/papers/{paper_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Schedule */
+        get: operations["get_paper_schedule_v1_papers__paper_id__schedule_get"];
+        /** Put Paper Schedule */
+        put: operations["put_paper_schedule_v1_papers__paper_id__schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Status Route */
+        get: operations["get_paper_status_route_v1_papers__paper_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home */
+        get: operations["get_home_v1_papers__paper_id__home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/desks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Desks */
+        get: operations["get_paper_desks_v1_papers__paper_id__desks_get"];
+        /** Put Paper Desks */
+        put: operations["put_paper_desks_v1_papers__paper_id__desks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/music-follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Follows */
+        get: operations["read_follows_v1_me_music_follows_get"];
+        /** Save Follows */
+        put: operations["save_follows_v1_me_music_follows_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/music-follows/import/resolve": {
         parameters: {
             query?: never;
             header?: never;
@@ -1366,45 +1530,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /**
-         * Forget What I Opened
-         * @description Clear what the reader opened, how far they read and their passes. Dismissals survive.
-         */
-        delete: operations["forget_what_i_opened_v1_reads_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/profiles/{profile_id}/schedule": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Paper Schedule */
-        get: operations["get_paper_schedule_v1_profiles__profile_id__schedule_get"];
-        /** Put Paper Schedule */
-        put: operations["put_paper_schedule_v1_profiles__profile_id__schedule_put"];
-        post?: never;
+        /** Resolve Follows Import */
+        post: operations["resolve_follows_import_v1_me_music_follows_import_resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/status": {
+    "/v1/me/music-follows/import/commit": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Paper Status Route */
-        get: operations["get_paper_status_route_v1_profiles__profile_id__status_get"];
+        get?: never;
         put?: never;
+        /** Commit Follows Import */
+        post: operations["commit_follows_import_v1_me_music_follows_import_commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/fetch-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Fetch Policy */
+        get: operations["get_my_fetch_policy_v1_me_fetch_policy_get"];
+        /** Put My Fetch Policy */
+        put: operations["put_my_fetch_policy_v1_me_fetch_policy_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1412,18 +1573,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profile_id}/desks": {
+    "/v1/sources/discover": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Paper Desks */
-        get: operations["get_paper_desks_v1_profiles__profile_id__desks_get"];
-        /** Put Paper Desks */
-        put: operations["put_paper_desks_v1_profiles__profile_id__desks_put"];
+        get?: never;
+        put?: never;
+        /**
+         * Post Discover
+         * @description List feed candidates and sample items. Never adds or stores a source.
+         */
+        post: operations["post_discover_v1_sources_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Sections */
+        get: operations["get_paper_sections_v1_papers__paper_id__sections_get"];
+        /** Put Paper Sections */
+        put: operations["put_paper_sections_v1_papers__paper_id__sections_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/sections/{section_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Section Publish */
+        post: operations["post_section_publish_v1_papers__paper_id__sections__section_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{paper_id}/routing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Routing Preview */
+        post: operations["post_routing_preview_v1_papers__paper_id__routing_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1497,8 +1712,8 @@ export interface components {
         AddFeedRequest: {
             /** Url */
             url: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /**
              * Verify
              * @default true
@@ -1518,8 +1733,8 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Alias */
             alias?: string | null;
             /** Name */
@@ -1542,8 +1757,8 @@ export interface components {
              * Format: uuid
              */
             recipe_id: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -1569,10 +1784,10 @@ export interface components {
              */
             source_id: string;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Alias */
             alias: string;
             /** Name */
@@ -1593,8 +1808,8 @@ export interface components {
         AddSubstackRequest: {
             /** Handle Or Url */
             handle_or_url: string;
-            /** Profile Id */
-            profile_id?: string | null;
+            /** Paper Id */
+            paper_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -1627,23 +1842,6 @@ export interface components {
             preferences: components["schemas"]["AppearancePrefsPayload"];
         };
         /**
-         * AssignTagsRequest
-         * @description One channel added and/or removed across many sources, in one request.
-         */
-        AssignTagsRequest: {
-            /** Source Ids */
-            source_ids: string[];
-            /** Add */
-            add?: string[];
-            /** Remove */
-            remove?: string[];
-        };
-        /** AssignTagsResponse */
-        AssignTagsResponse: {
-            /** Updated */
-            updated: number;
-        };
-        /**
          * BlockRef
          * @description A block group kept visible in the plan, so the checker can name it (§2.2).
          */
@@ -1671,6 +1869,14 @@ export interface components {
             connection: components["schemas"]["ConnectionOut"];
             /** Return To */
             return_to: string;
+        };
+        /**
+         * ComposeJobResponse
+         * @description The compose job accepted or already active for this paper: its id.
+         */
+        ComposeJobResponse: {
+            /** Job Id */
+            job_id: number;
         };
         /** ConnectedAppIn */
         ConnectedAppIn: {
@@ -1718,6 +1924,12 @@ export interface components {
             hidden: boolean;
             /** Position */
             position?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Parent Desk Id */
+            parent_desk_id?: string | null;
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DeskOut */
         DeskOut: {
@@ -1739,6 +1951,8 @@ export interface components {
             stated: boolean;
             /** Recent Sources */
             recent_sources?: string[];
+            /** Cloth */
+            cloth?: string | null;
         };
         /** DesksIn */
         DesksIn: {
@@ -1752,39 +1966,105 @@ export interface components {
             /** Desks */
             desks: components["schemas"]["DeskOut"][];
         };
-        /** DraftCoverageIn */
-        DraftCoverageIn: {
-            /** Sections */
-            sections: components["schemas"]["DraftSectionIn"][];
+        /** DiscoverRequest */
+        DiscoverRequest: {
+            /** Url */
+            url: string;
         };
-        /** DraftCoverageOut */
-        DraftCoverageOut: {
-            /** Total */
-            total: number;
-            /** Routed */
-            routed: number;
-            /** Silent */
-            silent: number;
-            /** Sections */
-            sections: components["schemas"]["SectionCoverageOut"][];
+        /** DiscoveryCandidateOut */
+        DiscoveryCandidateOut: {
+            /** Url */
+            url: string;
+            /** Kind */
+            kind: string;
+            /** Confidence */
+            confidence: number;
+            /** Discovered By */
+            discovered_by: string;
+            /** Item Count */
+            item_count: number;
+            /** Sample Items */
+            sample_items: components["schemas"]["DiscoverySampleOut"][];
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
         };
-        /** DraftSectionIn */
-        DraftSectionIn: {
-            /** Key */
-            key: string;
-            /** Aliases */
-            aliases: string[];
-            /** Tags */
-            tags: string[];
+        /** DiscoveryOut */
+        DiscoveryOut: {
+            /** Url */
+            url: string;
+            /** Final Url */
+            final_url: string;
+            policy: components["schemas"]["DiscoveryPolicyOut"];
+            /** Candidates */
+            candidates: components["schemas"]["DiscoveryCandidateOut"][];
+            /** Probed */
+            probed: number;
+            /**
+             * Robots Refused
+             * @default false
+             */
+            robots_refused: boolean;
+        };
+        /** DiscoveryPolicyOut */
+        DiscoveryPolicyOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /** Reason */
+            reason?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** DiscoverySampleOut */
+        DiscoverySampleOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Published At */
+            published_at: string | null;
+        };
+        /** EditionCutEntry */
+        EditionCutEntry: {
+            /** Section Key */
+            section_key: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Version Id */
+            item_version_id?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** EditionCutsResponse */
+        EditionCutsResponse: {
+            /** Items */
+            items: components["schemas"]["EditionCutEntry"][];
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
             /** Id */
             id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
             /**
              * Composed At
              * Format: date-time
@@ -1829,11 +2109,6 @@ export interface components {
             composer_version?: string | null;
             /** Plan Index Rows */
             plan_index_rows?: number | null;
-            /**
-             * Read Generation
-             * @default 0
-             */
-            read_generation: number;
             /**
              * Paper Generation
              * @default 0
@@ -1884,39 +2159,6 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
-            /** Page */
-            page?: string | null;
-            /** Row */
-            row?: number | null;
-            /** Col */
-            col?: number | null;
-            /** Col Span */
-            col_span?: number | null;
-            /** Row Span */
-            row_span?: number | null;
-            /** Block Key */
-            block_key?: string | null;
-            /** Role */
-            role?: string | null;
-            /** Part */
-            part?: number | null;
-            /** Parts */
-            parts?: number | null;
-            /** Continues On Page */
-            continues_on_page?: string | null;
-            /** Continued From Page */
-            continued_from_page?: string | null;
-            /** Block Start */
-            block_start?: number | null;
-            /** Block End */
-            block_end?: number | null;
-            /** Lines */
-            lines?: number | null;
-            /** Display */
-            display?: {
-                [key: string]: unknown;
-            } | null;
-            facets?: components["schemas"]["FacetView"] | null;
         };
         /** EditionListResponse */
         EditionListResponse: {
@@ -1924,6 +2166,19 @@ export interface components {
             items: components["schemas"]["EditionSummary"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /**
+         * EditionLookupResponse
+         * @description One edition by its paper number, its neighbours, and the reader sidebar page.
+         */
+        EditionLookupResponse: {
+            edition: components["schemas"]["EditionSummary"];
+            previous: components["schemas"]["EditionSummary"] | null;
+            next: components["schemas"]["EditionSummary"] | null;
+            /** Recent */
+            recent: components["schemas"]["EditionSummary"][];
+            /** Has More */
+            has_more: boolean;
         };
         /**
          * EditionNote
@@ -1956,10 +2211,15 @@ export interface components {
         EditionPreviewResponse: {
             /** Id */
             id: string;
-            /** Profile Id */
-            profile_id: string;
+            /** Paper Id */
+            paper_id: string;
             /** Number */
             number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
             /**
              * Composed At
              * Format: date-time
@@ -2005,11 +2265,6 @@ export interface components {
             /** Plan Index Rows */
             plan_index_rows?: number | null;
             /**
-             * Read Generation
-             * @default 0
-             */
-            read_generation: number;
-            /**
              * Paper Generation
              * @default 0
              */
@@ -2034,6 +2289,54 @@ export interface components {
             page_plans?: {
                 [key: string]: unknown;
             } | null;
+            why: components["schemas"]["WhyLedger"];
+        };
+        /** EditionProvenanceResponse */
+        EditionProvenanceResponse: {
+            /** Edition Id */
+            edition_id: string;
+            /** Manifest Digest */
+            manifest_digest: string | null;
+            /** Items */
+            items: components["schemas"]["ProvenanceItemOut"][];
+        };
+        /**
+         * EditionReplayResponse
+         * @description One owner-scoped replay receipt; shape owned by the curated contract.
+         */
+        EditionReplayResponse: {
+            /**
+             * Receipt Version
+             * @default 1
+             * @constant
+             */
+            receipt_version: 1;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "render" | "recipe";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "match" | "diverged" | "unavailable";
+            /** Complete */
+            complete: boolean;
+            scope?: components["schemas"]["ReplayScope"];
+            /** Identity Digest */
+            identity_digest?: string | null;
+            /** Recipe Recorded */
+            recipe_recorded: boolean;
+            /** Checks */
+            checks: components["schemas"]["ReplayCheck"][];
+            /** Stages */
+            stages: components["schemas"]["ReplayStage"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["ReplayReason"][];
         };
         /** EditionSummary */
         EditionSummary: {
@@ -2041,6 +2344,11 @@ export interface components {
             id: string;
             /** Number */
             number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
             /**
              * Composed At
              * Format: date-time
@@ -2057,58 +2365,127 @@ export interface components {
             /** Cut Count */
             cut_count: number;
         };
-        /**
-         * FacetArt
-         * @description A picture and the box it reserves, as `[width, height]`.
-         */
-        FacetArt: {
-            /** Url */
-            url: string;
-            /** Aspect */
-            aspect: [
-                number,
-                number
-            ];
+        /** EditionVerifyResponse */
+        EditionVerifyResponse: {
+            /** Edition Id */
+            edition_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "failed";
+            /** Verified */
+            verified: boolean;
+            /** Manifest Digest */
+            manifest_digest: string | null;
+            /** Retention Mode */
+            retention_mode: string | null;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Failures */
+            failures: components["schemas"]["VerifyFailureOut"][];
         };
         /**
-         * FacetView
-         * @description The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`).
+         * EditionWhyResponse
+         * @description One frozen edition's read-only decision ledger.
          */
-        FacetView: {
-            /** Title */
-            title: string;
-            /** Subtitle */
-            subtitle?: string | null;
-            art?: components["schemas"]["FacetArt"] | null;
-            /** When */
-            when?: string | null;
+        EditionWhyResponse: {
+            style: components["schemas"]["WhyStyle"];
+            rules: components["schemas"]["WhyRules"];
+            /** Items */
+            items?: components["schemas"]["WhyItem"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+            /** Edition Id */
+            edition_id: string;
+            /** Paper Id */
+            paper_id: string;
+            /** Number */
+            number: number;
             /**
-             * When Kind
-             * @default published
+             * Local Date
+             * Format: date
              */
-            when_kind: string;
-            /** Duration S */
-            duration_s?: number | null;
-            /** Place */
-            place?: string | null;
-            /** Badge */
-            badge?: string | null;
-            /** Summary */
-            summary?: string | null;
+            local_date: string;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+        };
+        /** ExtensionCapability */
+        ExtensionCapability: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "source" | "style";
+            /** Contract */
+            contract: string;
+            /** Entry */
+            entry: string;
+            /** Assets */
+            assets?: string[];
+            /** Permissions */
+            permissions?: ("network" | "secrets" | "layout")[];
+            /**
+             * Trust Tier
+             * @enum {string}
+             */
+            trust_tier: "operator_code" | "data_only";
+            /**
+             * Install Policy
+             * @enum {string}
+             */
+            install_policy: "operator_only" | "user_safe";
+            /**
+             * Status
+             * @default enabled
+             * @enum {string}
+             */
+            status: "enabled" | "disabled";
+            /** Used By */
+            used_by?: string[];
+        };
+        /** ExtensionPackage */
+        ExtensionPackage: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Owner */
+            owner: string;
+            /** License */
+            license: string;
+            /** Compatibility */
+            compatibility: string;
+            /** Description */
+            description?: string | null;
+            /** Preview */
+            preview?: string | null;
+            /** Capabilities */
+            capabilities: components["schemas"]["ExtensionCapability"][];
         };
         /** FailedPaperJobResponse */
         FailedPaperJobResponse: {
             /** Id */
             id: number;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Status */
             status: string;
-            /** Error */
-            error: string | null;
+            error: components["schemas"]["JobErrorResponse"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -2125,6 +2502,34 @@ export interface components {
             /** Finished */
             finished: boolean;
             source: components["schemas"]["SourceOut"];
+        };
+        /** FetchPolicyOut */
+        FetchPolicyOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
+            /** Warning Version */
+            warning_version: string;
+            /** Warning */
+            warning: string;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+            /** Stealth Available */
+            stealth_available: boolean;
+            /** Stealth Engine */
+            stealth_engine: string | null;
+        };
+        /** FetchPolicyUpdate */
+        FetchPolicyUpdate: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "safe" | "stealth";
         };
         /**
          * FieldPickOut
@@ -2158,11 +2563,6 @@ export interface components {
             matched: number;
             /** Total */
             total: number;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
         };
         HexColour: string;
         /** HighlightCreate */
@@ -2232,6 +2632,13 @@ export interface components {
             colour?: ("amber" | "sky" | "rose" | "sage") | null;
             /** Note */
             note?: string | null;
+        };
+        /** HomeObservationResponse */
+        HomeObservationResponse: {
+            paper: components["schemas"]["PaperOut"];
+            latest: components["schemas"]["EditionSummary"] | null;
+            counts: components["schemas"]["TodayCounts"] | null;
+            status: components["schemas"]["PaperStatusOut"];
         };
         Index: number;
         /**
@@ -2338,12 +2745,21 @@ export interface components {
             };
         };
         /**
+         * JobErrorResponse
+         * @description The typed `Job.error`: code, kernel category, retryable flag and optional reason.
+         */
+        JobErrorResponse: {
+            /** Code */
+            code: string;
+            /** Category */
+            category: string;
+            /** Retryable */
+            retryable: boolean;
+            reason?: components["schemas"]["JobFailureReason"] | null;
+        };
+        /**
          * JobFailureReason
          * @description Why a job failed, in the shape every reason takes: `{kind, code, params}`.
-         *
-         *     `error` on the status is the code a caller can branch on (`curated_failed`,
-         *     `edition_page_limit`). This is the record behind it: the stage a curated paper failed
-         *     at and a short code for the error, never a sentence (AGENTS.md, structured reasons).
          */
         JobFailureReason: {
             /** Kind */
@@ -2359,10 +2775,9 @@ export interface components {
         JobStatusResponse: {
             /** Status */
             status: string;
-            /** Error */
-            error?: string | null;
-            reason?: components["schemas"]["JobFailureReason"] | null;
+            error?: components["schemas"]["JobErrorResponse"] | null;
         };
+        JsonScalar: string | number | boolean;
         /**
          * KeptMarkOut
          * @description A kept mark, with what the notebook draws it from.
@@ -2439,7 +2854,7 @@ export interface components {
             next_name: string | null;
             /** Next Id */
             next_id: string | null;
-            summary: components["schemas"]["LibrarySummaryOut"];
+            summary?: components["schemas"]["LibrarySummaryOut"] | null;
         };
         /**
          * LibrarySourceOut
@@ -2530,6 +2945,148 @@ export interface components {
             opened: number;
             /** Editions */
             editions: number;
+        };
+        /** MusicFollowInput */
+        MusicFollowInput: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /**
+             * Disambiguation
+             * @default
+             */
+            disambiguation: string;
+        };
+        /** MusicFollowOutput */
+        MusicFollowOutput: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /** Disambiguation */
+            disambiguation: string;
+            /** Added Via */
+            added_via: string;
+            /** Added At */
+            added_at: string;
+        };
+        /** MusicFollowsDocument */
+        MusicFollowsDocument: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema: 1;
+            /** Artists */
+            artists: components["schemas"]["MusicFollowOutput"][];
+        };
+        /** MusicFollowsInput */
+        MusicFollowsInput: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema: 1;
+            /** Artists */
+            artists: components["schemas"]["MusicFollowInput"][];
+        };
+        /** MusicFollowsResponse */
+        MusicFollowsResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Write Token */
+            write_token: string;
+            /** Saved */
+            saved: boolean;
+            follows: components["schemas"]["MusicFollowsDocument"];
+        };
+        /** MusicImportArtist */
+        MusicImportArtist: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /** Disambiguation */
+            disambiguation: string;
+        };
+        /** MusicImportCandidate */
+        MusicImportCandidate: {
+            /** Mbid */
+            mbid: string;
+            /** Name */
+            name: string;
+            /** Disambiguation */
+            disambiguation: string;
+            /** Type */
+            type?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Begin */
+            begin?: string | null;
+            /** Score */
+            score?: number | null;
+        };
+        /** MusicImportCommitRequest */
+        MusicImportCommitRequest: {
+            /** Mbids */
+            mbids: string[];
+        };
+        /** MusicImportResolveRequest */
+        MusicImportResolveRequest: {
+            /** Text */
+            text: string;
+            /**
+             * Format
+             * @default text
+             * @enum {string}
+             */
+            format: "text" | "csv";
+        };
+        /** MusicImportResolveResponse */
+        MusicImportResolveResponse: {
+            /** Rows */
+            rows: components["schemas"]["MusicImportRow"][];
+        };
+        /** MusicImportRow */
+        MusicImportRow: {
+            /** Line */
+            line: number;
+            /** Raw */
+            raw: string;
+            /** Name */
+            name: string;
+            /** Mbid */
+            mbid: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "resolved" | "needs_confirmation" | "not_found" | "invalid";
+            /** Candidates */
+            candidates?: components["schemas"]["MusicImportCandidate"][];
+            artist?: components["schemas"]["MusicImportArtist"] | null;
+            /** Redirected From */
+            redirected_from?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** NameSearchCapabilityOut */
+        NameSearchCapabilityOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "name" | "query";
+            /**
+             * Requires
+             * @default none
+             * @enum {string}
+             */
+            requires: "none" | "api_key" | "connected_account";
         };
         /**
          * NativeFace
@@ -2677,10 +3234,10 @@ export interface components {
         /** OnboardingPaperResponse */
         OnboardingPaperResponse: {
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Name */
             name: string;
         };
@@ -2696,10 +3253,10 @@ export interface components {
         /** OnboardingResponse */
         OnboardingResponse: {
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Job Id */
             job_id: number;
         };
@@ -2764,6 +3321,80 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Timezone */
+            timezone: string | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Today */
+            today: string | null;
+        };
+        /**
+         * PaperSectionConfig
+         * @description The paper's whole section configuration: sections, one-level subsections, routes, graph.
+         */
+        PaperSectionConfig: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["PaperSectionSpec"][];
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["SourceRoute"][];
+            graph?: components["schemas"]["SectionGraph"];
+        };
+        /**
+         * PaperSectionSpec
+         * @description One paper section: its identity, place, intent and accepted material constraints.
+         */
+        PaperSectionSpec: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
+             * Room
+             * @default usual
+             * @enum {string}
+             */
+            room: "less" | "usual" | "more";
+            intent?: components["schemas"]["SectionIntent"];
+            /**
+             * Mode
+             * @default derived
+             * @enum {string}
+             */
+            mode: "derived" | "arranged";
+            constraints?: components["schemas"]["SectionConstraints"];
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Cap */
+            cap?: number | null;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
         };
         /**
          * PaperSourceChange
@@ -2785,10 +3416,10 @@ export interface components {
              */
             source_id: string;
             /**
-             * Profile Id
+             * Paper Id
              * Format: uuid
              */
-            profile_id: string;
+            paper_id: string;
             /** Alias */
             alias: string;
             /** Desk */
@@ -2800,6 +3431,11 @@ export interface components {
         };
         /** PaperStatusOut */
         PaperStatusOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
             status: components["schemas"]["StatusReason"] | null;
             /** Notes */
             notes: components["schemas"]["StatusReason"][];
@@ -2816,6 +3452,35 @@ export interface components {
              * Format: password
              */
             new_password: string;
+        };
+        /**
+         * Placement
+         * @description One material's placement in the forecast, with the ladder of reasons that chose it.
+         */
+        Placement: {
+            /** Offer */
+            offer: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Source */
+            source: string;
+            /** Title */
+            title?: string | null;
+            /** Kind */
+            kind: string;
+            /** Capabilities */
+            capabilities: string[];
+            /** Published At */
+            published_at?: string | null;
+            /** Section */
+            section?: string | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
         };
         /**
          * PluginOut
@@ -2836,6 +3501,48 @@ export interface components {
             timeout_s?: number | null;
             /** Auth Provider */
             auth_provider?: string | null;
+            capabilities: components["schemas"]["SourceCapabilityOut"];
+        };
+        /** PreviewCapabilityOut */
+        PreviewCapabilityOut: {
+            /**
+             * Name
+             * @default false
+             */
+            name: boolean;
+            /**
+             * Url
+             * @default false
+             */
+            url: boolean;
+        };
+        /** PreviewItemOut */
+        PreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+        };
+        /** PreviewReason */
+        PreviewReason: {
+            /**
+             * Kind
+             * @default source_preview
+             * @constant
+             */
+            kind: "source_preview";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PrimitiveRef
@@ -2845,6 +3552,39 @@ export interface components {
             /** Page N */
             page_n: number;
             index: components["schemas"]["Index"];
+        };
+        /** ProvenanceItemOut */
+        ProvenanceItemOut: {
+            /** Item Version Id */
+            item_version_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Group */
+            group: string;
+            /** Position */
+            position: number;
+            /** Reasons Digest */
+            reasons_digest: string;
+            links: components["schemas"]["ProvenanceLinksOut"];
+            /** Wasattributedto */
+            wasAttributedTo: string;
+            /** Wasgeneratedby */
+            wasGeneratedBy: string;
+            /** Unknown */
+            unknown: string[];
+        };
+        /** ProvenanceLinksOut */
+        ProvenanceLinksOut: {
+            /** Item Version */
+            item_version: boolean;
+            /** Item */
+            item: boolean;
+            /** Source */
+            source: boolean;
+            /** Source Run */
+            source_run: boolean;
         };
         /** ProviderOut */
         ProviderOut: {
@@ -2865,6 +3605,13 @@ export interface components {
              * @default false
              */
             can_manage: boolean;
+        };
+        /** QualityRuleOut */
+        QualityRuleOut: {
+            /** Code */
+            code: string;
+            /** Statement */
+            statement: string;
         };
         /**
          * QuietSection
@@ -2909,8 +3656,6 @@ export interface components {
              * @default false
              */
             dismissed: boolean;
-            /** Generation */
-            generation?: number | null;
             /** Paper Generation */
             paper_generation?: number | null;
         };
@@ -2921,8 +3666,6 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
-            /** Generation */
-            generation?: number | null;
             /** Paper Generation */
             paper_generation?: number | null;
         };
@@ -3019,6 +3762,59 @@ export interface components {
              * @enum {string}
              */
             motion: "auto" | "reduce";
+        };
+        /**
+         * ReadyzResponse
+         * @description The readiness body: database reachability, migration head and status.
+         */
+        ReadyzResponse: {
+            /** Database */
+            database: boolean;
+            /** Migration Head */
+            migration_head: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded";
+        };
+        /**
+         * Reason
+         * @description Why an item is in the edition: `{kind, code, params}`, never prose.
+         *
+         *     `params` carries the values the style's sentence interpolates. The sentence
+         *     itself lives in the style, so the same reason reads in any language and any
+         *     style (`AGENTS.md`, structured reasons).
+         */
+        Reason: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "facts" | "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art" | "faces" | "mood" | "body" | "accent" | "material";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /**
+         * ReceiptChange
+         * @description One difference between the saved configuration and the proposed one.
+         */
+        ReceiptChange: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "section_created" | "section_updated" | "section_deleted" | "route_added" | "route_removed" | "graph_updated";
+            /** Section */
+            section?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Relation */
+            relation?: ("home" | "also" | "never") | null;
         };
         /** RecipeIn */
         RecipeIn: {
@@ -3210,6 +4006,142 @@ export interface components {
             };
             outline: components["schemas"]["RecipeOutlineOut"] | null;
         };
+        /** ReplayCheck */
+        ReplayCheck: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pass" | "fail" | "skipped";
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /** ReplayReason */
+        ReplayReason: {
+            /**
+             * Kind
+             * @default replay
+             * @constant
+             */
+            kind: "replay";
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "recipe_unrecorded" | "recipe_invalid" | "recipe_digest_mismatch" | "presentation_unavailable" | "presentation_digest_differs" | "words_digest_differs" | "rendition_digest_differs" | "rendition_missing" | "scope_editorial_only" | "scope_render_only" | "identity_digest_differs" | "engine_revision_unrecorded" | "engine_revision_differs" | "engine_differs" | "style_digest_differs" | "input_version_missing" | "facts_missing" | "material_differs" | "picture_facts_differs" | "pack_digest_differs" | "contract_digest_differs" | "plan_differs" | "wire_differs" | "manifest_differs" | "asset_missing" | "render_verify_failed" | "scope_unstored_preview";
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
+        /** ReplayScope */
+        ReplayScope: {
+            /**
+             * Selection Ran
+             * @default false
+             */
+            selection_ran: boolean;
+            /**
+             * Ranking Ran
+             * @default false
+             */
+            ranking_ran: boolean;
+            /**
+             * Layout Ran
+             * @default none
+             * @enum {string}
+             */
+            layout_ran: "none" | "replay";
+        };
+        /** ReplayStage */
+        ReplayStage: {
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pass" | "fail" | "skipped" | "ran";
+        };
+        /** RouteOut */
+        RouteOut: {
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Section */
+            section: string;
+            /** Relation */
+            relation: string;
+        };
+        /**
+         * RoutingForecast
+         * @description Every section's material in reading order, and the materials that found no section.
+         */
+        RoutingForecast: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionForecast"][];
+            /**
+             * Unfiled
+             * @default []
+             */
+            unfiled: components["schemas"]["Placement"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * RoutingPreview
+         * @description A dry-run of a proposed configuration against the paper's current material.
+         */
+        RoutingPreview: {
+            forecast: components["schemas"]["RoutingForecast"];
+            receipt: components["schemas"]["RoutingReceipt"];
+        };
+        /** RoutingPreviewIn */
+        RoutingPreviewIn: {
+            config?: components["schemas"]["PaperSectionConfig"] | null;
+        };
+        /**
+         * RoutingReceipt
+         * @description What a save or preview changed, and what it moved to Unfiled without deleting anything.
+         */
+        RoutingReceipt: {
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ReceiptChange"][];
+            /**
+             * Dropped Routes
+             * @default []
+             */
+            dropped_routes: components["schemas"]["SourceRoute"][];
+            /**
+             * Unfiled Sources
+             * @default []
+             */
+            unfiled_sources: components["schemas"]["UnfiledSource"][];
+            /**
+             * Unfiled
+             * @default []
+             */
+            unfiled: components["schemas"]["Placement"][];
+        };
+        /** SaveSectionsOut */
+        SaveSectionsOut: {
+            sections: components["schemas"]["SectionsOut"];
+            receipt: components["schemas"]["RoutingReceipt"];
+        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Days */
@@ -3228,17 +4160,71 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** SearchMatchOut */
+        SearchMatchOut: {
+            /** Id */
+            id: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Source Name */
+            source_name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Url */
+            url?: string | null;
+        };
         /** SecretStatus */
         SecretStatus: {
             /** Set */
             set: boolean;
         };
-        /** SectionCoverageOut */
-        SectionCoverageOut: {
-            /** Key */
-            key: string;
-            /** Sources */
-            sources: number;
+        /**
+         * SectionConstraints
+         * @description The editorial request: capability eligibility, assignments, feature, optional and palette.
+         */
+        SectionConstraints: {
+            /** Allowed Capabilities */
+            allowed_capabilities?: string[] | null;
+            /**
+             * Required Capabilities
+             * @default []
+             */
+            required_capabilities: string[];
+            /**
+             * Forbidden
+             * @default []
+             */
+            forbidden: string[];
+            /**
+             * Assignments
+             * @default []
+             */
+            assignments: string[];
+            /** Featured Source */
+            featured_source?: string | null;
+            /**
+             * Optional
+             * @default []
+             */
+            optional: string[];
+            /** Palette From */
+            palette_from?: string | null;
+            /**
+             * Obligations
+             * @default []
+             */
+            obligations: components["schemas"]["SectionObligation"][];
+            /**
+             * Require
+             * @default []
+             */
+            require: components["schemas"]["SectionRequirement"][];
         };
         /**
          * SectionFill
@@ -3276,13 +4262,80 @@ export interface components {
             held_back: components["schemas"]["SectionHeldBack"][];
         };
         /**
+         * SectionForecast
+         * @description One section's ordered material and the section-level reasons of the forecast.
+         */
+        SectionForecast: {
+            /** Section */
+            section: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Cap */
+            cap?: number | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Placement"][];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * SectionGraph
+         * @description Optional groups and relations a request carries; empty preserves behavior.
+         */
+        SectionGraph: {
+            /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["SectionGroup"][];
+            /**
+             * Relations
+             * @default []
+             */
+            relations: components["schemas"]["SectionRelation"][];
+        };
+        /**
+         * SectionGroup
+         * @description One named set of material offers the graph keeps together.
+         */
+        SectionGroup: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Members */
+            members: string[];
+            /**
+             * Atomic
+             * @default true
+             */
+            atomic: boolean;
+        };
+        /**
          * SectionHeldBack
          * @description Posts one section would have considered but for their paywall proof.
          *
          *     `source` is the profile's alias (stable across a rename, and unique per
          *     paper); `name` is what the reader sees. The count is scoped to this section:
-         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
-         *     the question the fill line asks beside it.
+         *     its feed, its window and the paper's seen set (docs/composition-engine-decisions.md),
+         *     so it answers the question the fill line asks beside it.
          */
         SectionHeldBack: {
             /** Source */
@@ -3295,52 +4348,158 @@ export interface components {
             unverified: number;
         };
         /**
+         * SectionIntent
+         * @description What the editor asks the section to do; data names the form preference it selects.
+         */
+        SectionIntent: {
+            /**
+             * Emphasis
+             * @default image_first
+             */
+            emphasis: string;
+        };
+        /**
+         * SectionObligation
+         * @description One hard relationship the emitted primitives must hold.
+         *
+         *     `a` and `b` name a source id or a `<block_form>:<part>` reference (for example
+         *     `ordered_rows:tracklist`), resolved against every source rendered by that block form.
+         */
+        SectionObligation: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "atomic" | "before" | "together" | "subordinate" | "protected";
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * B
+             * @default
+             */
+            b: string;
+            /**
+             * Min Gap Px
+             * @default 0
+             */
+            min_gap_px: number;
+            /** Max Gap Px */
+            max_gap_px?: number | null;
+        };
+        /** SectionOut */
+        SectionOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent: string | null;
+            /** Position */
+            position: number;
+            /** Hidden */
+            hidden: boolean;
+            /** Room */
+            room: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "style" | "custom";
+            intent: components["schemas"]["SectionIntent"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "derived" | "arranged";
+            constraints: components["schemas"]["SectionConstraints"];
+            /** Priority */
+            priority: number;
+            /** Cap */
+            cap: number | null;
+            /** Fallback */
+            fallback: boolean;
+        };
+        /** SectionPublishOut */
+        SectionPublishOut: {
+            /** Edition Id */
+            edition_id: string;
+            /** Paper Id */
+            paper_id: string;
+            /** Section Id */
+            section_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Trigger */
+            trigger: string;
+        };
+        /**
+         * SectionRelation
+         * @description One typed relationship between offers, groups or block parts.
+         */
+        SectionRelation: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "atomic" | "before" | "together" | "subordinate" | "protected" | "cohesive_group" | "same_capability";
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * B
+             * @default
+             */
+            b: string;
+            /**
+             * Min Gap Px
+             * @default 0
+             */
+            min_gap_px: number;
+            /** Max Gap Px */
+            max_gap_px?: number | null;
+        };
+        /**
+         * SectionRequirement
+         * @description One explicit constraint the resolution must satisfy or refuse.
+         */
+        SectionRequirement: {
+            /** Code */
+            code: string;
+            /** Source */
+            source?: string | null;
+        };
+        /** SectionsOut */
+        SectionsOut: {
+            /** Rooms */
+            rooms: string[];
+            /** Sections */
+            sections: components["schemas"]["SectionOut"][];
+            /** Routes */
+            routes: components["schemas"]["RouteOut"][];
+            graph: components["schemas"]["SectionGraph"];
+        };
+        /**
          * SetTagsRequest
          * @description A source's channels, as the reader names them. Replaces the whole list.
          */
         SetTagsRequest: {
             /** Tags */
             tags?: string[];
-        };
-        /** SettingsLookupIn */
-        SettingsLookupIn: {
-            /** Aliases */
-            aliases: string[];
-        };
-        /** SettingsLookupOut */
-        SettingsLookupOut: {
-            /** Items */
-            items: components["schemas"]["SettingsSourceChoice"][];
-        };
-        /** SettingsSourceChoice */
-        SettingsSourceChoice: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Alias */
-            alias: string;
-            /** Name */
-            name: string;
-            /** Tags */
-            tags: string[];
-            /** Channels */
-            channels: string[];
-        };
-        /** SettingsSourcePage */
-        SettingsSourcePage: {
-            /** Items */
-            items: components["schemas"]["SettingsSourceChoice"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
-        /** SettingsTagPage */
-        SettingsTagPage: {
-            /** Items */
-            items: string[];
-            /** Next Cursor */
-            next_cursor: string | null;
         };
         /** SignupRequest */
         SignupRequest: {
@@ -3351,8 +4510,6 @@ export interface components {
              * Format: password
              */
             password: string;
-            /** Email */
-            email?: string | null;
             /** Timezone */
             timezone?: string | null;
         };
@@ -3371,6 +4528,71 @@ export interface components {
             role: string;
             /** Onboarded */
             onboarded: boolean;
+        };
+        /**
+         * SourceAuthRequirementOut
+         * @description One typed auth requirement derived from the schema and auth declaration.
+         */
+        SourceAuthRequirementOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "optional_key" | "required_key" | "account_login";
+            /** Config Keys */
+            config_keys?: string[];
+            /** Label */
+            label: string;
+            /** Benefit */
+            benefit: string;
+            /** Required */
+            required: boolean;
+            /** Secret */
+            secret: boolean;
+            /** Help */
+            help: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "save_key" | "connect_account";
+            /** Provider */
+            provider?: string | null;
+        };
+        /**
+         * SourceCapabilityOut
+         * @description One manifest-derived provider capability descriptor.
+         */
+        SourceCapabilityOut: {
+            /**
+             * Url Extract
+             * @default false
+             */
+            url_extract: boolean;
+            /**
+             * Connect
+             * @default false
+             */
+            connect: boolean;
+            /** Setup Input */
+            setup_input?: ("name" | "words" | "handle_or_link" | "url" | "city" | "connect") | null;
+            /** Identity Keys */
+            identity_keys?: string[];
+            name_search?: components["schemas"]["NameSearchCapabilityOut"] | null;
+            preview?: components["schemas"]["PreviewCapabilityOut"];
+            /**
+             * Render
+             * @default false
+             */
+            render: boolean;
+            /**
+             * Auth Kind
+             * @default none
+             * @enum {string}
+             */
+            auth_kind: "none" | "optional_key" | "required_key" | "account_login";
+            /** Auth Requirements */
+            auth_requirements?: components["schemas"]["SourceAuthRequirementOut"][];
         };
         /** SourceOut */
         SourceOut: {
@@ -3406,6 +4628,94 @@ export interface components {
             /** Last Run Items */
             last_run_items: number | null;
         };
+        /** SourcePreviewOut */
+        SourcePreviewOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "url" | "name";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "empty" | "no_results" | "no_feed" | "ambiguous" | "multiple_feeds" | "not_found" | "forbidden" | "private" | "auth_required" | "rate_limited" | "timeout" | "unreachable" | "refused" | "parse_error" | "plugin_crash" | "schema_violation" | "unsupported";
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            capability?: components["schemas"]["SourceCapabilityOut"] | null;
+            /** Detected Provider */
+            detected_provider?: string | null;
+            /** Canonical Url */
+            canonical_url?: string | null;
+            /** Feed Urls */
+            feed_urls?: string[];
+            /** Source Name */
+            source_name?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Title */
+            title?: string | null;
+            /** Items */
+            items?: components["schemas"]["PreviewItemOut"][];
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Matches */
+            matches?: components["schemas"]["SearchMatchOut"][];
+            reason: components["schemas"]["PreviewReason"];
+        };
+        /** SourcePreviewRequest */
+        SourcePreviewRequest: {
+            /** Input */
+            input: string;
+            /** Plugin Id */
+            plugin_id?: string | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
+        };
+        /** SourceQualityOut */
+        SourceQualityOut: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "none" | "bronze" | "silver" | "gold";
+            /** Unmet */
+            unmet: components["schemas"]["QualityRuleOut"][];
+            /** Capability */
+            capability: string;
+        };
+        /**
+         * SourceRoute
+         * @description One source's relation to one section: its Home, an Also, or a Never.
+         */
+        SourceRoute: {
+            /** Source */
+            source: string;
+            /** Section */
+            section: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "home" | "also" | "never";
+        };
         /** SourceSettingsOut */
         SourceSettingsOut: {
             /**
@@ -3423,6 +4733,7 @@ export interface components {
             channels: string[];
             /** Health */
             health: string;
+            quality: components["schemas"]["SourceQualityOut"];
             /** Config Schema */
             config_schema: {
                 [key: string]: unknown;
@@ -3492,6 +4803,25 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** TodayCounts */
+        TodayCounts: {
+            /** Fresh */
+            fresh: number;
+            /** Quiet */
+            quiet: number;
+        };
+        /**
+         * UnfiledSource
+         * @description One source moved to Unfiled because its home section was deleted or hidden.
+         */
+        UnfiledSource: {
+            /** Source */
+            source: string;
+            /** From Section */
+            from_section?: string | null;
+            /** Code */
+            code: string;
+        };
         /**
          * UpdateSettingsRequest
          * @description `config` replaces the whole non-secret config. In `secrets`, a string
@@ -3507,18 +4837,18 @@ export interface components {
                 [key: string]: string | null;
             };
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
+        /** VerifyFailureOut */
+        VerifyFailureOut: {
+            /** Kind */
+            kind: string;
+            /** Code */
+            code: string;
+            /** Frame */
+            frame?: string | null;
+            /** Page N */
+            page_n?: number | null;
+            /** Asset */
+            asset?: string | null;
         };
         /** WeatherLocationPayload */
         WeatherLocationPayload: {
@@ -3544,8 +4874,7 @@ export interface components {
             unit: "F" | "C";
             /**
              * Mode
-             * @description Location source; omitted by older clients defaults to manual.
-             * @default manual
+             * @description Location source: manual or device.
              * @enum {string}
              */
             mode: "manual" | "device";
@@ -3562,6 +4891,211 @@ export interface components {
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
+        };
+        /**
+         * WhyControl
+         * @description One control the stored reasons name, and whether a reader or a style author owns it.
+         */
+        WhyControl: {
+            /** Control */
+            control: string;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "reader" | "author";
+            /** Codes */
+            codes?: string[];
+        };
+        /**
+         * WhyFact
+         * @description One named fact about a source, with the party that stated it and whether Tea verified it.
+         */
+        WhyFact: {
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "reader" | "publisher" | "tea";
+            /** Field */
+            field: string;
+            /** Value */
+            value: unknown;
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * WhyGap
+         * @description One stated limit of the ledger entry, as a closed code and its params.
+         */
+        WhyGap: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "edition" | "style" | "source" | "item" | "reason";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * WhyItem
+         * @description One printed story's stored reasons, source facts and gaps.
+         */
+        WhyItem: {
+            /** Item Id */
+            item_id: string | null;
+            /** Item Version Id */
+            item_version_id: string | null;
+            /** Section Key */
+            section_key: string;
+            /** Position */
+            position: number;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string | null;
+            source?: components["schemas"]["WhySource"] | null;
+            /** Reasons */
+            reasons?: components["schemas"]["WhyReason"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyLedger
+         * @description The decision ledger built from stored reasons and frozen metadata.
+         */
+        WhyLedger: {
+            style: components["schemas"]["WhyStyle"];
+            rules: components["schemas"]["WhyRules"];
+            /** Items */
+            items?: components["schemas"]["WhyItem"][];
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyOption
+         * @description One choice the installed style offers the reader.
+         */
+        WhyOption: {
+            /** Option Id */
+            option_id: string;
+            /** Default */
+            default: unknown;
+            /** Values */
+            values?: unknown[];
+            /** Sentence */
+            sentence: string;
+        };
+        /**
+         * WhyReason
+         * @description One stored `{kind, code, params}` reason in the paper's words, or its typed gap.
+         */
+        WhyReason: {
+            /** Kind */
+            kind?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Sentence */
+            sentence?: string | null;
+            /** Control */
+            control?: string | null;
+            /**
+             * Control Owner
+             * @default unstated
+             * @enum {string}
+             */
+            control_owner: "reader" | "author" | "unstated";
+            /** Gaps */
+            gaps?: components["schemas"]["WhyGap"][];
+        };
+        /**
+         * WhyRules
+         * @description The concise read-only rules explanation: controls that fired and options on offer.
+         */
+        WhyRules: {
+            /** Controls */
+            controls?: components["schemas"]["WhyControl"][];
+            /** Options */
+            options?: components["schemas"]["WhyOption"][];
+        };
+        /**
+         * WhySource
+         * @description The source a story printed from, as the frozen snapshot recorded it.
+         */
+        WhySource: {
+            /** Alias */
+            alias?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Facts */
+            facts?: components["schemas"]["WhyFact"][];
+        };
+        /**
+         * WhyStyle
+         * @description Which style words resolved, and what the frozen metadata says about that match.
+         */
+        WhyStyle: {
+            /** Engine */
+            engine?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Pack */
+            pack?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Words Basis
+             * @default unstated
+             * @enum {string}
+             */
+            words_basis: "frozen_style" | "other_style_words" | "unstated";
+        };
+        /** ProblemFieldError */
+        ProblemFieldError: {
+            /** Field */
+            field: string;
+            /** Code */
+            code: string;
+            /** Pointer */
+            pointer: string | null;
+        };
+        /** Problem */
+        Problem: {
+            /** Type */
+            type: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Code */
+            code: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "validation" | "auth" | "forbidden" | "not_found" | "conflict" | "precondition" | "gone" | "rate_limit" | "dependency" | "internal" | "cancelled" | "unavailable";
+            /** Detail */
+            detail: string;
+            /** Request Id */
+            request_id: string;
+            /** Retryable */
+            retryable: boolean;
+            /** Errors */
+            errors?: components["schemas"]["ProblemFieldError"][] | null;
+            /** Errors Truncated */
+            errors_truncated?: boolean | null;
         };
     };
     responses: never;
@@ -3597,10 +5131,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3632,10 +5183,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3661,10 +5229,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3692,10 +5277,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3727,10 +5329,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3758,10 +5377,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3791,10 +5427,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3820,10 +5473,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3853,10 +5523,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3884,10 +5571,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3896,7 +5600,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "if-none-match"?: "*" | null;
                 /** @description Write token returned by an appearance GET for this session. */
                 "X-Appearance-Token": string;
             };
@@ -3923,24 +5626,40 @@ export interface operations {
             /** @description Missing or invalid appearance session token */
             409: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-            /** @description An appearance preference already exists */
-            412: {
-                headers: {
-                    [name: string]: unknown;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3968,10 +5687,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4006,17 +5742,40 @@ export interface operations {
             /** @description Missing or invalid weather session token */
             409: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4048,10 +5807,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4083,10 +5859,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4118,10 +5911,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4153,10 +5963,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4190,45 +6017,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    put_tags_bulk_v1_sources_tags_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignTagsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
+            /** @description Unexpected error */
+            default: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssignTagsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4258,10 +6067,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4295,10 +6121,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4326,10 +6169,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4359,15 +6219,32 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    list_user_papers_v1_profiles_get: {
+    list_user_papers_v1_papers_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4390,15 +6267,32 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    post_paper_v1_profiles_post: {
+    post_paper_v1_papers_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4425,15 +6319,32 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_default_paper_v1_profiles_default_get: {
+    get_default_paper_v1_papers_default_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4456,20 +6367,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_owned_paper_v1_profiles__profile_id__get: {
+    get_owned_paper_v1_papers__paper_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -4489,168 +6417,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post: {
+    get_paper_sources_v1_papers__paper_id__sources_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsLookupIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsLookupOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_settings_coverage_v1_profiles__profile_id__settings_coverage_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftCoverageIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftCoverageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_settings_sources_v1_profiles__profile_id__settings_sources_get: {
-        parameters: {
-            query?: {
-                q?: string;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsSourcePage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_settings_tags_v1_profiles__profile_id__settings_tags_get: {
-        parameters: {
-            query?: {
-                q?: string;
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettingsTagPage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_paper_sources_v1_profiles__profile_id__sources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -4670,15 +6467,84 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_library_sources_v1_profiles__profile_id__library_sources_get: {
+    post_source_preview_v1_sources_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_library_sources_v1_papers__paper_id__library_sources_get: {
         parameters: {
             query?: {
                 q?: string;
@@ -4695,7 +6561,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -4715,20 +6581,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    put_paper_source_v1_profiles__profile_id__sources__source_id__put: {
+    put_paper_source_v1_papers__paper_id__sources__source_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 source_id: string;
             };
             cookie?: {
@@ -4753,20 +6636,94 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    delete_paper_source_v1_profiles__profile_id__sources__source_id__delete: {
+    post_paper_source_v1_papers__paper_id__sources__source_id__post: {
+        parameters: {
+            query?: {
+                alias?: string | null;
+            };
+            header?: never;
+            path: {
+                paper_id: string;
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperSourceChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_paper_source_v1_papers__paper_id__sources__source_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
                 source_id: string;
             };
             cookie?: {
@@ -4785,20 +6742,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_paper_memory_v1_profiles__profile_id__memory_get: {
+    get_paper_memory_v1_papers__paper_id__memory_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -4818,20 +6792,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    forget_paper_what_i_opened_v1_profiles__profile_id__memory_delete: {
+    forget_paper_what_i_opened_v1_papers__paper_id__memory_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -4849,10 +6840,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4880,10 +6888,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4911,10 +6936,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4948,10 +6990,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -4985,10 +7044,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5018,10 +7094,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5051,10 +7144,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5080,46 +7190,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    get_picture_v1_items__item_id__picture_get: {
-        parameters: {
-            query: {
-                url: string;
-                width?: number;
-            };
-            header?: never;
-            path: {
-                item_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
+            /** @description Unexpected error */
+            default: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5145,29 +7236,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_edition_by_number_v1_profiles__profile_id__editions_by_number__number__get: {
+    get_picture_v1_items__item_id__picture_get: {
         parameters: {
-            query?: {
-                limit?: number;
+            query: {
+                url: string;
+                width?: number;
+                digest?: string | null;
+                transform?: string | null;
+                artifact?: string | null;
             };
-            header?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
             path: {
-                profile_id: string;
-                number: number;
+                item_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5181,16 +7294,384 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_picture_v1_editions__edition_id__pictures__digest__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
+            path: {
+                edition_id: string;
+                digest: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_by_number_v1_papers__paper_id__editions_by_number__number__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                paper_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description Weak validator for the JSON body */
+                    ETag?: string;
+                    /** @description private, max-age=60 */
+                    "Cache-Control"?: string;
+                    /** @description Accept-Encoding */
+                    Vary?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionLookupResponse"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    /** @description Weak validator for the JSON body */
+                    ETag?: string;
+                    /** @description private, max-age=60 */
+                    "Cache-Control"?: string;
+                    /** @description Accept-Encoding */
+                    Vary?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication is missing or invalid */
+            401: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    /** @description Authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such edition for this reader */
+            404: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid path or query parameter */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_verify_v1_editions__edition_id__verify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_provenance_v1_editions__edition_id__provenance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionProvenanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_bundle_v1_editions__edition_id__bundle_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A self-contained offline reading bundle for one frozen edition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_edition_epub_v1_editions__edition_id__epub_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A linear EPUB 3 accessible twin of one frozen edition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/epub+zip": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5223,10 +7704,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5261,23 +7759,39 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    list_editions_v1_profiles__profile_id__editions_get: {
+    get_edition_replay_v1_editions__edition_id__replay_get: {
         parameters: {
             query?: {
-                cursor?: string | null;
-                limit?: number;
+                level?: "render" | "recipe";
             };
             header?: never;
             path: {
-                profile_id: string;
+                edition_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5291,26 +7805,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EditionListResponse"];
+                    "application/json": components["schemas"]["EditionReplayResponse"];
                 };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    post_editions_v1_profiles__profile_id__editions_post: {
+    get_edition_why_v1_editions__edition_id__why_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                edition_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -5324,49 +7855,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionWhyResponse"];
                 };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-        };
-    };
-    post_edition_preview_v1_profiles__profile_id__editions_preview_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
+            /** @description Unexpected error */
+            default: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EditionPreviewResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5375,7 +7890,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                profile_id?: string | null;
+                paper_id?: string | null;
                 unresolved?: boolean;
                 error_code?: "edition_page_limit" | null;
             };
@@ -5399,10 +7914,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5432,10 +7964,239 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_job_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_editions_v1_papers__paper_id__editions_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_editions_v1_papers__paper_id__editions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeJobResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_edition_preview_v1_papers__paper_id__editions_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5465,10 +8226,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5492,16 +8270,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EditionCutsResponse"];
                 };
             };
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5529,10 +8324,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5560,10 +8372,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5604,10 +8433,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5635,10 +8481,75 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_extensions_v1_extensions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackage"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5666,10 +8577,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5701,10 +8629,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5736,10 +8681,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5771,10 +8733,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5806,10 +8785,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5837,10 +8833,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5874,10 +8887,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5905,10 +8935,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5940,10 +8987,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -5971,19 +9035,34 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
     save_prefs_v1_notebook_prefs_put: {
         parameters: {
-            query?: {
-                only_if_unset?: boolean;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: {
@@ -6008,10 +9087,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6041,10 +9137,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6076,10 +9189,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6107,10 +9237,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6144,10 +9291,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6177,10 +9341,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6210,10 +9391,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6245,10 +9443,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6276,10 +9491,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6311,10 +9543,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6344,10 +9593,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6375,10 +9641,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6412,10 +9695,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6445,10 +9745,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6477,10 +9794,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6509,10 +9843,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6541,10 +9892,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6573,10 +9941,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6605,10 +9990,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6637,10 +10039,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6670,10 +10089,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6705,10 +10141,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6741,10 +10194,27 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -6773,49 +10243,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    forget_what_i_opened_v1_reads_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_paper_schedule_v1_profiles__profile_id__schedule_get: {
+    get_paper_schedule_v1_papers__paper_id__schedule_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6835,20 +10293,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    put_paper_schedule_v1_profiles__profile_id__schedule_put: {
+    put_paper_schedule_v1_papers__paper_id__schedule_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6872,20 +10347,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_paper_status_route_v1_profiles__profile_id__status_get: {
+    get_paper_status_route_v1_papers__paper_id__status_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6905,20 +10397,87 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    get_paper_desks_v1_profiles__profile_id__desks_get: {
+    get_home_v1_papers__paper_id__home_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeObservationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_paper_desks_v1_papers__paper_id__desks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6938,20 +10497,37 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
     };
-    put_paper_desks_v1_profiles__profile_id__desks_put: {
+    put_paper_desks_v1_papers__paper_id__desks_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                paper_id: string;
             };
             cookie?: {
                 tdt_session?: string | null;
@@ -6975,10 +10551,633 @@ export interface operations {
             /** @description Validation Error */
             422: {
                 headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_follows_v1_me_music_follows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_follows_v1_me_music_follows_put: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Write token returned by a music follows GET for this session. */
+                "X-Music-Follows-Token": string;
+            };
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicFollowsInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                };
+            };
+            /** @description Missing or invalid music follows session token */
+            409: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resolve_follows_import_v1_me_music_follows_import_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicImportResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicImportResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    commit_follows_import_v1_me_music_follows_import_commit_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Write token returned by a music follows GET for this session. */
+                "X-Music-Follows-Token": string;
+            };
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MusicImportCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicFollowsResponse"];
+                };
+            };
+            /** @description Missing or invalid music follows session token */
+            409: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_fetch_policy_v1_me_fetch_policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_my_fetch_policy_v1_me_fetch_policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_discover_v1_sources_discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_paper_sections_v1_papers__paper_id__sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_paper_sections_v1_papers__paper_id__sections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperSectionConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveSectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_section_publish_v1_papers__paper_id__sections__section_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                section_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionPublishOut"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionPublishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_routing_preview_v1_papers__paper_id__routing_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            default: {
+                headers: {
+                    /** @description Errors are private and must not be cached */
+                    "Cache-Control"?: string;
+                    /** @description Request correlation id equal to the Problem request_id */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -7020,7 +11219,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ReadyzResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyzResponse"];
                 };
             };
         };

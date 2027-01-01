@@ -72,6 +72,7 @@
 	} = $props();
 
 	let mounted = $state(false);
+	let root = $state<HTMLElement | null>(null);
 	onMount(() => {
 		mounted = true;
 	});
@@ -88,6 +89,40 @@
 	// A return from a sign-in opens on that platform, so the notice is next to its card.
 	// svelte-ignore state_referenced_locally
 	let platform = $state<string | null>(notice ? 'spotify' : null);
+
+	const openRemoves = () =>
+		root ? [...root.querySelectorAll<HTMLDetailsElement>('details.remove[open]')] : [];
+
+	function closeRemove(details: HTMLDetailsElement | null, focusSummary: boolean) {
+		if (!details?.open) return;
+		details.open = false;
+		if (focusSummary) details.querySelector<HTMLElement>('summary')?.focus();
+	}
+
+	function removeKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+		const open = openRemoves();
+		if (!open.length) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const focused = open.find((details) => details.contains(document.activeElement));
+		const target = focused ?? open[open.length - 1];
+		for (const details of open) closeRemove(details, details === target);
+	}
+
+	function removePointerDown(event: PointerEvent) {
+		if (!(event.target instanceof Node)) return;
+		for (const details of openRemoves()) {
+			if (!details.contains(event.target)) closeRemove(details, false);
+		}
+	}
+
+	function cancelRemove(event: MouseEvent) {
+		closeRemove(
+			(event.currentTarget as HTMLElement).closest<HTMLDetailsElement>('details.remove'),
+			true
+		);
+	}
 
 	/** Platforms people ask for. A plugin adds its own; these have none yet. */
 	const WANTED = [{ key: 'spotify', label: 'Spotify' }];
@@ -179,7 +214,9 @@
 	);
 </script>
 
-<section class="sm" aria-labelledby="sources">
+<svelte:window onkeydowncapture={removeKeydown} onpointerdowncapture={removePointerDown} />
+
+<section class="sm" aria-labelledby="sources" bind:this={root}>
 	<div class="sm-head" class:quiet={!showHeading}>
 		<h2 id="sources" class:sr-only={!showHeading}>Sources</h2>
 		<p class="sm-count">
@@ -352,13 +389,13 @@
 									<p class="desc">{copy.blurb}</p>
 									{#if plugin.id === 'web_recipe'}
 										<a class="card-add" href="/recipes">Recipe box</a>
-										<a class="card-link" href={`${actionPath || '/sources'}?setup=${plugin.id}`} rel="nofollow">
+										<a class="card-link" href={`${actionPath}?setup=${plugin.id}`} rel="nofollow">
 											Set up manually
 										</a>
 									{:else}
 										<a
 											class="card-add"
-											href={`${actionPath || '/sources'}?setup=${plugin.id}`}
+											href={`${actionPath}?setup=${plugin.id}`}
 											rel="nofollow"
 										>
 											Add
@@ -441,7 +478,7 @@
 								<a
 									class="gear"
 									href={actionPath && actionPath !== '/sources' ? `${actionPath}?settings=${encodeURIComponent(source.id)}` : sourceSettingsPath(source.id)}
-									data-sveltekit-preload-data="off"
+									data-sveltekit-preload-data="false"
 									onclick={onsettings}
 									onpointerdown={onsettingsdown}
 									onpointerenter={onsettinghover}
@@ -489,7 +526,10 @@
 											Remove <strong>{source.name}</strong>? Its posts will not appear in your next
 											edition. Editions you already have are not changed.
 										</p>
-										<button class="btn small" disabled={pendingActions.has(source.id)}>Remove</button>
+										<div class="remove-actions">
+											<button type="button" class="btn small quiet" onclick={cancelRemove}>Cancel</button>
+											<button type="submit" class="btn small" disabled={pendingActions.has(source.id)}>Remove</button>
+										</div>
 									</form>
 								</details>
 							</div>
@@ -546,7 +586,7 @@
 	}
 	.sm h2 {
 		margin: 0;
-		font: 700 28px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 28px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.sm-count,
 	.lbl,
@@ -605,6 +645,21 @@
 	.btn.small {
 		padding: 10px 14px;
 		font-size: 10.5px;
+	}
+	.btn.quiet {
+		border: 1px solid var(--sm-soft);
+		background: transparent;
+		color: var(--sm-brown);
+	}
+	.btn.quiet:hover {
+		background: #3f241714;
+		color: var(--sm-ink);
+	}
+	.remove-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
 	}
 
 	/* ---- add panel ---- */
@@ -760,7 +815,7 @@
 		color: var(--sm-muted);
 	}
 	.p-name {
-		font: 700 18px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 18px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.p-note {
 		font: 600 10px 'Inter', system-ui, sans-serif;
@@ -776,7 +831,7 @@
 	}
 	.browse-head h3 {
 		margin: 0;
-		font: 700 20px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 20px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.back {
 		cursor: pointer;
@@ -1008,7 +1063,7 @@
 	}
 	.c-name {
 		flex: 1;
-		font: 700 21px/1.1 'Playfair Display', Georgia, serif;
+		font: 700 21px/1.1 'TDT Playfair', Georgia, serif;
 	}
 	.c-count {
 		font: 600 11px 'Inter', system-ui, sans-serif;
@@ -1035,6 +1090,15 @@
 	}
 	.row:last-child {
 		border-bottom: 0;
+	}
+	.row:has(.remove[open]),
+	.row:focus-within {
+		z-index: 10;
+	}
+	/* why: an open remove confirmation can cross into the next source container · docs/user-flows.md */
+	.container:has(.remove[open]) {
+		position: relative;
+		z-index: 15;
 	}
 	.row:hover {
 		background: #fff8;

@@ -61,8 +61,8 @@ def test_a_pinned_reachable_count_moves_and_a_missing_row_is_named_not_invented(
     root = tmp_path
     (root / "scripts").mkdir()
     (root / "harness").mkdir()
-    (root / "harness" / "harness.toml").write_text(
-        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
+    (root / "pyproject.toml").write_text(
+        '[tool.tdt.visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n',
         encoding="utf-8",
     )
     (root / "Makefile").write_text("all:\n\t@true\n", encoding="utf-8")
@@ -99,14 +99,43 @@ def test_main_runs_the_writers_in_the_documented_order(
 ) -> None:
     order: list[str] = []
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
-    for name in ("_script_count", "_reachable", "_report", "_stamps"):
+    for name in (
+        "_script_count",
+        "_reachable",
+        "_openapi_codegen",
+        "_schema_doc",
+        "_report",
+        "_stamps",
+    ):
         monkeypatch.setattr(rederive, name, lambda *args, step=name: order.append(step) or 0)
     monkeypatch.setattr(rederive, "_docs", lambda *a, step="_docs": order.append(step) or 0)
 
     assert rederive.main([], root=tmp_path) == 0
-    assert order == ["_docs", "_script_count", "_reachable", "_report", "_stamps"]
+    assert order == [
+        "_docs",
+        "_script_count",
+        "_reachable",
+        "_openapi_codegen",
+        "_schema_doc",
+        "_report",
+        "_stamps",
+    ]
 
 
 def test_main_refuses_an_unknown_argument(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rederive, "_stamps", _boom)
     assert rederive.main(["--bogus"]) == rederive.REFUSED
+
+
+def test_skip_static_owned_keeps_tree_writers_and_delegates_openapi_and_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    monkeypatch.setattr(rederive, "_clean", lambda root: True)
+    for name in ("_docs", "_script_count", "_reachable", "_schema_doc", "_stamps"):
+        monkeypatch.setattr(rederive, name, lambda *args, step=name: order.append(step) or 0)
+    monkeypatch.setattr(rederive, "_openapi_codegen", _boom)
+    monkeypatch.setattr(rederive, "_report", _boom)
+
+    assert rederive.main(["--skip-static-owned"], root=tmp_path) == 0
+    assert order == ["_docs", "_script_count", "_reachable", "_schema_doc", "_stamps"]

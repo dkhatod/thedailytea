@@ -1,10 +1,10 @@
 <script lang="ts">
 	/** One rule or line: a box of the plan's own rule tone, one pixel of ink (page kit §6). */
-	import { ruleTone, type Palette, type Primitive } from '../page-plan';
+	import { ruleTone, type Palette, type ReaderPrimitive } from '../page-plan';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 	}
 

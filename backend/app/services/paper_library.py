@@ -8,11 +8,13 @@ success. Routes commit; these functions never do.
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.repositories.errors import NotFoundError
 from app.repositories.library import (
     TREATMENTS,
     UNSET,
@@ -24,12 +26,27 @@ from app.repositories.library import (
 )
 from app.repositories.paper_memory import MemoryReport, PaperMemoryRepository
 from app.repositories.profiles import ProfileRepository
+from app.repositories.sources import ALIAS_MAX, SourceRepository
+
+_ALIAS_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+
+
+def _default_alias(name: str) -> str:
+    alias = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
+    return alias[:ALIAS_MAX] or "source"
+
+
+def _validate_source_choices(desk: object, treatment: object) -> None:
+    if desk is not UNSET and desk is not None and (not str(desk).strip() or "\x00" in str(desk)):
+        raise ValueError("desk")
+    if treatment is not UNSET and treatment is not None and treatment not in TREATMENTS:
+        raise ValueError("treatment")
 
 
 @dataclass(frozen=True)
 class LibraryResult:
     page: LibraryPage
-    summary: LibrarySummary
+    summary: LibrarySummary | None
 
 
 async def _own_paper(session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
@@ -54,10 +71,9 @@ async def list_library(
     limit: int = 25,
 ) -> LibraryResult:
     """One page of sources and the counts that describe the scope."""
-    await _own_paper(session, user_id=user_id, profile_id=profile_id)
     filters = LibraryFilters(
         q=q,
-        paper_id=None if all_sources else profile_id,
+        paper_id=profile_id,
         desk=desk,
         kind=kind,
         bundle=bundle,
@@ -72,7 +88,7 @@ async def list_library(
         after_id=after_id or uuid.UUID(int=0),
         limit=limit,
     )
-    summary = await repo.summary(filters)
+    summary = None if after_name or after_id is not None else await repo.summary(filters)
     return LibraryResult(page=page, summary=summary)
 
 
@@ -90,12 +106,50 @@ async def change_source(
     await _own_paper(session, user_id=user_id, profile_id=profile_id)
     # A blank desk and a desk carrying a NUL (which the text column cannot
     # store) are the same refusal, as an unknown treatment is below.
-    if desk is not UNSET and desk is not None and (not str(desk).strip() or "\x00" in str(desk)):
-        raise ValueError("desk")
-    if treatment is not UNSET and treatment is not None and treatment not in TREATMENTS:
-        raise ValueError("treatment")
+    _validate_source_choices(desk, treatment)
     repo = LibraryRepository(session, user_id=user_id)
     await repo.link(profile_id=profile_id, source_id=source_id)
+    await repo.update_links(
+        profile_id=profile_id,
+        source_ids=[source_id],
+        desk=desk,
+        treatment=treatment,
+        muted=muted,
+    )
+    return await repo.link(profile_id=profile_id, source_id=source_id)
+
+
+async def follow_source(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    profile_id: uuid.UUID,
+    source_id: uuid.UUID,
+    alias: str | None = None,
+    desk: object = UNSET,
+    treatment: object = UNSET,
+    muted: object = UNSET,
+) -> PaperSource:
+    """Link one live account source to one paper, optionally restoring its choices.
+
+    The source must belong to the caller and not be archived. A stale link is
+    read as not found by the change route; this follow route is the one that
+    creates or restores the paper link and its saved desk, treatment and mute.
+    """
+    await _own_paper(session, user_id=user_id, profile_id=profile_id)
+    _validate_source_choices(desk, treatment)
+    if alias is not None and not _ALIAS_PATTERN.fullmatch(alias):
+        raise ValueError("alias")
+    sources = SourceRepository(session, user_id=user_id)
+    source = await sources.get(source_id)
+    if source.archived:
+        raise NotFoundError("source")
+    await sources.link(
+        profile_id=profile_id,
+        source_id=source_id,
+        alias=alias or _default_alias(source.name),
+    )
+    repo = LibraryRepository(session, user_id=user_id)
     await repo.update_links(
         profile_id=profile_id,
         source_ids=[source_id],

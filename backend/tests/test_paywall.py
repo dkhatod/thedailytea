@@ -153,21 +153,6 @@ def edition_row(payload: dict[str, object]) -> dict[str, object]:
         "payload": payload,
         "reasons": [],
         "frozen_sources": {},
-        "page": "A1",
-        "row": 1,
-        "col": 1,
-        "col_span": 6,
-        "row_span": 4,
-        "block_key": "lead",
-        "role": "main",
-        "part": None,
-        "parts": None,
-        "continues_on_page": None,
-        "continued_from_page": None,
-        "block_start": 0,
-        "block_end": 1,
-        "lines": 4,
-        "display": None,
     }
 
 

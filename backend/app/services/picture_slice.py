@@ -140,7 +140,7 @@ async def owed_rows(
             " FROM item_versions iv"
             " JOIN items i ON i.id = iv.item_id"
             " JOIN sources s ON s.id = i.source_id"
-            " WHERE i.user_id = :u AND s.archived_at IS NULL"
+            " WHERE i.user_id = :u AND s.removed_at IS NULL"
             " ORDER BY iv.item_id, iv.revision DESC"
             ") latest ORDER BY latest.created_at ASC NULLS FIRST, latest.item_id ASC"
         ),

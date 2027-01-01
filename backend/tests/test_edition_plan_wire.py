@@ -24,6 +24,7 @@ from app.services import reader_plan
 from app.services.composer_record import CURRENT_VERSION
 from app.services.edition_plans import page_plan as stored_plan
 from tests.compose_fixtures import seed_profile
+from tests.manifest_rows import manifest_json
 from tests.support import make_user
 from tests.test_edition_plan_api import NOW, auth, composed_edition
 
@@ -35,7 +36,7 @@ PLAN_CACHE = "private, max-age=31536000, immutable"
 async def _items_snapshot(session: AsyncSession, edition_id: uuid.UUID) -> list[tuple]:
     rows = await session.execute(
         text(
-            "SELECT id, section_key, position, item_version_id, page FROM edition_items"
+            "SELECT id, rundown_group AS section_key, position, item_version_id FROM edition_items"
             " WHERE edition_id = :e ORDER BY id"
         ),
         {"e": edition_id},
@@ -405,15 +406,9 @@ async def test_another_readers_wire_slice_is_a_404(
         assert response.status_code == 404
 
 
-async def test_an_older_editions_on_demand_wire_is_scoped_to_its_reader(
+async def test_a_wire_row_is_required_without_an_on_demand_fallback(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """An edition with no `edition_plan_wire` rows: the warm in-process cache is the reader's too.
-
-    The on-demand path projects, compresses and caches in-process. The cache key must carry
-    the reader (or the ownership read must come first): otherwise the owner warming it lets
-    another reader read the owner's gzip bytes instead of the same 404 a stored row gives.
-    """
     owner = await make_user(session)
     stranger = await make_user(session)
     edition_id, _ = await composed_edition(session, user_id=owner)
@@ -424,20 +419,20 @@ async def test_an_older_editions_on_demand_wire_is_scoped_to_its_reader(
 
     params = {"frame": "a4", "page": 1}
     await auth(client, session, owner)
-    warmed = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
-    assert warmed.status_code == 200
-    assert warmed.headers["x-plan-encoding"] == "gzip"
-    assert gzip.decompress(warmed.content)
+    missing = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
+    assert missing.status_code == 503
+    assert missing.headers["content-type"].startswith("application/problem+json")
+    assert missing.json()["code"] == "edition_artifact_unavailable"
+    assert missing.json()["request_id"] == missing.headers["x-request-id"]
+    assert "immutable" not in missing.headers.get("cache-control", "")
 
     await auth(client, session, stranger)
-    stolen = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
-    assert stolen.status_code == 404, f"foreign reader got {len(stolen.content)} bytes"
-    assert stolen.content != warmed.content
-    assert (
-        await client.get(
-            f"/v1/editions/{edition_id}/plan/wire", params={**params, "encoding": "identity"}
+    for encoding in ("gzip", "identity"):
+        other = await client.get(
+            f"/v1/editions/{edition_id}/plan/wire", params={**params, "encoding": encoding}
         )
-    ).status_code == 404
+        assert other.status_code == 404
+        assert other.json()["code"] == "not_found"
 
 
 # A stored plan that still carries fields the current contract dropped.
@@ -483,10 +478,11 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
     edition_id = uuid.uuid4()
     await session.execute(
         text(
-            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
-            " status, frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " :version, :u)"
+            "INSERT INTO editions (id, paper_id, number, local_date, composed_at, trigger,"
+            " style_snapshot, source_snapshot, composition_plan, composition_version,"
+            " plan_schema_version, renderer_version, artifact_manifest, page_count, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,"
+            " :version, 14, 'page-plan/14', CAST(:m AS jsonb), 1, :u)"
         ),
         {
             "e": edition_id,
@@ -495,6 +491,16 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
             "now": NOW,
             "u": user,
             "version": CURRENT_VERSION,
+            "m": manifest_json(
+                edition_id=edition_id,
+                paper_id=profile_id,
+                local_date=NOW.date(),
+                composed_at=NOW,
+                composition_version=CURRENT_VERSION,
+                plan_schema_version=14,
+                renderer_version="page-plan/14",
+                page_plans={"a4": STORED_PLAN},
+            ),
         },
     )
     await EditionPagePlanRepo(session, user_id=user).add(

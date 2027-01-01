@@ -27,7 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.qualifications import QualificationRepo, QualificationView
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse edition sweep
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -230,7 +229,7 @@ async def test_recompose_cannot_inflate_decisions(session: AsyncSession) -> None
     rows = await _rows(
         session,
         "SELECT item_version_id, evidence_key FROM qualifications"
-        " WHERE user_id = :u AND profile_id = :p",
+        " WHERE user_id = :u AND paper_id = :p",
         u=user,
         p=paper,
     )
@@ -261,8 +260,8 @@ async def test_changing_only_this_papers_instructions_mints_a_new_decision(
 
     await session.execute(
         text(
-            "UPDATE profile_sources SET priority = 5"
-            " WHERE user_id = :u AND profile_id = :p AND source_id = :s"
+            "UPDATE paper_sources SET priority = 5"
+            " WHERE user_id = :u AND paper_id = :p AND source_id = :s"
         ),
         {"u": user, "p": paper_b, "s": source_a},
     )
@@ -376,7 +375,7 @@ async def test_database_rejects_wrong_parent_decisions(session: AsyncSession) ->
         "k": "proof",
     }
     insert_q = (
-        "INSERT INTO qualifications (user_id, profile_id, source_id, item_id,"
+        "INSERT INTO qualifications (user_id, paper_id, source_id, item_id,"
         " item_version_id, evidence_key) VALUES (:u, :p, :s, :i, :v, :k)"
     )
 

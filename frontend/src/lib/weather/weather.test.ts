@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { coordinatesValid, formatTemperature, isFresh, locationRecord, MAX_AGE_MS, parseWeather, weatherTheme } from './weather';
-import { loadLocation, loadTemperatureUnit, parseLocation, saveLocation, saveTemperatureUnit, STORAGE_KEY, UNIT_STORAGE_KEY } from './storage';
 import { fetchWeather, parseCities, REQUEST_TIMEOUT_MS, reverseLocation, searchCities } from './provider';
 
 const now = Date.now();
@@ -17,44 +16,17 @@ describe('temperature display preference', () => {
 		expect(formatTemperature(21.4, 'C')).toBe('21°C');
 		expect(formatTemperature(-0.1, 'C')).toBe('0°C');
 	});
-	it('restores only valid units, saves separately from location, and handles blocked storage', () => {
-		const storage = { getItem: vi.fn((): string | null => null), setItem: vi.fn(), removeItem: vi.fn() };
-		for (const value of [null, 'F', 'invalid', 'c', '{}']) {
-			storage.getItem.mockReturnValue(value);
-			expect(loadTemperatureUnit(storage)).toBe('F');
-		}
-		storage.getItem.mockReturnValue('C');
-		expect(loadTemperatureUnit(storage)).toBe('C');
-		expect(saveTemperatureUnit(storage, 'C')).toBe(true);
-		expect(storage.setItem).toHaveBeenCalledWith(UNIT_STORAGE_KEY, 'C');
-		expect(storage.removeItem).not.toHaveBeenCalled();
-		storage.getItem.mockImplementation(() => { throw new Error('blocked'); });
-		storage.setItem.mockImplementation(() => { throw new Error('blocked'); });
-		expect(loadTemperatureUnit(storage)).toBe('F');
-		expect(saveTemperatureUnit(storage, 'C')).toBe(false);
-	});
 });
 
 describe('weather and location validation', () => {
 	it('rounds coordinates to city-level precision and validates records', () => {
 		expect(place.latitude).toBe(37.23);
 		expect(place.longitude).toBe(-80.41);
-		expect(parseLocation(JSON.stringify(place))).toEqual(place);
-		for (const raw of ['null', '{}', '{', JSON.stringify({ ...place, version: 2 }), JSON.stringify({ ...place, latitude: 91 }), JSON.stringify({ ...place, longitude: '1' }), JSON.stringify({ ...place, label: '' })]) expect(parseLocation(raw)).toBeNull();
 		expect(coordinatesValid(NaN, 1)).toBe(false);
 		expect(coordinatesValid(0, Infinity)).toBe(false);
-	});
-	it('handles unavailable storage and clearing without throwing', () => {
-		const storage = { getItem: vi.fn(() => JSON.stringify(place)), setItem: vi.fn(), removeItem: vi.fn() };
-		expect(loadLocation(storage)).toEqual(place);
-		expect(saveLocation(storage, place)).toBe(true);
-		expect(storage.setItem).toHaveBeenCalledWith(STORAGE_KEY, JSON.stringify(place));
-		expect(saveLocation(storage, null)).toBe(true);
-		expect(storage.removeItem).toHaveBeenCalledWith(STORAGE_KEY);
-		storage.getItem.mockImplementation(() => { throw new Error('blocked'); });
-		storage.setItem.mockImplementation(() => { throw new Error('blocked'); });
-		expect(loadLocation(storage)).toBeNull();
-		expect(saveLocation(storage, place)).toBe(false);
+		expect(coordinatesValid(91, 0)).toBe(false);
+		expect(coordinatesValid(0, 181)).toBe(false);
+		expect(coordinatesValid(place.latitude, place.longitude)).toBe(true);
 	});
 	it('maps all themes deterministically without inventing unknown conditions', () => {
 		for (const [code, temp, wind, theme] of [[0, 20, 0, 'clear'], [0, 33, 0, 'heat'], [3, 20, 0, 'cloudy'], [61, 20, 0, 'rain'], [95, 20, 0, 'thunder'], [71, -1, 0, 'snow'], [75, -1, 60, 'blizzard'], [45, 20, 0, 'fog'], [0, 20, 45, 'wind'], [999, 40, 60, 'neutral']] as const) expect(weatherTheme(code, temp, wind)).toBe(theme);

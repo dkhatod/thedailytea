@@ -1,11 +1,9 @@
 """The search-truth page must be able to go red, or it is the silence it was built to remove.
 
-On 15 Dec 2026 a blind lane ran `rg 'reading.?time|readingTime|min read|words_per_min' .`, got
-nothing, and re-ran it for five minutes without ever learning why. A checker that only ever prints
-"ok" would be the same disease with a progress bar, so every case here builds a real git repository
-that breaks exactly one half and asserts that the page names it — and the two `.ignore` cases are
-the incident itself: prose invisible because only `.gitignore` speaks, and heavy material walked
-because whitelisting a parent re-includes everything under it.
+A checker that only ever prints "ok" would be the same disease with a progress bar, so every case
+here builds a real git repository that breaks exactly one half and asserts that the page names it:
+present and absent phrases, a product doc hidden by ignore rules, and per-developer local material
+walked because a whitelist re-included it.
 
 Real trees, not mocks: the tool's whole input is *what `rg` walks*, and a mocked walk would test
 the mock. `git init` is enough — ripgrep applies `.gitignore` only inside a repository.
@@ -58,20 +56,15 @@ def verdict(module: Any, root: Path) -> int:
     return module.check(root)[0]
 
 
-def base(**extra: str) -> dict[str, str]:
-    """The smallest tree the page calls whole: one witness, one source root, prose it can see."""
-    files = {
+def base() -> dict[str, str]:
+    """The smallest tree the page calls whole: one witness, one source root, one product doc."""
+    return {
         KNOWN: f'"""The cost rule, and its words."""\n# the {PHRASE}: the editor and flow agree\n',
         "backend/other.py": "x = 1\n",
+        "harness/README.md": "# product harness\n",
         ".gitignore": "harness-local/\n",
-        "harness-local/agent-workflow/briefs/one.md": "a brief\n",
-        ".ignore": "!/harness-local/\n"
-        "!/harness-local/agent-workflow/\n"
-        "!/harness-local/agent-workflow/briefs/\n"
-        "!/harness-local/agent-workflow/briefs/**\n",
+        ".ignore": "/harness-local/\n",
     }
-    files.update(extra)
-    return files
 
 
 def test_a_whole_tree_is_green(tmp_path: Path) -> None:
@@ -93,16 +86,16 @@ def test_a_present_phrase_the_search_cannot_see_is_red_and_names_the_file(tmp_pa
 def test_a_stale_absent_probe_is_red_rather_than_silently_green(tmp_path: Path) -> None:
     """A probe that the tree has grown into stops testing absence; green would be a lie."""
     module = load()
-    root = tree(tmp_path, base(**{"backend/planted.py": f"x = '{module.ABSENT_PHRASE}'\n"}))
+    files = base()
+    files["backend/planted.py"] = f"x = '{module.ABSENT_PHRASE}'\n"
+    root = tree(tmp_path, files)
     assert verdict(module, root) == module.EXIT_BLIND
     row = rows(module, root)["absent"]
     assert not row.ok and "stale" in row.detail
 
 
 def test_a_missing_tool_is_not_an_absent_phrase(tmp_path: Path, monkeypatch: Any) -> None:
-    """No `rg` on the host is "not measured", never "the phrase is absent" — the incident, one level
-
-    down: a tool that did not run and a search that found nothing print the same nothing."""
+    """No `rg` on the host is "not measured", never "the phrase is absent"."""
     module = load()
     root = tree(tmp_path, base())
     monkeypatch.setattr(module, "search", lambda *_a, **_k: (127, [], "no such tool: rg"))
@@ -112,24 +105,24 @@ def test_a_missing_tool_is_not_an_absent_phrase(tmp_path: Path, monkeypatch: Any
     assert not any(row.ok for row in found if row.refused)
 
 
-def test_prose_hidden_by_gitignore_alone_is_red(tmp_path: Path) -> None:
-    """`.gitignore:12` hides `harness-local/`; without `.ignore` the briefs are unfindable."""
+def test_a_product_doc_hidden_by_ignore_is_red(tmp_path: Path) -> None:
+    """An ignore rule that hides the product documentation is a blind spot, not a clean search."""
     module = load()
     files = base()
-    del files[".ignore"]
+    files[".ignore"] = "harness/README.md\n"
     root = tree(tmp_path, files)
-    row = rows(module, root)["prose"]
-    assert not row.ok and "unfindable" in row.detail
+    row = rows(module, root)["product-doc"]
+    assert not row.ok and "cannot see" in row.detail
 
 
-def test_whitelisting_the_parent_walks_heavy_material_is_red(tmp_path: Path) -> None:
-    """The incident's second half: `!/harness-local/` re-includes cache and review with it."""
+def test_walking_per_developer_local_material_is_red(tmp_path: Path) -> None:
+    """A whitelist that re-includes local data walks material the default search must hide."""
     module = load()
-    root = tree(
-        tmp_path,
-        base(**{"harness-local/cache/pictures/page.html": "<p>heavy</p>\n"}),
-    )
-    row = rows(module, root)["heavy"]
+    files = base()
+    files[".ignore"] = "!/harness-local/\n!/harness-local/cache/\n!/harness-local/cache/**\n"
+    files["harness-local/cache/pictures/page.html"] = "<p>local</p>\n"
+    root = tree(tmp_path, files)
+    row = rows(module, root)["local"]
     assert not row.ok and "harness-local/cache 1" in row.detail
 
 

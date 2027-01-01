@@ -8,8 +8,6 @@ together. Marked `slow`: needs `TEST_DATABASE_URL`.
 
 from __future__ import annotations
 
-import asyncio
-
 import httpx
 import pytest
 from sqlalchemy import text
@@ -18,42 +16,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.services.sources import check_failure
-from app.worker import work_tick
 from tests.feeds import FakeWeb, feed, sign_up
+from tests.source_plugin_support import _post_with_worker
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
+
+
+async def _add_feed(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    url: str,
+) -> httpx.Response:
+    return await _post_with_worker(
+        api, database, web, plugins, None, {"url": url}, route="/v1/sources/feed"
+    )
 
 
 @pytest.fixture()
 def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
+    async def _alive(*_args: object, **_kwargs: object) -> bool:
         return True
 
     monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)
 
 
-async def _post_with_worker(
-    api: httpx.AsyncClient,
-    database: Database,
-    web: FakeWeb,
-    plugins: dict[str, LoadedPlugin],
-    route: str,
-    body: dict,
-) -> httpx.Response:
-    """Send an add request and run the worker until it is answered."""
-    request = asyncio.create_task(api.post(route, json=body))
-    async with web.client() as http:
-        for _ in range(80):
-            await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
-            if request.done():
-                break
-            await asyncio.sleep(0.1)
-    return await asyncio.wait_for(request, timeout=10)
-
-
 async def _names(api: httpx.AsyncClient) -> list[str]:
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    return [s["name"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()]
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    return [s["name"] for s in (await api.get(f"/v1/papers/{paper}/sources")).json()]
 
 
 @pytest.mark.usefixtures("worker_alive")
@@ -67,14 +58,12 @@ async def test_a_link_that_reads_as_a_feed_is_kept_and_already_fetched(
     await sign_up(api, users)
     web.bodies["feeds.example"] = feed(("one", "First post"))
 
-    r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://feeds.example/rss"}
-    )
+    r = await _add_feed(api, database, web, plugins, "https://feeds.example/rss")
     assert r.status_code == 201, r.text
     assert r.json()["checked"] is True
 
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    paper = (await api.get("/v1/papers/default")).json()["id"]
+    listed = (await api.get(f"/v1/papers/{paper}/sources")).json()
     assert [(s["name"], s["health"], s["last_run_status"]) for s in listed] == [
         ("feeds", "ok", "ok")
     ]
@@ -93,17 +82,14 @@ async def test_a_web_page_that_is_not_a_feed_is_refused_and_not_kept(
     await sign_up(api, users)
     web.bodies["pages.example"] = b"<html><body><h1>My league</h1></body></html>"
 
-    r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://pages.example/teams"}
-    )
+    r = await _add_feed(api, database, web, plugins, "https://pages.example/teams")
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "unsupported_source"
     assert await _names(api) == []
     # Removed, not deleted: the run that explains why is still on record.
     row = await session.execute(
         text(
-            "SELECT archived_at IS NOT NULL FROM sources"
-            " WHERE config->>'url' LIKE '%pages.example%'"
+            "SELECT removed_at IS NOT NULL FROM sources WHERE config->>'url' LIKE '%pages.example%'"
         )
     )
     assert row.scalar_one() is True
@@ -136,9 +122,7 @@ async def test_a_feed_of_headlines_and_links_is_refused_because_it_would_add_not
     await sign_up(api, users)
     web.bodies["headlines.example"] = HEADLINES_ONLY
 
-    r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://headlines.example/rss"}
-    )
+    r = await _add_feed(api, database, web, plugins, "https://headlines.example/rss")
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "source_empty"
     assert await _names(api) == []
@@ -155,9 +139,7 @@ async def test_an_address_that_cannot_be_reached_is_refused_with_that_reason(
     await sign_up(api, users)
     web.bodies["down.example"] = None  # the site answers 500
 
-    r = await _post_with_worker(
-        api, database, web, plugins, "/v1/sources/feed", {"url": "https://down.example/rss"}
-    )
+    r = await _add_feed(api, database, web, plugins, "https://down.example/rss")
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "source_unreachable"
     assert await _names(api) == []
@@ -203,6 +185,7 @@ async def test_a_slow_worker_leaves_the_source_kept_and_unchecked(
     api: httpx.AsyncClient, users: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("app.services.sources.VERIFY_WAIT_S", 0.4)
+    monkeypatch.setattr("app.services.sources.VERIFY_WAIT_MAX_S", 0.4)
     await sign_up(api, users)
     r = await api.post("/v1/sources/feed", json={"url": "https://feeds.example/rss"})
     assert r.status_code == 201, r.text
@@ -240,7 +223,7 @@ async def test_following_something_already_followed_is_not_checked_again(
         ("timeout", "source_unreachable"),
         ("rate_limited", "source_unreachable"),
         # A refusal reached the host, so the address is right and the link is
-        # what cannot be read (docs/adr/0061).
+        # what cannot be read (docs/plugins.md).
         ("refused", "unsupported_source"),
         ("something_new", "unsupported_source"),
         (None, "unsupported_source"),

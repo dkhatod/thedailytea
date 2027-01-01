@@ -6,27 +6,27 @@ type rows** (`WallSpec.meta_type`, `title_type`, `timecode_type`), never numbers
 keeps. This module is that furniture for the wall; the band at the page's foot and the head above
 it read the same two helpers, so no page sets a word at a size the designer did not state.
 
-The words never shave: a title drops a size at one step and a line at the next, and a screen keeps
-its channel and its timecode alone only when no readable size fits (`wall.caption_fit`). Nothing
-here knows where a screen sits: the caller passes the boxes.
+The words never shave: the caption steps the title down to the readable floor and cuts with an
+explicit ellipsis when the whole title cannot fit beside its channel kicker; the kicker and the
+title are never silently dropped for one another. Nothing here knows where a screen sits: the
+caller passes the boxes.
 """
 
 from __future__ import annotations
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.desk_records import WallSpec
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.style import Style
+from app.curated.contracts.wall_spec import WallSpec
 
 from .film_words import weight_word
-from .form_primitives import _lines, _text
+from .form_primitives import _lines, _text, line_px_for
 
 #: A cell's furniture, in px: the lower-third's pad, the timecode's inset and its size.
 PAD_PX = 7
 CHANNEL_PX = 8
 TIMECODE_PX = 11
-TITLE_GAP_PX = 3
 MIN_TITLE_PX = 11
 MAX_TITLE_PX = 22
 #: The most lines a screen's lower-third sets: a chyron names the clip, it does not print it.
@@ -34,29 +34,47 @@ _LINE_LIMIT = 3
 
 
 def cell_caption(
-    style: Style, item: ItemFacts, width: int, height: int, spec: WallSpec
-) -> tuple[int, list[str], str]:
-    """The largest title a screen's caption strip can set: its size, its lines, its cut.
+    style: Style,
+    item: ItemFacts,
+    width: int,
+    height: int,
+    spec: WallSpec,
+    *,
+    channel_px: int = CHANNEL_PX,
+) -> tuple[int, list[str], str, str]:
+    """The largest title a screen's caption can set beside its channel: size, lines, cut, mode.
 
-    The words never shave: the title drops a size at one step and one line at the next, and a
-    screen keeps its channel and its timecode alone only when no readable size fits
-    (`wall.caption_fit`).
+    Every tile keeps both its channel kicker and its title (blind F-001/F-002): the caption
+    fits the largest title at the readable floor in the room the kicker leaves, and cuts only
+    with an explicit ellipsis when the whole title cannot fit. The mode is channel when the
+    whole title fits and channel-cut when the last line carries the ellipsis; a title is
+    never silently dropped for its kicker.
     """
     cut = cut_of(style, spec.title_type, fallback="cell-title")
     ceiling = size_of(style, spec.title_type, fallback="cell-title") or MAX_TITLE_PX
     floor = size_of(style, "label", fallback="row-meta") or MIN_TITLE_PX
     size = max(floor, min(ceiling, height // 9))
-    # The reader's face draws wider than the committed metrics (the same gap the film title
-    # hits), so a line fitted to the full measure still runs past its box: the caption fits
-    # to a stated share of it.
     measure = max(1, int((width - 2 * PAD_PX) * spec.caption_fit_share))
+    title = item.title or ""
+    if not title.strip():
+        return 0, [], cut, "none"
     while size >= floor:
-        lines = _lines(item.title or "", measure, size, cut, 0.0, limit=_LINE_LIMIT)
-        band = (size + 2) * len(lines) + TITLE_GAP_PX + CHANNEL_PX + 4 + 2 * PAD_PX
-        if lines and band <= height:
-            return size, [one.text for one in lines], cut
-        size -= 2
-    return 0, [], cut
+        line_h = round(line_px_for("title", size))
+        room = height - (3 + channel_px + 2)
+        limit = min(_LINE_LIMIT, room // line_h)
+        if limit < 1:
+            size -= 2
+            continue
+        full = _lines(title, measure, size, cut, 0.0, limit=None)
+        lines = _lines(title, measure, size, cut, 0.0, limit=limit, ellipsis=True)
+        if not lines:
+            return 0, [], cut, "none"
+        mode = "channel-cut" if len(full) > limit else "channel"
+        return size, [one.text for one in lines], cut, mode
+    lines = _lines(title, measure, floor, cut, 0.0, limit=1, ellipsis=True)
+    if not lines:
+        return 0, [], cut, "none"
+    return floor, [one.text for one in lines], cut, "channel-cut"
 
 
 def furniture(
@@ -115,7 +133,8 @@ def furniture(
             group_id=f"wall:{item.item_id}",
         )
     )
-    size, lines, cut = cell_caption(style, item, cw, ch, spec)
+    size, lines, cut, mode = cell_caption(style, item, cw, ch, spec, channel_px=channel_px)
+    name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
     if not lines:
         reason.append(
             Reason(
@@ -127,9 +146,7 @@ def furniture(
         out.append(
             _text(
                 "label",
-                spec.channel_word.format(
-                    number=channel, name=(getattr(item.creator, "name", "") or "").upper()
-                ),
+                spec.channel_word.format(number=channel, name=name),
                 x=cx + PAD_PX,
                 y=cy + 3,
                 w=cw - 2 * PAD_PX,
@@ -143,7 +160,6 @@ def furniture(
         )
         return out
     cursor = cy + 3
-    name = (getattr(item.creator, "name", "") or item.outlet or "").upper()
     out.append(
         _text(
             "label",
@@ -160,6 +176,14 @@ def furniture(
         ).model_copy(update={"item_id": item.item_id})
     )
     cursor += channel_px + 2
+    if mode == "channel-cut":
+        reason.append(
+            Reason(
+                kind="layout",
+                code="wall.caption_fit",
+                params={"item": item.item_id, "mode": "ellipsis", "px": cw},
+            )
+        )
     out.append(
         _text(
             "title",
@@ -167,7 +191,7 @@ def furniture(
             x=cx + PAD_PX,
             y=cursor,
             w=cw - 2 * PAD_PX,
-            h=(size + 2) * len(lines),
+            h=round(line_px_for("title", size)) * len(lines),
             size=size,
             cut=cut,
             lines=[TextLine(text=one, width_px=cw - 2 * PAD_PX) for one in lines],

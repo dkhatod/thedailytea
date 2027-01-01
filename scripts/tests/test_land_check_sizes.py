@@ -35,6 +35,7 @@ from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import
 #: What the real size gate needs to run in a scratch repository at HEAD == BASE.
 GATE_FILES = (
     "scripts/check_sizes.py",
+    "scripts/check_sizes_guard.py",
     "scripts/check_sizes_paths.py",
     "scripts/base_refusal.py",
     "scripts/check_sizes_base.py",
@@ -111,7 +112,8 @@ def test_an_empty_diff_at_the_base_is_the_vacuous_green_not_a_refusal(
     out = capsys.readouterr().out
     assert "size: green (vacuous: nothing changed, so nothing was checked)" in out, out
     assert "refused" not in out, out
-    assert f"green — 9 of 9 step(s) green against {sha}" in out, out
+    expected = f"measured green — 8 of 9 step(s); NOT MEASURED: corpus-quality against {sha}"
+    assert expected in out, out
 
 
 def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(
@@ -130,6 +132,24 @@ def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(
     out = capsys.readouterr().out
     assert "1 changed file(s) checked, 1 over budget, 1 over ceiling" in out, out
     assert "red — 1 of 9 step(s) red against" in out, out
+
+
+@pytest.mark.parametrize("mode, source", [("source", True), (None, False)])
+def test_land_precheck_pins_stage_forwards_source_mode_and_base(
+    mode: str | None, source: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+
+    if mode is None:
+        monkeypatch.delenv("DERIVED_GATE_MODE", raising=False)
+    else:
+        monkeypatch.setenv("DERIVED_GATE_MODE", mode)
+    seen: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        land_check, "pins", lambda root, run, **kw: (seen.append(kw) or 0, "pins match")
+    )
+    assert land_precheck.stage_pins(tmp_path, run=lambda *a, **k: None, base="b")[0] == 0
+    assert seen == [{"pins_only": True, "source": source, "base": "b"}]
 
 
 def test_the_other_size_gate_callers_pair_changed_with_the_same_base(

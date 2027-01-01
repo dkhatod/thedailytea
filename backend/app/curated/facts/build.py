@@ -37,16 +37,22 @@ from app.curated.contracts.facts import (
     Length,
     LengthIssue,
     Picture,
-    StoryFetch,
     When,
 )
 from app.curated.contracts.picture_facts import with_refusal
+from app.curated.contracts.plugin_facts import (
+    FACTS_CONTRACT_VERSION,
+    DeclaredFacts,
+    DeclaredFactsError,
+    validate_payload_facts,
+)
 from app.curated.contracts.shapes import Coverage
 
 from .adapter_types import Draft, FactsError, StoredVersion
-from .adapters import ADAPTERS, capabilities, generic
+from .adapters import ADAPTERS, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
+from .body_positions import stored_body_positions, with_stored_indices
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .chrome_pictures import classify, load_rules
 from .clean import prose
@@ -54,6 +60,8 @@ from .dividers import SourcePictures, is_lead_divider, without_source_furniture
 from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
+from .stated_rows import stated_rows
+from .story_fetch import story_of
 from .titles import creator_id, trim_title
 from .values import text
 from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
@@ -78,10 +86,30 @@ def build_facts(
         source_id=version.source_id,
         source_pictures=source_pictures or {},
     )
+    positions = stored_body_positions(version.payload.get("body"), payload.get("body"))
     version = replace(version, payload=payload)
     adapter = ADAPTERS.get(version.plugin_id)
-    draft = generic.draft(version) if adapter is None else adapter(version)
-    title = text(version.title) or text(version.payload.get("title"))
+    declared_facts: DeclaredFacts | None = None
+    if version.facts_capabilities:
+        try:
+            declared_facts = validate_payload_facts(
+                version.payload,
+                declared_capabilities=version.facts_capabilities,
+                declared_contract=version.facts_contract or FACTS_CONTRACT_VERSION,
+            )
+        except DeclaredFactsError as error:
+            raise FactsError(
+                f"item {version.item_id} states invalid payload.facts: {error.code}"
+            ) from error
+        draft = generic.declared_draft(version, declared_facts)
+    else:
+        draft = generic.draft(version) if adapter is None else adapter(version)
+    declared_title = (
+        declared_facts.prose.title
+        if declared_facts is not None and declared_facts.prose is not None
+        else None
+    )
+    title = text(version.title) or text(version.payload.get("title")) or text(declared_title)
     if title is None:
         raise FactsError(f"item {version.item_id} states no title")
     title = prose(title)
@@ -104,12 +132,11 @@ def build_facts(
     source_name, source_name_kind = _source_name(
         version, address, label=draft.source_label, named=named_hosts
     )
-    # A channel is the maker, not the publication: a title that repeats its name is
-    # trimmed as a creator edit, never as an outlet edit.
-    declared = capabilities(version.plugin_id)
-    # A channel is the maker, not the publication (`capabilities.own_channel`): a title that
-    # repeats its own channel is trimmed as a creator edit, never as an outlet edit.
-    trim_source = source_name if source_name_kind == "stated" and not declared.own_channel else None
+    trim_source = (
+        source_name
+        if source_name_kind == "stated" and "own_channel" not in version.behaviours
+        else None
+    )
     trimmed, edits = trim_title(
         title,
         outlet=version.outlet,
@@ -120,7 +147,10 @@ def build_facts(
     )
     names = tuple(name for name in (source_name, _domain_label(address)) if name)
     body, furniture_edits = without_furniture(
-        draft.body, title=trimmed, url=address or "", names=names
+        with_stored_indices(draft.body, positions),
+        title=trimmed,
+        url=address or "",
+        names=names,
     )
     deck_text, deck_edits = deck_with_edits(draft.summary, body, names=names, title=trimmed)
     body, dedeck_edits = dedeck_with_edits(body, deck_text)
@@ -191,7 +221,7 @@ def build_facts(
         source_id=version.source_id,
         source_plugin=version.plugin_id or None,
         kind=draft.kind,
-        group_rows=capabilities(version.plugin_id).group_rows,
+        group_rows="group_rows" in version.behaviours,
         topics=draft.topics or _topics(version.payload),
         coverage=draft.coverage or _coverage(version.payload),
         title=trimmed,
@@ -229,18 +259,19 @@ def build_facts(
         makes=draft.makes,
         duration_s=draft.duration_s,
         metrics=draft.metrics,
-        generic=adapter is None,
+        generic=declared_facts is None and adapter is None,
         body=body,
         entries=draft.entries,
+        rows=(
+            declared_facts.ordered_rows
+            if declared_facts is not None and declared_facts.ordered_rows is not None
+            else stated_rows(version.payload)
+        ),
         relations=draft.relations,
         breaks=list(breaks),
-        story=_story(version.payload),
+        story=story_of(version.payload),
         picture=picture,
     )
-
-
-#: The outcomes a feed may state about its story fetch (ADR-0091 rule 7).
-_STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
 
 
 #: The most topic words one item keeps. A source that states more is a taxonomy, not a label.
@@ -365,8 +396,8 @@ def _prose_name(stated: object) -> str | None:
 
 
 def _stated_channel(version: StoredVersion) -> str | None:
-    """The channel a video plugin states for its own maker, when it declares one (`own_channel`)."""
-    if not capabilities(version.plugin_id).own_channel:
+    """The channel a video plugin states for its own maker, when it declares one (own_channel)."""
+    if "own_channel" not in version.behaviours:
         return None
     video = version.payload.get("video")
     channel = video.get("channel_title") if isinstance(video, dict) else None
@@ -406,26 +437,6 @@ def _kept_picture(
     if refusal is not picture.facts.affordance.refusal:
         picture = picture.model_copy(update={"facts": with_refusal(picture.facts, refusal)})
     return picture, None
-
-
-def _story(payload: object) -> StoryFetch | None:
-    """What the feed's story fetch came to, or `None` when it states nothing.
-
-    A payload is not trusted: a state the contract does not carry, or a shape it cannot
-    read, is a fact the record does not have, never a guessed one.
-    """
-    if not isinstance(payload, dict):
-        return None
-    raw = payload.get("story")
-    if not isinstance(raw, dict) or raw.get("state") not in _STORY_STATES:
-        return None
-    url = raw.get("url")
-    words = raw.get("words")
-    return StoryFetch(
-        state=raw["state"],
-        url=url if isinstance(url, str) and url else None,
-        words=words if isinstance(words, int) and not isinstance(words, bool) else None,
-    )
 
 
 def _when(version: StoredVersion) -> When | None:

@@ -27,7 +27,7 @@ from scripts.report_facts import (  # noqa: E402 - after ROOT  # pyrefly: ignore
 
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from harness.scorecard.facts import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    WORKFLOW,
+    LOCAL,
     Ran,
     Runner,
     n,
@@ -46,7 +46,7 @@ def _default_run(root: Path) -> Runner:
 
 def lane_logs(root: Path) -> list[Path]:
     """Every local lane record on this tree: handoffs and returns under harness-local."""
-    directory = root / WORKFLOW
+    directory = root / LOCAL
     return sorted((directory / "handoffs").glob("*.md")) + sorted(directory.glob("RETURN-*.md"))
 
 

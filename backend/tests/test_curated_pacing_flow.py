@@ -22,7 +22,8 @@ from app.curated.flow.exhibit import src_key
 from app.curated.flow.furniture.breather import SECTION, arc
 from app.curated.flow.section_types import Built, Section
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import drawn_picture, edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_picture_fixtures import drawn_picture
 
 FULL = PRESETS["Print"]
 

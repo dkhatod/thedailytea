@@ -21,6 +21,7 @@ from functools import partial
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
+from app.curated.style_packs import pack_added_formats
 
 from . import page_templates, screening_room, watch_cards
 from .column_items import block_item, gap, item_words
@@ -40,14 +41,16 @@ from .desk_format import more as desk_more
 from .desk_format import opener as desk_opener
 from .desk_format import rows as desk_rows
 from .desk_ids import desk_item_ids as _desk_item_ids
+from .desk_stage import stages_desk
 from .desk_words import section_id
 from .edition_sections import _flush_notices, _mixed, _notices, _place
 from .feature_sections import _article, _lead, _ordered
+from .ledger_spill import seat_ledger_spill
 from .makeup_row import meta_words
 from .placement_errors import FlowError
 from .reading_front import reading_front
 from .section_types import SECTION_ARTICLE, Built, Offers, make_section
-from .template_offers import filler_for, opens
+from .template_offers import filler_for, opens, oversized_block
 
 
 def build_desks(state: Built) -> None:
@@ -144,6 +147,7 @@ def build_desks(state: Built) -> None:
                 ids = [one for one in ids if one not in seated]
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
+                ids = seat_ledger_spill(state, desk, ids, record)
                 if ids:
                     _append_rows(
                         state,
@@ -163,7 +167,7 @@ def build_desks(state: Built) -> None:
             elif watch_cards.prints_program(state, desk, ids):
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # why: a slate prints no picture, so cover art takes cards · ADR-0121
-                _watch_program(state, desk, ids, stage=_stocked(state, desk))
+                _watch_program(state, desk, ids, stage=stages_desk(state, desk))
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
                 # week): its shape is the day head and the rows under it, not a dominant band
@@ -267,7 +271,7 @@ def _character(state: Built, desk: DeskPlan, *, after_form: bool = False) -> dic
         "section_id": record.section or desk.format,
         "stock": record.stock
         and not (after_form and record.rows_stock is False)
-        and _stocked(state, desk),
+        and stages_desk(state, desk),
     }
 
 
@@ -350,19 +354,6 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
         ),
         width,
     )
-
-
-def _stocked(state: Built, desk: DeskPlan) -> bool:
-    """Whether this desk's marquee page carries the edition's one interior stage.
-
-    A stage is a page drawn on the Look's ground, so it is never the paper's last page: beside
-    the back cover it reads as a second cover. A desk that closes the paper therefore stages
-    nothing — the paper's last desk is the one answered here, and every other desk has a section
-    of its own after it. The cover is never at risk: the contents page stands between it and
-    the body (the cover is page 1, the contents page 2).
-    """
-    printed = [one.desk_id for one in state.plan.desks if one.item_ids]
-    return bool(printed) and printed[-1] != desk.desk_id
 
 
 def _across(state: Built, desk: DeskPlan) -> int:
@@ -498,6 +489,14 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
     filler = filler_for(state, desk, ids)
     options = _options(state, desk)
     body_px = _body_px(state)
+    declared = oversized_block(filler, body_px)
+    if declared is not None:
+        field_name, block, height = declared
+        raise FlowError(
+            f"desk {desk.desk_id!r}: {field_name} {block!r} needs {height}px and cannot fit "
+            f"a fresh {body_px}px page box; Fix: shorten the block's glue, picture floor or "
+            "type roles, or correct the format row."
+        )
     if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
         options = [one for one in options if one.name != page_templates.CROWNED_CAST]
     chosen = next(
@@ -521,7 +520,12 @@ def _options(state: Built, desk: DeskPlan) -> list[page_templates.Template]:
     """
     named = state.templates.get(desk.desk_id)
     order = [named] if named else []
-    order += [one for one in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",)) if one != named]
+    fallback = (
+        ("second_still", "briefing_lead")
+        if desk.format in pack_added_formats(state.style)
+        else ("briefing_lead",)
+    )
+    order += [one for one in TEMPLATE_ORDER.get(desk.format, fallback) if one != named]
     return [one for name in order if (one := page_templates.by_name(name)) is not None]
 
 

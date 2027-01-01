@@ -22,10 +22,10 @@ drives the worker exactly as `worker_cli` does (`http=None`), which is what prod
 
 `--compare BASE.json` reads an earlier run's raw JSON and prints the base -> tip table (stage ms,
 speedup, per-model ms, pictures decoded/needed) plus the identity result: `edition_items` equal
-and the normalised page plan equal (`composer_plan` with ids and measured-at stamps dropped).
+and the normalised page plan equal (`composition_plan` with ids and measured-at stamps dropped).
 
 The scratch DB is seeded from the dev pool by
-`harness-local/agent-workflow/records/studies/data/visuals-10x-2026-12-17/seed.py`; this probe
+`harness-local/evidence/studies/data/visuals-10x-2026-12-17/seed.py`; this probe
 refuses to run against the dev `dailytea` database.
 """
 
@@ -41,7 +41,7 @@ import sys
 import time
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -295,6 +295,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
 
     from app import db
     from app.config import load_settings
+    from app.core.scheduler_policy import SchedulerPolicy
     from app.fetch import build_client
     from app.fetch.render import RenderService
     from app.services.instance_app import load_provider_apps
@@ -314,12 +315,9 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     perf_dir = out_dir / "perf"
 
     async with sf() as session:
-        shelf = (await session.execute(sql("select id, user_id from profiles limit 1"))).one()
+        shelf = (await session.execute(sql("select id, user_id from papers limit 1"))).one()
         profile_id, user_id = shelf[0], shelf[1]
-        await session.execute(sql("update profiles set next_compose_at = null"))
-        await session.execute(
-            sql("delete from profile_item_seen where profile_id=:p"), {"p": profile_id}
-        )
+        await session.execute(sql("update papers set next_compose_at = null"))
         if args.mode == "first-edition":
             job_id = await enqueue_compose(
                 session,
@@ -390,7 +388,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 sf,
                 wid,
                 plugins=plugins,
-                lead=timedelta(minutes=settings.ingest_lead_time_minutes),
+                policy=SchedulerPolicy.from_settings(settings),
                 secrets_key=settings.secrets_key.get_secret_value(),
                 render=RenderService(),
                 provider_apps=await load_provider_apps(sf, settings),
@@ -406,7 +404,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         async with sf() as session:
             job = (
                 await session.execute(
-                    sql("select state, last_error, result from jobs where id=:i"), {"i": job_id}
+                    sql("select state, error->>'code' as last_error, result from jobs where id=:i"),
+                    {"i": job_id},
                 )
             ).one()
             pool_items = (
@@ -450,7 +449,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 )
                 plan_row = (
                     await session.execute(
-                        sql("select composer_plan, page_count from editions where id=:e"),
+                        sql("select composition_plan, page_count from editions where id=:e"),
                         {"e": edition_id},
                     )
                 ).one()

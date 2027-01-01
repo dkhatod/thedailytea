@@ -37,7 +37,7 @@ from verdict_answer import (  # noqa: E402  # pyrefly: ignore[missing-import]
 
 STATIC = "uv run python scripts/static_delta.py --base origin/main"
 SIZES = "uv run python scripts/check_sizes.py --changed origin/main --base origin/main"
-TESTS = 'uv run python harness/bin/observe sql "SELECT ... FROM runs"'
+TESTS = 'uv run python tools/observe sql "SELECT ... FROM runs"'
 SUITE = 213  # the test files verify_tally says the fast gate runs
 
 

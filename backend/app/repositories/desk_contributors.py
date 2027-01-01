@@ -13,7 +13,7 @@ class DeskContributorsRepo(BaseRepository):
         params = {"u": self.user_id, "p": profile_id}
         edition = await self.session.scalar(
             text(
-                "SELECT id FROM editions WHERE user_id = :u AND profile_id = :p "
+                "SELECT id FROM editions WHERE user_id = :u AND paper_id = :p "
                 "ORDER BY number DESC LIMIT 1"
             ),
             params,

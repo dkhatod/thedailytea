@@ -1,10 +1,7 @@
-"""Where a lane's evidence goes: the clone's evidence dir, never a worktree's copy.
+"""Where local evidence goes: the clone's evidence dir, never a worktree's copy.
 
-`git coworktree add` carries `harness-local/` (it is in `.worktreeinclude`) and not `.cache`,
-so a worktree holds a **copy** of `harness-local/agent-workflow/scratch/`. A lane that writes
-there has written into a directory nobody else reads: on 14 Dec one lane's `RESULT.md` sat in a
-worktree copy, invisible to the manager, and was nearly lost with the worktree (friction #3,
-measured cost: one manual copy and a near-miss).
+A linked worktree can hold a **copy** of `harness-local/` that nobody else reads. This
+resolver writes to the clone's shared checkout under `harness-local/evidence`.
 
     make evidence REL=suite-stratum/RESULT.md          # prints the absolute path
     P=$(make evidence REL=suite-stratum/RESULT.md)     # ... and a shell can capture it
@@ -15,7 +12,7 @@ a command-line variable into the recipe, so `PATH=suite-stratum/RESULT.md` leave
 unable to find `uv`, `git` or `mkdir` (`/bin/sh: uv: command not found`, measured on this tree).
 The Makefile refuses that spelling by name rather than failing 40 lines later.
 
-**What it cannot see.** It resolves one root — `<clone>/harness-local/agent-workflow/scratch` —
+**What it cannot see.** It resolves one root — `<clone>/harness-local/evidence` —
 and refuses a `REL` that climbs out of it (`..`, an absolute path elsewhere). It does not know
 which of the clone's worktrees is yours, whether another lane is already writing that file, or
 whether the name means anything: `make lanes` prints the same root so the two agree.
@@ -33,6 +30,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.test_visibility.home import shared_checkout as _shared_checkout  # noqa: E402
 
 #: The override a caller may set instead of relying on the resolution (a scratch sweep, a test).
 ENV = "TDTOBS_EVIDENCE"
@@ -44,23 +45,20 @@ LANE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}$")
 def shared_checkout(root: Path | None = None) -> Path:
     """The checkout that owns the shared `harness-local/`: see the owner, never re-derive it.
 
-    `tdt_test_visibility.home.shared_checkout` resolves a linked worktree to the checkout
+    `tools.test_visibility.home.shared_checkout` resolves a linked worktree to the checkout
     whose lake and evidence dir the lanes share — the same fact the observer needs, recorded
     once in `<git-dir>/tea-shared-checkout`, beside `tea-lanes`. One owner, so `make evidence`
     and a run's `run_root()` can never point at two different checkouts.
     """
-    sys.path.insert(0, str(ROOT / "harness" / "bin"))
-    from tdt_test_visibility.home import shared_checkout as owner  # pyrefly: ignore[missing-import]
-
-    return owner(root if root is not None else ROOT)
+    return _shared_checkout(root if root is not None else ROOT)
 
 
 def evidence_root() -> Path:
-    """`$TDTOBS_EVIDENCE`, else the clone's `harness-local/agent-workflow/scratch`."""
+    """`$TDTOBS_EVIDENCE`, else the clone's `harness-local/evidence`."""
     override = os.environ.get(ENV)
     if override:
         return Path(override).expanduser().resolve()
-    return shared_checkout() / "harness-local" / "agent-workflow" / "scratch"
+    return shared_checkout() / "harness-local" / "evidence"
 
 
 def resolve(raw: str) -> Path:

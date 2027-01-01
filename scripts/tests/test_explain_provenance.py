@@ -1,7 +1,7 @@
 """`make explain`'s provenance fields: declared numbers a reader can check, not a story.
 
-The bar in `MANAGER.md` says a target stays only if it computes a fact, refuses something, or writes
-a record — *and* names a second reader and an invoker. `PROVENANCE` declares those three facts per
+A target stays only if it computes a fact, refuses something, or writes a record — *and* names a
+second reader and an invoker. `PROVENANCE` declares those three facts per
 target; this file re-derives the two that a tree can be asked about (`invoker`, and whether the
 target even exists) so a declared `ci:verify.yml` on a target no workflow names is a red here rather
 than a sentence in a report. `readers` stays declared: counting a reader mechanically would count

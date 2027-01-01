@@ -460,7 +460,7 @@ def test_the_lake_is_read_through_adoptions_home_and_never_a_hardcoded_one() -> 
     """The one rule a future edit breaks by accident: the path is `receipts_path()`, not `~/.cache`.
 
     Read off the source, because the defect is a literal nobody can trigger on a machine that has
-    the lake — the owner is `harness/bin/tdt_test_visibility/lake_receipts.py::receipts_path`, which
+    the lake — the owner is `tools/test_visibility/lake_receipts.py::receipts_path`, which
     is `home.run_root()`, and `scripts/adoption.py` is where this page reads it from.
     """
     source = (SCRIPTS / "piped.py").read_text(encoding="utf-8")

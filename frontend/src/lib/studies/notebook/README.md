@@ -2,7 +2,7 @@
 
 A development-only, fictional-data study, not a production notes system. This
 Svelte demo is the canonical UI. Earlier design rationale lives in
-`docs/reading-notebook-design.md`; this README owns the current interaction
+`docs/archive/reading-notebook-design-2026-10.md`; this README owns the current interaction
 contract. Scope and evidence are recorded in
 `harness/tasks/active/TASK-DK0061-svelte-reader-notebook-navigation.md` (retired with `harness/tasks/`; recoverable from git history).
 
@@ -111,8 +111,8 @@ Only fictional material belongs here. Browser storage is not a backup.
 
 ## Persistence and explicit limits
 
-- Browser fixture storage is `tdt-study-notebook-v1`; current payloads are v6.
-  Earlier v1–v5 payloads are read compatibly. Failed browser writes keep in-tab
+- Browser fixture storage is `tdt-study-notebook-v1`; payloads are v6 only.
+  Failed browser writes keep in-tab
   work and show a warning; unreadable storage is not overwritten. Download stays
   available. There is no account storage or multi-tab conflict coordination.
 - The development vault writer can also write Markdown files through `/api/vault`

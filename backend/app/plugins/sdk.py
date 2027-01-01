@@ -19,15 +19,68 @@ Two rules shape this file:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Protocol, TypedDict, get_args
 
 import httpx
 
+from app.plugins.sdk_facts import (
+    BEHAVIOURS,
+    FACT_CAPABILITIES,
+    FACT_CAPABILITY_ORDER,
+    FACTS_CONTRACT_VERSION,
+    DeclaredFactsFact,
+    OrderedRowFact,
+    PictureBlockFact,
+    ProseBlockFact,
+    SectionEventFact,
+)
+
+__all__ = [
+    "BEHAVIOURS",
+    "FACTS_CONTRACT_VERSION",
+    "FACT_CAPABILITIES",
+    "FACT_CAPABILITY_ORDER",
+    "REFUSED_401_DETAIL",
+    "SDK_VERSION",
+    "AuthAction",
+    "AuthRequirement",
+    "AuthRequirementKind",
+    "DeclaredFactsFact",
+    "FailureKind",
+    "FetchContext",
+    "FetchResult",
+    "FollowedArtist",
+    "Item",
+    "NameSearchCapability",
+    "OrderedRowFact",
+    "PictureBlockFact",
+    "PluginCredit",
+    "PluginManifest",
+    "PreviewCapability",
+    "PreviewKind",
+    "ProseBlockFact",
+    "ProviderCapabilities",
+    "RenderedPage",
+    "ScrapeField",
+    "ScrapeRecipe",
+    "ScrapedItem",
+    "ScrapedPage",
+    "SearchCandidate",
+    "SearchMode",
+    "SearchQuery",
+    "SearchRequires",
+    "SectionEventFact",
+    "SetupInput",
+    "TypedFailure",
+    "UrlMatch",
+    "failure_kinds",
+]
+
 # The SDK contract version this package implements. A manifest's `sdk` range
 # is checked against it at load time. Version history: docs/plugins.md §2.
-SDK_VERSION = "1.6.0"
+SDK_VERSION = "1.8.0"
 
 # §6: the closed set of typed errors every ingest records.
 FailureKind = Literal[
@@ -42,7 +95,6 @@ FailureKind = Literal[
     "schema_violation",
 ]
 
-# A 401 detail shared by plugin and host; not a new kind (docs/adr/0118 item 7).
 REFUSED_401_DETAIL = "http 401: token refused"
 
 _FAILURE_KINDS: tuple[str, ...] = tuple(str(kind) for kind in get_args(FailureKind))
@@ -171,6 +223,108 @@ class FetchContext(Protocol):
     state: dict[str, object]  # per-source values persisted between runs (ETag, cursor)
     log: Callable[..., None]  # (level, message, ...) — structured, host-side
     now: Callable[[], datetime]  # injectable clock
+    follows: tuple[FollowedArtist, ...]
+
+
+@dataclass(frozen=True)
+class FollowedArtist:
+    mbid: str
+    name: str
+    disambiguation: str = ""
+
+
+SearchMode = Literal["name", "query"]
+SearchRequires = Literal["none", "api_key", "connected_account"]
+AuthRequirementKind = Literal["optional_key", "required_key", "account_login"]
+AuthAction = Literal["save_key", "connect_account"]
+SetupInput = Literal["name", "words", "handle_or_link", "url", "city", "connect"]
+PreviewKind = Literal["url", "name"]
+
+
+@dataclass(frozen=True)
+class NameSearchCapability:
+    """A provider's typed name-search capability."""
+
+    mode: SearchMode
+    requires: SearchRequires = "none"
+
+
+@dataclass(frozen=True)
+class PreviewCapability:
+    """Whether the host can preview a name query or a URL before adding."""
+
+    name: bool = False
+    url: bool = False
+
+
+@dataclass(frozen=True)
+class AuthRequirement:
+    """Typed setup/auth metadata a source-preparation UI can render generically."""
+
+    kind: AuthRequirementKind
+    config_keys: tuple[str, ...]
+    label: str
+    benefit: str
+    required: bool
+    secret: bool
+    help: str
+    action: AuthAction
+    provider: str | None = None
+
+
+@dataclass(frozen=True)
+class ProviderCapabilities:
+    """Manifest-declared source-provider capabilities (docs/plugins.md §4)."""
+
+    url_extract: bool = False
+    setup_input: SetupInput | None = None
+    name_search: NameSearchCapability | None = None
+    preview: PreviewCapability = field(default_factory=PreviewCapability)
+    render: bool = False
+
+
+@dataclass(frozen=True)
+class SearchQuery:
+    """One typed provider-name query handed to a plugin's search entry."""
+
+    text: str
+    limit: int
+    credentials: Mapping[str, str] = field(default_factory=dict)
+
+
+class SearchCandidate(TypedDict):
+    """One provider identity a plugin search returns for safe prefill."""
+
+    id: str
+    display_name: str
+    source_name: str
+    config: dict[str, object]
+    avatar_url: str | None
+    url: str | None
+
+
+@dataclass(frozen=True)
+class UrlMatch:
+    """A plugin's pure URL/handle detection result; no network was used."""
+
+    config: dict[str, object]
+    source_name: str
+    canonical_url: str | None = None
+    title: str | None = None
+    feed_urls: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PluginCredit:
+    """Optional credit a source plugin asks the host to print with its material.
+
+    Source-plugin metadata, opt-in and default-off: a manifest without a `[credit]`
+    table states none. `url` is an absolute http(s) address; absent falls back to
+    text-only rendering.
+    """
+
+    text: str
+    url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -189,3 +343,12 @@ class PluginManifest:
     # hands the plugin `access_token` in its config for one fetch; it never sees
     # the refresh token or the app's secret.
     auth_provider: str | None = None
+    auth_label: str | None = None
+    auth_benefit: str | None = None
+    auth_help: str | None = None
+    credit: PluginCredit | None = None
+    capabilities: ProviderCapabilities = field(default_factory=ProviderCapabilities)
+    consume_follows: bool = False
+    facts_contract: str | None = None
+    facts_capabilities: tuple[str, ...] = ()
+    behaviours: tuple[str, ...] = ()

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import EditionPage from './EditionPage.svelte';
 import type { Edition } from './types';
+import type { EditionStampView } from './editionStamp';
+import { unavailableEditionStamp } from './editionStamp';
 
 /**
  * The synthetic paper these render tests draw. Built from the reader's placed
@@ -192,8 +194,11 @@ describe('the normal edition', () => {
 		}
 	});
 
-	it('does not render a Print button without JavaScript', () => {
-		expect(page).not.toContain('Print this edition');
+	it('offers the static print link without a Print button without JavaScript', () => {
+		expect(page).toMatch(
+			/<a[^>]*href="\/papers\/paper\/editions\/42\/print"[^>]*>[\s\S]*?Print this edition[\s\S]*?<\/a>/
+		);
+		expect(page).not.toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*Print this edition/);
 		expect(page).not.toContain('>Print edition<');
 	});
 
@@ -204,6 +209,26 @@ describe('the normal edition', () => {
 
 	it('posts Finish issue to this edition', () => {
 		expect(page).toMatch(/<form[^>]*method="post"[^>]*action="\/papers\/paper\/editions\/42\/finish"/);
+	});
+});
+
+describe('edition source credits', () => {
+	it('passes the edition credits through to the colophon footer once with a safe link', () => {
+		const page = html({
+			...PAPER,
+			credits: [
+				{ text: 'Data from Example', url: 'https://example.org/data' },
+				{ text: 'Data from Example', url: 'https://example.org/data' }
+			]
+		});
+		expect(page.match(/Data from Example/g)).toHaveLength(1);
+		expect(page).toContain('data-credit-line');
+		expect(page).toContain('href="https://example.org/data"');
+		expect(page).toContain('rel="noopener noreferrer"');
+	});
+
+	it('draws no credit line when the edition declares none', () => {
+		expect(html(PAPER)).not.toContain('data-credit-line');
 	});
 });
 
@@ -358,5 +383,73 @@ describe('the next scheduled edition', () => {
 
 	it('says nothing when no edition is scheduled', () => {
 		expect(withNext(null)).not.toContain('Your next edition');
+	});
+});
+
+describe('the back-page render receipt stamp', () => {
+	const STAMP: EditionStampView = {
+		status: 'match',
+		complete: true,
+		recipeRecorded: false,
+		identityDigestPrefix: null,
+		checks: [{ name: 'plan', state: 'pass' }],
+		stages: [{ name: 'verify', state: 'pass' }],
+		reasons: [
+			{
+				kind: 'replay',
+				code: 'recipe_unrecorded',
+				label: 'Recipe not recorded',
+				params: null,
+				known: true
+			}
+		],
+		local: false
+	};
+
+	function withStamp(editionStamp: EditionStampView | null = STAMP): string {
+		return render(EditionPage, {
+			props: { slug: 'paper', edition: PAPER, previous: null, next: null, editions: [], hasMore: false, editionStamp }
+		}).body;
+	}
+
+	it('renders the complete stamp on the About this edition back page without JavaScript', () => {
+		const page = withStamp();
+		const back = page.indexOf('id="page-Back-page"');
+		const stamp = page.indexOf('data-stamp-status="match"');
+		const colophon = page.indexOf('id="how-made"');
+		expect(back).toBeGreaterThan(-1);
+		expect(stamp).toBeGreaterThan(back);
+		expect(colophon).toBeGreaterThan(stamp);
+		expect(page).toContain('Stored pages verified');
+		expect(page).toContain('Not recorded');
+		expect(page).toContain('data-reason-code="recipe_unrecorded"');
+		expect(page).not.toMatch(/<script/);
+	});
+
+	it('keeps the explicit unavailable fallback on the page when the side read failed', () => {
+		const page = withStamp(unavailableEditionStamp());
+		expect(page).toContain('data-stamp-status="unavailable"');
+		expect(page).toContain('Stored pages unavailable');
+		expect(page).toContain('data-reason-code="receipt_unavailable"');
+		expect(page).toContain('Not checked');
+		expect(page).not.toContain('Not recorded');
+		expect(page).toContain('Riverbend Daily');
+		for (const item of PAPER.items) expect(page).toContain(item.title ?? '');
+	});
+
+	it('omits the stamp when the caller has no stamp payload', () => {
+		expect(withStamp(null)).not.toContain('data-stamp-status');
+	});
+
+	it('links quietly from the back page to the render-only replay lab and hides the link in print', () => {
+		const page = withStamp();
+		const back = page.indexOf('id="page-Back-page"');
+		const stamp = page.indexOf('data-stamp-status="match"');
+		const link = page.indexOf('href="/papers/paper/editions/42/replay"');
+		expect(link).toBeGreaterThan(stamp);
+		expect(link).toBeGreaterThan(back);
+		expect(page).toContain('Replay lab');
+		expect(page).not.toMatch(/href="[^"]*check=recipe/);
+		expect(page).toMatch(/<a[^>]*href="\/papers\/paper\/editions\/42\/replay"[^>]*>/);
 	});
 });

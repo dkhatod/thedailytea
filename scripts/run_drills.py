@@ -10,9 +10,9 @@ runs the smallest proving check, asserts the *stated fallback* (not merely
     D2  absent models   MATTE_MODEL_DIR=<empty dir>
                         -> matte states model_absent (not over_budget), exit 0
     D3  shrunk ceiling  EDITION_PAGES_MAX=2
-                        -> resolver probe live; in-pytest trio passes by fixture
-                           pin (FINDING: env parameter inert under conftest strip)
-    D4  drifted DB      scratch DB stamped at head's parent revision
+                        -> resolver probe live; successor ceiling suite passes
+                           (FINDING: env parameter inert under conftest strip)
+    D4  drifted DB      scratch DB stamped at head's parent, else base
                         -> TestDatabaseDriftError fast, remedy names upgrade head
     D5  hung check      deliberately spinning python child
                         -> watchdog SIGUSR1s the process group; the child's
@@ -55,8 +55,6 @@ import uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]  # scripts/ lives at repo root
-# One guard, one implementation: harness-local/agent-workflow/memguard.sh is a shim to this file
-# (it used to be a pre-receipt copy, so the documented path and the drills ran different code).
 MEMGUARD = REPO / "scripts" / "memguard.sh"
 LOGDIR = Path("/tmp/drills/logs")  # noqa: S108 - evidence scratch, never shipped
 WORK = Path(f"/tmp/drills/work-{os.getpid()}")  # noqa: S108 - drill scratch, never shipped
@@ -133,10 +131,14 @@ def _dump_and_exit(signum, frame):
         _os._exit(124)
 
 
-try:
-    _sig.signal(_sig.SIGUSR1, _dump_and_exit)
-except Exception:
-    pass
+_GUARD = "--plan" in _sys.argv and "guard" in _sys.argv
+if _GUARD:
+    _sig.signal(_sig.SIGUSR1, _sig.SIG_IGN)
+else:
+    try:
+        _sig.signal(_sig.SIGUSR1, _dump_and_exit)
+    except Exception:
+        pass
 """
 
 
@@ -509,6 +511,7 @@ def d3(use_memguard: bool) -> None:
     t0 = time.monotonic()
     dummy = {
         "DATABASE_URL": "postgresql+psycopg://u:pw@localhost:5432/dailytea_dummy",
+        "DATABASE_DIRECT_URL": "postgresql+psycopg://u:pw@localhost:5432/dailytea_dummy",
         "SECRETS_KEY": "drill-dummy-secrets-key-at-least-32-bytes",
         "PYTHONPATH": str(REPO / "backend"),
     }
@@ -541,42 +544,21 @@ def d3(use_memguard: bool) -> None:
         use_memguard=use_memguard,
         log_name="D3-probe-stripped",
     )
-    trio = (
-        "test_page_ceiling_fails_instead_of_returning_a_partial_paper or "
-        "test_the_ceiling_cuts_instead_of_stacking_placements or "
-        "test_an_overflowing_item_is_cut_moved_for_space"
-    )
+    suite = "backend/tests/test_ceiling_env_parameter.py"
 
-    def trio_run(tag: str, pages: str) -> dict:
+    def suite_run(tag: str, pages: str) -> dict:
         return run_check(
             tag,
-            ["uv", "run", "pytest", "-q", "-rs", "backend/tests/test_layout_pages.py", "-k", trio],
+            ["uv", "run", "pytest", "-q", "-rs", suite],
             env_extra={"EDITION_PAGES_MAX": pages},
             timeout_s=120,
             use_memguard=use_memguard,
             log_name=tag,
         )
 
-    t2 = trio_run("D3-trio-env2", "2")
-    t999 = trio_run("D3-trio-env999", "999")
-    tail = run_check(
-        "D3-tail-env2",
-        [
-            "uv",
-            "run",
-            "pytest",
-            "-q",
-            "-rs",
-            "backend/tests/test_layout_pages.py",
-            "-k",
-            "test_a_tail_lost_at_the_ceiling_says_so",
-        ],
-        env_extra={"EDITION_PAGES_MAX": "2"},
-        timeout_s=120,
-        use_memguard=use_memguard,
-        log_name="D3-tail-env2",
-    )
-    checks = [live, stripped, t2, t999, tail]
+    t2 = suite_run("D3-env2", "2")
+    t999 = suite_run("D3-env999", "999")
+    checks = [live, stripped, t2, t999]
     asserts = {
         "resolver probe (dummy DATABASE_URL/SECRETS_KEY, cwd without .env): env=2 -> 2": (
             "DRILL_D3 edition_pages_max=2" in live["out"]
@@ -584,17 +566,11 @@ def d3(use_memguard: bool) -> None:
         "resolver under conftest-like strip: env=2 -> falls back to 100": (
             "DRILL_D3 edition_pages_max=100" in stripped["out"]
         ),
-        "ceiling trio passes at EDITION_PAGES_MAX=2": t2["rc"] == 0 and "3 passed" in t2["out"],
-        "ceiling trio also passes at EDITION_PAGES_MAX=999 (fixture masks env)": t999["rc"] == 0
-        and "3 passed" in t999["out"],
-        "non-fixture tail test passes at env=2 despite 99 fillers (env inert in pytest)": tail["rc"]
-        == 0
-        and "1 passed" in tail["out"],
+        "ceiling env probe suite passes at EDITION_PAGES_MAX=2": t2["rc"] == 0
+        and "6 passed" in t2["out"],
+        "ceiling env probe suite also passes at EDITION_PAGES_MAX=999": t999["rc"] == 0
+        and "6 passed" in t999["out"],
     }
-    # All assertions holding *proves the finding*: the env parameter is live in a real
-    # process but inert inside pytest (conftest strips DATABASE_*/SECRETS_KEY and
-    # chdirs off .env, so load_settings() raises and the resolver falls back to
-    # 100; the trio additionally pins the ceiling via the page_ceiling fixture).
     verdict = "PASS_WITH_FINDING" if all(asserts.values()) else "FAIL"
     record(
         "D3",
@@ -604,8 +580,8 @@ def d3(use_memguard: bool) -> None:
         checks,
         asserts,
         [
-            "FINDING: trio cannot detect a broken EDITION_PAGES_MAX env parameter; "
-            "only the fresh-process resolver probe can."
+            "FINDING: pytest conftest strips settings env; only the fresh-process resolver probe"
+            " can detect a broken EDITION_PAGES_MAX."
         ],
     )
 
@@ -626,31 +602,26 @@ def d4(use_memguard: bool) -> None:
         from app.db import to_sync_url
         from tests import db_server as ds
 
-        raw = os.environ.get("TEST_DATABASE_URL")
+        raw = ds.configured_test_url()
         if not raw:
-            for line in (REPO / ".env").read_text().splitlines():
-                if line.startswith("DATABASE_URL="):
-                    raw = line.split("=", 1)[1].strip()
-                    break
-        if not raw:
-            raise AssertionError("no server URL: set TEST_DATABASE_URL or DATABASE_URL in .env")
+            raise AssertionError("no server URL: set TEST_DATABASE_URL (a disposable Postgres)")
         server = make_url(to_sync_url(raw))
         asserts["server is local (scratch creation is safe)"] = ds.is_local(server)
         if not ds.is_local(server):
             raise AssertionError(f"refusing non-local server host={server.host}")
         url = server.set(database=scratch_name)
         head = ds.code_head()
-        old = ds._script_directory().get_revision(head).down_revision
-        if not isinstance(old, str):
-            raise AssertionError(f"head {head} has no single parent revision to stamp: {old!r}")
+        parent = ds._script_directory().get_revision(head).down_revision
+        old = parent if isinstance(parent, str) else None
+        old_label = old or "no Alembic revision"
         ds.create_database(server, scratch_name)
-        m = ds.migrate(url, "stamp", old)
+        m = ds.migrate(url, "stamp", old or "base")
         rev = ds.database_revision(url)
         asserts["scratch stamped at old revision"] = m.returncode == 0 and rev == old
         asserts["old != head"] = old != head
         notes.append(
             f"scratch={scratch_name} host={server.host}:{server.port} "
-            f"stamped={rev} head={head} (stamp only; no downgrade run)"
+            f"stamped={rev or 'base'} head={head} (stamp only; no downgrade run)"
         )
 
         g0 = time.monotonic()
@@ -663,7 +634,7 @@ def d4(use_memguard: bool) -> None:
         pw = server.password or ""
         asserts["guard raises TestDatabaseDriftError"] = guard_err == "TestDatabaseDriftError"
         asserts["guard fast (<10s)"] = guard_s < 10
-        asserts["message names old rev + head"] = old in msg and head in msg
+        asserts["message names old rev + head"] = old_label in msg and head in msg
         asserts["message names remedy: alembic upgrade head via $TEST_DATABASE_URL"] = (
             "upgrade head" in msg
             and 'DATABASE_URL="$TEST_DATABASE_URL"' in msg
@@ -684,7 +655,7 @@ def d4(use_memguard: bool) -> None:
                 "-rs",
                 "backend/tests/test_editions_list_index.py::test_editions_list_index_exists",
             ],
-            env_extra={"TEST_DATABASE_URL": url.render_as_string(hide_password=False)},
+            env_extra={"TEST_DATABASE_URL": ds.dsn(url)},
             timeout_s=120,
             use_memguard=use_memguard,
             log_name="D4-pytest",
@@ -717,7 +688,7 @@ def d4(use_memguard: bool) -> None:
     verdict = "PASS" if all(asserts.values()) else "FAIL"
     record(
         "D4",
-        "scratch DB stamped at head's parent revision; TEST_DATABASE_URL points at it",
+        "scratch DB stamped off head (parent, else base); TEST_DATABASE_URL points at it",
         verdict,
         time.monotonic() - t0,
         checks,
@@ -792,6 +763,9 @@ def d5(use_memguard: bool) -> None:
             for ln in sample
         ),
         "stack sample names the spinning frame": any("spin_forever" in ln for ln in sample),
+        "stack sample excludes watchdog guard frames": not any(
+            "capacity_guard.py" in ln for ln in sample
+        ),
         "stack sample bounded (<=60 lines)": 0 < len(sample) <= STACK_SAMPLE_LIMIT,
         "watchdog fired near deadline and runner recovered (<20s)": 2.9 <= c["wall_s"] < 20,
         "spinning process group reliably dead (pid gone)": group_gone,

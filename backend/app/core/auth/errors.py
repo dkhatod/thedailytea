@@ -85,13 +85,6 @@ class InvalidUsernameError(AuthError):
     http_status = 422
 
 
-class InvalidEmailError(AuthError):
-    """The optional email is not a plausible address."""
-
-    code = "invalid_email"
-    http_status = 422
-
-
 class InvalidTimezoneError(AuthError):
     """The timezone is not an IANA name this host knows."""
 
@@ -107,17 +100,6 @@ class UsernameTakenError(AuthError):
     """
 
     code = "username_taken"
-    http_status = 409
-
-
-class EmailTakenError(AuthError):
-    """Signup collided with an existing email (`users_email_lower_key`).
-
-    Raised by the repository only. The signup service catches it and creates the
-    account without the email, so the API never reports that an email exists.
-    """
-
-    code = "email_taken"
     http_status = 409
 
 

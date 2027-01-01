@@ -20,8 +20,8 @@ from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.type_ground import samples_under
+from tests.curated_critic_fixture import COLS, TOP, page, picture, text, world_of
 from tests.test_curated_critic_art import _codes, _with_picture
-from tests.test_curated_critic_fixture import COLS, TOP, page, picture, text, world_of
 
 #: The run the two sides are measured under: a title lying across a still's top band.
 RUN = (COLS[0], TOP + 40, 300, 60)

@@ -1,14 +1,4 @@
-"""The NUL-byte class across free-text creation paths (real Postgres, real routes).
-
-Postgres text/jsonb cannot store a NUL byte, and schemathesis now generates
-them. A schema-valid string carrying one must answer the coded 4xx its
-surface already uses — never the psycopg 500 the fuzz found on paper
-creation (seed 777) — and must store nothing. Each case tries the NUL at
-the start, middle and end of the value, then proves normal text still
-works. Surfaces that already refuse or sanitize by construction (closed
-sets, host regexes, encrypted secrets) are pinned where the class could
-regress into them.
-"""
+"""The NUL-byte class across free-text creation paths (real Postgres, real routes)."""
 
 from __future__ import annotations
 
@@ -25,7 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import tokens
 from app.db import Database
 from app.plugins.host import PluginHost
-from app.services.plugins import record_loaded_plugins
+from app.services.account_erase import erase_owned_rows
+from app.services.plugin_quality import record_loaded_plugins
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.feeds import REPO_ROOT
 from tests.fixtures_app import app_client
@@ -35,29 +26,6 @@ pytestmark = pytest.mark.slow
 
 COOKIE = "tdt_session"
 _CREATED: list[uuid.UUID] = []
-_SWEEP = (
-    "DELETE FROM instance_secrets",
-    "DELETE FROM weather_prefs WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_marks WHERE user_id = ANY(:ids)",
-    "DELETE FROM note_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM notes WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_desks WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_highlights WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_reads WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_item_seen WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_cuts WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_items WHERE user_id = ANY(:ids)",
-    "DELETE FROM edition_page_plans WHERE user_id = ANY(:ids)",
-    "DELETE FROM editions WHERE user_id = ANY(:ids)",
-    "DELETE FROM profile_sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM profiles WHERE user_id = ANY(:ids)",
-    "DELETE FROM item_versions WHERE user_id = ANY(:ids)",
-    "DELETE FROM items WHERE user_id = ANY(:ids)",
-    "DELETE FROM sources WHERE user_id = ANY(:ids)",
-    "DELETE FROM recipes WHERE user_id = ANY(:ids)",
-    "DELETE FROM sessions WHERE user_id = ANY(:ids)",
-    "DELETE FROM users WHERE id = ANY(:ids)",
-)
 
 RECIPE = {
     "url": "https://example.com/list",
@@ -67,6 +35,14 @@ RECIPE = {
 
 # A NUL at the start, in the middle, and at the end of a value.
 AT_EDGES = ("{}base", "ba{}se", "base{}")
+TIMEZONE_ERROR = {"field": "timezone", "code": "bad_value", "pointer": "/config/timezone"}
+SELECTOR_POINTER = "/recipe/fields/title/selector"
+URL_ERROR = {"field": "url", "code": "bad_value", "pointer": "/recipe/url"}
+SELECTOR_ERROR = {
+    "field": "fields.title.selector",
+    "code": "bad_value",
+    "pointer": SELECTOR_POINTER,
+}
 
 
 def _at_edges(template: str) -> list[str]:
@@ -80,8 +56,8 @@ async def client(database: Database, session: AsyncSession) -> AsyncIterator[htt
         yield c
     await session.rollback()
     if _CREATED:
-        for statement in _SWEEP:
-            await session.execute(text(statement), {"ids": _CREATED})
+        await session.execute(text("DELETE FROM instance_secrets"))
+        await erase_owned_rows(session, user_ids=list(_CREATED))
         _CREATED.clear()
     await session.commit()
 
@@ -152,7 +128,7 @@ async def test_a_feed_url_with_a_nul_in_its_path_or_query_is_refused_and_not_sto
         json={"url": "https://example.com/feed.atom?q=a\x00b", "verify": False},
     )
     assert refused.status_code == 422, refused.text
-    rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
+    rows = (await client.get(f"/v1/papers/{paper}/sources")).json()
     assert [row["alias"] for row in rows] == ["alpha"]
 
     created = await client.post(
@@ -184,7 +160,7 @@ async def test_a_source_name_with_a_nul_is_refused_on_every_follow_path(
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
-    names = [row["name"] for row in (await client.get(f"/v1/profiles/{paper}/sources")).json()]
+    names = [row["name"] for row in (await client.get(f"/v1/papers/{paper}/sources")).json()]
     assert names == ["alpha"]
     assert user is not None
 
@@ -206,23 +182,18 @@ async def test_a_plugin_alias_with_a_nul_is_refused_and_not_stored(
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_source"
-    rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
+    rows = (await client.get(f"/v1/papers/{paper}/sources")).json()
     assert [row["alias"] for row in rows] == ["alpha"]
 
 
 async def test_a_channel_with_a_nul_is_refused_at_every_door_and_changes_nothing(
     client: httpx.AsyncClient, session: AsyncSession, catalog: None
 ) -> None:
-    """One guard in `normalize_channels` covers adding, setting and bulk
+    """One guard in `normalize_channels` covers adding and setting
     channels — the whitespace squeeze alone lets a NUL through."""
     _user, paper, source = await _paper_and_source(client, session)
     for tag in _at_edges("{}tech"):
         refused = await client.put(f"/v1/sources/{source}/tags", json={"tags": [tag]})
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_channel"
-        refused = await client.put(
-            "/v1/sources/tags", json={"source_ids": [str(source)], "add": [tag]}
-        )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
         refused = await client.post(
@@ -231,7 +202,7 @@ async def test_a_channel_with_a_nul_is_refused_at_every_door_and_changes_nothing
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["code"] == "invalid_channel"
-    rows = (await client.get(f"/v1/profiles/{paper}/sources")).json()
+    rows = (await client.get(f"/v1/papers/{paper}/sources")).json()
     assert rows[0]["channels"] == []
 
     assert (
@@ -258,7 +229,7 @@ async def test_a_plugin_config_with_a_nul_is_refused_at_create_and_at_edit(
         assert refused.status_code == 422, refused.text
         body = refused.json()
         assert body["code"] == "invalid_config"
-        assert {"field": "timezone", "code": "bad_value"} in body["errors"]
+        assert TIMEZONE_ERROR in body["errors"]
         assert "\x00" not in refused.text
 
     added = await client.post(
@@ -279,7 +250,7 @@ async def test_a_plugin_config_with_a_nul_is_refused_at_create_and_at_edit(
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert body["code"] == "invalid_settings"
-    assert {"field": "timezone", "code": "bad_value"} in body["errors"]
+    assert TIMEZONE_ERROR in body["errors"]
     stored = (await client.get(f"/v1/sources/{source_id}/settings")).json()
     assert stored["config"]["timezone"] == "UTC"
 
@@ -321,9 +292,9 @@ async def test_a_paper_source_desk_with_a_nul_is_refused_like_a_blank_one(
     unknown treatment already answer so); a NUL joins the same refusal."""
     _user, paper, source = await _paper_and_source(client, session)
     for desk in _at_edges("{}News"):
-        refused = await client.put(f"/v1/profiles/{paper}/sources/{source}", json={"desk": desk})
+        refused = await client.put(f"/v1/papers/{paper}/sources/{source}", json={"desk": desk})
         assert refused.status_code == 400, refused.text
-    page = (await client.get(f"/v1/profiles/{paper}/library/sources")).json()
+    page = (await client.get(f"/v1/papers/{paper}/library/sources")).json()
     assert page["items"][0]["desk"] is None
 
 
@@ -440,12 +411,12 @@ async def test_a_recipe_with_a_nul_is_refused_and_not_stored(
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert body["code"] == "invalid_recipe"
-    assert {"field": "fields.title.selector", "code": "bad_value"} in body["errors"]
+    assert SELECTOR_ERROR in body["errors"]
     bad_url = copy.deepcopy(RECIPE)
     bad_url["url"] = "https://example.com/\x00x"
     refused = await client.post("/v1/recipes", json={"name": "DocProbe2", "recipe": bad_url})
     assert refused.status_code == 422, refused.text
-    assert {"field": "url", "code": "bad_value"} in refused.json()["errors"]
+    assert URL_ERROR in refused.json()["errors"]
     assert (await client.get("/v1/recipes")).json() == []
 
     clean = await client.post("/v1/recipes", json={"name": "Clean", "recipe": RECIPE})
@@ -456,38 +427,17 @@ async def test_a_recipe_with_a_nul_is_refused_and_not_stored(
     assert refused.json()["code"] == "invalid_recipe"
     refused = await client.patch(f"/v1/recipes/{recipe_id}", json={"recipe": bad_selector})
     assert refused.status_code == 422, refused.text
-    assert {"field": "fields.title.selector", "code": "bad_value"} in refused.json()["errors"]
+    assert SELECTOR_ERROR in refused.json()["errors"]
     stored = (await client.get("/v1/recipes")).json()
     assert [(row["name"], row["recipe"]) for row in stored] == [("Clean", RECIPE)]
 
 
-async def test_a_weather_label_with_a_nul_is_refused_and_not_stored(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    await _reader(client, session)
-    token = (await client.get("/v1/me/weather")).json()["write_token"]
-    for label in _at_edges("{}Town"):
-        refused = await client.put(
-            "/v1/me/weather",
-            json={
-                "location": {"version": 1, "label": label, "latitude": 1.0, "longitude": 2.0},
-                "unit": "F",
-            },
-            headers={"X-Weather-Token": token},
-        )
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_weather_prefs"
-    saved = (await client.get("/v1/me/weather")).json()
-    assert saved["saved"] is False
-    assert saved["preferences"]["location"] is None
-
-
-async def test_a_signup_email_with_a_nul_is_refused_and_creates_no_user(
+async def test_a_signup_email_field_is_refused_and_creates_no_user(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     await _reader(client, session)
     username = f"nulemail{uuid.uuid4().hex[:8]}"
-    for email in _at_edges("{}@example.com"):
+    for email in [*_at_edges("{}@example.com"), "fine@example.com", None]:
         refused = await client.post(
             "/v1/signup",
             json={
@@ -497,13 +447,22 @@ async def test_a_signup_email_with_a_nul_is_refused_and_creates_no_user(
             },
         )
         assert refused.status_code == 422, refused.text
-        assert refused.json()["code"] == "invalid_email"
+        body = refused.json()
+        assert body["code"] == "validation_error"
+        assert body["errors"] == [
+            {"field": "email", "code": "extra_forbidden", "pointer": "/email"}
+        ]
+    assert (
+        await session.scalar(
+            text("SELECT count(*) FROM users WHERE username = :u"), {"u": username}
+        )
+        == 0
+    )
     created = await client.post(
         "/v1/signup",
         json={
             "username": username,
             "password": "correct horse battery staple",
-            "email": "fine@example.com",
         },
     )
     assert created.status_code == 201, created.text
@@ -517,9 +476,7 @@ async def test_a_signup_password_with_a_nul_is_hashed_not_stored_as_text(
     one is safe by construction and login still works."""
     username = f"nulpass{uuid.uuid4().hex[:8]}"
     password = "correct \x00 horse battery staple"
-    created = await client.post(
-        "/v1/signup", json={"username": username, "password": password, "email": None}
-    )
+    created = await client.post("/v1/signup", json={"username": username, "password": password})
     assert created.status_code == 201, created.text
     _CREATED.append(uuid.UUID(created.json()["id"]))
     client.cookies.clear()

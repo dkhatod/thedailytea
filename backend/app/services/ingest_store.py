@@ -20,13 +20,14 @@ from app.repositories.pool import PoolRepository
 from app.services.picture_sizes import HeaderBudget, fill_changed
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-# 3: `paywall` joined the allowlist (docs/adr/0070). A claim that changes
+# why: paywall allowlist change appends a version · docs/plugins.md
 # printability now appends a version; an item stored before this lands gets one
 # extra version on its next fetch, which is the only way an append-only store
 # can pick the claim up.
 # 4: `topics` and `coverage` joined the allowlist (DK0557); same one-extra-version cost.
 # 5: `open_at` joined the allowlist; a destination change is a new item version.
-CONTENT_HASH_VERSION = 5
+# why: CONTENT_HASH_VERSION 9 adds Taizen art fields artwork/clear_art/art/logo · docs/plugins.md
+CONTENT_HASH_VERSION = 9
 
 
 def version_row(raw: dict[str, Any]) -> dict[str, Any]:

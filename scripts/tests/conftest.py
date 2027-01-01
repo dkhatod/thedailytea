@@ -37,7 +37,7 @@ def seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     (tmp_path / "runs").mkdir()
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     conn = lake.connect()
     conn.execute("INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('r1', 'runsha', false)")
@@ -64,7 +64,7 @@ def known_reds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     (tmp_path / "runs").mkdir()
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+    from tools.test_visibility import lake  # pyrefly: ignore[missing-import]
 
     mine = "scripts/tests/test_quick.py"
     other = "scripts/tests/test_check_sizes.py"
@@ -128,3 +128,10 @@ def _drill_logs_under_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     the thing to raise.
     """
     monkeypatch.setattr(run_drills, "LOGDIR", tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _clean_github_pr_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GitHub Actions sets GITHUB_BASE_REF=main for every PR job; a test that wants it sets it."""
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)

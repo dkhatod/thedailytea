@@ -1,15 +1,14 @@
 """Paper settings v5 routes (ADR-0126): one Library page, one source link, Memory.
 
-The routes stay thin: the service owns the paper scope and the repository owns
-the SQL. Each mutation commits here; the service never does. Another reader's
-paper or source is a 404, never a 403.
+The routes stay thin: the service owns the paper scope and the repository owns the SQL;
+each mutation commits here, and another reader's paper or source is a 404.
 """
 
 from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin, require_user
@@ -23,8 +22,10 @@ from app.api.v1.source_shapes import (
     PaperSourceOut,
 )
 from app.core.auth.service import AuthenticatedUser
+from app.services.paper_errors import InvalidSourceLinkError
 from app.services.paper_library import (
     change_source,
+    follow_source,
     forget,
     list_library,
     memory,
@@ -36,9 +37,9 @@ router = APIRouter(
 )
 
 
-@router.get("/profiles/{profile_id}/library/sources", response_model=LibraryPageOut)
+@router.get("/papers/{paper_id}/library/sources", response_model=LibraryPageOut)
 async def get_library_sources(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
     q: str = Query(default="", max_length=100),
@@ -53,16 +54,14 @@ async def get_library_sources(
     after_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=25, ge=1, le=100),
 ) -> LibraryPageOut:
-    """One keyset page of this paper's Library, with counts for the scope.
+    """One keyset page of this paper's Library; the first page carries the summary.
 
-    The page is sorted on `lower(name), id`, so the cursor is the lowercased
-    name of the last row. `all_sources` reaches the whole account; the link
-    fields still describe this paper.
+    Sorted on `lower(name), id`; `all_sources` covers the account; link fields stay this paper's.
     """
     result = await list_library(
         session,
         user_id=user.id,
-        profile_id=profile_id,
+        profile_id=paper_id,
         q=q,
         desk=desk,
         kind=kind,
@@ -94,27 +93,29 @@ async def get_library_sources(
         for source in result.page.items
     ]
     last = result.page.items[-1] if len(result.page.items) == limit else None
-    summary = result.summary
+    source_summary = result.summary
     return LibraryPageOut(
         items=items,
         total=result.page.total,
         next_name=last.name.lower() if last else None,
         next_id=last.id if last else None,
-        summary=LibrarySummaryOut(
-            total=summary.total,
-            in_paper=summary.in_paper,
-            changed=summary.changed,
-            failing=summary.failing,
-            quiet=summary.quiet,
-            by_desk=[LibraryCountOut(key=c.key, count=c.count) for c in summary.by_desk],
-            by_kind=[LibraryCountOut(key=c.key, count=c.count) for c in summary.by_kind],
+        summary=None
+        if source_summary is None
+        else LibrarySummaryOut(
+            total=source_summary.total,
+            in_paper=source_summary.in_paper,
+            changed=source_summary.changed,
+            failing=source_summary.failing,
+            quiet=source_summary.quiet,
+            by_desk=[LibraryCountOut(key=c.key, count=c.count) for c in source_summary.by_desk],
+            by_kind=[LibraryCountOut(key=c.key, count=c.count) for c in source_summary.by_kind],
         ),
     )
 
 
-@router.put("/profiles/{profile_id}/sources/{source_id}", response_model=PaperSourceOut)
+@router.put("/papers/{paper_id}/sources/{source_id}", response_model=PaperSourceOut)
 async def put_paper_source(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     source_id: uuid.UUID,
     body: PaperSourceChange,
     user: AuthenticatedUser = Depends(current_user),
@@ -135,16 +136,16 @@ async def put_paper_source(
         link = await change_source(
             session,
             user_id=user.id,
-            profile_id=profile_id,
+            profile_id=paper_id,
             source_id=source_id,
             **changes,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise InvalidSourceLinkError() from exc
     await session.commit()
     return PaperSourceOut(
         source_id=link.source_id,
-        profile_id=link.profile_id,
+        paper_id=link.paper_id,
         alias=link.alias,
         desk=link.desk,
         treatment=link.treatment,
@@ -152,38 +153,75 @@ async def put_paper_source(
     )
 
 
-@router.delete("/profiles/{profile_id}/sources/{source_id}", status_code=204)
+@router.post("/papers/{paper_id}/sources/{source_id}", response_model=PaperSourceOut)
+async def post_paper_source(
+    paper_id: uuid.UUID,
+    source_id: uuid.UUID,
+    body: PaperSourceChange,
+    alias: str | None = Query(default=None, max_length=32),
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PaperSourceOut:
+    """Follow or restore one live account source on this paper with its saved choices."""
+    changes: dict[str, object] = {
+        name: getattr(body, name)
+        for name in ("desk", "treatment", "muted")
+        if name in body.model_fields_set
+    }
+    try:
+        link = await follow_source(
+            session,
+            user_id=user.id,
+            profile_id=paper_id,
+            source_id=source_id,
+            alias=alias,
+            **changes,
+        )
+    except ValueError as exc:
+        raise InvalidSourceLinkError() from exc
+    await session.commit()
+    return PaperSourceOut(
+        source_id=link.source_id,
+        paper_id=link.paper_id,
+        alias=link.alias,
+        desk=link.desk,
+        treatment=link.treatment,
+        muted=link.muted,
+    )
+
+
+@router.delete("/papers/{paper_id}/sources/{source_id}", status_code=204)
 async def delete_paper_source(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     source_id: uuid.UUID,
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     """Remove this paper's link. The account keeps the source."""
-    await remove_source(session, user_id=user.id, profile_id=profile_id, source_id=source_id)
+    await remove_source(session, user_id=user.id, profile_id=paper_id, source_id=source_id)
     await session.commit()
     return Response(status_code=204)
 
 
-@router.get("/profiles/{profile_id}/memory", response_model=MemoryOut)
+@router.get("/papers/{paper_id}/memory", response_model=MemoryOut)
 async def get_paper_memory(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> MemoryOut:
     """This paper's recent editions and this reader's opens, never another paper's."""
-    report = await memory(session, user_id=user.id, profile_id=profile_id)
+    report = await memory(session, user_id=user.id, profile_id=paper_id)
     return MemoryOut(placed=report.placed, opened=report.opened, editions=report.editions)
 
 
-@router.delete("/profiles/{profile_id}/memory", status_code=204)
+@router.delete("/papers/{paper_id}/memory", status_code=204)
 async def forget_paper_what_i_opened(
-    profile_id: uuid.UUID,
+    paper_id: uuid.UUID,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
     """Forget this reader's opens in this paper; printed editions are untouched."""
-    await forget(session, user_id=user.id, profile_id=profile_id)
+    await forget(session, user_id=user.id, profile_id=paper_id)
     await session.commit()

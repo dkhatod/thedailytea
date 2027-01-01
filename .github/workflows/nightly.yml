@@ -28,6 +28,9 @@
 #
 # A failure here is a report, not a merge gate. Nothing waits on it.
 name: nightly
+# The logical checked-ref identity, shared by concurrency, the lake lineage lookup and every
+# explicit ref dispatch: empty input and -f ref=<same branch> resolve one key.
+run-name: ${{ github.event.inputs.ref || github.ref_name }}
 
 on:
   schedule:
@@ -37,10 +40,16 @@ on:
   # The useful second half of a schedule: a red nightly can be re-run after the
   # fix instead of waiting a day.
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Ref to check; empty uses the dispatched ref. Use revamp/backend-revamp for an explicit revamp comparison."
+        required: false
+        default: ""
+        type: string
 
-# A re-run supersedes an older one on the same ref.
+# A re-run supersedes an older one on the same logical ref (branch name, not full ref).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.inputs.ref || github.ref_name }}
   cancel-in-progress: true
 
 # Nothing here writes except the Monday lake GC job, whose
@@ -59,6 +68,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
@@ -90,6 +100,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
@@ -131,7 +142,7 @@ jobs:
     # of cancelling means a queued run merges from the chain head its
     # predecessor just uploaded -- never from the same prev in parallel.
     concurrency:
-      group: nightly-lake-${{ github.ref }}
+      group: nightly-lake-${{ github.event.inputs.ref || github.ref_name }}
       cancel-in-progress: false
     # actions:read finds/downloads the previous lake. contents:read
     # rides along because listing a scope nils every unlisted one and
@@ -176,6 +187,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -205,7 +217,7 @@ jobs:
       - name: Backend tests with nightly coverage (observed)
         run: |
           coverage_rc=0
-          TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
+          TDT_COVERAGE_NIGHTLY=1 uv run python tools/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
           echo "NIGHTLY_COVERAGE_RC=$coverage_rc" >> "$GITHUB_ENV"
           if [ "$coverage_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
@@ -233,7 +245,7 @@ jobs:
         working-directory: frontend
         run: |
           fe_coverage_rc=0
-          TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run || fe_coverage_rc=$?
+          TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../tools/observe run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run || fe_coverage_rc=$?
           echo "NIGHTLY_FRONTEND_COVERAGE_RC=$fe_coverage_rc" >> "$GITHUB_ENV"
           if [ "$fe_coverage_rc" -eq 2 ]; then
             echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
@@ -244,7 +256,7 @@ jobs:
       - name: Ingest visibility lake
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe ingest
+        run: uv run python tools/observe ingest
       - name: Upload visibility evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -268,12 +280,14 @@ jobs:
       # always() + continue-on-error and writes no *_RC var, so a broken
       # chain degrades history, never the verdict below.
       # A1 (spike assumption, unverified until the first scheduled run
-      # proves it): the runs API lists this branch's completed runs
-      # newest-first and the artifacts API shows non-expired artifacts,
-      # so the first hit holding a nightly-lake-* artifact is the chain
-      # head. The current run id is excluded, so a re-run starts from
-      # the previous run's head (its own earlier attempt's lake survives
-      # only as that attempt's evidence artifact).
+      # proves it): the runs API lists this logical ref's completed runs
+      # newest-first (run-name carries the canonical checked ref, so a
+      # divergent dispatch branch stays in the same lineage) and the
+      # artifacts API shows non-expired artifacts, so the first hit holding
+      # a nightly-lake-* artifact is the chain head. The current run id is
+      # excluded, so a re-run starts from the previous run's head (its own
+      # earlier attempt's lake survives only as that attempt's evidence
+      # artifact).
       - name: Find previous nightly lake
         if: always()
         continue-on-error: true
@@ -281,10 +295,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          REF_NAME: ${{ github.ref_name }}
+          REF_NAME: ${{ github.event.inputs.ref || github.ref_name }}
         run: |
           runs_json=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?status=completed&per_page=10")
-          run_ids=$(printf '%s' "$runs_json" | jq -r --argjson current_id "$RUN_ID" --arg branch "$REF_NAME" '.workflow_runs[] | select(.id != $current_id) | select(.head_branch == $branch) | .id')
+          run_ids=$(printf '%s' "$runs_json" | jq -r --argjson current_id "$RUN_ID" --arg branch "$REF_NAME" '.workflow_runs[] | select(.id != $current_id) | select(.display_title == $branch) | .id')
           prev_run_id=""
           prev_artifact_name=""
           for run_id in $run_ids; do
@@ -339,7 +353,7 @@ jobs:
           mkdir -p .cache/tdt-visibility
           if [ -f prev-lake/visibility.duckdb ]; then
             cp prev-lake/visibility.duckdb .cache/tdt-visibility/visibility.duckdb
-            if uv run python harness/bin/observe ingest --from tonight-lake.duckdb; then
+            if uv run python tools/observe ingest --from tonight-lake.duckdb; then
               echo "merged tonight into the previous nightly lake"
             else
               echo "::warning title=nightly lake::Merge of tonight into the previous lake failed; tonight becomes the fresh chain head."
@@ -367,8 +381,8 @@ jobs:
             echo "::warning title=nightly lake::No accumulated lake to prune; skipping."
             exit 0
           fi
-          PYTHONPATH=harness/bin uv run python -c "
-          from tdt_test_visibility.lake import connect, prune_lake
+          PYTHONPATH=. uv run python -c "
+          from tools.test_visibility.lake import connect, prune_lake
           conn = connect()
           try:
               pruned = prune_lake(conn)
@@ -446,61 +460,42 @@ jobs:
       - name: Worth report (advisory, never blocks)
         if: always()
         continue-on-error: true
-        run: uv run python scripts/test_value.py --report --out harness/report/test-value.md
+        run: uv run python scripts/test_value.py --report --out "$RUNNER_TEMP/test-value.md"
       - name: Upload worth report
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nightly-test-value-${{ github.run_id }}-${{ github.run_attempt }}
-          path: harness/report/test-value.md
+          path: ${{ runner.temp }}/test-value.md
           if-no-files-found: warn
           retention-days: 90
-      # Selector escape-rate, shadow-only: score the latest recorded
-      # selection (selection_runs in the accumulated lake, recorded by
-      # verify.yml PR runs) against later runs via compute_escapes,
-      # which persists escaped_* back onto that row, and print one
-      # summary line. Thresholds are REPORTED not gated (from the
-      # spike: warn >=1 escape/30 PRs or rate>2% (n>=50 pairs),
-      # hold >5%; gating decision after >=12 evaluated windows,
-      # separate change) -- so this step never blocks the night:
-      # continue-on-error, writes no $GITHUB_ENV, and the snippet
-      # itself catches every exception, warns, and exits 0 (no recorded
-      # selections yet prints the shadow-clock line instead). The
-      # verdict below reads only the recorded coverage rc. Runs after
-      # the accumulated upload (the merged lake it scores is already
-      # packaged) and before the warn-only error budget, which keeps
-      # its place behind it; the nightly log line, recomputed each
-      # night over the accumulated lake, is the shadow signal.
+      # Selector escape-rate, shadow-only: score the last recorded nodeid
+      # selections in the accumulated lake against clean `land-suite`
+      # truth runs at their head_sha through the one CLI owner
+      # (scripts/escape_rate.py -> impact_numbers.escape_report). It
+      # prints NOT MEASURED until both a selection and a truth run exist;
+      # selection_runs travels across federation, so a merged lake's
+      # selection reaches this accumulated chain. Thresholds are REPORTED
+      # not gated (from the spike: warn >=1 escape/30 PRs or rate>2% (n>=50 pairs),
+      # hold >5%; gating decision after >=12 evaluated windows, separate change)
+      # -- so this step never blocks the night:
+      # continue-on-error, writes no $GITHUB_ENV, and the command catches
+      # every failure, warns, and exits 0. The verdict below reads only
+      # the recorded coverage rc. Runs after the accumulated upload (the
+      # merged lake it scores is already packaged) and before the
+      # warn-only error budget, which keeps its place behind it; the
+      # nightly log line, recomputed each night over the accumulated
+      # lake, is the shadow signal.
       - name: Compute selector escapes (shadow)
         if: always()
         continue-on-error: true
         run: |
-          PYTHONPATH=harness/bin uv run python -c "
-          try:
-              from tdt_test_visibility.lake import connect
-              from tdt_test_visibility.selector import compute_escapes
-              conn = connect()
-              try:
-                  row = conn.execute(
-                      'SELECT run_id FROM selection_runs'
-                      ' ORDER BY created_at DESC, run_id DESC LIMIT 1'
-                  ).fetchone()
-                  if row is None:
-                      print('escapes: no recorded selections yet (shadow clock starts with first PR)')
-                  else:
-                      result = compute_escapes(conn, row[0])
-                      conn.execute('CHECKPOINT')
-                      escaped = result['escaped']
-                      excused = result['excused']
-                      rate_pct = result['rate'] * 100
-                      failures_total = result['failures_total']
-                      print(f'escapes: escaped={escaped} excused={excused} rate={rate_pct:.2f}% (failures_total={failures_total})')
-              finally:
-                  conn.close()
-          except Exception as exc:
-              print(f'::warning title=selector escapes::escapes computation failed (shadow only, not gating): {exc}')
-          "
+          uv run python scripts/escape_rate.py || {
+            status=$?
+            echo "::warning title=selector escapes::escape-rate exited $status (shadow only, not gating)"
+            exit 0
+          }
       # Nightly error budget, warn-only phase 1 -- plain report, no
       # strict flag: the verdict table prints in the log (BREACH rows
       # included), the step exits 0, and continue-on-error keeps even a
@@ -531,7 +526,7 @@ jobs:
       - name: Error budget at window 3 (warn-only)
         if: always()
         continue-on-error: true
-        run: uv run python harness/bin/observe report error-budget --runs-window 3
+        run: uv run python tools/observe report error-budget --runs-window 3
       - name: Coverage verdict (observed rc)
         if: always()
         run: |
@@ -597,6 +592,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -626,7 +622,7 @@ jobs:
   # crashed. `make drills` runs all four when a Postgres is reachable
   # (~15 s of drills; the job is mostly sync + service start). This
   # workflow provisions no services for e2e, but D4 stamps a scratch
-  # database at head's parent revision and proves the drift guard needs
+  # database off head (parent, else base) and proves the drift guard needs
   # a live server -- so this job carries verify.yml's Postgres shape
   # and runs the full set, rather than splitting D4 away and letting
   # the nightly claim a proof it never ran.
@@ -668,6 +664,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -696,10 +693,10 @@ jobs:
   # fuzzes the ASGI app behind a cookie-injecting wrapper. The seed rotates
   # daily; accepted failure classes live in the baseline, keyed by
   # operation+check+status so they hold at any seed: ST202 on POST
-  # /v1/profiles (the free-form layout is validated server-side, so
+  # /v1/papers (the free-form layout is validated server-side, so
   # schema-valid layouts are rightly rejected), ST103 404 on the editions
-  # list (fuzzed profile ids that do not exist, until seeded ids exist),
-  # and ST103 400 on POST /v1/profiles (malformed-JSON bodies the coverage
+  # list (fuzzed paper ids that do not exist, until seeded ids exist),
+  # and ST103 400 on POST /v1/papers (malformed-JSON bodies the coverage
   # phase mutates into existence). Excluded checks, each for a stated
   # reason: content_type_conformance (errors are problem+json by design,
   # the spec declares application/json — one global mismatch, not per-op
@@ -707,7 +704,7 @@ jobs:
   # deliberate and undeclared), ignored_auth and
   # object_level_authorization (the injected cookie makes auth-replay
   # checks meaningless; foreign-resource 404s are the backend tests' job).
-  # NUL generation stays on: profile validation rejects NUL strings with
+  # NUL generation stays on: paper validation rejects NUL strings with
   # a 422 (the paper name in `services/papers.py`, layout strings in
   # `services/layouts.py`), so the seed-777 psycopg 500 cannot recur —
   # Postgres text/jsonb cannot store NUL at all.
@@ -752,6 +749,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -782,10 +780,10 @@ jobs:
           seed=$(( $(date +%s) % 100000 ))
           uv run schemathesis run ./openapi.json \
             --app harness.tests.schemathesis_app:app_wrapper \
-            --include-operation-id post_paper_v1_profiles_post \
-            --include-operation-id list_user_papers_v1_profiles_get \
+            --include-operation-id post_paper_v1_papers_post \
+            --include-operation-id list_user_papers_v1_papers_get \
             --include-operation-id get_providers_v1_connections_providers_get \
-            --include-operation-id list_editions_v1_profiles__profile_id__editions_get \
+            --include-operation-id list_editions_v1_papers__paper_id__editions_get \
             --exclude-checks content_type_conformance,response_headers_conformance,ignored_auth,object_level_authorization \
             -n 20 -w 1 --seed "$seed" \
             --baseline harness/tests/schemathesis-baseline.json
@@ -804,6 +802,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -848,6 +847,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
           # Full history: `make selftest` runs the git-history instruments (impact-base, life,
           # parameter-proofs, escapes) whose answers read commits a default shallow checkout does not
           # have (nightly 49819398551). verify.yml's backend job asks for the same for its seam.
@@ -883,7 +883,9 @@ jobs:
       # target the audit had already DEMOTEd) and `harness/bin/claims.py` with no row at all - three
       # reds in a gate nothing ran. A manifest no job executes is a list, not a gate.
       - name: Instrument registry (make selftest)
-        run: make selftest
+        run: make selftest ARGS="--skip-own-budget"
+      - name: Parameter proofs (own 90 s budget)
+        run: make selftest ARGS="--only parameter-proofs"
       # A worktree of the same revision, so the mutation lands somewhere
       # disposable: `--detach` means no branch is ever left pointing at a
       # mutated tree. The sync is explicit so a lock drift fails on its own line
@@ -917,7 +919,8 @@ jobs:
     # 2027-01-31; no fixed 3.x release exists and scrapling[fetchers] needs it for
     # the render path), kept verbatim so a night is red for a NEW advisory only,
     # never for the known-unfixable one that already has an owner and an expiry
-    # date. PYSEC-2026-4403..4406.
+    # date. PYSEC-2026-4403..4406. The owner-approved Pillow exception (2026-12-22)
+    # is documented in the audit step below.
     #
     # Its own job beside guards, e2e, coverage, drills and schemathesis: dependency
     # news is not test news, and neither step may write the coverage lane's rc.
@@ -927,6 +930,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -943,10 +947,18 @@ jobs:
       # not a floating `uvx pip-audit@x.y.z` the night cannot reproduce.
       - name: Audit tonight's lock (pip-audit, PyPI CVEs)
         run: |
+          # OWNER-APPROVED 2026-12-22 (narrow exception for this advisory only):
+          # Pillow 13.0.0 is latest on PyPI and the advisory's last_affected for
+          # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (ImageMath INT32_MIN / -1), so no
+          # fixed release exists. App exposure: no code in this tree imports
+          # ImageMath or divides/mods mode-I TIFF pixels; Pillow is used for
+          # decode/resize/filter/quantize only. Expiry/review 2027-01-31; remove
+          # this --ignore-vuln as soon as a fixed Pillow release ships.
           uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
           uv run pip-audit --disable-pip \
             --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940 \
             -r /tmp/tdt-reqs.txt
 
   # --- The harness suite that ran in no workflow (nightly-reds) ---------------
@@ -972,6 +984,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.inputs.ref || github.sha }}
+          fetch-depth: 0
       # v4 is an annotated tag: pin the commit it points to (38f3f104 =
       # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
@@ -980,6 +994,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Install ripgrep
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
       # The report is written where the artifact can reach it, and the console log
       # is the same bytes: GitHub's default bash shell is `bash -e` without
       # pipefail, so the pipe would otherwise report `tee`'s exit code and hand a

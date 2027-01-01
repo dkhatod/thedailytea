@@ -39,7 +39,7 @@ import tempfile
 import time
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -388,6 +388,7 @@ async def main(args: argparse.Namespace) -> None:
 
     from app import db
     from app.config import load_settings
+    from app.core.scheduler_policy import SchedulerPolicy
     from app.fetch.render import RenderService
     from app.services.completeness import paper_summary, probe_debt, probe_scorecard
     from app.services.compose import ComposeService
@@ -421,14 +422,9 @@ async def main(args: argparse.Namespace) -> None:
 
     async with sf() as session:
         user_id = (
-            await session.execute(sql("select user_id from profiles where id=:p"), {"p": pid})
+            await session.execute(sql("select user_id from papers where id=:p"), {"p": pid})
         ).scalar_one()
-        await session.execute(sql("update profiles set next_compose_at = null"))
-        if args.trigger == "manual" and not args.first_edition:
-            await session.execute(
-                sql("delete from profile_item_seen where profile_id=:p and user_id=:u"),
-                {"p": pid, "u": user_id},
-            )
+        await session.execute(sql("update papers set next_compose_at = null"))
         if args.trigger == "schedule":
             from app.services.jobs import enqueue
 
@@ -478,7 +474,7 @@ async def main(args: argparse.Namespace) -> None:
                 sf,
                 f"grab-worker-{args.issue}",
                 plugins=plugins,
-                lead=timedelta(minutes=settings.ingest_lead_time_minutes),
+                policy=SchedulerPolicy.from_settings(settings),
                 secrets_key=settings.secrets_key.get_secret_value(),
                 render=RenderService(),
                 provider_apps=provider_apps,
@@ -518,7 +514,8 @@ async def main(args: argparse.Namespace) -> None:
     async with sf() as session:
         job_row = (
             await session.execute(
-                sql("select state, last_error from jobs where id=:i"), {"i": job_id}
+                sql("select state, error->>'code' as last_error from jobs where id=:i"),
+                {"i": job_id},
             )
         ).one()
         runs = (

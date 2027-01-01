@@ -1,4 +1,4 @@
-# plugins/youtube/plugin.toml: first-party YouTube plugin (docs/adr/0046).
+# plugins/youtube/plugin.toml: first-party YouTube plugin (docs/plugins.md).
 #
 # Follows one YouTube channel or playlist (a video link follows its channel)
 # and returns one `video@1` item per video, with everything YouTube says about
@@ -19,3 +19,18 @@ timeout_s = 60
 
 [config]
 schema = "config.schema.json"
+
+[capabilities]
+url_extract = true
+setup_input = "handle_or_link"
+
+[capabilities.name_search]
+mode = "name"
+requires = "api_key"
+
+[capabilities.preview]
+name = true
+url = true
+
+[behaviours]
+capabilities = ["own_channel"]

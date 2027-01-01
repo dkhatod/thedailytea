@@ -133,12 +133,49 @@ async def pay_page_need(
         return empty
 
 
+async def pay_page_need_detached(
+    session_factory: Any,
+    *,
+    user_id: uuid.UUID,
+    printed: Iterable[str],
+    http: Any = None,
+    limit: int | None = None,
+    now: float | None = None,
+) -> dict[str, int]:
+    """Read the owed rows in a short session, then fetch/decode with no transaction open."""
+    printed_set = frozenset(address.strip() for address in printed if address and address.strip())
+    empty = {"owed": 0, "measured": 0, "known": 0, "failed": 0}
+    if not printed_set:
+        return empty
+    cap = len(printed_set) if limit is None else max(0, min(limit, len(printed_set)))
+    try:
+        async with session_factory() as read_session:
+            owed = await owed_rows(
+                read_session, user_id=user_id, limit=cap, only=printed_set, now=now
+            )
+        if not owed:
+            return empty
+        chosen = cheap_passes(len(owed))
+        if http is None:
+            from app.fetch import build_client
+
+            async with build_client(max_bytes=picture_sizes.MAX_DECODE_BYTES) as client:
+                return await measure_owed(
+                    owed, picture_sizes._whole_from(client), passes=chosen, now=now
+                )
+        return await measure_owed(owed, picture_sizes._whole_from(http), passes=chosen, now=now)
+    except Exception as exc:
+        logger.warning("page-need pictures: %s", type(exc).__name__)
+        return empty
+
+
 def page_need_hook(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
     http: Any = None,
     record: Callable[[str, float, str], None] | None = None,
+    session_factory: Any = None,
 ) -> Callable[[Any], Awaitable[None]]:
     """The `ComposeService.compose(after_plan=…)` hook: pay the plan's printed-and-owed set."""
 
@@ -149,7 +186,12 @@ def page_need_hook(
         if isinstance(page_plans, Mapping):
             plans.extend(page_plans.values())
         printed = printed_addresses(*plans)
-        stats = await pay_page_need(session, user_id=user_id, printed=printed, http=http)
+        if session_factory is not None:
+            stats = await pay_page_need_detached(
+                session_factory, user_id=user_id, printed=printed, http=http
+            )
+        else:
+            stats = await pay_page_need(session, user_id=user_id, printed=printed, http=http)
         if record is not None:
             record("page-need", started, "ok")
         if stats.get("measured") or stats.get("failed"):
@@ -162,6 +204,7 @@ __all__ = [
     "owed_from_pictures",
     "page_need_hook",
     "pay_page_need",
+    "pay_page_need_detached",
     "printed_addresses",
     "printed_owed",
     "printed_pictures",

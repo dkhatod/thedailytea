@@ -77,7 +77,7 @@ def _uninvoked[T: Declared](rows: Sequence[T]) -> list[T]:
 def deletion_queue[T: Declared](
     rows: Sequence[T], derived: frozenset[str] | None = None
 ) -> tuple[T, ...]:
-    """The rows the bar retires: nothing invokes it and nothing reads it (MANAGER.md, 14 Dec).
+    """The rows the bar retires: nothing invokes it and nothing reads it (14 Dec).
 
     Membership is **derived, not declared**. A row declares `manual`/0 and the tree may still run
     the target - through an `[[instrument]]` row or a workflow - so the two mechanical facts are

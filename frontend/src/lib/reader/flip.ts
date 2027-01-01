@@ -1,5 +1,5 @@
 /**
- * The magazine leaf (docs/reader-rebuild-design.md (Camera and movement)).
+ * The magazine leaf (docs/reader.md (Camera and movement)).
  *
  * A turn builds the leaf once and drives it with a requestAnimationFrame
  * loop. This file owns the leaf's shape, its easing, the camera travel and

@@ -30,6 +30,8 @@ from app.services.picture_owed import (
 from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget
 from app.services.picture_sizes import Decoded
 
+pytestmark = pytest.mark.heavy
+
 ADDRESS = "https://img.test/slice-lead.jpg"
 
 

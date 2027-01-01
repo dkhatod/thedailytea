@@ -68,12 +68,8 @@ def to_async_url(url: str) -> str:
             return url
     if url.startswith("postgresql://"):
         return ASYNC_SCHEME + url.removeprefix("postgresql://")
-    if url.startswith("postgres://"):
-        # Some providers (Heroku, Render) still hand out this legacy scheme.
-        return ASYNC_SCHEME + url.removeprefix("postgres://")
     raise ValueError(
-        f"unsupported database URL scheme in {url.split('://')[0]!r}; "
-        "expected postgresql:// or postgres://"
+        f"unsupported database URL scheme in {url.split('://')[0]!r}; expected postgresql://"
     )
 
 

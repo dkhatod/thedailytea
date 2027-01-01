@@ -11,6 +11,7 @@
  * - one moderate speculation rule prefetches the neighbouring older edition only — never
  *   the whole archive (20 links -> 19 prerendered was the rejected shape, §8 R4).
  */
+import { validSelection, planUrlForFrame, type FrameSelection } from '../layout/frames';
 import { readerPath } from '../paper/routes';
 
 /** The curated house faces drawn on every first sheet (display/billing/furniture + body). */
@@ -32,6 +33,7 @@ export interface EditionHintsInput {
 	slug: string;
 	/** `/api/editions/{id}/plan/a4` for a curated edition, null otherwise. */
 	planUrl: string | null;
+	frames: FrameSelection | null;
 	/** The neighbouring older edition number, if the paper has one. */
 	previous: number | null;
 }
@@ -42,16 +44,34 @@ export interface EditionHints {
 	speculation: string | null;
 }
 
+function frameMedia(frames: FrameSelection, index: number): string | undefined {
+	const frame = frames[index];
+	if (!frame) return undefined;
+	const next = frames[index + 1];
+	const parts: string[] = [];
+	if (frame.minWidthPx > 0) parts.push(`(min-width: ${frame.minWidthPx}px)`);
+	if (next) parts.push(`(width < ${next.minWidthPx}px)`);
+	return parts.length > 0 ? parts.join(' and ') : undefined;
+}
+
 export function editionHeadHints(input: EditionHintsInput): EditionHints {
 	const preloads: HeadHint[] = [];
-	if (input.planUrl) {
-		preloads.push({
-			rel: 'preload',
-			href: `${input.planUrl}?page=1`,
-			as: 'fetch',
-			crossorigin: 'use-credentials',
-			media: '(min-width: 700px)'
-		});
+	const planUrl = input.planUrl;
+	if (planUrl) {
+		const frames = validSelection(input.frames);
+		if (frames) {
+			frames.forEach((frame, index) => {
+				const media = frameMedia(frames, index);
+				const hint: HeadHint = {
+					rel: 'preload',
+					href: `${planUrlForFrame(planUrl, frame.frameId)}?page=1`,
+					as: 'fetch',
+					crossorigin: 'use-credentials'
+				};
+				if (media) hint.media = media;
+				preloads.push(hint);
+			});
+		}
 		for (const href of CURATED_FIRST_SHEET_FACES) {
 			preloads.push({
 				rel: 'preload',

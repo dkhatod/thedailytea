@@ -7,13 +7,14 @@ questions, and every answer is pages rather than a number:
     uv run python scripts/probes/engine_ab.py --day live-2026-11-16 --also-desk-free --pin 1
 
     # any style parameter as data, paired against the shipped ladder
-    uv run python scripts/probes/engine_ab.py --day 2026-11-30 --restyle 'fit.scale_steps=[-0.5]'
+    uv run python scripts/probes/engine_ab.py --day day-2026-11-30 \
+        --restyle 'fit.scale_steps=[-0.5]'
 
     # an identity claim, as a test: red if any compared page moves
     uv run python scripts/probes/engine_ab.py --day live-2026-11-16 --expect identical
 
     # twenty pages of a night that is not in the corpus's `real/` (a bare date resolves)
-    uv run python scripts/probes/engine_ab.py --day 2026-11-30 --pages 1,2,3 --out /tmp/ab
+    uv run python scripts/probes/engine_ab.py --day day-2026-11-30 --pages 1,2,3 --out /tmp/ab
 
 Every engine is a **composition of the same day**, so no pair ever compares two papers: the desks
 axis and the pin axis are held fixed within a pair, and the label states both. Two papers of one
@@ -80,14 +81,14 @@ from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
 from app.curated.styles import load_style  # noqa: E402
 
 #: Where an evidence run writes: one path, stated once, resolved against the tree that reads it.
-EVIDENCE = Path("harness-local") / "agent-workflow" / "evidence" / "engine-ab"
+EVIDENCE = Path("harness-local") / "evidence" / "engine-ab"
 
 
 def _worktrees(start: Path) -> list[Path]:
     """Every checkout that shares `start`'s git directory, the primary one first.
 
     `git worktree list` is the only thing that knows this: the repository's common dir may live
-    outside every checkout (`tea-pgstack` borrows `thedailytea/.git`), so a `.git` path is not a
+    outside every checkout, so a `.git` path is not a
     tree path, and `--show-toplevel` names the worktree you are standing in, which is the one place
     an owner does not look.
     """
@@ -483,7 +484,7 @@ def _readme(
         "",
         "```",
         "python scripts/probes/engine_ab.py --day live-2026-11-16 --also-desk-free --pin 1 \\",
-        "    --out harness-local/agent-workflow/scratch/engine-ab",
+        "    --out harness-local/evidence/engine-ab",
         "```",
         "",
         "| engine | day class | step | pages | compositions | seconds | peak MB |",

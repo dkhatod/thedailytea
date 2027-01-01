@@ -16,11 +16,11 @@ both the source and its link, so another reader's source is simply not found.
 `user_id` is on every table statement below, including the aggregate subqueries.
 
 **Scales to 10,000 sources.** The page is a keyset over `(lower(name), id)`:
-`sources_user_name_idx` makes it an index scan, and the page's total count is a
-window function over the same filtered set, so one statement answers both. The
+`sources_user_name_idx` makes the page an index scan with limit pushdown and a
+scalar count in the same statement keeps the remaining total exact. The
 "quiet" filter and the "last produced" column read `items_source_created_idx`
 as one backward index probe per source. `backend/tests/test_library_scale_db.py`
-seeds 10,000 sources and records the times.
+seeds 5,001 sources without planner statistics and pins the index-lookup walk.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ class PaperSource:
     """A paper's link to one source, after a change."""
 
     source_id: uuid.UUID
-    profile_id: uuid.UUID
+    paper_id: uuid.UUID
     alias: str
     desk: str | None
     treatment: str | None
@@ -135,17 +135,12 @@ class LibrarySummary:
     quiet: int
     by_desk: list[Count]
     by_kind: list[Count]
-    by_bundle: list[Count]
 
 
-# The account's live sources, this paper's link (when a paper is named), the
-# worker's health, the plugin's declared kinds and the source's newest item.
-# Aliased once here so every statement below reads the same shape.
-_FROM = (
-    " FROM sources s"
-    " LEFT JOIN profile_sources ps ON ps.source_id = s.id"
-    "   AND ps.user_id = s.user_id AND ps.profile_id = :paper_id"
-    " LEFT JOIN source_state st ON st.source_id = s.id"
+_JOINS = (
+    " LEFT JOIN LATERAL (SELECT * FROM paper_sources ps WHERE ps.paper_id = :paper_id"
+    "   AND ps.source_id = s.id AND ps.user_id = s.user_id LIMIT 1) ps ON true"
+    " LEFT JOIN source_state st ON st.source_id = s.id AND st.user_id = s.user_id"
     " LEFT JOIN plugins p ON p.id = s.plugin_id"
     " LEFT JOIN LATERAL ("
     "   SELECT coalesce("
@@ -160,104 +155,140 @@ _FROM = (
     "   WHERE i.source_id = s.id AND i.user_id = s.user_id"
     " ) li ON true"
 )
-
-# A filter that is off is a constant `false`, so the planner folds it away and a
-# keyset page never pays for a chip the reader did not press.
+_FROM = " FROM sources s" + _JOINS
+_FIELDS = (
+    "s.id, s.plugin_id, s.name, s.config -> 'url' AS url, s.tags,"
+    " coalesce(st.health, 'unknown') AS health,"
+    " ps.alias, ps.section_key AS desk, ps.treatment, coalesce(ps.muted, false) AS muted,"
+    " (ps.source_id IS NOT NULL) AS in_paper,"
+    " (ps.section_key IS NOT NULL OR ps.treatment IS NOT NULL) AS changed,"
+    " coalesce(st.health, 'unknown') IN ('failed', 'degraded') AS failing,"
+    " coalesce(li.last_at IS NULL OR li.last_at < now()"
+    "   - make_interval(days => :quiet_days), true) AS quiet,"
+    " li.last_at, coalesce(k.kinds, '{}'::text[]) AS kinds"
+)
 _FILTERS = (
     " AND (NOT :has_q OR ("
     "   strpos(lower(s.name), lower(:q)) > 0"
     "   OR strpos(lower(coalesce(s.config ->> 'url', '')), lower(:q)) > 0"
-    "   OR strpos(lower(coalesce(ps.alias, '')), lower(:q)) > 0"
+    "   OR strpos(lower(coalesce(("
+    "     SELECT ps.alias FROM paper_sources ps"
+    "     WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "     AND ps.user_id = s.user_id LIMIT 1), '')), lower(:q)) > 0"
     "   OR EXISTS ("
     "     SELECT 1 FROM unnest(s.tags) t WHERE strpos(lower(t), lower(:q)) > 0"
     "   )))"
-    " AND (NOT :has_desk OR ps.desk = :desk)"
-    " AND (NOT :has_kind OR :kind = ANY(k.kinds))"
+    " AND (NOT :has_desk OR EXISTS ("
+    "   SELECT 1 FROM paper_sources ps"
+    "   WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "   AND ps.user_id = s.user_id AND ps.section_key = :desk"
+    " ))"
+    " AND (NOT :has_kind OR EXISTS ("
+    "   SELECT 1 FROM plugins p"
+    "   CROSS JOIN LATERAL jsonb_array_elements_text("
+    "     coalesce(p.manifest -> 'produces', '[]'::jsonb)"
+    "   ) e"
+    "   WHERE p.id = s.plugin_id AND :kind = split_part(e, '@', 1)"
+    " ))"
     " AND (NOT :has_bundle OR EXISTS ("
     "   SELECT 1 FROM unnest(s.tags) b WHERE lower(b) = lower(:bundle)"
     " ))"
-    " AND (NOT :changed OR ps.desk IS NOT NULL OR ps.treatment IS NOT NULL)"
-    " AND (NOT :in_paper OR ps.source_id IS NOT NULL)"
-    " AND (NOT :failing OR coalesce(st.health, 'unknown') IN ('failed', 'degraded'))"
-    " AND (NOT :quiet OR li.last_at IS NULL"
-    "   OR li.last_at < now() - make_interval(days => :quiet_days))"
+    " AND (NOT :changed OR EXISTS ("
+    "   SELECT 1 FROM paper_sources ps"
+    "   WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "   AND ps.user_id = s.user_id"
+    "   AND (ps.section_key IS NOT NULL OR ps.treatment IS NOT NULL)"
+    " ))"
+    " AND (NOT :in_paper OR EXISTS ("
+    "   SELECT 1 FROM paper_sources ps"
+    "   WHERE ps.paper_id = :paper_id AND ps.source_id = s.id"
+    "   AND ps.user_id = s.user_id"
+    " ))"
+    " AND (NOT :failing OR EXISTS ("
+    "   SELECT 1 FROM source_state st"
+    "   WHERE st.source_id = s.id AND st.user_id = s.user_id"
+    "   AND st.health IN ('failed', 'degraded')"
+    " ))"
+    " AND (NOT :quiet OR NOT EXISTS ("
+    "   SELECT 1 FROM items i"
+    "   WHERE i.source_id = s.id AND i.user_id = s.user_id"
+    "   AND i.created_at >= now() - make_interval(days => :quiet_days)"
+    " ))"
 )
-
 _PAGE = (
-    "SELECT s.id, s.plugin_id, s.name, s.config -> 'url' AS url, s.tags,"
-    " coalesce(st.health, 'unknown') AS health,"
-    " ps.alias, ps.desk, ps.treatment, coalesce(ps.muted, false) AS muted,"
-    " (ps.source_id IS NOT NULL) AS in_paper,"
-    " (ps.desk IS NOT NULL OR ps.treatment IS NOT NULL) AS changed,"
-    " coalesce(st.health, 'unknown') IN ('failed', 'degraded') AS failing,"
-    " coalesce(li.last_at IS NULL OR li.last_at < now()"
-    "   - make_interval(days => :quiet_days), true) AS quiet,"
-    " li.last_at, coalesce(k.kinds, '{}'::text[]) AS kinds,"
-    " count(*) OVER () AS total"
-    + _FROM
-    + " WHERE s.user_id = :user_id AND s.archived_at IS NULL"
+    "SELECT " + _FIELDS + ","  # noqa: S608
+    " (SELECT count(*) FROM sources s"
+    " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
     + _FILTERS
-    + " AND (lower(s.name), s.id) > (:after_name, :after_id)"
-    " ORDER BY lower(s.name), s.id LIMIT :limit"
+    + " AND (lower(s.name), s.id) > (:after_name, :after_id)) AS total"
+    " FROM papers own"
+    " LEFT JOIN LATERAL ("
+    "   SELECT s.id, lower(s.name) AS sort_name FROM sources s"
+    "   WHERE s.user_id = :user_id AND s.removed_at IS NULL"
+    + _FILTERS
+    + "   AND lower(s.name) >= :after_name"
+    "   AND (lower(s.name), s.id) > (:after_name, :after_id)"
+    "   ORDER BY lower(s.name), s.id LIMIT :limit"
+    " ) pg ON true"
+    " LEFT JOIN sources s ON s.id = pg.id"
+    + _JOINS
+    + " WHERE own.id = :paper_id AND own.user_id = :user_id"
+    " AND own.archived_at IS NULL"
+    " ORDER BY pg.sort_name, pg.id"
 )
 
 _TOTALS = (
     "SELECT count(*) AS total,"
     " count(*) FILTER (WHERE ps.source_id IS NOT NULL) AS in_paper,"
     " count(*) FILTER ("
-    "   WHERE ps.desk IS NOT NULL OR ps.treatment IS NOT NULL) AS changed,"
+    "   WHERE ps.section_key IS NOT NULL OR ps.treatment IS NOT NULL) AS changed,"
     " count(*) FILTER ("
     "   WHERE coalesce(st.health, 'unknown') IN ('failed', 'degraded')) AS failing,"
     " count(*) FILTER (WHERE li.last_at IS NULL OR li.last_at < now()"
     "   - make_interval(days => :quiet_days)) AS quiet"
     + _FROM
-    + " WHERE s.user_id = :user_id AND s.archived_at IS NULL"
+    + " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
 )
 
 _DESKS = (
-    "SELECT ps.desk AS key, count(*) AS count"
+    "SELECT ps.section_key AS key, count(*) AS count"
     + _FROM
-    + " WHERE s.user_id = :user_id AND s.archived_at IS NULL"
+    + " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
     " AND ps.source_id IS NOT NULL"
-    " GROUP BY ps.desk ORDER BY ps.desk NULLS LAST"
+    " GROUP BY ps.section_key ORDER BY ps.section_key NULLS LAST"
 )
 
 _KINDS = (
     "SELECT e AS key, count(*) AS count"
     + _FROM
     + " CROSS JOIN LATERAL unnest(coalesce(k.kinds, '{}'::text[])) e"
-    " WHERE s.user_id = :user_id AND s.archived_at IS NULL"
+    " WHERE s.user_id = :user_id AND s.removed_at IS NULL"
     " GROUP BY e ORDER BY count(*) DESC, e"
-)
-
-_BUNDLES = (
-    "SELECT t AS key, count(*) AS count" + _FROM + " CROSS JOIN LATERAL unnest(s.tags) t"
-    " WHERE s.user_id = :user_id AND s.archived_at IS NULL"
-    " GROUP BY t ORDER BY count(*) DESC, t"
 )
 
 # `set_*` say which field the reader stated; an unstated field keeps its value,
 # so a PATCH of one field never clears the others (`None` does clear a field).
 _UPDATE_LINKS = (
-    "UPDATE profile_sources"
-    " SET desk = CASE WHEN :set_desk THEN CAST(:desk AS text) ELSE desk END,"
+    "UPDATE paper_sources"
+    " SET section_key = CASE WHEN :set_desk THEN CAST(:desk AS text) ELSE section_key END,"
     " treatment = CASE WHEN :set_treatment THEN CAST(:treatment AS text)"
     "   ELSE treatment END,"
     " muted = CASE WHEN :set_muted THEN CAST(:muted AS boolean) ELSE muted END"
-    " WHERE user_id = :user_id AND profile_id = :profile_id"
+    " WHERE user_id = :user_id AND paper_id = :paper_id"
     " AND source_id = ANY(CAST(:ids AS uuid[]))"
 )
 
 _DELETE_LINKS = (
-    "DELETE FROM profile_sources"
-    " WHERE user_id = :user_id AND profile_id = :profile_id"
+    "DELETE FROM paper_sources"
+    " WHERE user_id = :user_id AND paper_id = :paper_id"
     " AND source_id = ANY(CAST(:ids AS uuid[]))"
 )
 
 _ONE_LINK = (
-    "SELECT ps.source_id, ps.profile_id, ps.alias, ps.desk, ps.treatment, ps.muted"
-    " FROM profile_sources ps"
-    " WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id"
+    "SELECT ps.source_id, ps.paper_id, ps.alias,"
+    " ps.section_key AS desk, ps.treatment, ps.muted"
+    " FROM paper_sources ps"
+    " WHERE ps.user_id = :user_id AND ps.paper_id = :paper_id"
     " AND ps.source_id = :source_id"
 )
 
@@ -290,7 +321,9 @@ class LibraryRepository(BaseRepository):
         )
         records = rows.mappings().all()
         if not records:
-            return LibraryPage(items=[], total=0)
+            raise NotFoundError("paper")
+        if records[0]["id"] is None:
+            return LibraryPage(items=[], total=records[0]["total"])
         return LibraryPage(items=[_source(r) for r in records], total=records[0]["total"])
 
     async def summary(self, filters: LibraryFilters) -> LibrarySummary:
@@ -299,7 +332,6 @@ class LibraryRepository(BaseRepository):
         totals = (await self._session.execute(text(_TOTALS), params)).mappings().one()
         by_desk = await self._counts(_DESKS, params) if filters.paper_id else []
         by_kind = await self._counts(_KINDS, params)
-        by_bundle = await self._counts(_BUNDLES, params)
         return LibrarySummary(
             total=totals["total"],
             in_paper=totals["in_paper"],
@@ -308,14 +340,13 @@ class LibraryRepository(BaseRepository):
             quiet=totals["quiet"],
             by_desk=by_desk,
             by_kind=by_kind,
-            by_bundle=by_bundle,
         )
 
     async def link(self, *, profile_id: uuid.UUID, source_id: uuid.UUID) -> PaperSource:
         """One paper's link, or `NotFoundError` for a source it does not hold."""
         row = await self._session.execute(
             text(_ONE_LINK),
-            {"user_id": self.user_id, "profile_id": profile_id, "source_id": source_id},
+            {"user_id": self.user_id, "paper_id": profile_id, "source_id": source_id},
         )
         record = row.mappings().first()
         if record is None:
@@ -333,16 +364,13 @@ class LibraryRepository(BaseRepository):
         treatment: object = UNSET,
         muted: object = UNSET,
     ) -> int:
-        """Change the paper's choices on these sources; returns the count.
-
-        Aborting is the caller's job: the API commits once, so a refusal writes
-        nothing.
-        """
+        """Change the paper's choices on these sources; returns the count."""
         if desk is UNSET and treatment is UNSET and muted is UNSET:
             return 0
+        await self.lock_profile(profile_id)
         params: dict[str, object] = {
             "user_id": self.user_id,
-            "profile_id": profile_id,
+            "paper_id": profile_id,
             "ids": source_ids,
             "set_desk": desk is not UNSET,
             "set_treatment": treatment is not UNSET,
@@ -361,19 +389,10 @@ class LibraryRepository(BaseRepository):
         followed when, even though the links themselves are gone.
         """
         await self.lock_profile(profile_id)
-        if source_ids:
-            await self._session.execute(
-                text(
-                    "UPDATE follow_episodes SET closed_at = now()"
-                    " WHERE user_id = :user_id AND profile_id = :profile_id"
-                    " AND source_id = ANY(CAST(:ids AS uuid[])) AND closed_at IS NULL"
-                ),
-                {"user_id": self.user_id, "profile_id": profile_id, "ids": source_ids},
-            )
         return rowcount(
             await self._session.execute(
                 text(_DELETE_LINKS),
-                {"user_id": self.user_id, "profile_id": profile_id, "ids": source_ids},
+                {"user_id": self.user_id, "paper_id": profile_id, "ids": source_ids},
             )
         )
 
@@ -428,7 +447,7 @@ def _source(record: RowMapping) -> LibrarySource:
 def _link(record: RowMapping) -> PaperSource:
     return PaperSource(
         source_id=record["source_id"],
-        profile_id=record["profile_id"],
+        paper_id=record["paper_id"],
         alias=record["alias"],
         desk=record["desk"],
         treatment=record["treatment"],

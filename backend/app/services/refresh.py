@@ -9,10 +9,10 @@ measured 2026-12-02 (docs/composition-engine.md).
 
 Rules:
 
-- **Bounded, and the deadline defers.** Every live source is fetched concurrently until
-  `deadline_s`; a source cut short writes `next_fetch_at = now + DEFER_AFTER_S` and is
-  owed until then — never a silent cancel (`refresh_defer`). A refused source states its
-  reason on its run, never the edition (principle 4).
+- **Bounded, and the deadline defers.** Live sources are fetched with bounded
+  concurrency until `deadline_s`; a source cut short writes `next_fetch_at = now +
+  DEFER_AFTER_S` and is owed until then — never a silent cancel (`refresh_defer`). A
+  refused source states its reason on its run, never the edition (principle 4).
 - **One transaction per source**, committed as soon as it finishes, so one
   source's database error cannot roll back another's items.
 - **Never raises** for a source failure. The returned results say what
@@ -37,6 +37,7 @@ from app.services.clock import utcnow
 from app.services.ingest_result import IngestResult
 from app.services.refresh_batch import run_with_backfill
 from app.services.refresh_defer import due_source_ids
+from app.services.refresh_wait import TaskWait
 
 DEFAULT_DEADLINE_S = 20.0
 
@@ -53,6 +54,7 @@ async def refresh_profile_sources(
     http: httpx.AsyncClient,
     deadline_s: float = DEFAULT_DEADLINE_S,
     settle_after_s: float | None = None,
+    wait: TaskWait | None = None,
     now: Callable[[], dt.datetime] = utcnow,
     fresh_since: dt.datetime | None = None,
     secrets_key: str | None = None,
@@ -81,6 +83,7 @@ async def refresh_profile_sources(
         http=http,
         deadline_s=deadline_s,
         settle_after_s=settle_after_s,
+        wait=wait,
         now=now,
         secrets_key=secrets_key,
         render=render,

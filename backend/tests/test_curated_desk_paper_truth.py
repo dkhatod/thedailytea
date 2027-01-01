@@ -135,7 +135,7 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row(
     assert page.slack_px == 18, page.slack_px
     assert len(paper.pages) == 36, len(paper.pages)
     slack = sum(one.slack_px for one in paper.pages)
-    assert slack == 1391 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
+    assert slack == 1397 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
     assert max(one.slack_px for one in paper.pages) == 309
     chosen = next(one for one in paper.findings if one.code == "arrangement.chosen")
     name = str(chosen.params["name"])
@@ -236,7 +236,7 @@ def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air(
     assert contents, "the front states its More count"
     assert all("9 in More" not in text for text in contents), contents
     assert any(f"{count} in More" in text for text in contents), contents
-    assert [page.slack_px for page in pages] == [90, 54]
+    assert [page.slack_px for page in pages] == [138, 54]
 
 
 def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:

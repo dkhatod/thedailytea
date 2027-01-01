@@ -59,11 +59,7 @@ def _scale_template(style: Style, primitive: StylePrimitive, picture: Picture) -
 
 
 def picture_scale(
-    style: Style,
-    primitive: StylePrimitive,
-    picture: Picture,
-    width: int,
-    height: int,
+    style: Style, primitive: StylePrimitive, picture: Picture, width: int, height: int
 ) -> PictureScale:
     """The drawn px ÷ native px fact, with the basis and the fit mode it used."""
     return stated(
@@ -72,6 +68,7 @@ def picture_scale(
         fit=primitive.picture_fit,
         role=primitive.picture_role,
         treatment=primitive.picture_treatment,
+        facts=of(picture),
     )
 
 
@@ -173,9 +170,13 @@ def aspect_of(style: Style, picture: Picture) -> str:
     refuses a real day for an unsized picture (28 of 120 in the corpus have no size).
     """
     capacity = of(picture).capacity
-    stated = capacity.aspect_label
-    if stated is None and capacity.px_w is not None and capacity.px_h is not None:
-        stated = f"{capacity.px_w}:{capacity.px_h}"
+    width, height = content_size(capacity)
+    if capacity.frame is not None and width is not None and height is not None:
+        stated = f"{width}:{height}"
+    else:
+        stated = capacity.aspect_label
+        if stated is None and width is not None and height is not None:
+            stated = f"{width}:{height}"
     return style.aspect_for(picture.kind, stated)
 
 
@@ -208,7 +209,7 @@ def negotiated(
 
     `density` is the style's `picture_density` row — the pixels a page asks per printed pixel
     (design §13's twice-CSS target). It is the caller's to read from the style; this module keeps no
-    taste number of its own (PIONEER-STANDARD §2 law 2).
+    taste number of its own.
     """
     window = visible_share(picture, box, focal)
     return smallest_that_holds(picture, (box.w, box.h), window, density)

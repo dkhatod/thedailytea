@@ -1,5 +1,5 @@
 /**
- * Live validation for the settings JSON view (docs/adr/0014).
+ * Live validation for the settings JSON view (docs/plugins.md).
  *
  * Mirrors the API's checks so the page can say what is wrong while the user
  * types. The API stays the authority: it validates every save again with the

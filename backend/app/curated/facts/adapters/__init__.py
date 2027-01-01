@@ -27,23 +27,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from ..adapter_types import Draft, StoredVersion
-from . import all_events, anilist, rss, substack, web_recipe, youtube
-from . import capabilities as declared_capabilities
-from .capabilities import Capabilities
+from . import all_events, anilist, music_releases, rss, substack, taizen, web_recipe, youtube
 
 #: An adapter: one stored version in, one source's stated facts out.
 type Adapter = Callable[[StoredVersion], Draft]
-
-#: What a source can do, declared by its own module: the engine reads these, never a name.
-CAPABILITIES: Mapping[str, Capabilities] = {
-    youtube.PLUGIN: youtube.CAPABILITIES,
-    anilist.PLUGIN: anilist.CAPABILITIES,
-}
-
-
-def capabilities(plugin_id: str | None) -> Capabilities:
-    """The behaviours a source declared, else the default that declares nothing."""
-    return declared_capabilities.of(plugin_id, CAPABILITIES)
 
 
 #: The plugin id a version carries, and the adapter that reads its payload.
@@ -52,6 +39,8 @@ ADAPTERS: Mapping[str, Adapter] = {
     rss.PLUGIN: rss.draft,
     youtube.PLUGIN: youtube.draft,
     anilist.PLUGIN: anilist.draft,
+    taizen.PLUGIN: taizen.draft,
     all_events.PLUGIN: all_events.draft,
     web_recipe.PLUGIN: web_recipe.draft,
+    music_releases.PLUGIN: music_releases.draft,
 }

@@ -15,7 +15,7 @@ from __future__ import annotations
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import AxisSpec, CheckPredicate
 from app.curated.critic import checks
-from tests.test_curated_critic_fixture import LEFT, TOP, page, plan_of, text
+from tests.curated_critic_fixture import LEFT, TOP, page, plan_of, text
 
 LEAD = "lead-item"
 

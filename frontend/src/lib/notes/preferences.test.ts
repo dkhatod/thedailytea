@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountAppearance, decodePreferences, defaultView, deviceLayout, deviceStorageKey, legacyAppearance, readDeviceLayout, readView, toPayload } from './preferences';
+import { accountAppearance, decodePreferences, defaultView, deviceLayout, deviceStorageKey, readDeviceLayout, readView, toPayload } from './preferences';
 
 describe('account appearance and device layout', () => {
 	it('sends exactly seven appearance fields, never geometry or note content', () => {
@@ -23,10 +23,6 @@ describe('account appearance and device layout', () => {
 		expect(readDeviceLayout(JSON.stringify({ ...defaultView(), theme: 'night', marginWidth: 450 }))).toEqual({ libraryOpen: null, marginOpen: null, marginWidth: 450, sortBy: null });
 	});
 
-	it('offers only recognisable legacy appearance, without silently adopting it', () => {
-		for (const raw of [null, '{', 'null', '[]', '{}', '{"body":"not appearance"}', '{"theme":"unknown"}']) expect(legacyAppearance(raw)).toBeNull();
-		expect(legacyAppearance('{"theme":"night","size":900,"body":"unrelated"}')).toEqual({ ...accountAppearance(defaultView()), theme: 'night' });
-	});
 
 	it('does not mistake a malformed successful response for saved defaults', () => {
 		const response = { user_id: 'own-user', saved: false, preferences: toPayload(accountAppearance(defaultView())) };

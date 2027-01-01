@@ -1,4 +1,4 @@
-"""The reader's saved settings (ADR-0014, docs/reader-rebuild-design.md (Persistence)).
+"""The reader's saved settings (ADR-0014, docs/reader.md (Persistence)).
 
 Scoped by `user_id` like every repository. There is no id in the URL: the row is
 the reader, so `get` cannot return someone else's settings and `save` cannot
@@ -31,8 +31,7 @@ _SAVE_SQL = """
         pages = EXCLUDED.pages,
         text_size_px = EXCLUDED.text_size_px,
         turn = EXCLUDED.turn,
-        motion = EXCLUDED.motion,
-        updated_at = now()
+        motion = EXCLUDED.motion
 """
 
 

@@ -26,8 +26,8 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
+from . import draw, filter_offer
 from .block_parts import Part
-from .draw import filter_of, transform_of
 from .effect_ink import fallback_ink as _fallback_ink
 from .form_material import art_contrast, chord_of, house_night
 from .placement_errors import FlowError
@@ -228,13 +228,8 @@ def _drawing_fields(
     desk_id: str,
     writes: _Writes,
 ) -> None:
-    """The row's own drawing rows on the plan, before any recipe adjusts them.
+    """The row's own drawing rows on the plan, before any recipe adjusts them."""
 
-    A recipe composes **on top of** the row: the row states what the part is (its marks, its
-    clip, its transform, its stated print properties), and an effect may then change one of
-    them (a numeral recipe sets the role, a look sets a tone). Nothing here is invented: a field
-    the row does not state is not written.
-    """
     drawn = part.drawn if isinstance(part, Part) else None
     if drawn is not None:
         if drawn.shape:
@@ -243,7 +238,7 @@ def _drawing_fields(
             writes.fields["clip"] = drawn.clip
     if primitive.picture_focal is not None:
         writes.fields["picture_focal"] = primitive.picture_focal
-    turned = transform_of(primitive.transform, plan.x_px, plan.y_px, plan.w_px, plan.h_px)
+    turned = draw.transform_of(primitive.transform, plan.x_px, plan.y_px, plan.w_px, plan.h_px)
     if turned is not None:
         writes.fields["transform"] = turned
     if primitive.opacity is not None:
@@ -260,7 +255,7 @@ def _drawing_fields(
         writes.fields["writing_mode"] = primitive.writing_mode
     look = style.look_for_desk(desk_id)
     palette = palette_for_look(style, look) if look is not None else None
-    treatment = filter_of(primitive, palette)
+    treatment = filter_offer.filter_of(primitive, palette)
     if treatment is not None:
         writes.fields["filter"] = treatment
 
@@ -307,6 +302,9 @@ def compile_effects(
             lines=[TextLine(text=line.text, width_px=line.width_px) for line in part.lines],
             alt=part.alt,
             src=part.src,
+            credit=part.credit,
+            picture_digest=part.picture_digest,
+            picture_placeholder=part.picture_placeholder,
             badge=part.badge,
             picture_item_id=part.picture_item_id,
             picture_scale=part.picture_scale,

@@ -23,14 +23,13 @@ REPO = Path(__file__).resolve().parents[2]
 for entry in (
     str(REPO),
     str(REPO / "scripts"),
-    str(REPO / "harness" / "bin"),
-    str(REPO / "harness" / "tests"),
+    str(REPO / "tools" / "test_visibility" / "tests"),
 ):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
 import selector_fixture as fixtures  # noqa: E402
-from tdt_test_visibility import lake, run_cache, selector  # noqa: E402
+from tools.test_visibility import lake, run_cache, selector  # noqa: E402
 
 FILE = "scripts/tests/test_mod.py"
 OTHER = "scripts/tests/test_other.py"

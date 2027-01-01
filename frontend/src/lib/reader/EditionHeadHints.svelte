@@ -7,6 +7,7 @@
 		editionHeadHints({
 			slug: data.slug,
 			planUrl: data.edition.planUrl ?? null,
+			frames: data.edition.frames ?? null,
 			previous: data.previous?.number ?? null
 		})
 	);

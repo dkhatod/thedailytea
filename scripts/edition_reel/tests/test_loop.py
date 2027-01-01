@@ -227,7 +227,7 @@ def test_preflight_findings_are_shown_not_swallowed() -> None:
 
 def test_only_day_files_are_days(tmp_path: Path) -> None:
     """The export-status record is not an edition, even when it shares the folder."""
-    (tmp_path / "day-2026-11-28.json").write_text("{}")
+    (tmp_path / "day-2026-11-28.json").write_text('{"name": "d", "items": []}')
     (tmp_path / "export-status.json").write_text("{}")
     assert corpus_days(tmp_path, None) == ["day-2026-11-28"]
 
@@ -239,8 +239,8 @@ def test_a_day_may_be_named_the_way_a_person_types_it(tmp_path: Path) -> None:
     promises bare dates are fine. Three lanes lost a cycle to a named interface that could not
     succeed as named, so both spellings resolve and a miss names what is here.
     """
-    (tmp_path / "day-2026-11-30.json").write_text("{}")
-    (tmp_path / "day-live-2026-11-16.json").write_text("{}")
+    (tmp_path / "day-2026-11-30.json").write_text('{"name": "d", "items": []}')
+    (tmp_path / "day-live-2026-11-16.json").write_text('{"name": "d", "items": []}')
     assert corpus_days(tmp_path, ["2026-11-30"]) == ["day-2026-11-30"]
     assert corpus_days(tmp_path, ["day-2026-11-30"]) == ["day-2026-11-30"]
     assert corpus_days(tmp_path, ["live-2026-11-16"]) == ["day-live-2026-11-16"]

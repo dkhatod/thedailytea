@@ -16,11 +16,10 @@ ladder; the answer is what fits, and every number it used is stated in a reason.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Box, Reason
-from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PictureRendition as PrintedRendition
 from app.curated.contracts.picture_crop_rules import subject_trust
 from app.curated.contracts.picture_facts import of
@@ -29,7 +28,8 @@ from app.curated.contracts.shots import Ask, ask
 from app.curated.contracts.style import Style
 from app.curated.contracts.type_ground import visible_share
 
-from .picture_width import need_px, negotiated, offered, rendition_reasons, stated_at
+from .picture_width import need_px, negotiated, offered, rendition_reasons
+from .screen_forms import stated_form as _stated_form
 
 
 @dataclass(frozen=True)
@@ -108,6 +108,7 @@ def at(
         (box.w, box.h),
         fit="cover",
         role="detail",
+        facts=of(written),
     )
     window = visible_share(written, box)
     need = need_px((box.w, box.h), window, per_px)
@@ -159,28 +160,6 @@ def at(
         focal=focal,
         reasons=tuple(reasons),
     )
-
-
-def _stated_form(picture: Picture, box: tuple[int, int], density: float) -> Picture:
-    """The picture at the smallest STATED form whose own content holds the box, else its largest.
-
-    Only the forms the facts state (`PictureFacts.renditions`, derived from the source's own
-    published ladder) are candidates, so the address a page prints is always one of the item's.
-    A picture that states no form keeps the address it has.
-    """
-    renditions = sorted(of(picture).renditions, key=lambda one: one.w_px * one.h_px)
-    if not renditions:
-        return picture
-    want = (math.ceil(box[0] * density), math.ceil(box[1] * density))
-    held = next(
-        (
-            one
-            for one in renditions
-            if one.content_px[0] >= want[0] and one.content_px[1] >= want[1]
-        ),
-        None,
-    )
-    return stated_at(picture, held or renditions[-1])
 
 
 def content_h(capacity: object) -> int | None:

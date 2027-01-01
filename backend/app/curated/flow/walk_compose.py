@@ -2,8 +2,9 @@
 
 Each family composes through a callback that remembers the candidate's identity and records the
 step's cost under it. `charge` decides whether the call also counts in the allowance
-denominator: the template family is charged once as its offer (`offered`), not once as offer and
-once as work performed (docs/decisions.md: a budget is an input, never a percentage of work).
+denominator: the template family is charged once as its offer (`offered`), not once as
+offer and once as work performed (docs/composition-engine-decisions.md: a budget is an
+input, never a percentage of work).
 """
 
 from __future__ import annotations

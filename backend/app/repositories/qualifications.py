@@ -81,7 +81,7 @@ class QualificationRepo(BaseRepository):
                 "SELECT DISTINCT ON (item_version_id)"
                 " id, item_version_id, evidence_key, decided_at, edition_id"
                 " FROM qualifications"
-                " WHERE user_id = :u AND profile_id = :p"
+                " WHERE user_id = :u AND paper_id = :p"
                 " AND item_version_id = ANY(:ids) AND decided_at <= :at"
                 " ORDER BY item_version_id, decided_at DESC, evidence_key DESC"
             ),
@@ -96,7 +96,7 @@ class QualificationRepo(BaseRepository):
         rows = await self._session.execute(
             text(
                 "SELECT id, evidence_key, decided_at, edition_id FROM qualifications"
-                " WHERE user_id = :u AND profile_id = :p AND item_version_id = :v"
+                " WHERE user_id = :u AND paper_id = :p AND item_version_id = :v"
                 " ORDER BY decided_at, evidence_key"
             ),
             {"u": self.user_id, "p": profile_id, "v": item_version_id},

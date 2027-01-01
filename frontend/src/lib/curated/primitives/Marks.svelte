@@ -3,11 +3,11 @@
 	 * A row of marks, one an episode of the series: those up to this one filled, the rest open
 	 * (page kit §5, "previously"). The counts come from the plan; this draws them.
 	 */
-	import type { Palette, Primitive } from '../page-plan';
+	import type { Palette, ReaderPrimitive } from '../page-plan';
 	import { drawingStyle } from '../drawing';
 
 	interface Props {
-		primitive: Primitive;
+		primitive: ReaderPrimitive;
 		palette: Palette;
 	}
 

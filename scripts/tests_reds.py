@@ -20,16 +20,44 @@ SUMMARY = re.compile(r"^(?:FAILED|ERROR)\s+\S+")
 RUN_PATH = re.compile(r"^summary=(\S+)/summary\.json$", re.M)
 #: How much of an observer log to read: the short summary sits at its end.
 TAIL_BYTES = 200_000
+# why: a red selected run prints bounded excerpts beside its FAILED lines · tests_reds
+ASSERTION_SHOWN = 4
+# why: a giant repr must not bury the counts line · tests_reds
+ASSERTION_WIDTH = 180
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+E_LINE = re.compile(r"^\s*E\s+(?P<body>.+?)\s*$")
+EXC_LINE = re.compile(r"^\s*[A-Za-z_][\w.]*(?:Error|Exception)\s*:\s*(?P<body>.+?)\s*$")
+
+
+def assertion_lines(
+    text: str, limit: int = ASSERTION_SHOWN, width: int = ASSERTION_WIDTH
+) -> list[str]:
+    """Bounded pytest assertion/exception excerpts from the failure blocks."""
+    found: list[str] = []
+    for raw in text.splitlines():
+        line = ANSI.sub("", raw).strip()
+        body = ""
+        for pattern in (E_LINE, EXC_LINE):
+            match = pattern.match(line)
+            if match:
+                body = str(match.groupdict().get("body") or match.group(0)).strip()
+                break
+        if body and body[:width] not in found:
+            found.append(body[:width])
+        if len(found) >= limit:
+            break
+    return found
 
 
 def red_lines(text: str, limit: int = RED_SHOWN) -> list[str]:
-    """pytest's `FAILED`/`ERROR` lines, indented, deduped, capped — the shape `land_check` reads."""
+    """pytest's `FAILED`/`ERROR` lines plus bounded assertion excerpts, indented."""
     found: list[str] = []
     for line in text.splitlines():
         said = line.strip()
         if SUMMARY.match(said) and said not in found:
             found.append(said)
-    return [f"   {one}" for one in found[:limit]]
+    lines = [f"   {one}" for one in found[:limit]]
+    return lines + [f"   {one}" for one in assertion_lines(text)]
 
 
 def with_observer_logs(text: str) -> str:

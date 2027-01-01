@@ -1,196 +1,41 @@
 # Database schema
 
-**TL;DR:** the concrete Postgres catalog: §2 is the ER diagram sketch, §3 the DDL by area (§3.4
-covers `editions`, `edition_page_plans` and `edition_plan_wire`), §5 the extension rules. Section 3
-is generated from the live database, not edited by hand; invariants and retention are in
-`docs/data-model.md`. The diagram is a sketch; generated expressions appear as `...`, and triggers,
-policies and migration order need the migrations.
-
-| | |
-|---|---|
-| **Status** | Catalog snapshot. Migrations define the schema. Rationale lives in `docs/data-model.md`. |
-| **Audience** | Backend devs, reviewers, agents writing migrations. |
-| **Role** | Concrete schema, generated from the database. Section 3 is not edited by hand. |
-
-The diagram is a sketch. For invariants and retention see [the data model](data-model.md). For triggers, policies and migration order inspect [the migrations](../backend/migrations/versions/).
-
-**Section 3 is generated** from the live database by
-`scripts/gen_schema_doc.py` (ADR-0004). It was hand-maintained until
-2026-10-09 and had drifted: the file described 18 tables while the database had
-19, and several definitions were wrong (`profile_item_seen` showed `seen_at`
-and `ON DELETE CASCADE`, `editions.profile_id` showed `CASCADE`, `jobs` showed a
-`done` state and a `BIGSERIAL` id). The snapshot is not executable DDL: generated expressions appear as `...`, and triggers and policies require separate inspection. To
-change the DDL, write a migration and re-run the generator; never edit between
-the `GENERATED-DDL` markers. Run `uv run python scripts/gen_schema_doc.py --check` against a database migrated to the intended revision. Require `up to date`, not just exit code zero: an unreachable database skips the comparison. CI does not currently enforce it.
-
----
+The concrete PostgreSQL catalog for the clean 43-table baseline. Migrations define the schema; rationale, invariants, retention and erase order live in [data model](data-model.md). Section 3 is generated from a database migrated to the single baseline revision (`0001_baseline`) by `scripts/gen_schema_doc.py`; never edit between the `GENERATED-DDL` markers. The snapshot is not executable DDL: generated expressions appear as `...`, and triggers, policies and migration order require the migrations.
 
 ## 1. Why Postgres only
 
-We support one database engine: PostgreSQL. We do not support SQLite.
+The schema depends on PostgreSQL: `FOR UPDATE SKIP LOCKED` for the job queue, `RESTRICT` and column-list `SET NULL` for deletion safety, `JSONB` operators, `TEXT[]`, `TIMESTAMPTZ`, partial indexes and advisory locks. SQLite cannot provide these guarantees. Any PostgreSQL 17+ server works; [development setup](development-setup.md) and [development databases](development-databases.md) own local/test/production profiles and the dev-only reset path.
 
-SQLite cannot provide the guarantees this schema depends on. The schema uses
-`FOR UPDATE SKIP LOCKED` for the job queue, `RESTRICT` and `SET NULL` for
-retention safety, `JSONB` with operators, `TEXT[]`, `TIMESTAMPTZ`, partial
-indexes, and advisory locks for migrations. SQLite supports none of these well.
+## 2. ER overview
 
-Supporting both engines would require two repository paths or a
-lowest-common-denominator schema. Both cost more than the portability buys.
-
-Any PostgreSQL 17+ server works: the `docker compose up postgres` container
-(the development default), a locally installed Postgres, or a hosted instance.
-The engine is the only fixed part. See `docs/testing-and-deployment.md`
-(Deployment) for how the development and test databases are arranged.
-
----
-
-## 2. ER diagram
-
-``` mermaid
-erDiagram
-    users ||--o{ sessions : "has"
-    users ||--o{ invites : "creates"
-    users ||--o{ profiles : "owns"
-    users ||--o{ sources : "owns"
-    users ||--o{ audit_log : "acts"
-
-    profiles ||--o{ profile_sources : "links"
-    sources  ||--o{ profile_sources : "linked by"
-    profiles ||--o{ editions : "produces"
-    profiles ||--o{ profile_item_seen : "remembers"
-
-    sources ||--o{ source_runs : "runs"
-    sources ||--|| source_state : "tracks"
-    sources ||--o{ items : "yields"
-    items   ||--o{ item_versions : "versions"
-
-    editions ||--o{ edition_items : "contains"
-    editions ||--o{ edition_cuts  : "cuts"
-    item_versions ||--o{ edition_items : "shown as"
-    item_versions ||--o{ edition_cuts  : "cut as"
-
-    editions ||--o{ profile_item_seen : "first shown in"
-
-    users {
-        uuid id PK
-        text username UK
-        text email UK_null
-        text password_hash
-        text timezone
-        text[] interests
-        text role
-        timestamptz onboarded_at
-        timestamptz disabled_at
-    }
-    profiles {
-        uuid id PK
-        uuid user_id FK
-        text name
-        jsonb schedule
-        int schedule_schema
-        timestamptz next_compose_at
-        timestamptz archived_at
-    }
-    sources {
-        uuid id PK
-        uuid user_id FK
-        text plugin_id
-        jsonb config
-        bytea secrets_encrypted
-        text[] tags
-        bool enabled
-        text config_hash
-        bool allow_external_processing
-        text catalog_ref
-    }
-    source_state {
-        uuid source_id PK
-        text health
-        int consecutive_failures
-        timestamptz next_fetch_at
-        jsonb state
-    }
-    items {
-        uuid id PK
-        uuid source_id FK
-        text external_id
-    }
-    item_versions {
-        uuid id PK
-        uuid item_id FK
-        text type
-        int schema_version
-        text canonical_url
-        int canonical_url_version
-        int content_hash_version
-        bytea content_hash
-        timestamptz fetched_at
-    }
-    editions {
-        uuid id PK
-        uuid profile_id FK
-        int number
-        date local_date
-        text trigger
-        text status
-        jsonb frozen_layout
-        jsonb frozen_sources
-        text composer_version
-    }
-```
-
-Key reading:
-
-- `users` owns everything. Every scoped query filters by `user_id`.
-- `items` are stable identities. `item_versions` are immutable content.
-- `editions` and their rows are frozen snapshots.
-- The `edition_items` **and** `edition_cuts` FKs are composite to
-  `(id, user_id)`, and the three retention edges
-  (`edition_cuts.item_version_id`, `edition_cuts.source_id`,
-  `profile_item_seen.first_edition_id`) use `ON DELETE SET NULL (column_list)`.
-  The pointer can be lost; `user_id` cannot.
-
----
-
-## 3. DDL
-
-**Generated from the database** by `scripts/gen_schema_doc.py` (ADR-0004).
-Do not edit this section by hand: run the script instead. Use the catalog comparison above before relying on this snapshot.
-
-The prose around the DDL is hand-written and safe to edit. Types are rendered
-for readability (`TIMESTAMPTZ`, `TEXT`); the migrations remain the executable
-truth for exact spelling.
+The generated DDL in section 3 is the table catalog; there is no hand-maintained diagram. Core relations: `users` own `papers`, `sources` and `paper_sources`; `sources` yield `items` and `item_versions`; `papers` produce immutable `editions` with `edition_items`, `edition_cuts`, `edition_page_plans`, `edition_plan_wire` and publication evidence; `jobs`/`job_requests` hold the queue and its 24-hour replay baseline; reading tables keep highlights, reads, notes and kept material. [Data model](data-model.md) owns the entity map and invariants.
 
 <!-- GENERATED-DDL: begin (scripts/gen_schema_doc.py) -->
 
-### 3.1 Identity
+### 3.1 Accounts
 
-Every user-owned row in the system hangs off one of these. `users` is
-the account; `sessions` is how a browser proves it is that account. `invites`
-and `instance_settings` are instance-level controls, and `audit_log` is the
-append-only record of privileged actions.
+Every reader-owned row hangs off `users`. Sessions, auth throttles and
+the five account preference rows live here.
 
 ``` sql
 CREATE TABLE users (
     id UUID DEFAULT gen_random_uuid() NOT NULL,
     username TEXT NOT NULL,
-    email TEXT,
     password_hash TEXT NOT NULL,
     timezone TEXT DEFAULT 'UTC' NOT NULL,
-    interests TEXT[] DEFAULT '{}' NOT NULL,
     role TEXT DEFAULT 'user' NOT NULL,
+    fetch_policy TEXT DEFAULT 'stealth' NOT NULL,
     onboarded_at TIMESTAMPTZ,
     disabled_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (id),
-    CHECK (((interests IS NULL) OR (cardinality(interests) <= 50))),
+    CHECK ((fetch_policy = ANY (ARRAY['safe'::text, 'stealth'::text]))),
     CHECK ((role = ANY (ARRAY['user'::text, 'admin'::text]))),
     CHECK ((timezone <> ''::text)),
     CHECK (((username ~ '^[a-z0-9_]{3,}$'::text) AND (username <> 'admin'::text))),
     UNIQUE (username)
 );
-CREATE UNIQUE INDEX users_email_lower_key ON users USING btree (lower(email)) WHERE (email IS NOT NULL);
 ```
 
 ``` sql
@@ -201,7 +46,6 @@ CREATE TABLE sessions (
     expires_at TIMESTAMPTZ NOT NULL,
     last_seen_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    revoked_at TIMESTAMPTZ,
     PRIMARY KEY (id),
     UNIQUE (token_hash)
 );
@@ -212,56 +56,303 @@ CREATE INDEX sessions_user_id_idx ON sessions USING btree (user_id);
 ```
 
 ``` sql
-CREATE TABLE invites (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    token_hash BYTEA NOT NULL,
-    created_by UUID,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    expires_at TIMESTAMPTZ NOT NULL,
-    used_by UUID,
-    used_at TIMESTAMPTZ,
-    PRIMARY KEY (id),
-    UNIQUE (token_hash),
-    CHECK (((used_by IS NULL) OR (used_at IS NOT NULL)))
-);
-ALTER TABLE invites ADD CONSTRAINT invites_created_by_fkey
-  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL;
-ALTER TABLE invites ADD CONSTRAINT invites_used_by_fkey
-  FOREIGN KEY (used_by) REFERENCES users(id) ON DELETE SET NULL;
-```
-
-``` sql
-CREATE TABLE instance_settings (
+CREATE TABLE auth_throttle (
+    scope TEXT NOT NULL,
     key TEXT NOT NULL,
-    value JSONB NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    attempts INT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (scope, key, window_start),
+    CHECK ((attempts >= 0))
+);
+CREATE INDEX auth_throttle_window_start_idx ON auth_throttle USING btree (window_start);
+```
+
+``` sql
+CREATE TABLE appearance_prefs (
+    user_id UUID NOT NULL,
+    time_preference TEXT NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((time_preference = ANY (ARRAY['auto'::text, 'day'::text, 'night'::text])))
+);
+ALTER TABLE appearance_prefs ADD CONSTRAINT appearance_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE weather_prefs (
+    user_id UUID NOT NULL,
+    location_version INT,
+    label TEXT,
+    latitude NUMERIC,
+    longitude NUMERIC,
+    unit TEXT NOT NULL,
+    mode TEXT DEFAULT 'manual' NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((((location_version IS NULL) AND (label IS NULL) AND (latitude IS NULL) AND (longitude IS NULL)) OR ((location_version IS NOT NULL) AND (location_version = 1) AND (label IS NOT NULL) AND ((length(label) >= 1) AND (length(label) <= 200)) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))))),
+    CHECK ((mode = ANY (ARRAY['manual'::text, 'device'::text]))),
+    CHECK (((location_version IS NOT NULL) OR (mode = 'manual'::text))),
+    CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
+);
+ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE music_follows (
+    user_id UUID NOT NULL,
+    schema_version INT DEFAULT 1 NOT NULL,
+    artists JSONB DEFAULT '[]' NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((jsonb_typeof(artists) = 'array'::text)),
+    CHECK ((schema_version = 1))
+);
+ALTER TABLE music_follows ADD CONSTRAINT music_follows_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE reader_prefs (
+    user_id UUID NOT NULL,
+    pace TEXT DEFAULT 'paper' NOT NULL,
+    pages SMALLINT DEFAULT 2 NOT NULL,
+    text_size_px NUMERIC DEFAULT 17.0 NOT NULL,
+    turn TEXT DEFAULT 'slide' NOT NULL,
+    motion TEXT DEFAULT 'auto' NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (key)
+    PRIMARY KEY (user_id),
+    CHECK ((motion = ANY (ARRAY['auto'::text, 'reduce'::text]))),
+    CHECK ((pace = ANY (ARRAY['paper'::text, 'magazine'::text]))),
+    CHECK ((pages = ANY (ARRAY[1, 2]))),
+    CHECK (((text_size_px >= (14)::numeric) AND (text_size_px <= (26)::numeric))),
+    CHECK ((turn = ANY (ARRAY['none'::text, 'slide'::text])))
 );
+ALTER TABLE reader_prefs ADD CONSTRAINT reader_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
 ``` sql
-CREATE TABLE audit_log (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
-    actor_id UUID,
-    action TEXT NOT NULL,
-    target_type TEXT,
-    target_id TEXT,
+CREATE TABLE notebook_prefs (
+    user_id UUID NOT NULL,
+    theme TEXT DEFAULT 'light' NOT NULL,
+    accent TEXT DEFAULT 'default' NOT NULL,
+    font TEXT DEFAULT 'serif' NOT NULL,
+    size INT DEFAULT 19 NOT NULL,
+    width TEXT DEFAULT 'focused' NOT NULL,
+    density TEXT DEFAULT 'comfortable' NOT NULL,
+    source_mode BOOLEAN DEFAULT false NOT NULL,
+    PRIMARY KEY (user_id),
+    CHECK ((accent = ANY (ARRAY['default'::text, 'blue'::text, 'sage'::text, 'plum'::text]))),
+    CHECK ((density = ANY (ARRAY['comfortable'::text, 'compact'::text]))),
+    CHECK ((font = ANY (ARRAY['serif'::text, 'sans'::text, 'mono'::text]))),
+    CHECK (((size >= 15) AND (size <= 25))),
+    CHECK ((theme = ANY (ARRAY['light'::text, 'sepia'::text, 'night'::text]))),
+    CHECK ((width = ANY (ARRAY['focused'::text, 'full'::text])))
+);
+ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+### 3.2 Papers
+
+A paper is one configured newspaper. `papers` holds its schedule;
+`paper_sources` links account sources; `paper_sections`, `paper_source_routes`
+and `paper_section_graphs` hold its sections, source routes and routing graph.
+
+``` sql
+CREATE TABLE papers (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    name TEXT NOT NULL,
+    schedule JSONB NOT NULL,
+    next_compose_at TIMESTAMPTZ,
+    schedule_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
+    archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (id)
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (id, user_id),
+    CHECK ((jsonb_typeof(schedule) = 'object'::text))
 );
-ALTER TABLE audit_log ADD CONSTRAINT audit_log_actor_id_fkey
-  FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL;
-CREATE INDEX audit_log_actor_id_idx ON audit_log USING btree (actor_id) WHERE (actor_id IS NOT NULL);
-CREATE INDEX audit_log_created_at_idx ON audit_log USING btree (created_at DESC);
+ALTER TABLE papers ADD CONSTRAINT papers_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
+CREATE INDEX papers_due_idx ON papers USING btree (next_compose_at) WHERE ((archived_at IS NULL) AND (next_compose_at IS NOT NULL));
+CREATE INDEX papers_user_id_idx ON papers USING btree (user_id);
 ```
 
 ``` sql
-CREATE TABLE worker_heartbeat (
-    worker_id TEXT NOT NULL,
-    last_beat_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    info JSONB DEFAULT '{}' NOT NULL,
-    PRIMARY KEY (worker_id)
+CREATE TABLE paper_sources (
+    paper_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    alias TEXT NOT NULL,
+    priority SMALLINT DEFAULT 3 NOT NULL,
+    muted BOOLEAN DEFAULT false NOT NULL,
+    section_key TEXT,
+    treatment TEXT,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    user_id UUID NOT NULL,
+    PRIMARY KEY (paper_id, source_id),
+    CHECK ((alias ~ '^[a-z0-9][a-z0-9-]{0,31}$'::text)),
+    UNIQUE (paper_id, alias),
+    CHECK (((priority >= 1) AND (priority <= 5))),
+    CHECK (((treatment IS NULL) OR (treatment = ANY (ARRAY['always_feature'::text, 'list_only'::text]))))
 );
+ALTER TABLE paper_sources ADD CONSTRAINT paper_sources_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+ALTER TABLE paper_sources ADD CONSTRAINT paper_sources_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
+CREATE INDEX paper_sources_paper_user_idx ON paper_sources USING btree (paper_id, user_id);
+CREATE INDEX paper_sources_source_user_idx ON paper_sources USING btree (source_id, user_id);
+```
+
+``` sql
+CREATE TABLE paper_sections (
+    paper_id UUID NOT NULL,
+    section_key TEXT NOT NULL,
+    user_id UUID NOT NULL,
+    room TEXT DEFAULT 'usual' NOT NULL,
+    hidden BOOLEAN DEFAULT false NOT NULL,
+    position SMALLINT,
+    name TEXT,
+    parent_section_key TEXT,
+    cloth TEXT,
+    custom BOOLEAN DEFAULT false NOT NULL,
+    intent JSONB,
+    capabilities JSONB,
+    required_capabilities JSONB,
+    priority SMALLINT,
+    cap SMALLINT,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (paper_id, section_key),
+    CHECK (((cap IS NULL) OR (cap >= 1))),
+    CHECK (((custom = false) OR (name IS NOT NULL))),
+    CHECK (((parent_section_key IS NULL) OR (parent_section_key <> section_key))),
+    CHECK ((("position" IS NULL) OR ("position" >= 0))),
+    CHECK (((priority >= 0) AND (priority <= 99))),
+    CHECK ((room = ANY (ARRAY['less'::text, 'usual'::text, 'more'::text])))
+);
+ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+ALTER TABLE paper_sections ADD CONSTRAINT paper_sections_parent_fkey
+  FOREIGN KEY (paper_id, parent_section_key) REFERENCES paper_sections(paper_id, section_key) ON DELETE SET NULL (parent_section_key) DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX paper_sections_paper_user_idx ON paper_sections USING btree (paper_id, user_id);
+```
+
+``` sql
+CREATE TABLE paper_source_routes (
+    paper_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    section_key TEXT NOT NULL,
+    user_id UUID NOT NULL,
+    relation TEXT NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (paper_id, source_id, section_key),
+    CHECK ((relation = ANY (ARRAY['also'::text, 'never'::text])))
+);
+ALTER TABLE paper_source_routes ADD CONSTRAINT paper_source_routes_paper_id_source_id_fkey
+  FOREIGN KEY (paper_id, source_id) REFERENCES paper_sources(paper_id, source_id) ON DELETE CASCADE;
+ALTER TABLE paper_source_routes ADD CONSTRAINT paper_source_routes_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+CREATE INDEX paper_source_routes_paper_user_idx ON paper_source_routes USING btree (paper_id, user_id);
+```
+
+``` sql
+CREATE TABLE paper_section_graphs (
+    paper_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    graph JSONB NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (paper_id),
+    CHECK ((jsonb_typeof(graph) = 'object'::text))
+);
+ALTER TABLE paper_section_graphs ADD CONSTRAINT paper_section_graphs_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+```
+
+### 3.3 Sources and ingest
+
+`sources` is account configuration and `source_state` is worker fetch
+bookkeeping scoped to the same owner. `items` is stable identity and
+`item_versions` is the append-only content history.
+
+``` sql
+CREATE TABLE sources (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    plugin_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    config JSONB DEFAULT '{}' NOT NULL,
+    secrets_encrypted BYTEA,
+    tags TEXT[] DEFAULT '{}' NOT NULL,
+    enabled BOOLEAN DEFAULT true NOT NULL,
+    removed_at TIMESTAMPTZ,
+    config_hash TEXT NOT NULL,
+    stated_name TEXT,
+    display_alias TEXT,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((jsonb_typeof(config) = 'object'::text)),
+    CHECK (((display_alias IS NULL) OR ((btrim(display_alias) <> ''::text) AND (length(display_alias) <= 60)))),
+    UNIQUE (id, user_id),
+    CHECK ((name <> ''::text)),
+    CHECK (((stated_name IS NULL) OR (btrim(stated_name) <> ''::text)))
+);
+ALTER TABLE sources ADD CONSTRAINT sources_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
+CREATE UNIQUE INDEX sources_config_hash_uq ON sources USING btree (user_id, plugin_id, config_hash);
+CREATE INDEX sources_user_id_idx ON sources USING btree (user_id);
+CREATE INDEX sources_user_name_idx ON sources USING btree (user_id, lower(name), id);
+```
+
+``` sql
+CREATE TABLE source_state (
+    source_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    health TEXT DEFAULT 'unknown' NOT NULL,
+    consecutive_failures INT DEFAULT 0 NOT NULL,
+    next_fetch_at TIMESTAMPTZ,
+    state JSONB DEFAULT '{}' NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (source_id),
+    CHECK ((consecutive_failures >= 0)),
+    CHECK ((health = ANY (ARRAY['unknown'::text, 'ok'::text, 'degraded'::text, 'failed'::text]))),
+    CHECK ((jsonb_typeof(state) = 'object'::text))
+);
+ALTER TABLE source_state ADD CONSTRAINT source_state_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE INDEX source_state_due_idx ON source_state USING btree (next_fetch_at) WHERE (next_fetch_at IS NOT NULL);
+CREATE INDEX source_state_user_id_idx ON source_state USING btree (user_id);
+```
+
+``` sql
+CREATE TABLE source_runs (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    user_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    finished_at TIMESTAMPTZ,
+    status TEXT NOT NULL,
+    error_code TEXT,
+    error_detail TEXT,
+    items_seen INT DEFAULT 0 NOT NULL,
+    items_new INT DEFAULT 0 NOT NULL,
+    items_invalid INT DEFAULT 0 NOT NULL,
+    duration_ms INT,
+    fetch_policy TEXT DEFAULT 'stealth' NOT NULL,
+    policy_reason JSONB,
+    PRIMARY KEY (id),
+    CHECK (((items_seen >= 0) AND (items_new >= 0) AND (items_invalid >= 0))),
+    CHECK (((duration_ms IS NULL) OR (duration_ms >= 0))),
+    CHECK ((fetch_policy = ANY (ARRAY['safe'::text, 'stealth'::text]))),
+    CHECK (((status = 'running'::text) = (finished_at IS NULL))),
+    UNIQUE (id, user_id),
+    CHECK (((policy_reason IS NULL) OR (jsonb_typeof(policy_reason) = 'object'::text))),
+    CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'partial'::text, 'failed'::text])))
+);
+ALTER TABLE source_runs ADD CONSTRAINT source_runs_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE INDEX source_runs_source_started_idx ON source_runs USING btree (source_id, started_at DESC);
+CREATE INDEX source_runs_user_id_idx ON source_runs USING btree (user_id);
 ```
 
 ``` sql
@@ -309,258 +400,6 @@ ALTER TABLE connection_states ADD CONSTRAINT connection_states_user_id_fkey
 CREATE INDEX connection_states_expires_at_idx ON connection_states USING btree (expires_at);
 ```
 
-### 3.2 Papers
-
-A *paper* (also called a profile) is one configured newspaper: a
-schedule and a set of linked sources. `profiles` holds the
-configuration and `profile_sources` the links, which is why a source can serve
-several papers at once. `profile_desks` records section choices per paper.
-
-``` sql
-CREATE TABLE profiles (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    user_id UUID NOT NULL,
-    name TEXT NOT NULL,
-    schedule JSONB NOT NULL,
-    next_compose_at TIMESTAMPTZ,
-    schedule_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
-    archived_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (id),
-    UNIQUE (id, user_id),
-    CHECK ((jsonb_typeof(schedule) = 'object'::text))
-);
-ALTER TABLE profiles ADD CONSTRAINT profiles_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
-CREATE INDEX profiles_due_idx ON profiles USING btree (next_compose_at) WHERE ((archived_at IS NULL) AND (next_compose_at IS NOT NULL));
-CREATE INDEX profiles_user_id_idx ON profiles USING btree (user_id);
-```
-
-``` sql
-CREATE TABLE profile_sources (
-    profile_id UUID NOT NULL,
-    source_id UUID NOT NULL,
-    alias TEXT NOT NULL,
-    priority SMALLINT DEFAULT 3 NOT NULL,
-    muted BOOLEAN DEFAULT false NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    user_id UUID NOT NULL,
-    desk TEXT,
-    treatment TEXT,
-    PRIMARY KEY (profile_id, source_id),
-    CHECK ((alias ~ '^[a-z0-9][a-z0-9-]{0,31}$'::text)),
-    CHECK (((priority >= 1) AND (priority <= 5))),
-    UNIQUE (profile_id, alias),
-    CHECK (((treatment IS NULL) OR (treatment = ANY (ARRAY['always_feature'::text, 'list_only'::text]))))
-);
-ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
-ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_source_id_user_fkey
-  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
-CREATE INDEX profile_sources_source_id_idx ON profile_sources USING btree (source_id);
-CREATE INDEX profile_sources_user_id_idx ON profile_sources USING btree (user_id);
-```
-
-``` sql
-CREATE TABLE follow_episodes (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    user_id UUID NOT NULL,
-    profile_id UUID NOT NULL,
-    source_id UUID NOT NULL,
-    opened_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    closed_at TIMESTAMPTZ,
-    PRIMARY KEY (id),
-    CHECK (((closed_at IS NULL) OR (closed_at >= opened_at)))
-);
-ALTER TABLE follow_episodes ADD CONSTRAINT follow_episodes_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
-ALTER TABLE follow_episodes ADD CONSTRAINT follow_episodes_source_id_user_fkey
-  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
-CREATE UNIQUE INDEX follow_episodes_open_uq ON follow_episodes USING btree (user_id, profile_id, source_id) WHERE (closed_at IS NULL);
-```
-
-``` sql
-CREATE TABLE profile_desks (
-    profile_id UUID NOT NULL,
-    user_id UUID NOT NULL,
-    desk_id TEXT NOT NULL,
-    room TEXT DEFAULT 'usual' NOT NULL,
-    hidden BOOLEAN DEFAULT false NOT NULL,
-    position SMALLINT,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (profile_id, desk_id),
-    CHECK ((("position" IS NULL) OR ("position" >= 0))),
-    CHECK ((room = ANY (ARRAY['less'::text, 'usual'::text, 'more'::text])))
-);
-ALTER TABLE profile_desks ADD CONSTRAINT profile_desks_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
-```
-
-``` sql
-CREATE TABLE profile_item_seen (
-    profile_id UUID NOT NULL,
-    item_id UUID NOT NULL,
-    first_edition_id UUID,
-    first_seen_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    user_id UUID NOT NULL,
-    canonical_url TEXT,
-    canonical_url_version SMALLINT,
-    PRIMARY KEY (profile_id, item_id),
-    CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL)))
-);
-ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_first_edition_id_user_fkey
-  FOREIGN KEY (first_edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE SET NULL (first_edition_id);
-ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_item_id_user_fkey
-  FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
-ALTER TABLE profile_item_seen ADD CONSTRAINT profile_item_seen_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
-CREATE INDEX profile_item_seen_first_edition_id_idx ON profile_item_seen USING btree (first_edition_id) WHERE (first_edition_id IS NOT NULL);
-CREATE INDEX profile_item_seen_item_id_idx ON profile_item_seen USING btree (item_id);
-CREATE INDEX profile_item_seen_url_idx ON profile_item_seen USING btree (profile_id, canonical_url) WHERE (canonical_url IS NOT NULL);
-CREATE INDEX profile_item_seen_user_id_idx ON profile_item_seen USING btree (user_id);
-```
-
-### 3.3 Sources and the pool
-
-`sources` is user configuration; `source_state` is the worker's fetch
-bookkeeping, kept in its own narrow table so a poll does not rewrite the config
-row. `items` is stable identity and `item_versions` is the immutable history of
-what that item said.
-
-``` sql
-CREATE TABLE sources (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    user_id UUID NOT NULL,
-    plugin_id TEXT NOT NULL,
-    name TEXT NOT NULL,
-    config JSONB DEFAULT '{}' NOT NULL,
-    secrets_encrypted BYTEA,
-    tags TEXT[] DEFAULT '{}' NOT NULL,
-    enabled BOOLEAN DEFAULT true NOT NULL,
-    schedule_override JSONB,
-    archived_at TIMESTAMPTZ,
-    config_hash TEXT NOT NULL,
-    allow_external_processing BOOLEAN DEFAULT false NOT NULL,
-    catalog_ref TEXT,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    stated_name TEXT,
-    display_alias TEXT,
-    PRIMARY KEY (id),
-    CHECK ((jsonb_typeof(config) = 'object'::text)),
-    CHECK (((display_alias IS NULL) OR ((btrim(display_alias) <> ''::text) AND (length(display_alias) <= 60)))),
-    UNIQUE (id, user_id),
-    CHECK ((name <> ''::text)),
-    CHECK (((stated_name IS NULL) OR (btrim(stated_name) <> ''::text)))
-);
-ALTER TABLE sources ADD CONSTRAINT sources_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
-CREATE UNIQUE INDEX sources_config_hash_uq ON sources USING btree (user_id, plugin_id, config_hash);
-CREATE INDEX sources_user_id_idx ON sources USING btree (user_id);
-CREATE INDEX sources_user_name_idx ON sources USING btree (user_id, lower(name), id);
-```
-
-``` sql
-CREATE TABLE source_state (
-    source_id UUID NOT NULL,
-    health TEXT DEFAULT 'unknown' NOT NULL,
-    consecutive_failures INT DEFAULT 0 NOT NULL,
-    next_fetch_at TIMESTAMPTZ,
-    state JSONB DEFAULT '{}' NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (source_id),
-    CHECK ((consecutive_failures >= 0)),
-    CHECK ((health = ANY (ARRAY['unknown'::text, 'ok'::text, 'degraded'::text, 'failed'::text]))),
-    CHECK ((jsonb_typeof(state) = 'object'::text))
-);
-ALTER TABLE source_state ADD CONSTRAINT source_state_source_id_fkey
-  FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE CASCADE;
-CREATE INDEX source_state_due_idx ON source_state USING btree (next_fetch_at) WHERE (next_fetch_at IS NOT NULL);
-```
-
-``` sql
-CREATE TABLE source_runs (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
-    source_id UUID NOT NULL,
-    started_at TIMESTAMPTZ NOT NULL,
-    finished_at TIMESTAMPTZ,
-    status TEXT NOT NULL,
-    error_code TEXT,
-    error_detail TEXT,
-    items_seen INT DEFAULT 0 NOT NULL,
-    items_new INT DEFAULT 0 NOT NULL,
-    items_invalid INT DEFAULT 0 NOT NULL,
-    duration_ms INT,
-    user_id UUID NOT NULL,
-    PRIMARY KEY (id),
-    CHECK (((items_seen >= 0) AND (items_new >= 0) AND (items_invalid >= 0))),
-    CHECK (((duration_ms IS NULL) OR (duration_ms >= 0))),
-    CHECK (((status = 'running'::text) OR (finished_at IS NOT NULL))),
-    CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'partial'::text, 'failed'::text])))
-);
-ALTER TABLE source_runs ADD CONSTRAINT source_runs_source_id_user_fkey
-  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
-CREATE UNIQUE INDEX source_runs_id_user_uq ON source_runs USING btree (id, user_id);
-CREATE INDEX source_runs_source_started_idx ON source_runs USING btree (source_id, started_at DESC);
-CREATE INDEX source_runs_user_id_idx ON source_runs USING btree (user_id);
-```
-
-``` sql
-CREATE TABLE items (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    source_id UUID NOT NULL,
-    external_id TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    user_id UUID NOT NULL,
-    PRIMARY KEY (id),
-    CHECK ((external_id <> ''::text)),
-    UNIQUE (id, user_id),
-    UNIQUE (source_id, external_id)
-);
-ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
-  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
-CREATE UNIQUE INDEX items_id_source_user_uq ON items USING btree (id, source_id, user_id);
-CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
-CREATE INDEX items_user_id_idx ON items USING btree (user_id);
-```
-
-``` sql
-CREATE TABLE item_versions (
-    id UUID DEFAULT gen_random_uuid() NOT NULL,
-    item_id UUID NOT NULL,
-    type TEXT NOT NULL,
-    schema_version INT NOT NULL,
-    title TEXT,
-    url TEXT,
-    canonical_url TEXT,
-    canonical_url_version SMALLINT,
-    published_at TIMESTAMPTZ,
-    payload JSONB NOT NULL,
-    content_hash BYTEA NOT NULL,
-    content_hash_version SMALLINT NOT NULL,
-    fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    user_id UUID NOT NULL,
-    revision BIGINT NOT NULL,
-    source_run_id BIGINT,
-    PRIMARY KEY (id),
-    CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
-    CHECK ((content_hash_version >= 1)),
-    UNIQUE (id, user_id),
-    UNIQUE (item_id, revision),
-    CHECK ((jsonb_typeof(payload) = 'object'::text)),
-    CHECK ((schema_version >= 1)),
-    CHECK ((type <> ''::text))
-);
-ALTER TABLE item_versions ADD CONSTRAINT item_versions_item_id_user_fkey
-  FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
-ALTER TABLE item_versions ADD CONSTRAINT item_versions_source_run_id_user_fkey
-  FOREIGN KEY (source_run_id, user_id) REFERENCES source_runs(id, user_id) ON DELETE SET NULL;
-CREATE UNIQUE INDEX item_versions_id_item_user_uq ON item_versions USING btree (id, item_id, user_id);
-CREATE INDEX item_versions_uid_canonical_idx ON item_versions USING btree (user_id, canonical_url) WHERE (canonical_url IS NOT NULL);
-CREATE INDEX item_versions_user_id_idx ON item_versions USING btree (user_id);
-```
-
 ``` sql
 CREATE TABLE recipes (
     id UUID DEFAULT gen_random_uuid() NOT NULL,
@@ -579,50 +418,116 @@ ALTER TABLE recipes ADD CONSTRAINT recipes_user_id_fkey
 CREATE INDEX recipes_user_id_created_idx ON recipes USING btree (user_id, created_at);
 ```
 
+``` sql
+CREATE TABLE items (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    external_id TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((external_id <> ''::text)),
+    UNIQUE (id, source_id, user_id),
+    UNIQUE (id, user_id),
+    UNIQUE (source_id, external_id)
+);
+ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
+CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
+CREATE INDEX items_user_created_idx ON items USING btree (user_id, created_at DESC, id DESC);
+CREATE INDEX items_user_id_idx ON items USING btree (user_id);
+```
+
+``` sql
+CREATE TABLE item_versions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    type TEXT NOT NULL,
+    schema_version INT NOT NULL,
+    title TEXT,
+    url TEXT,
+    canonical_url TEXT,
+    canonical_url_version SMALLINT,
+    published_at TIMESTAMPTZ,
+    payload JSONB NOT NULL,
+    content_hash BYTEA NOT NULL,
+    content_hash_version SMALLINT NOT NULL,
+    fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    revision BIGINT NOT NULL,
+    source_run_id BIGINT,
+    search_text TEXT NOT NULL GENERATED ALWAYS AS ... STORED,
+    PRIMARY KEY (id),
+    CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
+    CHECK ((octet_length(content_hash) = 32)),
+    CHECK ((content_hash_version >= 1)),
+    UNIQUE (id, item_id, user_id),
+    UNIQUE (id, user_id),
+    UNIQUE (item_id, revision),
+    CHECK ((jsonb_typeof(payload) = 'object'::text)),
+    CHECK ((revision >= 1)),
+    CHECK ((schema_version >= 1)),
+    CHECK ((type <> ''::text))
+);
+ALTER TABLE item_versions ADD CONSTRAINT item_versions_item_id_user_fkey
+  FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
+ALTER TABLE item_versions ADD CONSTRAINT item_versions_source_run_id_user_fkey
+  FOREIGN KEY (source_run_id, user_id) REFERENCES source_runs(id, user_id) ON DELETE SET NULL (source_run_id);
+CREATE INDEX item_versions_search_text_trgm_idx ON item_versions USING gin (search_text gin_trgm_ops);
+CREATE INDEX item_versions_source_run_idx ON item_versions USING btree (source_run_id, user_id) WHERE (source_run_id IS NOT NULL);
+CREATE INDEX item_versions_uid_canonical_idx ON item_versions USING btree (user_id, canonical_url) WHERE (canonical_url IS NOT NULL);
+CREATE INDEX item_versions_user_id_idx ON item_versions USING btree (user_id);
+```
+
 ### 3.4 Editions
 
-An edition preserves the result: `edition_page_plans` curated pages, `edition_plan_wire`
-the reader's slices, `edition_items` membership and legacy placement; cuts retained.
+A published edition is an immutable keepsake: its header, printed
+membership, cuts, page plans, reader wire, publication request and qualification
+evidence are written once and cascaded by explicit erase order.
 
 ``` sql
 CREATE TABLE editions (
     id UUID DEFAULT gen_random_uuid() NOT NULL,
-    profile_id UUID NOT NULL,
+    paper_id UUID NOT NULL,
+    user_id UUID NOT NULL,
     number INT NOT NULL,
     local_date DATE NOT NULL,
     composed_at TIMESTAMPTZ NOT NULL,
     trigger TEXT NOT NULL,
-    status TEXT NOT NULL,
-    frozen_layout JSONB NOT NULL,
-    frozen_sources JSONB NOT NULL,
-    composer_version TEXT NOT NULL,
+    scheduled_slot TIMESTAMPTZ,
+    style_snapshot JSONB NOT NULL,
+    source_snapshot JSONB NOT NULL,
+    composition_plan JSONB NOT NULL,
+    composition_version TEXT NOT NULL,
+    plan_schema_version SMALLINT NOT NULL,
+    renderer_version TEXT NOT NULL,
+    artifact_manifest JSONB NOT NULL,
+    replay_recipe JSONB,
     cut_window_count INT DEFAULT 0 NOT NULL,
     cut_seen_count INT DEFAULT 0 NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    user_id UUID NOT NULL,
-    page_count INT,
-    geometry JSONB,
-    type_spec JSONB,
+    page_count INT NOT NULL,
     notes JSONB,
-    composer_plan JSONB,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (id),
+    CHECK ((jsonb_typeof(artifact_manifest) = 'object'::text)),
+    CHECK ((jsonb_typeof(composition_plan) = 'object'::text)),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
-    CHECK ((jsonb_typeof(frozen_layout) = 'object'::text)),
-    CHECK ((jsonb_typeof(frozen_sources) = 'object'::text)),
-    CHECK (((geometry IS NULL) OR (jsonb_typeof(geometry) = 'object'::text))),
+    UNIQUE (id, paper_id, user_id),
     UNIQUE (id, user_id),
     CHECK ((number >= 1)),
-    CHECK (((page_count IS NULL) OR (page_count >= 1))),
-    UNIQUE (profile_id, number),
-    CHECK ((status = 'ready'::text)),
-    CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text]))),
-    CHECK (((type_spec IS NULL) OR (jsonb_typeof(type_spec) = 'object'::text)))
+    CHECK ((page_count >= 1)),
+    UNIQUE (paper_id, number),
+    CHECK ((plan_schema_version >= 1)),
+    CHECK (((replay_recipe IS NULL) OR (jsonb_typeof(replay_recipe) = 'object'::text))),
+    CHECK ((jsonb_typeof(source_snapshot) = 'object'::text)),
+    CHECK ((jsonb_typeof(style_snapshot) = 'object'::text)),
+    CHECK ((trigger = ANY (ARRAY['schedule'::text, 'manual'::text, 'catchup'::text])))
 );
-ALTER TABLE editions ADD CONSTRAINT editions_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE RESTRICT;
-CREATE INDEX editions_list_idx ON editions USING btree (profile_id, user_id, composed_at DESC, id DESC);
-CREATE INDEX editions_profile_date_idx ON editions USING btree (profile_id, local_date DESC);
+ALTER TABLE editions ADD CONSTRAINT editions_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE RESTRICT;
+CREATE INDEX editions_list_idx ON editions USING btree (paper_id, user_id, composed_at DESC, id DESC);
+CREATE INDEX editions_paper_date_idx ON editions USING btree (paper_id, local_date DESC);
 CREATE INDEX editions_user_id_idx ON editions USING btree (user_id);
 ```
 
@@ -630,62 +535,36 @@ CREATE INDEX editions_user_id_idx ON editions USING btree (user_id);
 CREATE TABLE edition_items (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
     edition_id UUID NOT NULL,
-    section_key TEXT NOT NULL,
+    user_id UUID NOT NULL,
+    rundown_group TEXT NOT NULL,
     position INT NOT NULL,
     item_version_id UUID NOT NULL,
-    display JSONB DEFAULT '{}' NOT NULL,
     reasons JSONB NOT NULL,
-    user_id UUID NOT NULL,
-    page TEXT,
-    row SMALLINT,
-    col SMALLINT,
-    col_span SMALLINT,
-    row_span SMALLINT,
-    block_key TEXT,
-    role TEXT,
-    part SMALLINT,
-    parts SMALLINT,
-    continues_on_page TEXT,
-    continued_from_page TEXT,
-    lines INT,
-    block_start SMALLINT,
-    block_end SMALLINT,
     PRIMARY KEY (id),
-    CHECK (((block_start IS NULL) OR (block_end IS NULL) OR ((block_start >= 0) AND (block_end >= block_start)))),
-    CHECK ((jsonb_typeof(display) = 'object'::text)),
-    UNIQUE (edition_id, section_key, "position"),
-    CHECK (((("row" IS NULL) OR ("row" >= 0)) AND ((col IS NULL) OR (col >= 0)) AND ((col_span IS NULL) OR (col_span >= 1)) AND ((row_span IS NULL) OR (row_span >= 1)))),
-    CHECK (((lines IS NULL) OR (lines >= 0))),
-    CHECK (((page IS NULL) OR (page ~ '^[A-Z]{1,2}[0-9]{1,3}$'::text))),
-    CHECK ((((continues_on_page IS NULL) OR (continues_on_page ~ '^[A-Z]{1,2}[0-9]{1,3}$'::text)) AND ((continued_from_page IS NULL) OR (continued_from_page ~ '^[A-Z]{1,2}[0-9]{1,3}$'::text)))),
-    CHECK (((part IS NULL) OR (parts IS NULL) OR ((part >= 1) AND (parts >= 1) AND (part <= parts)))),
-    CHECK (((page IS NULL) OR (("row" IS NOT NULL) AND (col IS NOT NULL) AND (col_span IS NOT NULL) AND (row_span IS NOT NULL) AND (block_key IS NOT NULL) AND (role IS NOT NULL)))),
+    UNIQUE (edition_id, item_version_id),
+    UNIQUE (edition_id, rundown_group, "position"),
     CHECK (("position" >= 0)),
-    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath)))),
-    CHECK (((role IS NULL) OR (role = ANY (ARRAY['main'::text, 'filler'::text, 'pull_quote'::text])))),
-    CHECK (((parts IS NULL) OR (parts = 1) OR ((block_start IS NOT NULL) AND (block_end IS NOT NULL))))
+    CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath))))
 );
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_edition_id_user_fkey
   FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE edition_items ADD CONSTRAINT edition_items_item_version_id_user_fkey
   FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
-CREATE INDEX edition_items_item_version_idx ON edition_items USING btree (item_version_id);
-CREATE UNIQUE INDEX edition_items_part_once_idx ON edition_items USING btree (edition_id, item_version_id, block_key, part) WHERE (part IS NOT NULL);
-CREATE UNIQUE INDEX edition_items_unplaced_once_idx ON edition_items USING btree (edition_id, item_version_id) WHERE (part IS NULL);
 CREATE INDEX edition_items_user_id_idx ON edition_items USING btree (user_id);
+CREATE INDEX edition_items_version_user_idx ON edition_items USING btree (item_version_id, user_id);
 ```
 
 ``` sql
 CREATE TABLE edition_cuts (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
     edition_id UUID NOT NULL,
-    section_key TEXT NOT NULL,
+    user_id UUID NOT NULL,
+    rundown_group TEXT NOT NULL,
     item_version_id UUID,
     source_id UUID,
     title_snapshot TEXT,
     url_snapshot TEXT,
     reasons JSONB NOT NULL,
-    user_id UUID NOT NULL,
     PRIMARY KEY (id),
     CHECK (((jsonb_typeof(reasons) = 'array'::text) AND (jsonb_array_length(reasons) > 0) AND (NOT jsonb_path_exists(reasons, '$[*]?((((!(exists (@."kind")) || !(exists (@."code"))) || !(exists (@."params"))) || @."kind".type() != "string") || @."code".type() != "string")'::jsonpath))))
 );
@@ -695,9 +574,9 @@ ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_item_version_id_user_fkey
   FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE SET NULL (item_version_id);
 ALTER TABLE edition_cuts ADD CONSTRAINT edition_cuts_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE SET NULL (source_id);
-CREATE INDEX edition_cuts_edition_idx ON edition_cuts USING btree (edition_id);
-CREATE INDEX edition_cuts_item_version_idx ON edition_cuts USING btree (item_version_id) WHERE (item_version_id IS NOT NULL);
-CREATE INDEX edition_cuts_source_id_idx ON edition_cuts USING btree (source_id) WHERE (source_id IS NOT NULL);
+CREATE INDEX edition_cuts_edition_user_idx ON edition_cuts USING btree (edition_id, user_id);
+CREATE INDEX edition_cuts_item_version_user_idx ON edition_cuts USING btree (item_version_id, user_id) WHERE (item_version_id IS NOT NULL);
+CREATE INDEX edition_cuts_source_user_idx ON edition_cuts USING btree (source_id, user_id) WHERE (source_id IS NOT NULL);
 CREATE INDEX edition_cuts_user_id_idx ON edition_cuts USING btree (user_id);
 ```
 
@@ -706,18 +585,45 @@ CREATE TABLE edition_page_plans (
     edition_id UUID NOT NULL,
     user_id UUID NOT NULL,
     frame_id TEXT NOT NULL,
-    schema_version SMALLINT NOT NULL,
     page_plan JSONB NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (edition_id, frame_id),
-    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
-    CHECK ((schema_version >= 1))
+    CHECK ((jsonb_typeof(page_plan) = 'object'::text))
 );
-ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_fkey
-  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
-ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
 CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
+```
+
+``` sql
+CREATE TABLE edition_pictures (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    digest TEXT NOT NULL,
+    source_digest TEXT NOT NULL,
+    input_digest TEXT NOT NULL,
+    transform TEXT NOT NULL,
+    source_transform TEXT,
+    source_url TEXT NOT NULL,
+    credit TEXT,
+    media_type TEXT NOT NULL,
+    width_px INT NOT NULL,
+    height_px INT NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, digest),
+    CHECK ((octet_length(bytes) > 0)),
+    CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((input_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((media_type = 'image/webp'::text)),
+    CHECK (((width_px > 0) AND (height_px > 0))),
+    CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((source_url <> ''::text)),
+    CHECK ((transform <> ''::text))
+);
+ALTER TABLE edition_pictures ADD CONSTRAINT edition_pictures_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+CREATE INDEX idx_edition_pictures_user ON edition_pictures USING btree (user_id, edition_id);
 ```
 
 ``` sql
@@ -734,34 +640,34 @@ CREATE TABLE edition_plan_wire (
     CHECK ((octet_length(gzip) > 0)),
     CHECK ((page_n >= 0))
 );
-ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_edition_id_fkey
-  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
-ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
 CREATE INDEX idx_edition_plan_wire_user ON edition_plan_wire USING btree (user_id, edition_id);
 ```
 
 ``` sql
 CREATE TABLE publication_requests (
     user_id UUID NOT NULL,
-    profile_id UUID NOT NULL,
+    paper_id UUID NOT NULL,
     request_key TEXT NOT NULL,
     edition_id UUID NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (user_id, profile_id, request_key),
-    UNIQUE (edition_id)
+    PRIMARY KEY (user_id, paper_id, request_key),
+    UNIQUE (edition_id),
+    CHECK ((request_key <> ''::text))
 );
-ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_edition_id_user_fkey
-  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
-ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_edition_id_paper_id_user_fkey
+  FOREIGN KEY (edition_id, paper_id, user_id) REFERENCES editions(id, paper_id, user_id) ON DELETE CASCADE;
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
+CREATE INDEX publication_requests_paper_user_idx ON publication_requests USING btree (paper_id, user_id);
 ```
 
 ``` sql
 CREATE TABLE qualifications (
     id UUID DEFAULT gen_random_uuid() NOT NULL,
     user_id UUID NOT NULL,
-    profile_id UUID NOT NULL,
+    paper_id UUID NOT NULL,
     source_id UUID NOT NULL,
     item_id UUID NOT NULL,
     item_version_id UUID NOT NULL,
@@ -770,19 +676,22 @@ CREATE TABLE qualifications (
     decided_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     PRIMARY KEY (id),
     CHECK ((evidence_key <> ''::text)),
-    UNIQUE (user_id, profile_id, item_version_id, evidence_key),
+    UNIQUE (user_id, paper_id, item_version_id, evidence_key),
     UNIQUE (id, user_id)
 );
 ALTER TABLE qualifications ADD CONSTRAINT qualifications_edition_id_user_fkey
-  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE SET NULL (edition_id);
 ALTER TABLE qualifications ADD CONSTRAINT qualifications_item_id_source_id_user_fkey
   FOREIGN KEY (item_id, source_id, user_id) REFERENCES items(id, source_id, user_id) ON DELETE RESTRICT;
 ALTER TABLE qualifications ADD CONSTRAINT qualifications_item_version_id_item_id_user_fkey
   FOREIGN KEY (item_version_id, item_id, user_id) REFERENCES item_versions(id, item_id, user_id) ON DELETE RESTRICT;
-ALTER TABLE qualifications ADD CONSTRAINT qualifications_profile_id_user_fkey
-  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_paper_id_user_fkey
+  FOREIGN KEY (paper_id, user_id) REFERENCES papers(id, user_id) ON DELETE CASCADE;
 ALTER TABLE qualifications ADD CONSTRAINT qualifications_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE INDEX qualifications_edition_user_idx ON qualifications USING btree (edition_id, user_id);
+CREATE INDEX qualifications_paper_user_idx ON qualifications USING btree (paper_id, user_id);
+CREATE INDEX qualifications_user_id_idx ON qualifications USING btree (user_id);
 ```
 
 ``` sql
@@ -793,17 +702,20 @@ CREATE TABLE qualification_matches (
     rule_key TEXT NOT NULL,
     reason JSONB NOT NULL,
     PRIMARY KEY (id),
-    CHECK ((jsonb_typeof(reason) = 'object'::text)),
+    CHECK (((jsonb_typeof(reason) = 'object'::text) AND (reason ? 'kind'::text) AND (reason ? 'code'::text) AND (reason ? 'params'::text) AND (jsonb_typeof((reason -> 'kind'::text)) = 'string'::text) AND (jsonb_typeof((reason -> 'code'::text)) = 'string'::text))),
+    CHECK ((rule_key <> ''::text)),
     UNIQUE (qualification_id, rule_key)
 );
 ALTER TABLE qualification_matches ADD CONSTRAINT qualification_matches_qualification_id_user_fkey
   FOREIGN KEY (qualification_id, user_id) REFERENCES qualifications(id, user_id) ON DELETE CASCADE;
+CREATE INDEX qualification_matches_user_id_idx ON qualification_matches USING btree (user_id);
 ```
 
-### 3.5 Instance-level
+### 3.5 Platform and plugins
 
-Tables that belong to the instance rather than to a user. `jobs` is
-the work queue; `plugins` is what the worker found at startup.
+Instance-level rows: the job queue and its idempotent replay baseline,
+worker heartbeat, instance settings and encrypted secrets, and the installed
+plugin inventory.
 
 ``` sql
 CREATE TABLE plugins (
@@ -829,7 +741,7 @@ CREATE TABLE jobs (
     max_attempts INT DEFAULT 5 NOT NULL,
     locked_by TEXT,
     locked_at TIMESTAMPTZ,
-    last_error TEXT,
+    error JSONB,
     dedupe_key TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
@@ -837,15 +749,61 @@ CREATE TABLE jobs (
     result JSONB,
     PRIMARY KEY (id),
     CHECK ((attempts >= 0)),
+    CHECK (((error IS NULL) OR ((jsonb_typeof(error) = 'object'::text) AND (error ? 'code'::text) AND (error ? 'category'::text) AND (error ? 'retryable'::text)))),
+    UNIQUE (id, user_id),
     CHECK ((kind <> ''::text)),
     CHECK ((max_attempts >= 1)),
     CHECK ((jsonb_typeof(payload) = 'object'::text)),
-    CHECK ((state = ANY (ARRAY['pending'::text, 'running'::text, 'succeeded'::text, 'failed'::text, 'dead'::text])))
+    CHECK ((state = ANY (ARRAY['pending'::text, 'running'::text, 'succeeded'::text, 'failed'::text, 'dead'::text, 'cancelled'::text])))
 );
 CREATE UNIQUE INDEX jobs_dedupe_active_uq ON jobs USING btree (dedupe_key) WHERE ((state = ANY (ARRAY['pending'::text, 'running'::text])) AND (dedupe_key IS NOT NULL));
 CREATE INDEX jobs_pending_run_at_idx ON jobs USING btree (run_at, id) WHERE (state = 'pending'::text);
 CREATE INDEX jobs_stale_running_idx ON jobs USING btree (locked_at) WHERE (state = 'running'::text);
 CREATE INDEX jobs_user_id_idx ON jobs USING btree (user_id) WHERE (user_id IS NOT NULL);
+```
+
+``` sql
+CREATE TABLE job_requests (
+    user_id UUID NOT NULL,
+    verb TEXT NOT NULL,
+    resource_id UUID NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_digest TEXT NOT NULL,
+    response_status SMALLINT NOT NULL,
+    response JSONB NOT NULL,
+    job_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (user_id, verb, resource_id, idempotency_key),
+    CHECK ((expires_at > created_at)),
+    CHECK (((char_length(idempotency_key) >= 1) AND (char_length(idempotency_key) <= 128))),
+    CHECK ((request_digest ~ '^[0-9a-f]{64}$'::text)),
+    CHECK ((jsonb_typeof(response) = 'object'::text)),
+    CHECK (((response_status >= 200) AND (response_status <= 299))),
+    CHECK ((verb <> ''::text))
+);
+ALTER TABLE job_requests ADD CONSTRAINT job_requests_user_id_job_id_fkey
+  FOREIGN KEY (user_id, job_id) REFERENCES jobs(user_id, id) ON DELETE CASCADE;
+CREATE INDEX job_requests_user_job_idx ON job_requests USING btree (user_id, job_id);
+```
+
+``` sql
+CREATE TABLE worker_heartbeat (
+    worker_id TEXT NOT NULL,
+    last_beat_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    info JSONB DEFAULT '{}' NOT NULL,
+    PRIMARY KEY (worker_id),
+    CHECK ((jsonb_typeof(info) = 'object'::text))
+);
+```
+
+``` sql
+CREATE TABLE instance_settings (
+    key TEXT NOT NULL,
+    value JSONB NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (key)
+);
 ```
 
 ``` sql
@@ -855,32 +813,17 @@ CREATE TABLE instance_secrets (
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_by UUID,
     PRIMARY KEY (name),
-    CHECK ((length(payload) > 0))
+    CHECK ((octet_length(payload) > 0))
 );
 ALTER TABLE instance_secrets ADD CONSTRAINT instance_secrets_updated_by_fkey
   FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL;
 ```
 
-``` sql
-CREATE TABLE auth_throttle (
-    scope TEXT NOT NULL,
-    key TEXT NOT NULL,
-    window_start TIMESTAMPTZ NOT NULL,
-    attempts INT DEFAULT 0 NOT NULL,
-    PRIMARY KEY (scope, key, window_start),
-    CHECK ((attempts >= 0))
-);
-CREATE INDEX auth_throttle_window_start_idx ON auth_throttle USING btree (window_start);
-```
+### 3.6 Reading
 
-### 3.6 Reading and writing
-
-A mark in the margin is the reader's (ADR-0014), and a notebook note
-keeps its own identity and the material it keeps (ADR-0025). A note points at
-marks and items through composite foreign keys, so a link across two readers is
-a foreign-key violation rather than a bug a test has to catch. Notebook appearance
-belongs to the account; responsive workspace geometry stays on each device
-(ADR-0026).
+Read state and Notebook material. Composite foreign keys carry
+`user_id`, so a link across two readers is a foreign-key violation rather than
+a bug a test has to catch.
 
 ``` sql
 CREATE TABLE item_reads (
@@ -897,14 +840,27 @@ CREATE TABLE item_reads (
     CHECK (((depth_bp >= 0) AND (depth_bp <= 10000))),
     CHECK (((depth_bp = 0) OR (read_at IS NOT NULL)))
 );
-ALTER TABLE item_reads ADD CONSTRAINT item_reads_edition_id_fkey
-  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
-ALTER TABLE item_reads ADD CONSTRAINT item_reads_item_id_fkey
-  FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE;
-ALTER TABLE item_reads ADD CONSTRAINT item_reads_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE item_reads ADD CONSTRAINT item_reads_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+ALTER TABLE item_reads ADD CONSTRAINT item_reads_item_id_user_fkey
+  FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE CASCADE;
 CREATE INDEX item_reads_edition_idx ON item_reads USING btree (user_id, edition_id);
+CREATE INDEX item_reads_edition_rev_idx ON item_reads USING btree (edition_id, user_id);
 CREATE INDEX item_reads_item_idx ON item_reads USING btree (user_id, item_id);
+CREATE INDEX item_reads_item_rev_idx ON item_reads USING btree (item_id, user_id);
+```
+
+``` sql
+CREATE TABLE read_clearings (
+    user_id UUID NOT NULL,
+    scope_key TEXT NOT NULL,
+    generation BIGINT DEFAULT 0 NOT NULL,
+    cleared_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, scope_key),
+    CHECK ((generation >= 0))
+);
+ALTER TABLE read_clearings ADD CONSTRAINT read_clearings_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
 ``` sql
@@ -928,16 +884,17 @@ CREATE TABLE item_highlights (
     CHECK ((block_index >= 0)),
     CHECK ((colour = ANY (ARRAY['amber'::text, 'sky'::text, 'rose'::text, 'sage'::text]))),
     UNIQUE (id, user_id),
+    UNIQUE (user_id, item_version_id, block_index, start_offset, end_offset),
     CHECK ((end_offset > start_offset)),
     CHECK ((start_offset >= 0))
 );
-ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_item_version_id_fkey
-  FOREIGN KEY (item_version_id) REFERENCES item_versions(id) ON DELETE RESTRICT;
-ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_origin_edition_id_fkey
-  FOREIGN KEY (origin_edition_id) REFERENCES editions(id) ON DELETE SET NULL;
+ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_item_version_id_user_fkey
+  FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
+ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_origin_edition_id_user_fkey
+  FOREIGN KEY (origin_edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE SET NULL (origin_edition_id);
 ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-CREATE UNIQUE INDEX item_highlights_once_idx ON item_highlights USING btree (user_id, item_version_id, block_index, start_offset, end_offset);
+CREATE INDEX item_highlights_origin_idx ON item_highlights USING btree (origin_edition_id, user_id) WHERE (origin_edition_id IS NOT NULL);
 CREATE INDEX item_highlights_version_idx ON item_highlights USING btree (item_version_id, block_index);
 ```
 
@@ -974,7 +931,7 @@ ALTER TABLE note_marks ADD CONSTRAINT note_marks_highlight_id_user_fkey
   FOREIGN KEY (highlight_id, user_id) REFERENCES item_highlights(id, user_id) ON DELETE CASCADE;
 ALTER TABLE note_marks ADD CONSTRAINT note_marks_note_id_user_fkey
   FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
-CREATE INDEX note_marks_highlight_idx ON note_marks USING btree (highlight_id);
+CREATE INDEX note_marks_highlight_user_idx ON note_marks USING btree (highlight_id, user_id);
 ```
 
 ``` sql
@@ -982,9 +939,9 @@ CREATE TABLE note_sources (
     note_id UUID NOT NULL,
     user_id UUID NOT NULL,
     item_id UUID NOT NULL,
+    item_version_id UUID NOT NULL,
     position INT DEFAULT 0 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    item_version_id UUID,
     PRIMARY KEY (note_id, item_id),
     CHECK (("position" >= 0))
 );
@@ -994,7 +951,8 @@ ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_version_id_user_fkey
   FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE note_sources ADD CONSTRAINT note_sources_note_id_user_fkey
   FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
-CREATE INDEX note_sources_item_idx ON note_sources USING btree (item_id);
+CREATE INDEX note_sources_item_user_idx ON note_sources USING btree (item_id, user_id);
+CREATE INDEX note_sources_item_version_user_idx ON note_sources USING btree (item_version_id, user_id);
 ```
 
 ``` sql
@@ -1009,131 +967,26 @@ ALTER TABLE note_aside_marks ADD CONSTRAINT note_aside_marks_highlight_id_user_f
   FOREIGN KEY (highlight_id, user_id) REFERENCES item_highlights(id, user_id) ON DELETE CASCADE;
 ALTER TABLE note_aside_marks ADD CONSTRAINT note_aside_marks_note_id_user_fkey
   FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
-CREATE INDEX note_aside_marks_highlight_idx ON note_aside_marks USING btree (highlight_id);
-```
-
-``` sql
-CREATE TABLE notebook_prefs (
-    user_id UUID NOT NULL,
-    theme TEXT DEFAULT 'light' NOT NULL,
-    accent TEXT DEFAULT 'default' NOT NULL,
-    font TEXT DEFAULT 'serif' NOT NULL,
-    size INT DEFAULT 19 NOT NULL,
-    width TEXT DEFAULT 'focused' NOT NULL,
-    density TEXT DEFAULT 'comfortable' NOT NULL,
-    source_mode BOOLEAN DEFAULT false NOT NULL,
-    PRIMARY KEY (user_id),
-    CHECK ((accent = ANY (ARRAY['default'::text, 'blue'::text, 'sage'::text, 'plum'::text]))),
-    CHECK ((density = ANY (ARRAY['comfortable'::text, 'compact'::text]))),
-    CHECK ((font = ANY (ARRAY['serif'::text, 'sans'::text, 'mono'::text]))),
-    CHECK (((size >= 15) AND (size <= 25))),
-    CHECK ((theme = ANY (ARRAY['light'::text, 'sepia'::text, 'night'::text]))),
-    CHECK ((width = ANY (ARRAY['focused'::text, 'full'::text])))
-);
-ALTER TABLE notebook_prefs ADD CONSTRAINT notebook_prefs_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-```
-
-``` sql
-CREATE TABLE reader_prefs (
-    user_id UUID NOT NULL,
-    pace TEXT DEFAULT 'paper' NOT NULL,
-    pages SMALLINT DEFAULT '2'::smallint NOT NULL,
-    text_size_px NUMERIC DEFAULT 17.0 NOT NULL,
-    turn TEXT DEFAULT 'slide' NOT NULL,
-    motion TEXT DEFAULT 'auto' NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (user_id),
-    CHECK ((motion = ANY (ARRAY['auto'::text, 'reduce'::text]))),
-    CHECK ((pace = ANY (ARRAY['paper'::text, 'magazine'::text]))),
-    CHECK ((pages = ANY (ARRAY[1, 2]))),
-    CHECK (((text_size_px >= (14)::numeric) AND (text_size_px <= (26)::numeric))),
-    CHECK ((turn = ANY (ARRAY['none'::text, 'slide'::text])))
-);
-ALTER TABLE reader_prefs ADD CONSTRAINT reader_prefs_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-```
-
-``` sql
-CREATE TABLE appearance_prefs (
-    user_id UUID NOT NULL,
-    time_preference TEXT NOT NULL,
-    PRIMARY KEY (user_id),
-    CHECK ((time_preference = ANY (ARRAY['auto'::text, 'day'::text, 'night'::text])))
-);
-ALTER TABLE appearance_prefs ADD CONSTRAINT appearance_prefs_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-```
-
-``` sql
-CREATE TABLE weather_prefs (
-    user_id UUID NOT NULL,
-    location_version INT,
-    label TEXT,
-    latitude NUMERIC,
-    longitude NUMERIC,
-    unit TEXT NOT NULL,
-    mode TEXT DEFAULT 'manual' NOT NULL,
-    PRIMARY KEY (user_id),
-    CHECK ((((location_version IS NULL) AND (label IS NULL) AND (latitude IS NULL) AND (longitude IS NULL)) OR ((location_version IS NOT NULL) AND (location_version = 1) AND (label IS NOT NULL) AND ((length(label) >= 1) AND (length(label) <= 200)) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))))),
-    CHECK ((mode = ANY (ARRAY['manual'::text, 'device'::text]))),
-    CHECK (((location_version IS NOT NULL) OR (mode = 'manual'::text))),
-    CHECK ((unit = ANY (ARRAY['F'::text, 'C'::text])))
-);
-ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-```
-
-### 3.7 Ungrouped tables
-
-Review these tables and assign them to a section in GROUPS.
-
-``` sql
-CREATE TABLE read_clearings (
-    user_id UUID NOT NULL,
-    scope_key TEXT NOT NULL,
-    generation BIGINT DEFAULT 0 NOT NULL,
-    cleared_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (user_id, scope_key),
-    CHECK ((generation >= 0))
-);
-ALTER TABLE read_clearings ADD CONSTRAINT read_clearings_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX note_aside_marks_highlight_user_idx ON note_aside_marks USING btree (highlight_id, user_id);
 ```
 
 <!-- GENERATED-DDL: end -->
 
----
+## 4. Changing the schema
 
-## 4. How team members use this file
+Change the hand-reviewed single baseline migration (`backend/migrations/versions/0001_baseline.py`) and the Core metadata catalog in `backend/app/models/` together when a slice requires it; then regenerate section 3 against a database migrated to head:
 
-- **Backend devs.** The DDL is the contract. Migrations must match. If you need
-  a new column, add it here and to a migration in the same PR.
-- **Frontend devs.** Read the ER diagram. You never write SQL. You read the API
-  responses that the API projects from these tables. The schema tells you what
-  the API can expose.
-- **Schema changes.** Check repository callers, migrations and the [data model](data-model.md).
-  Follow the [documentation triggers](../harness/harness.toml).
-- **Reviewers.** The invariants in `docs/data-model.md` are checkable against
-  this file. If a migration violates an invariant, reject it.
+```bash
+uv run python scripts/gen_schema_doc.py --check
+```
 
----
+Require `up to date`; the check is fail-closed (exit 2 NOT MEASURED when no database is reachable or it is not at this tree's Alembic head, exit 1 when stale), and `--fresh-db` checks against a disposable database migrated from this tree. [Migrations](migrations.md) and [data model](data-model.md) own the steps and invariants.
 
 ## 5. Extension rules
 
-- Add tables freely. Prefer a new side table over a new column on an existing
-  one.
-- Add columns only when nullability and default are clear.
-- Never `UPDATE` a row in `item_versions` or `editions`. That breaks history.
-- **Every persisted JSON or derived value carries its version.** `schedule`
-  carries a generated `schedule_schema` column; `canonical_url` and
-  `content_hash` carry a `*_version`. A change to the derivation is a backfill
-  scoped by that version.
-- **Every append-heavy table has a retention policy.** The registry test covers
-  the tables that pin `item_versions`; the full matrix is in
-  `docs/data-model.md` (Invariants).
-- Every new table that references `item_versions` must be added to the
-  retention registry. A test enforces this. See `docs/extension-seams.md`.
-- Every new user-scoped table must have a `user_id` column and an index on it. A
-  repository test asserts scoping. `source_state` is the sole documented
-  exception (worker-owned, reached through `source_id`).
+- Prefer the smallest new side table or column; do not add speculative tables. Composition owns no tables and no network.
+- Every user-scoped table carries `user_id` and composite ownership foreign keys; ownership allowlists are owned by [data model](data-model.md) §8.
+- Never `UPDATE` a row in `editions`, `item_versions`, `edition_items`, `edition_page_plans`, `edition_plan_wire`, `publication_requests`, `qualifications` or `qualification_matches`; `edition_cuts`, `item_versions` and `qualifications` permit only the documented null-pointer transition.
+- **Every persisted JSON or derived value carries its version.** `schedule` has a generated `schedule_schema`; `canonical_url` and `content_hash` carry a `*_version`; editions carry `plan_schema_version` and `renderer_version`.
+- **Retention is policy plus constraints.** Every table that pins `item_versions` is in `app.core.retention.RETENTION_REGISTRY`, enforced by tests; see [extension seams](extension-seams.md).
+- Account erase follows `app.services.account_erase.ERASE_ORDER`; never delete a root account row ahead of its owned rows.

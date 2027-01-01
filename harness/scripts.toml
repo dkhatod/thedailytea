@@ -1,7 +1,7 @@
 # The scripts/ register: what every top-level `scripts/*.py` is for, who answers for it, and how
 # many there may be.
 #
-# `role` is `docs/harness/MAP.md`'s role set (gate · view · probe · library · registry · generated):
+# `role` is `scripts/scripts_inventory.py`'s role set (gate · view · probe · library · registry · generated):
 # `gate` is a tool whose exit code is the answer (it refuses a tree or a rule); `view` reads and
 # renders stored data or the tree and decides nothing; `probe` is a human-run non-gate tool — an
 # experiment, a measure or an operation (it never judges the tree); `library` is imported by
@@ -17,18 +17,18 @@
 # `repo-scaffolding-2-renames` moves files into `gates/`/`views/`/`probes/`; the role is here, not
 # in the path yet.
 #
-# Graduation (`docs/harness/MAP.md` "Graduation"): a new top-level script spends one slot of
+# Graduation (`scripts/scripts_inventory.py` "Graduation"): a new top-level script spends one slot of
 # `ceiling`. A merge that adds one retires one (delete file + row + test), or records a
 # `[[raise]]` row below with its date and a why a reviewer can argue with; the ratchet refuses a
 # silent raise. `base_ceiling` is the cap this ratchet opened at; it is pinned in
 # `scripts_inventory.OPENING_CEILING`, so re-basing it is a code change, never a register edit.
 #
 # owners:
-#   harness      docs/harness/README.md            the lane's law, catalogue, registers and reports
+#   harness      harness/README.md            the lane's law, catalogue, registers and reports
 #   docs         docs/README.md                    tracked documentation, its lints and generated pins
 #   sizes        scripts/check_sizes.py            line ceilings (budgets in scripts/size_budgets.json)
-#   landing      docs/harness/LANDING.md           verify/static/land floor and the land train
-#   lake         harness/bin/tdt_test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
+#   landing      docs/tooling.md           verify/static/land floor and the land train
+#   lake         tools/test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
 #   composition  docs/composition-engine.md        the curated/composition engine and its page tools
 #   corpus       harness/corpus/                   harvested material, picture and model fetches
 #   product      backend/, frontend/               schema, settings, tokens, fonts, browser tests
@@ -39,8 +39,8 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 215
-measured = "2026-12-20"
+ceiling = 218
+measured = "2026-12-28"
 
 [scripts]
 __init__ = { role = "library", owner = "harness" }
@@ -60,8 +60,15 @@ check_sizes_delta = { role = "view", owner = "sizes" }
 check_sizes_guard = { role = "library", owner = "sizes" }
 check_sizes_paths = { role = "library", owner = "sizes" }
 check_sizes_write = { role = "library", owner = "sizes" }
+check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
+compose_ext = { role = "gate", owner = "composition" }
+compose_ext_core = { role = "library", owner = "composition" }
+compose_ext_names = { role = "library", owner = "composition" }
+compose_ext_preview = { role = "library", owner = "composition" }
+compose_ext_scaffold = { role = "library", owner = "composition" }
+compose_ext_section = { role = "library", owner = "composition" }
 concept_families = { role = "library", owner = "docs" }
 concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
@@ -72,6 +79,10 @@ cost = { role = "view", owner = "lake" }
 cover = { role = "view", owner = "composition" }
 curated_store = { role = "library", owner = "composition" }
 defect_replay = { role = "probe", owner = "lake" }
+derive_coverage = { role = "library", owner = "harness" }
+derive_gate = { role = "gate", owner = "landing" }
+derive_manifest = { role = "library", owner = "harness" }
+derived_conflict = { role = "library", owner = "harness" }
 e2e_observation_class = { role = "library", owner = "product" }
 e2e_observation_rules = { role = "library", owner = "product" }
 evidence = { role = "view", owner = "harness" }
@@ -98,13 +109,15 @@ explain_shape_steps = { role = "library", owner = "harness" }
 explain_shapes = { role = "library", owner = "harness" }
 explain_targets = { role = "library", owner = "harness" }
 export_faces = { role = "gate", owner = "product" }
+export_style_rows = { role = "gate", owner = "product" }
 export_tokens = { role = "probe", owner = "product" }
+ext = { role = "gate", owner = "product" }
 fetch_core_models = { role = "probe", owner = "corpus" }
 fetch_models = { role = "probe", owner = "corpus" }
 flake_hunt = { role = "gate", owner = "lake" }
 flake_report = { role = "library", owner = "lake" }
 found_nothing = { role = "library", owner = "harness" }
-gen_page_roles = { role = "probe", owner = "product" }
+gen_reader_wire = { role = "probe", owner = "product" }
 gen_schema_doc = { role = "probe", owner = "product" }
 impact = { role = "view", owner = "lake" }
 impact_deletion = { role = "library", owner = "lake" }
@@ -113,6 +126,7 @@ import_contracts = { role = "gate", owner = "landing" }
 instance_curated_fonts = { role = "gate", owner = "product" }
 instruments = { role = "gate", owner = "harness" }
 judge = { role = "view", owner = "composition" }
+layout_invariants = { role = "gate", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
@@ -138,6 +152,7 @@ measure_printed = { role = "probe", owner = "corpus" }
 mem_profile = { role = "view", owner = "lake" }
 merge_audit = { role = "gate", owner = "landing" }
 migrate = { role = "probe", owner = "product" }
+db_backup = { role = "probe", owner = "product" }
 mutation_catalogue = { role = "library", owner = "lake" }
 mutation_probe = { role = "probe", owner = "lake" }
 mutation_residue = { role = "library", owner = "lake" }
@@ -146,6 +161,7 @@ ops = { role = "probe", owner = "harness" }
 ops_page = { role = "library", owner = "harness" }
 ops_queue = { role = "library", owner = "harness" }
 ops_types = { role = "library", owner = "harness" }
+owned_section_fixtures = { role = "gate", owner = "composition" }
 owns = { role = "view", owner = "harness" }
 owns_index = { role = "library", owner = "harness" }
 page_end = { role = "view", owner = "composition" }
@@ -169,6 +185,7 @@ reachable_edges = { role = "library", owner = "harness" }
 reachable_graph = { role = "library", owner = "harness" }
 reader_floor = { role = "library", owner = "harness" }
 reap = { role = "probe", owner = "harness" }
+prepush = { role = "gate", owner = "landing" }
 rederive = { role = "gate", owner = "harness" }
 rederive_docs = { role = "library", owner = "harness" }
 refetch_predating = { role = "probe", owner = "corpus" }
@@ -187,7 +204,11 @@ sabotage_selftest = { role = "library", owner = "harness" }
 scratch_cleanup = { role = "probe", owner = "harness" }
 scripts_inventory = { role = "gate", owner = "harness" }
 seam_impact = { role = "library", owner = "harness" }
+selection_bounds = { role = "library", owner = "landing" }
+shard_plan = { role = "library", owner = "landing" }
 setup = { role = "probe", owner = "product" }
+setup_db = { role = "library", owner = "product" }
+reset_dev_db = { role = "probe", owner = "product" }
 showcase_png = { role = "probe", owner = "composition" }
 size_pins = { role = "library", owner = "sizes" }
 skip_guard = { role = "library", owner = "landing" }
@@ -196,6 +217,7 @@ static_delta = { role = "gate", owner = "landing" }
 static_delta_env = { role = "library", owner = "landing" }
 static_delta_guard = { role = "library", owner = "landing" }
 static_delta_page = { role = "library", owner = "landing" }
+tenant_scope_sql = { role = "library", owner = "product" }
 test_health = { role = "view", owner = "lake" }
 test_health_signals = { role = "library", owner = "lake" }
 test_redundancy = { role = "library", owner = "lake" }
@@ -207,6 +229,7 @@ tests_cmd = { role = "probe", owner = "lake" }
 tests_record = { role = "library", owner = "lake" }
 tests_reds = { role = "library", owner = "lake" }
 tip_audit = { role = "gate", owner = "landing" }
+tip_digest = { role = "library", owner = "landing" }
 tip_inputs = { role = "library", owner = "landing" }
 tip_stamps = { role = "gate", owner = "landing" }
 tip_signal = { role = "library", owner = "landing" }
@@ -223,6 +246,7 @@ verdict_lake = { role = "library", owner = "landing" }
 verdict_sources = { role = "library", owner = "landing" }
 verify_changed = { role = "gate", owner = "landing" }
 verify_commit = { role = "gate", owner = "landing" }
+verify_edition_bundle = { role = "probe", owner = "product" }
 verify_shard = { role = "probe", owner = "lake" }
 verify_stages = { role = "gate", owner = "landing" }
 verify_tally = { role = "gate", owner = "landing" }
@@ -230,6 +254,8 @@ view = { role = "view", owner = "harness" }
 vocab = { role = "gate", owner = "docs" }
 vulture_ratchet = { role = "gate", owner = "product" }
 wall_process = { role = "library", owner = "landing" }
+wave_materialize = { role = "probe", owner = "landing" }
+wave_source = { role = "library", owner = "landing" }
 worktree_provision = { role = "library", owner = "landing" }
 
 # Raised by the floor merge at 18fa51fe7, which landed six top-level scripts while this register
@@ -350,3 +376,15 @@ why = "scripts/land_obligations.py: the landing obligation ledger reader, PASSED
 [[raise]]
 date = "2026-12-20"
 why = "scripts/scratch_cleanup.py dead-lock-aware pytest tmp and capacity temp cleanup with dry-run default (dx-disk-scratch-cap-1 lane)"
+
+[[raise]]
+date = "2026-12-27"
+why = "scripts/owned_section_fixtures.py deterministic owned Slice A fixture generator and preview pin check (schema16 Slice A gate cleanup)"
+
+[[raise]]
+date = "2026-12-28"
+why = "scripts/shard_plan.py collection-aware duration-weighted LPT shard planner for the CI shard matrix (build-shard-matrix-1)"
+
+[[raise]]
+date = "2026-12-30"
+why = "scripts/layout_invariants.py canonical deterministic layout-invariant harness gate for the composer invariant register (build-composer-layout-invariants-1)"

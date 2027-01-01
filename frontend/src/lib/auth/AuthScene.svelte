@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * The login scene, after docs/mockups/login/login-final.html (locked final):
+	 * The login scene, after docs/mockups/ (locked final):
 	 * blurred newspaper backdrop, WebGL day/night light, coffee ring, a stack
 	 * of paper sheets, and the auth card on top. `/login` renders it in
 	 * "login" mode; `/register` in "register" mode.
@@ -38,15 +38,15 @@
 		event.preventDefault();
 		mode = next;
 		history.replaceState(history.state, '', next === 'register' ? '/register' : '/login');
+		document.title = next === 'register' ? 'Register · The Daily Tea' : 'Sign in · The Daily Tea';
 	}
 	const message = $derived(form.message ?? '');
 	const field = $derived(form.field ?? '');
 
-	type FieldName = 'username' | 'password' | 'email' | 'timezone';
+	type FieldName = 'username' | 'password' | 'timezone';
 	const FIELD_LABELS: Record<FieldName, string> = {
 		username: 'Username',
 		password: 'Password',
-		email: 'Email (optional)',
 		timezone: 'Timezone'
 	};
 
@@ -147,17 +147,6 @@
 	</span>
 {/snippet}
 
-{#snippet emailInput()}
-	<input
-		type="email"
-		name="email"
-		autocomplete="email"
-		placeholder="you@example.com"
-		aria-invalid={field === 'email' || undefined}
-		value={form.values?.email ?? ''}
-	/>
-{/snippet}
-
 {#snippet timezoneInput()}
 	<select
 		name="timezone"
@@ -254,8 +243,6 @@
 									{@render authField('password', passwordInput, fieldErr('password') ? message : '')}
 
 									{#if register}
-										{@render authField('email', emailInput, fieldErr('email') ? message : '')}
-
 										{@render authField(
 											'timezone',
 											timezoneInput,
@@ -316,7 +303,7 @@
 		--tea: #8e5f2e;
 		--coffee: #3e2413;
 		--serif: 'Source Serif 4', Georgia, serif;
-		--display: 'Playfair Display', Georgia, serif;
+		--display: 'TDT Playfair', Georgia, serif;
 		--ui: 'Inter', system-ui, sans-serif;
 		--radius: 14px;
 		--paper-tex: url('/textures/newspaper.jpg');
