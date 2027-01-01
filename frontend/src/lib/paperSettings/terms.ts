@@ -1,12 +1,12 @@
-   
-                                                                       
-  
-                                                                            
-                                                                          
-                                                                        
-                                                                        
-                                                                    
-   
+
+
+
+
+
+
+
+
+
 export const TERMS = {
 	shelf: 'Section',
 	shelves: 'Sections',

@@ -1,14 +1,14 @@
-   
-                                                                          
-                                                                          
-                                                                             
-  
-                                                                        
-                                                                           
-                                                                           
-                                                                          
-                                                               
-   
+
+
+
+
+
+
+
+
+
+
+
 import {
 	autoMatch,
 	suggestMatches,
@@ -17,7 +17,7 @@ import {
 } from './rules';
 import type { SectionRow, SourceRow } from './types';
 
-                                       
+
 
 export interface ExtShorthand {
 	key: string;
@@ -71,7 +71,7 @@ export const EXT_SHORTHANDS: readonly ExtShorthand[] = [
 	}
 ];
 
-                                                                          
+
 export const extForWord = (word: string): ExtShorthand | null => {
 	const w = word.trim().toLowerCase();
 	return (
@@ -79,7 +79,7 @@ export const extForWord = (word: string): ExtShorthand | null => {
 	);
 };
 
-                                                                          
+
 export const extListForPrefix = (prefix: string): ExtShorthand[] => {
 	const q = prefix.toLowerCase();
 	return EXT_SHORTHANDS.filter(
@@ -87,11 +87,11 @@ export const extListForPrefix = (prefix: string): ExtShorthand[] => {
 	);
 };
 
-   
-                                                                         
-                                                                      
-                                            
-   
+
+
+
+
+
 export const extWaitFor = (typed: string): ExtShorthand | null => {
 	const m = typed.trimStart().match(/^@(\w+)\s+$/);
 	return m ? extForWord(m[1] ?? '') : null;
@@ -99,13 +99,13 @@ export const extWaitFor = (typed: string): ExtShorthand | null => {
 
 export interface ParsedShorthand {
 	url: string;
-	                                                                  
+
 	via: string;
 	ext: ExtShorthand;
 	handle: string;
 }
 
-                                                                                 
+
 export function parseShorthand(typed: string): ParsedShorthand | null {
 	const m = typed.trim().match(/^@(\w+)[\s/:]+(\S+)$/);
 	if (!m) return null;
@@ -116,18 +116,18 @@ export function parseShorthand(typed: string): ParsedShorthand | null {
 	return { url, via: `${ext.label} · ${handle} → ${url}`, ext, handle };
 }
 
-                                                          
 
-                                                                              
+
+
 export const looksLikeUrl = (typed: string): boolean =>
 	/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(typed.trim()) ||
 	/^@[\w-]+$/.test(typed.trim());
 
-   
-                                                                          
-                                                                        
-                                                                       
-   
+
+
+
+
+
 export function searchLibrary(
 	typed: string,
 	sources: readonly SourceRow[]
@@ -142,7 +142,7 @@ export function searchLibrary(
 	});
 }
 
-                                        
+
 
 const KIND_LABELS: Record<string, string> = {
 	video: 'Video',
@@ -155,13 +155,13 @@ export const kindLabel = (kind: string): string =>
 	KIND_LABELS[kind] ??
 	(kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : kind);
 
-                                              
+
 export const initialOf = (name: string): string =>
 	(name.trim().charAt(0) || '?').toUpperCase();
 
-                                                          
 
-                                                                            
+
+
 export function sectionPath(
 	sectionId: string | null,
 	sections: readonly SectionRow[]
@@ -178,7 +178,7 @@ export function sectionPath(
 export interface DestinationSection {
 	section: SectionRow;
 	path: string;
-	                                                                             
+
 	depth: 0 | 1;
 }
 
@@ -186,11 +186,11 @@ const byPosition = (a: SectionRow, b: SectionRow): number =>
 	(a.position ?? Number.POSITIVE_INFINITY) -
 	(b.position ?? Number.POSITIVE_INFINITY);
 
-   
-                                                                           
-                                                                           
-                                                                            
-   
+
+
+
+
+
 export function treeOrderedSections(
 	sections: readonly SectionRow[]
 ): DestinationSection[] {
@@ -218,7 +218,7 @@ export function treeOrderedSections(
 	return out;
 }
 
-                                                 
+
 
 export interface DestinationSuggestion {
 	section: SectionRow;
@@ -226,16 +226,16 @@ export interface DestinationSuggestion {
 }
 
 export interface DestinationModel {
-	                                                               
+
 	auto: RuleMatch | null;
-	                                                                
+
 	suggestions: DestinationSuggestion[];
-	                                                                            
+
 	allSections: DestinationSection[];
-	   
-                                                                          
-                                                                
-    
+
+
+
+
 	preselectSectionId: string | null;
 }
 
@@ -252,7 +252,7 @@ export function destinationModel(input: {
 	if (candidate) {
 		for (const match of suggestMatches(rules, candidate)) {
 			const section = byId.get(match.params.sectionId);
-			if (!section) continue;                                                 
+			if (!section) continue;
 			if (suggestions.some((s) => s.section.id === section.id)) continue;
 			suggestions.push({ section, match });
 		}

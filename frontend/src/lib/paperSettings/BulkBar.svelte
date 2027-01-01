@@ -1,5 +1,5 @@
 <script lang="ts">
-	                                                              
+
 	import { IC } from './icons';
 
 	interface Props {

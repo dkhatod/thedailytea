@@ -221,6 +221,14 @@ def test_pull_request_child_env_is_integration_for_wave_or_derived_only_pr(
     }
 
 
+def test_pull_request_targeting_main_runs_integration_floor(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(derive_gate.MODE_ENV, raising=False)
+    monkeypatch.delenv(derive_gate.SOURCE_ONLY_ENV, raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    assert derive_gate.pull_request_source("abc") is False
+
+
 @pytest.fixture
 def source_tree(tmp_path: Path):
     target = tmp_path / "tree"

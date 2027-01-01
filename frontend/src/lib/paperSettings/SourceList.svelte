@@ -1,15 +1,15 @@
 <script lang="ts">
-	   
-                                                                       
-                                                                         
-                                                                       
-                                                                      
-                                                                       
-   
-                                                                        
-                                                                      
-                                                                
-    
+
+
+
+
+
+
+
+
+
+
+
 	import { cx } from './cloth';
 	import { IC } from './icons';
 	import { essentialsOf, KIND_LABELS, type SourceRow } from './types';
@@ -102,7 +102,7 @@
 		scrollTop = listEl.scrollTop;
 	}
 
-	                                                  
+
 	let lpTimer: ReturnType<typeof setTimeout> | null = null;
 	let lpFired = false;
 	function onPointerDown(e: PointerEvent) {

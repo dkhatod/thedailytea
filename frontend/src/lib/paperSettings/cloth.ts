@@ -1,8 +1,8 @@
-   
-                                                                        
-                                                                         
-                                                                       
-   
+
+
+
+
+
 export const CLOTH: Record<string, 1> = {
 	wine: 1, brick: 1, teal: 1, navy: 1, forest: 1,
 	olive: 1, plum: 1, umber: 1, ochre: 1
@@ -34,6 +34,6 @@ export const clothKeyFor = (s: string): string => {
 	for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
 	return CLOTH_KEYS[h % CLOTH_KEYS.length];
 };
-                                                                             
+
 export const defaultClothFor = (sectionId: string, index: number): string =>
 	CLOTH_KEYS[(index * 2 + sectionId.length) % CLOTH_KEYS.length];

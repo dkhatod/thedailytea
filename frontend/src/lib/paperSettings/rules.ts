@@ -1,17 +1,17 @@
-   
-                                                                       
-  
-                                                                       
-                                                                         
-                                                                      
-                                                                 
-                                                                           
-                       
-  
-                                                                         
-                                                                          
-                                                         
-   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import type { SourceRow } from './types';
 
 export type RuleMode = 'suggest' | 'auto';
@@ -32,7 +32,7 @@ export interface ShelfRule {
 	enabled: boolean;
 }
 
-                                                                             
+
 export interface RuleMatch {
 	kind: 'rule_match';
 	code: 'shelf_rule';
@@ -69,8 +69,8 @@ export function conditionMatches(cond: RuleCondition, s: SourceRow): boolean {
 		case 'name':
 			return anyMatch([s.name, s.alias ?? ''], cond.op, cond.value);
 		case 'title': {
-			                                                                 
-			                                                      
+
+
 			const titles = s.recentTitles.length ? s.recentTitles : [s.name, s.alias ?? ''];
 			return anyMatch(titles, cond.op, cond.value);
 		}
@@ -100,21 +100,21 @@ const toMatch = (rule: ShelfRule): RuleMatch => ({
 	rule
 });
 
-                                                                    
+
 export function matchesFor(rules: readonly ShelfRule[], s: SourceRow): RuleMatch[] {
 	return rules.filter((r) => ruleMatches(r, s)).map(toMatch);
 }
 
-                                                                            
+
 export function autoMatch(rules: readonly ShelfRule[], s: SourceRow): RuleMatch | null {
 	return matchesFor(rules, s).find((m) => m.params.mode === 'auto') ?? null;
 }
 
-   
-                                                                         
-                                                                      
-                                             
-   
+
+
+
+
+
 export function suggestMatches(rules: readonly ShelfRule[], s: SourceRow): RuleMatch[] {
 	const seen = new Set<string>();
 	const out: RuleMatch[] = [];
@@ -133,10 +133,10 @@ export interface SweepMove {
 	reason: RuleMatch;
 }
 
-   
-                                                                         
-                                                                
-   
+
+
+
+
 export function sweepUnsorted(rules: readonly ShelfRule[], sources: readonly SourceRow[]): SweepMove[] {
 	const moves: SweepMove[] = [];
 	for (const s of sources) {
@@ -147,7 +147,7 @@ export function sweepUnsorted(rules: readonly ShelfRule[], sources: readonly Sou
 	return moves;
 }
 
-                                                             
+
 export function matchCounts(
 	rules: readonly ShelfRule[],
 	sources: readonly SourceRow[]
@@ -168,7 +168,7 @@ export function newRuleId(): string {
 	return 'r' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 }
 
-                                                                              
+
 export function conditionLine(cond: RuleCondition): string {
 	const v = cond.value.trim();
 	if (!v) return FIELD_LABELS[cond.field];

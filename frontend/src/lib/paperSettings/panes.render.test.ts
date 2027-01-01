@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import AppearancePane from './AppearancePane.svelte';
 import DeliveryPane from './DeliveryPane.svelte';
 
-   
-                                                                      
-                                                                          
-                                                                       
-                                                                   
-                                                                     
-   
+
+
+
+
+
+
+
 const deliveryPaint = () =>
 	render(DeliveryPane, {
 		props: {
@@ -67,7 +67,7 @@ describe('DeliveryPane (first paint)', () => {
 		expect(html).not.toContain('Unsaved changes');
 		expect(html).toContain('On your days');
 		expect(html).toContain('>6:30 am<');
-		                                                         
+
 		expect(html).not.toContain('pieces');
 	});
 });

@@ -1,11 +1,11 @@
 <script lang="ts">
-	   
-                                                                         
-                                                                 
-                                                                     
-                                                                  
-                                           
-    
+
+
+
+
+
+
+
 	import { untrack } from 'svelte';
 
 	import { PALETTES, type AppearanceMode, type Palette, type TextSize } from './device';
@@ -29,18 +29,18 @@
 		onAp: (v: AppearanceMode) => void;
 		onPal: (v: Palette) => void;
 		onText: (v: TextSize) => void;
-		                                                                      
+
 		bare?: boolean;
 	} = $props();
 
-	                                                                     
-	                                                               
-	                    
+
+
+
 	const uid = untrack(
 		() => paperName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'paper'
 	);
 
-	                                                                       
+
 	const darkFor = (h: number): number =>
 		h >= 7 && h < 17
 			? 0
@@ -68,8 +68,8 @@
 		(SIZES.find((z) => z.v === text)?.t ?? 'Default').toLowerCase()
 	);
 
-	                                                                         
-	                                                        
+
+
 	const SWATCH: Record<Palette, readonly [string, string, string]> = {
 		aizome: ['#f7f0e1', '#43576c', '#a03d14'],
 		home: ['#fbf9f4', '#ece3cf', '#a4472d'],
@@ -85,9 +85,9 @@
 		month: 'long'
 	});
 
-	                                                                    
-                                                                   
-                                                              
+
+
+
 	function radioButtonKeys<T extends string>(
 		e: KeyboardEvent,
 		values: readonly T[],

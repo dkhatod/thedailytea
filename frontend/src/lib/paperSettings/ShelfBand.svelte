@@ -1,10 +1,10 @@
 <script lang="ts">
-	   
-                                                                   
-                                                                     
-                                                                       
-                                                                  
-    
+
+
+
+
+
+
 	import { cx } from './cloth';
 	import { IC } from './icons';
 	import { TERMS } from './terms';
@@ -16,11 +16,11 @@
 		title: string;
 		clothKey: string;
 		vigKey: string;
-		                                                                   
+
 		sourcesText: string;
 		todo?: number;
 		essential?: number;
-		                                                                   
+
 		showActions: boolean;
 		onSettings: (anchor: HTMLElement) => void;
 		children?: Snippet;

@@ -1,8 +1,8 @@
-   
-                                                                            
-                                                                      
-                                                            
-   
+
+
+
+
+
 export function nextDelivery(
 	days: readonly number[],
 	time: string,
@@ -46,7 +46,7 @@ export function timeOfDayHour(h: number): number {
 	return h;
 }
 
-                                                                          
+
 export function snapHour(h: number): number {
 	return Math.max(0, Math.min(23.75, Math.round(h * 4) / 4));
 }

@@ -1,4 +1,4 @@
-                                                                                     
+
 export const IC: Record<string,string> = {
   video: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="m6.8 6.2 3 1.8-3 1.8z"/></svg>',
   newsletter: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.6 4.6 5.4 4 5.4-4"/></svg>',

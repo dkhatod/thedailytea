@@ -1,14 +1,14 @@
-   
-                                                                        
-                                                                        
-                                                  
-  
-                                                                        
-                                                                       
-                                                                            
-                                                                       
-                           
-   
+
+
+
+
+
+
+
+
+
+
+
 import type { ShelfRule } from './rules';
 
 export type AppearanceMode = 'auto' | 'day' | 'night';
@@ -16,26 +16,26 @@ export type TextSize = 's' | 'm' | 'l' | 'xl';
 export const PALETTES = ['aizome', 'home', 'hojicha', 'sencha', 'falcon'] as const;
 export type Palette = (typeof PALETTES)[number];
 
-                                                                         
-                                                                         
-                                                                  
-                                                                           
+
+
+
+
 export interface DeviceSection {
 	id: string;
 	name: string;
-	                                                    
+
 	parentId: string;
-	                                                                         
+
 	real?: boolean;
 }
 
 export interface DeviceExtras {
-	                                                                      
+
 	clothByTop: Record<string, string>;
 	rules: ShelfRule[];
 	later: Record<string, { why: 'look' | 'fix' }>;
 	deviceSections: DeviceSection[];
-	                                                                             
+
 	deviceDesk: Record<string, string>;
 	ap: AppearanceMode;
 	pal: Palette;

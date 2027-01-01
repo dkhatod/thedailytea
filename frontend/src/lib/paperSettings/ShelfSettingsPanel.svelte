@@ -1,14 +1,14 @@
 <script lang="ts">
-	   
-                                                                         
-                                                                      
-                                                                     
-                                      
-   
-                                                                   
-                                                                       
-                                     
-    
+
+
+
+
+
+
+
+
+
+
 	import { onMount, untrack } from 'svelte';
 
 	import { initialOf } from './addFlow';
@@ -83,9 +83,9 @@
 		onMove?: (direction: -1 | 1) => void;
 		canMoveUp?: boolean;
 		canMoveDown?: boolean;
-		                                                                         
+
 		isDevice?: boolean;
-		                                                                
+
 		isReader?: boolean;
 		deviceParentName?: string;
 		deviceSections?: DeviceSection[];
@@ -113,8 +113,8 @@
 
 	onMount(() => closeBtn?.focus());
 
-	                                                                          
-	                                                                                           
+
+
 	let seenSectionId = $state(untrack(() => section.id));
 	$effect(() => {
 		if (section.id !== seenSectionId) {
@@ -196,7 +196,7 @@
 		resetDraft();
 	};
 
-	                                                                        
+
 	const onPanelKeydown = (e: KeyboardEvent) => {
 		if (e.key === 'Escape') {
 			e.preventDefault();
@@ -248,7 +248,7 @@
 					aria-label="Close {section.name} settings"
 					onclick={onClose}
 				>
-					                                                                           
+
 					{@html IC.x}
 				</button>
 			</header>
@@ -348,7 +348,7 @@
 									disabled={draftConds.length === 1}
 									onclick={() => (draftConds = draftConds.filter((_, j) => j !== i))}
 								>
-									                                                                           
+
 									{@html IC.x}
 								</button>
 							</div>
@@ -507,8 +507,8 @@
 {/if}
 
 <style>
-	                                                                       
-                                                              
+
+
 	.ps-panel {
 		position: fixed;
 		top: 0;
@@ -663,7 +663,7 @@
 		gap: calc(0.75 * var(--ps-rem, 16px));
 		font: 600 calc(0.9375 * var(--ps-rem, 16px)) / 1 var(--sans);
 	}
-	                                                                           
+
 	.ps-roomseg button[aria-checked='true'] {
 		color: var(--ink);
 		background: var(--sheet);

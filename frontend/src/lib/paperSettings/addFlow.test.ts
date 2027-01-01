@@ -15,7 +15,7 @@ import {
 import type { ShelfRule } from './rules';
 import type { SectionRow, SourceRow } from './types';
 
-                                    
+
 
 const sec = (over: Partial<SectionRow> & Pick<SectionRow, 'id' | 'name'>): SectionRow => ({
 	parent: null,
@@ -85,7 +85,7 @@ const rule = (over: Partial<ShelfRule> & Pick<ShelfRule, 'id' | 'sectionId'>): S
 	...over
 });
 
-                                          
+
 
 describe('EXT_SHORTHANDS (ported from the mock)', () => {
 	it('keeps the mock order, labels, hints and examples', () => {
@@ -181,7 +181,7 @@ describe('looksLikeUrl (mock semantics)', () => {
 	});
 });
 
-                                          
+
 
 describe('searchLibrary', () => {
 	it('matches name, alias, kind and tag fragments case-insensitively', () => {
@@ -210,7 +210,7 @@ describe('searchLibrary', () => {
 	});
 });
 
-                                            
+
 
 describe('kindLabel', () => {
 	it('maps the known kinds to reader words and capitalises the rest', () => {
@@ -245,7 +245,7 @@ describe('sectionPath', () => {
 	});
 });
 
-                                             
+
 
 describe('destinationModel', () => {
 	const videoToWatching = rule({ id: 'r1', sectionId: 'watching' });

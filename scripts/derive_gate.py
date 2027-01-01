@@ -339,6 +339,11 @@ def pull_request_source(base: str | None = None, root: Path | None = None) -> bo
     """
     if not source_only() or os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
         return False
+    # A PR whose target is main is the final integration-branch promotion, not a lane source
+    # PR: main receives the exact integration floor (pins/derived verified), never source
+    # deferral of integration-owned derived paths.
+    if os.environ.get("GITHUB_BASE_REF") == "main":
+        return False
     where = ROOT if root is None else root
     return not (
         base

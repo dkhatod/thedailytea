@@ -8,13 +8,13 @@ import ShelfSettingsPanel from './ShelfSettingsPanel.svelte';
 import type { ShelfRule } from './rules';
 import type { SectionRow, SourceRow } from './types';
 
-   
-                                                                          
-                                                                           
-                                                                            
-                                                                          
-                                              
-   
+
+
+
+
+
+
+
 
 const noop = () => {};
 
@@ -153,16 +153,16 @@ describe('ShelfSettingsPanel (first paint)', () => {
 		expect(html).toContain("Names come from your paper's style.");
 		expect(html).toContain('Smart rules');
 		expect(html).toContain('Rules file sources into Watching when you add them.');
-		                                                                       
+
 		expect(html).toContain('Kind is video');
 		expect(html).toContain('Suggest');
 	});
 
 	it('counts honest matches and labels the device store', () => {
 		const html = render(ShelfSettingsPanel, { props: panelProps }).body;
-		                                                                        
-		                                                                  
-		                                                                      
+
+
+
 		expect(html).toContain('already placed elsewhere — rules never move those.');
 		expect(html).toContain('Less');
 		expect(html).toContain('Usual');

@@ -1,13 +1,13 @@
 <script lang="ts">
-	   
-                                                                       
-                                                                       
-                                                                        
-                                                                    
-                                                                      
-                                                                      
-                                                                     
-    
+
+
+
+
+
+
+
+
+
 	import { cx } from './cloth';
 	import { IC } from './icons';
 	import { essentialsOf, KIND_LABELS, type SectionRow, type SourceRow } from './types';

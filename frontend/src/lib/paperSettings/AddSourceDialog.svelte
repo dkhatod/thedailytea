@@ -1,16 +1,16 @@
 <script lang="ts">
-	   
-                                                                       
-                                                                        
-                                                                       
-                                                                    
-                                                      
-   
-                                                                        
-                                                             
-                                                                       
-                                                                          
-    
+
+
+
+
+
+
+
+
+
+
+
+
 	import { onMount } from 'svelte';
 
 	import {
@@ -91,7 +91,7 @@
 		if (chosen || newStep || !trimmed || trimmed.startsWith('@')) return [];
 		return searchLibrary(trimmed, sources).slice(0, 6);
 	});
-	                                                            
+
 	const sectionMatches = $derived.by((): DestinationSection[] => {
 		if (chosen || newStep || !trimmed || trimmed.startsWith('@') || !onJumpSection) return [];
 		const q = trimmed.toLowerCase();
@@ -136,7 +136,7 @@
 			return;
 		}
 		if (model.auto) {
-			                                                                       
+
 			onAutoFile(candidate.id, model.auto);
 			onClose();
 			return;
@@ -206,7 +206,7 @@
 			return;
 		}
 		if (shorthand) return enterNew(shorthand.url, shorthand.via);
-		if (extWait) return;                              
+		if (extWait) return;
 		if (trimmed && looksLikeUrl(trimmed)) return enterNew(trimmed, null);
 		const hit = libMatches[safeActive];
 		if (hit) return choose(hit);
@@ -225,7 +225,7 @@
 		}
 	};
 
-	                                                                         
+
 	const onLayerKeydown = (e: KeyboardEvent) => {
 		if (e.key === 'Escape') {
 			e.preventDefault();
@@ -308,7 +308,7 @@
 			onkeydown={onLayerKeydown}
 		>
 			<div class="cmd-in">
-				                                                                           
+
 				{@html IC.search}
 				<input
 					bind:this={inputEl}
@@ -326,7 +326,7 @@
 					onkeydown={onInputKeydown}
 				/>
 				<button type="button" class="iconbtn" aria-label="Close" onclick={onClose}>
-					                                                                           
+
 					{@html IC.x}
 				</button>
 			</div>

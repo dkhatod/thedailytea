@@ -1,25 +1,25 @@
 <script lang="ts">
-	   
-                                                                          
-                                                                        
-                                                                        
-                                                                     
-                                             
-   
-                                                                   
-                                                                
-    
+
+
+
+
+
+
+
+
+
+
 	import { HOUSES, RIDER, houseSVG, isNight, skyFor } from './room';
 	import { cx } from './cloth';
 	import { snapHour } from './delivery';
 
-	                                                                                      
+
 	type StreetState = 'parked' | 'waiting' | 'off' | 'flat' | 'ride' | 'back';
 
 	let {
 		days,
 		hour,
-		                                                                          
+
 		state: streetState,
 		clothKey,
 		onToggleDay,
@@ -43,7 +43,7 @@
 		return `${H % 12 || 12}:${String(M).padStart(2, '0')} ${H >= 12 ? 'pm' : 'am'}`;
 	};
 
-	                                                                                        
+
 	function nextDayPos(ds: readonly number[], h: number): number {
 		if (!ds.length) return -1;
 		const n = new Date();
@@ -67,7 +67,7 @@
 		return pos < 0 ? -0.35 : pos;
 	});
 
-	                                                     
+
 	let streetEl = $state<HTMLDivElement | null>(null);
 	let dragging = $state(false);
 	let dragX0 = 0;
@@ -95,11 +95,11 @@
 		try {
 			(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
 		} catch {
-			                          
+
 		}
 	}
 
-	                                                                   
+
 	const KEY_MINUTES: Record<string, number> = {
 		ArrowLeft: -15,
 		ArrowDown: -15,

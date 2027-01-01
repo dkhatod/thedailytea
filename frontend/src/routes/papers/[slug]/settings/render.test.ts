@@ -23,7 +23,7 @@ const source = (over: Partial<LibrarySource> = {}): LibrarySource => ({
 const data: Omit<PaperSettingsData, 'next_name' | 'next_id'> & { next_name: null; next_id: null; tab: string; desk: string } = {
 	slug: 'paper',
 	paperName: 'After Hours',
-	                                                                      
+
 	days: [1, 2, 3, 6, 7],
 	time: '06:30',
 	timezone: 'America/New_York',
@@ -103,7 +103,7 @@ describe('the paper settings page (reading-nook surface)', () => {
 		expect(html).toContain('Settings');
 		expect(html).toContain('Inbox');
 		expect(html).toContain('>News<');
-		                                                                    
+
 		expect(html).not.toContain('>World<');
 		expect(html).toContain('The Long Take');
 	});
@@ -126,8 +126,8 @@ describe('the paper settings page (reading-nook surface)', () => {
 	});
 
 	it('converts ISO Sunday (7) for the surface without losing the day', () => {
-		                                                                   
-		                                                            
+
+
 		const html = page();
 		expect(html).toContain('aria-label="Sunday"');
 		expect(html).toContain('aria-pressed="true"');

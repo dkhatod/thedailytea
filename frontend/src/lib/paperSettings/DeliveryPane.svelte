@@ -1,14 +1,14 @@
 <script lang="ts">
-	   
-                                                                       
-                                                                     
-                                                                  
-   
-                                                                      
-                                                                   
-                                                                      
-                                                        
-    
+
+
+
+
+
+
+
+
+
+
 	import { onDestroy, untrack } from 'svelte';
 
 	import StreetScene from './StreetScene.svelte';
@@ -30,9 +30,9 @@
 		timezone: string;
 		clothKey: string;
 		onSave: (days: number[], time: string) => Promise<boolean>;
-		                                                                                              
+
 		onDirtyChange?: (dirty: boolean) => void;
-		                                                                            
+
 		bare?: boolean;
 	} = $props();
 
@@ -73,15 +73,15 @@
 	const savedDays = $derived(ORDER.filter((d) => baseline.days.includes(d)));
 	const says = $derived(saysLine(draftDays, draftTime));
 
-	                                                                       
-	                                                                     
-	                                                         
+
+
+
 	$effect(() => {
 		const d = dirty;
 		untrack(() => onDirtyChange?.(d));
 	});
 
-	                                                                      
+
 	const timers = new Set<ReturnType<typeof setTimeout>>();
 	function after(ms: number, fn: () => void): void {
 		const t = setTimeout(() => {
@@ -95,7 +95,7 @@
 		timers.clear();
 	});
 
-	                           
+
 	function toggleDay(day: number): void {
 		draftDays = draftDays.includes(day)
 			? draftDays.filter((d) => d !== day)
@@ -130,7 +130,7 @@
 		setDraftTime(timeParts.h12, Number((e.currentTarget as HTMLSelectElement).value), timeParts.pm);
 	}
 
-	                                                  
+
 	async function doSave(): Promise<void> {
 		if (saving || !draftDays.length) return;
 		saving = true;
@@ -150,7 +150,7 @@
 		baseline = { days: [...draftDays], time: draftTime };
 		savedVisible = true;
 		after(4000, () => (savedVisible = false));
-		                                                                         
+
 		ridePhase = 'ride';
 		after(1000, () => (ridePhase = 'back'));
 		after(1700, () => (ridePhase = null));

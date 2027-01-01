@@ -1,10 +1,10 @@
 <script lang="ts">
-	   
-                                                                         
-                                                                        
-                                                                     
-                                                           
-    
+
+
+
+
+
+
 	import { untrack } from 'svelte';
 	import { CLOTH_KEYS, cx, isHex } from './cloth';
 
@@ -17,10 +17,10 @@
 	const custom = $derived(isHex(value));
 	const colorValue = $derived(custom ? value.toLowerCase() : '#7d2a3a');
 
-	                                                                                                 
+
 	let hexText = $state(untrack(() => (custom ? value : '')));
 	let hexInvalid = $state(false);
-	                                                                                           
+
 	let seenValue = $state(untrack(() => value));
 	$effect(() => {
 		if (value !== seenValue) {

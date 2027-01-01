@@ -1,12 +1,12 @@
 <script lang="ts">
-	   
-                                                                  
-                                                                   
-                                                                     
-                                                               
-                                                                     
-                                                             
-    
+
+
+
+
+
+
+
+
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -30,7 +30,7 @@
 
 	function place() {
 		if (!open || !popEl || !anchorEl) return;
-		if (window.matchMedia('(max-width: 720px)').matches) return;                                 
+		if (window.matchMedia('(max-width: 720px)').matches) return;
 		const r = anchorEl.getBoundingClientRect();
 		const w = popEl.offsetWidth;
 		const h = popEl.offsetHeight;
@@ -42,7 +42,7 @@
 			origin = 'bottom left';
 		}
 		if (left + w > window.innerWidth - 8) origin = origin.replace('left', 'right');
-		                                                                           
+
 		requestAnimationFrame(() => {
 			const r2 = popEl?.getBoundingClientRect();
 			if (r2 && r2.right > window.innerWidth - 8) left = Math.max(8, left - (r2.right - (window.innerWidth - 8)));
@@ -54,8 +54,8 @@
 		if (open && !wasOpen) {
 			wasOpen = true;
 			lastFocus = document.activeElement as HTMLElement | null;
-			                                                               
-			                                                      
+
+
 			place();
 			const first = popEl?.querySelector<HTMLElement>(
 				'input, button:not([disabled]), select, [tabindex="0"]'

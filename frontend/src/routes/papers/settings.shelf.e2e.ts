@@ -1,10 +1,10 @@
-   
-                                                                        
-                                                                        
-                                                                        
-                                                                        
-                                                     
-   
+
+
+
+
+
+
+
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -356,7 +356,7 @@ test('following list: keyboard move to a section, toast, undo', async ({ page })
 	await reset(page);
 	await goto(page);
 	await page.locator('#list').focus();
-	await page.keyboard.press('ArrowUp');                                                      
+	await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('m');
 	await page.keyboard.type('World');
 	await page.keyboard.press('Enter');
@@ -520,7 +520,7 @@ test('section settings: smart rule + colour persist across reload', async ({ pag
 	await goto(page, 'hour=11&desk=science');
 	await page.getByRole('button', { name: 'Settings for Science' }).click();
 	await expect(page.getByRole('dialog', { name: 'Science settings' })).toContainText('Kind is article');
-	                                                                  
+
 	await page.getByRole('button', { name: 'teal' }).click();
 	await page.keyboard.press('Escape');
 	const bandStyle = await page.locator('.band').getAttribute('style');
@@ -531,7 +531,7 @@ test('delivery: ISO Sunday converts, save persists, empty days block save', asyn
 	await reset(page);
 	await goto(page, 'hour=11&tab=delivery');
 	const sunday = page.locator('[data-day="0"]');
-	                                                                       
+
 	await expect(sunday).toHaveAttribute('aria-pressed', 'false');
 	await sunday.click();
 	await expect(page.locator('.savebar')).toBeVisible();
@@ -539,9 +539,9 @@ test('delivery: ISO Sunday converts, save persists, empty days block save', asyn
 	await page.locator('.savebar').getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.locator('#pane-settings')).toContainText('Saved.');
 	await goto(page, 'hour=11&tab=delivery');
-	                                                               
+
 	await expect(page.locator('[data-day="0"]')).toHaveAttribute('aria-pressed', 'true');
-	                                         
+
 	for (const day of [0, 1, 2, 3, 4, 5, 6]) {
 		const house = page.locator(`[data-day="${day}"]`);
 		if ((await house.getAttribute('aria-pressed')) === 'true') await house.click();
@@ -586,8 +586,8 @@ test('phone: kebab menu moves a source without drag', async ({ browser }) => {
 	const page = await ctx.newPage();
 	await reset(page);
 	await goto(page);
-	await page.waitForLoadState('networkidle');                                    
-	const id = '30000000-0000-4000-8000-000000000009';                
+	await page.waitForLoadState('networkidle');
+	const id = '30000000-0000-4000-8000-000000000009';
 	await page.tap(`#row-${id} .kebab`);
 	await page.tap('text=Move…');
 	await page.keyboard.type('World');
@@ -902,7 +902,7 @@ test('device sub-section: create, file into it, persist, delete', async ({ page 
 	const subId = await page.locator('.desk.lv1', { hasText: 'Blockbusters' }).getAttribute('data-desk');
 	expect(subId).toBeTruthy();
 	await page.keyboard.press('Escape');
-	                                                                       
+
 	await goto(page, 'hour=11');
 	await page.locator('#list').focus();
 	await page.keyboard.press('ArrowUp');
@@ -910,14 +910,14 @@ test('device sub-section: create, file into it, persist, delete', async ({ page 
 	await page.keyboard.type('Blockbusters');
 	await page.keyboard.press('Enter');
 	await expect(page.locator('.toast')).toContainText('Blockbusters');
-	await page.waitForTimeout(600);                                             
+	await page.waitForTimeout(600);
 	await goto(page, `hour=11&desk=${subId}`);
 	await expect(page.locator('.crumbs')).toHaveText('Blockbusters');
 	await expect(page.locator('.row')).toHaveCount(1);
-	                                         
+
 	await goto(page, `hour=11&desk=${subId}`);
 	await expect(page.locator('.row')).toHaveCount(1);
-	                                                                       
+
 	await page.getByRole('button', { name: 'Settings for Blockbusters' }).click();
 	await expect(page.getByRole('dialog', { name: 'Blockbusters settings' })).toContainText('prints here');
 	await page.getByRole('button', { name: 'Delete sub-section' }).click();
@@ -1088,16 +1088,16 @@ test('scale: 3,000 sources render a window, not 3,000 nodes', async ({ page }) =
 	const rows = await page.locator('.row').count();
 	expect(rows).toBeLessThan(80);
 	await page.waitForLoadState('networkidle');
-	                                                                     
-	                                            
+
+
 	await page.locator('#q').fill('Scale Source 299');
 	for (let attempt = 0; attempt < 4; attempt++) {
 		if ((await page.locator('#q').inputValue()) === 'Scale Source 299') break;
 		await page.waitForTimeout(400);
 		await page.locator('#q').fill('Scale Source 299');
 	}
-	                                                                   
-	                                                                       
+
+
 	await expect(page.locator('.row', { hasText: 'Scale Source 0299' })).toBeVisible();
 	await expect(page.locator('.band')).toContainText('13 of 3,000');
 	expect(await page.locator('.row').count()).toBeLessThan(80);
