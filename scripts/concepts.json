@@ -938,6 +938,16 @@
    "lines": 9
   },
   {
+   "name": "available",
+   "kind": "function",
+   "path": "backend/app/core/text_detect.py",
+   "symbol": "available",
+   "area": "backend/core",
+   "purpose": "Whether the model and its runtime are both here; a deployment may carry neither.",
+   "consumers": 4,
+   "lines": 7
+  },
+  {
    "name": "decode_image",
    "kind": "function",
    "path": "backend/app/core/image_decode.py",
@@ -1171,16 +1181,6 @@
    "name": "available",
    "kind": "function",
    "path": "backend/app/core/subject_mask.py",
-   "symbol": "available",
-   "area": "backend/core",
-   "purpose": "Whether the model and its runtime are both here; a deployment may carry neither.",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
-   "name": "available",
-   "kind": "function",
-   "path": "backend/app/core/text_detect.py",
    "symbol": "available",
    "area": "backend/core",
    "purpose": "Whether the model and its runtime are both here; a deployment may carry neither.",
