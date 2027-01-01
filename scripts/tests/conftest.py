@@ -128,3 +128,10 @@ def _drill_logs_under_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     the thing to raise.
     """
     monkeypatch.setattr(run_drills, "LOGDIR", tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _clean_github_pr_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GitHub Actions sets GITHUB_BASE_REF=main for every PR job; a test that wants it sets it."""
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)

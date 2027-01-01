@@ -86,6 +86,7 @@ def _blank() -> bytes:
     return buffer.getvalue()
 
 
+@pytest.mark.skipif(not text_available(), reason="the text model or its runtime is not here")
 def test_the_text_measure_on_a_card_states_boxes() -> None:
     """The fixture states lettering at all, so the test above can be about placement."""
     image = Image.open(io.BytesIO(_title_card())).convert("RGB")

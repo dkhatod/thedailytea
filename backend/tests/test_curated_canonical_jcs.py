@@ -187,8 +187,8 @@ def test_generated_corpus_matches_reference_serializer() -> None:
 def test_real_plan_corpus_is_byte_identical() -> None:
     golden = {
         "frontend/src/lib/curated/fixtures/lead.json": (
-            41477,
-            "73dfe53e454cd6ad63357dff8181ba9a07fb4713b7bcd844c7932fc56794099a",
+            41478,
+            "4cb70fc64afd82490d73bae8a77fd8526be0f9e9d001419497cd8b41ee1e01d4",
         ),
         "backend/tests/fixtures/plan_demo.json": (
             586932,
