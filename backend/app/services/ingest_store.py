@@ -20,7 +20,7 @@ from app.repositories.pool import PoolRepository
 from app.services.picture_sizes import HeaderBudget, fill_changed
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-# 3: `paywall` joined the allowlist (docs/plugins.md). A claim that changes
+# why: paywall joined the allowlist (docs/plugins.md); printability changes append a version · docs/plugins.md
 # printability now appends a version; an item stored before this lands gets one
 # extra version on its next fetch, which is the only way an append-only store
 # can pick the claim up.

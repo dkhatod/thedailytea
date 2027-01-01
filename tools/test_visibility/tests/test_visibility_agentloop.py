@@ -18,9 +18,9 @@ from tools.test_visibility import (  # noqa: E402
     agentloop_sections,
 )
 
-# Shared lake seeding, loaded by path: pytest's importlib mode never puts
-# this directory on sys.path (see test_schemathesis_app.py). The schema
-# comes from lake.ensure_schema — never a hand-copied DDL here.
+# why: pytest importlib mode omits this directory from sys.path; load seedutil by path · tools/test_visibility
+# why: see test_schemathesis_app.py for the same loader pattern · tools/test_visibility
+# why: lake.ensure_schema owns schema DDL, never hand-copied here · tools/test_visibility
 _seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
 assert _seed_spec is not None and _seed_spec.loader is not None
 _seedutil = importlib.util.module_from_spec(_seed_spec)
@@ -61,7 +61,7 @@ def conn():
             host="ci",
         )
     results = [
-        # run, nodeid, outcome, signature, total_ms
+        # why: tuple columns run/nodeid/outcome/signature/total_ms · tools/test_visibility
         ("r1", FLAKY, "passed", None, 100),
         ("r1", SLOW, "passed", None, 12000),
         ("r1", NEW, "passed", None, 50),
@@ -145,9 +145,9 @@ def test_brief_matches_files(conn):
     assert "sig-new" in body
     assert "sig-other" not in body
     assert "unrelated-token" not in body
-    assert FLAKY in body  # flaky section
-    assert "ci-backend" in body  # last verdict per stage
-    assert SLOW in body  # near-timeout
+    assert FLAKY in body
+    assert "ci-backend" in body
+    assert SLOW in body
 
 
 def test_brief_empty_sections_say_none_recorded(conn):

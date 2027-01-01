@@ -339,9 +339,9 @@ def pull_request_source(base: str | None = None, root: Path | None = None) -> bo
     """
     if not source_only() or os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
         return False
-    # A PR whose target is main is the final integration-branch promotion, not a lane source
-    # PR: main receives the exact integration floor (pins/derived verified), never source
-    # deferral of integration-owned derived paths.
+    # why: PR targeting main is final integration promotion, not a lane source PR · landing
+    # why: main-target PR runs exact integration floor, never source deferral · landing
+    # why: integration-owned derived pins verify against trusted base · landing
     if os.environ.get("GITHUB_BASE_REF") == "main":
         return False
     where = ROOT if root is None else root
