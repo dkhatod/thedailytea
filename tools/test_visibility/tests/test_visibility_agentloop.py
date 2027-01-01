@@ -18,7 +18,7 @@ from tools.test_visibility import (  # noqa: E402
     agentloop_sections,
 )
 
-# why: pytest importlib mode omits this directory from sys.path; load seedutil by path · tools/test_visibility
+# why: pytest importlib omits HERE; load seedutil by path · tools/test_visibility
 # why: see test_schemathesis_app.py for the same loader pattern · tools/test_visibility
 # why: lake.ensure_schema owns schema DDL, never hand-copied here · tools/test_visibility
 _seed_spec = importlib.util.spec_from_file_location("seedutil", HERE / "seedutil.py")
