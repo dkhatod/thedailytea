@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/contracts/paper_sections.py backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/section_routing.py backend/app/curated/facts/material_offers.py backend/app/plugins/materials.py backend/app/repositories/paper_sections.py backend/app/services/paper_sections.py backend/app/api/v1/paper_sections.py
-verified: 2026-12-30
+verified: 2027-01-01
 ---
 
 # Paper sections and routing
@@ -22,7 +22,7 @@ A paper's sections are configured over the shared procedural-section owner ([pro
 
 ## Material offers
 
-A source plugin declares its item types' capability tags in `materials.json` ([plugins](plugins.md)). The paper preview reads the paper's live pool through the existing read repo, builds typed facts once per item, and turns each item into a `SectionOffer` with the plugin's open item type as `kind`, the declared capability tags, `source_key` (paper alias), `item_id` and `published_at`. An item whose plugin declares no material capabilities is skipped with `routing.material_undeclared {plugin, kind}`; a malformed declaration records `routing.material_invalid {plugin, cause}`; unreadable facts record `routing.material_unreadable`. No engine or UI module names a material kind.
+A source plugin declares its item types' capability tags in `materials.json` ([plugins](plugins.md)); a plugin whose manifest declares `[facts]` capabilities instead contributes its declared-facts items through `offer_from_declared` with no `materials.json` required. The paper preview reads the paper's live pool through the existing read repo, builds typed facts once per item, and turns each item into a `SectionOffer` with the plugin's open item type as `kind`, the declared capability tags (declared-facts offers use canonical order `ordered_rows, start_times, prose, picture, form, shape, procedure`), `source_key` (paper alias), `item_id` and `published_at`; `meta` and `credits` carry stated prose values when present, otherwise the outlet/source-name and creator/studio fallback. An item whose plugin declares no material capabilities and no `[facts]` declaration is skipped with `routing.material_undeclared {plugin, kind}`; a malformed declaration or invalid declared payload records `routing.material_invalid {plugin, cause}`; unreadable facts record `routing.material_unreadable`. No engine or UI module names a material kind.
 
 ## Deterministic smart sorting (rung 1)
 
