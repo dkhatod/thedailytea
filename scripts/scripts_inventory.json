@@ -1833,13 +1833,15 @@
           "docs/development-setup.md",
           "docs/third-party-assets.md"
         ],
-        "ci": []
+        "ci": [
+          ".github/workflows/verify.yml"
+        ]
       },
       "selftest": [],
       "test": "scripts/tests/test_fetch_core_models.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_fetch_core_models.py"
+        "via": ".github/workflows/verify.yml"
       }
     },
     "fetch_models": {
