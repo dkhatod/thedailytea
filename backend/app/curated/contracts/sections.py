@@ -8,17 +8,25 @@ notices are arranged before they are placed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Annotated, Literal
 
 from pydantic import Field
 
 from .common import CuratedModel, ItemKind, Mode, Px
 
+# why: section ids are data; role lookups keep a rename engine-free · C1 dedupe
+SectionRole = Literal["lead", "article", "notices", "album", "mixed", "rundown", "end"]
+
 
 class SectionDef(CuratedModel):
     """A kind of section: a head that spans columns, a stream, or neither."""
 
     section_id: str = Field(min_length=1)
+    role: SectionRole | None = Field(
+        default=None,
+        description="The procedure role this section plays; section ids are data.",
+    )
     head_block: str | None = Field(
         default=None, description="The block that prints the head, whatever the item is."
     )
@@ -90,3 +98,50 @@ class Notices(CuratedModel):
     max_per_row: Annotated[int, Field(ge=1, le=3)]
     lone_notice_becomes_feature: bool
     album_stands_alone: bool
+
+
+class RundownGroupRow(CuratedModel):
+    """One rundown group: its id, in print order, and the item kinds it holds."""
+
+    group_id: str = Field(min_length=1)
+    kinds: tuple[ItemKind, ...] = Field(min_length=1)
+
+
+# why: shared fallback for style-less editor callers; style rows override · C1 dedupe
+DEFAULT_RUNDOWN_GROUPS: tuple[RundownGroupRow, ...] = (
+    RundownGroupRow(group_id="read", kinds=("article", "event")),
+    RundownGroupRow(group_id="watch", kinds=("video", "episode")),
+    RundownGroupRow(group_id="listen", kinds=("album", "track", "podcast")),
+)
+
+
+def section_by_role(sections: Mapping[str, SectionDef], role: SectionRole) -> SectionDef | None:
+    """The section that plays `role`, or None when the style states none."""
+    return next((section for section in sections.values() if section.role == role), None)
+
+
+def group_of_kind(groups: Sequence[RundownGroupRow], kind: str) -> str | None:
+    """The rundown group an item kind sits in, from the one shared registry."""
+    return next((group.group_id for group in groups if kind in group.kinds), None)
+
+
+def default_group_id(groups: Sequence[RundownGroupRow]) -> str:
+    """The group an unknown kind falls back to: the registry's first group."""
+    if not groups:
+        raise ValueError("the rundown group registry is empty")
+    return groups[0].group_id
+
+
+def check_section_roles(sections: Mapping[str, SectionDef]) -> None:
+    """Each procedure role is stated by one section, so a lookup names one id."""
+    seen: dict[str, str] = {}
+    for section_id, section in sections.items():
+        if section.role is None:
+            continue
+        if section.role in seen:
+            raise ValueError(
+                f"styles/magazine/rules.json: sections[{section_id!r}].role: role "
+                f"{section.role!r} is already stated by section {seen[section.role]!r}; "
+                "Fix: state each section role once."
+            )
+        seen[section.role] = section_id

@@ -24,14 +24,13 @@ from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
+from app.curated.contracts.sections import DEFAULT_RUNDOWN_GROUPS, RundownGroupRow
 
 from .batches import aired_by
 from .constants import (
     COMING_UP_KINDS,
     FAST_MINUTES,
-    GROUP_ORDER,
     PAIRING_ITEMS,
-    RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
 from .eligibility_rule import eligibility_of
@@ -128,18 +127,21 @@ def rundown(
     features: Sequence[Placement],
     pairing_list: Sequence[Pairing],
     coming_up: Sequence[str],
+    groups: Sequence[RundownGroupRow] | None = None,
 ) -> list[RundownGroup]:
     """Every remaining item, grouped by how the reader will spend the time."""
     placed = {placement.item.item_id for placement in features}
     placed |= {item_id for pairing in pairing_list for item_id in pairing.item_ids}
     placed |= set(coming_up)
-    groups: list[RundownGroup] = []
-    for group_id in GROUP_ORDER:
-        kinds = RUNDOWN_GROUPS[group_id]
-        rows = [item.item_id for item in pool if item.item_id not in placed and item.kind in kinds]
+    registry = groups if groups is not None else DEFAULT_RUNDOWN_GROUPS
+    found: list[RundownGroup] = []
+    for group in registry:
+        rows = [
+            item.item_id for item in pool if item.item_id not in placed and item.kind in group.kinds
+        ]
         if rows:
-            groups.append(RundownGroup(group_id=group_id, item_ids=rows))
-    return groups
+            found.append(RundownGroup(group_id=group.group_id, item_ids=rows))
+    return found
 
 
 def row_reasons(

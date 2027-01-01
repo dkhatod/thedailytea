@@ -84,7 +84,7 @@ def _with_colophon(
     A candidate is judged on its body; the last page adds no arrangement choice and no
     cost. Composing it once, on the winner, is what keeps the search's memory bounded.
     """
-    if any(page.section == "colophon" for page in composed.pages):
+    if any(page.role == "colophon" for page in composed.pages):
         return composed
     last = composed.pages[-1].n
     closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)

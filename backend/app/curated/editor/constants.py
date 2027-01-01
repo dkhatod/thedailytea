@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from app.curated.contracts.editorial import Preset
-from app.curated.contracts.facts import ItemKind
 from app.curated.editor.coming_up import COMING_UP_KINDS as COMING_UP_KINDS
 
 #: The three sittings, in reading minutes (owner, plan §8.0: "5, 20 and 60").
@@ -87,14 +86,6 @@ BRIEFS_PER_DESK = 10
 #: 24. The alternative — deriving it from the style's row height — couples the editor to
 #: a look, and the plan says the editor knows no pixels.
 RUNDOWN_ROWS = 24
-
-#: How the rundown groups items (page kit §4 "To read", "To watch", "To listen").
-RUNDOWN_GROUPS: Mapping[str, tuple[ItemKind, ...]] = {
-    "read": ("article", "event"),
-    "watch": ("video", "episode"),
-    "listen": ("album", "track", "podcast"),
-}
-GROUP_ORDER: tuple[str, ...] = ("read", "watch", "listen")
 
 #: The three named presets (design §6) and the paper's default. The owner chose
 #: Weekend as the default for now (plan §8.0), so a new reader gets a good paper

@@ -100,6 +100,9 @@ class SpineHost(Protocol):
     def width_of(self, zone: Zone) -> int:
         """A zone's width: one column, or the content width when it spans both."""
 
+    def resolve_zone(self, zone: Zone) -> Zone:
+        """Bind a zone's declared width and slot to the style and desk format."""
+
     def group_of(self, item_id: str) -> str:
         """The group a page prints a cell under: the desk's row group, once."""
 
@@ -320,6 +323,7 @@ def _row(
     an ellipsis (§15 rules 10 and 13). A zone whose block states no brief (a picture, a digest)
     prints whole or not at all.
     """
+    zone = page.resolve_zone(zone)
     item_id = page.pick(zone, seen)
     if item_id is None:
         return None

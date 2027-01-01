@@ -177,6 +177,7 @@ def make_plan(
                 refused=refused,
                 eligibility=rules,
                 bids=bids,
+                style=style,
             ),
             edition,
             cut_rule=cut_rule,
@@ -198,7 +199,13 @@ def make_plan(
         raise EditError("an edition with features has no lead")
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
-    full = rundown(edition.pool, features, pairs, grouped)
+    full = rundown(
+        edition.pool,
+        features,
+        pairs,
+        grouped,
+        groups=style.rundown_groups if style is not None else None,
+    )
     groups, more = capped_rows(
         full,
         edition.pool,
@@ -544,6 +551,7 @@ def _rundown_edition(
     refused: Mapping[str, Reason] | None = None,
     eligibility: EligibilityRules | None = None,
     bids: Sequence[BidTerm] = (),
+    style: Style | None = None,
 ) -> EditorialPlan:
     """A day with nothing to feature: a cover, and every item as a rundown row.
 
@@ -554,7 +562,13 @@ def _rundown_edition(
     carry every item. The contract ties the two shapes together
     (`contracts.editorial.EditorialPlan.kind`).
     """
-    full = rundown(edition.pool, [], [], coming_up)
+    full = rundown(
+        edition.pool,
+        [],
+        [],
+        coming_up,
+        groups=style.rundown_groups if style is not None else None,
+    )
     groups, more = capped_rows(
         full,
         edition.pool,

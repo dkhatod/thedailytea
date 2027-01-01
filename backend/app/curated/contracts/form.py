@@ -15,8 +15,8 @@ from typing import Literal
 
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.facts import BodyBlock, Length
+from app.curated.contracts.form_names import Form as Form
 
-Form = Literal["article", "commerce", "transcript", "code", "notice", "event", "video", "audio"]
 Basis = Literal["source", "body", "default"]
 
 #: A price mention is not commerce; a product listing repeats prices.
@@ -95,13 +95,21 @@ def judge_form(
     platform: str | None = None,
     length: Length | None = None,
     url: str | None = None,
+    declared_form: Form | None = None,
 ) -> FormJudgement:
     """State the form of one item from the sources the facts builder already holds.
 
     `platform` is the adapter id or source id; `length` is the source's stated
-    duration when it has one. The function reads no repository state, so a
-    caller can use the same rules on a stored item or a hand-made version.
+    duration when it has one; `declared_form` is the form the source itself
+    declared, which wins over every heuristic. The function reads no repository
+    state, so a caller can use the same rules on a stored item or a hand-made version.
     """
+    if declared_form is not None:
+        return FormJudgement(
+            declared_form,
+            (FormEvidence("declared_form", {"form": declared_form}),),
+            "source",
+        )
     source = _media_form(kind)
     if source is not None:
         return FormJudgement(source, (FormEvidence("source_kind", {"kind": source}),), "source")

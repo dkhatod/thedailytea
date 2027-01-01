@@ -109,10 +109,21 @@ def test_a_crowded_cover_prints_its_pairing_once() -> None:
             assert behind & set(ids) == set(ids), "a pairing the cover cannot hold prints once"
 
 
-def test_the_flow_groups_a_returned_item_as_the_editor_does() -> None:
-    from app.curated.editor.constants import RUNDOWN_GROUPS
-    from app.curated.flow.returned_pairings import GROUP_OF_KIND
+def test_the_shared_rundown_group_registry_matches_the_base_style() -> None:
+    from app.curated.contracts.sections import DEFAULT_RUNDOWN_GROUPS, group_of_kind
 
-    assert {kind: group for group, kinds in RUNDOWN_GROUPS.items() for kind in kinds} == (
-        GROUP_OF_KIND
-    )
+    style = load_style()
+    assert style.rundown_groups == DEFAULT_RUNDOWN_GROUPS
+    assert {
+        kind: group_of_kind(style.rundown_groups, kind)
+        for group in style.rundown_groups
+        for kind in group.kinds
+    } == {
+        "article": "read",
+        "event": "read",
+        "video": "watch",
+        "episode": "watch",
+        "album": "listen",
+        "track": "listen",
+        "podcast": "listen",
+    }

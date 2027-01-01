@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["kitchen"],
+  "properties": {
+    "kitchen": {
+      "type": "string",
+      "title": "Kitchen",
+      "description": "Kitchen slug or label",
+      "readOnly": true
+    }
+  },
+  "additionalProperties": false
+}
