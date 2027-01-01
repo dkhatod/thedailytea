@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import get_args
+from typing import TypeIs, get_args
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -332,16 +332,24 @@ def _picture(raw: object) -> PictureBlock:
     )
 
 
+def _is_form(raw: object) -> TypeIs[Form]:
+    return isinstance(raw, str) and raw in FORM_VALUES
+
+
 def _form(raw: object) -> Form:
-    if not isinstance(raw, str) or raw not in FORM_VALUES:
+    if not _is_form(raw):
         raise _refuse("facts_invalid", "form", "value")
-    return raw  # type: ignore[return-value]
+    return raw
+
+
+def _is_shape(raw: object) -> TypeIs[Shape]:
+    return isinstance(raw, str) and raw in SHAPE_VALUES
 
 
 def _shape(raw: object) -> Shape:
-    if not isinstance(raw, str) or raw not in SHAPE_VALUES:
+    if not _is_shape(raw):
         raise _refuse("facts_invalid", "shape", "value")
-    return raw  # type: ignore[return-value]
+    return raw
 
 
 def _text_list(raw: object, block: str, field: str) -> tuple[str, ...]:
@@ -407,7 +415,7 @@ def _positive_int(raw: object, field: str) -> int:
     return raw
 
 
-def _number(raw: object) -> bool:
+def _number(raw: object) -> TypeIs[int | float]:
     return isinstance(raw, (int, float)) and not isinstance(raw, bool)
 
 
@@ -420,14 +428,11 @@ def _score(raw: object) -> Score:
     value = raw.get("value")
     label = raw.get("label")
     of = raw.get("of")
-    if (
-        not _number(value)
-        or not isinstance(label, str)
-        or not label.strip()
-        or (of is not None and not _number(of))
-    ):
+    if not _number(value) or not isinstance(label, str) or not label.strip():
         raise _refuse("facts_invalid", "shape", "score")
-    return Score(value=value, label=label, of=of)  # type: ignore[arg-type]
+    if of is not None and not _number(of):
+        raise _refuse("facts_invalid", "shape", "score")
+    return Score(value=value, label=label, of=of)
 
 
 def _metrics(raw: object) -> tuple[Metric, ...]:
