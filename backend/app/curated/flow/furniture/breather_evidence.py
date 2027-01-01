@@ -8,7 +8,7 @@ from dataclasses import replace
 from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, TextRun
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.minutes import WordAtom, printed_atom_words
+from app.curated.contracts.minutes import BACK_MATTER_SECTIONS, WordAtom, printed_atom_words
 from app.curated.contracts.pacing import is_commerce, rest_still_rank
 from app.curated.contracts.title_key import title_key
 
@@ -131,7 +131,7 @@ def _run_sound(run: TextRun, facts: Mapping[str, ItemFacts]) -> bool:
 
 
 def _section_primary_ids(section: Section) -> set[str]:
-    if section.section_id in ("more", "colophon"):
+    if section.section_id in BACK_MATTER_SECTIONS:
         return set()
     found = {str(item_id) for item_id in section.features if item_id}
     for item in section.items:

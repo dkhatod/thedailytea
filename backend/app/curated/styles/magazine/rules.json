@@ -36,6 +36,7 @@
   "sections": {
     "lead": {
       "section_id": "lead",
+      "role": "lead",
       "head_block": "lead-head",
       "stream": true,
       "starts_page": true,
@@ -45,6 +46,7 @@
     },
     "article": {
       "section_id": "article",
+      "role": "article",
       "head_block": "article-head",
       "card_block": "column-picture",
       "stream": true,
@@ -54,6 +56,7 @@
     },
     "notices": {
       "section_id": "notices",
+      "role": "notices",
       "head_blocks": {
         "episode": "notice-episode",
         "video": "watch"
@@ -62,6 +65,7 @@
     },
     "album": {
       "section_id": "album",
+      "role": "album",
       "head_blocks": {
         "album": "notice-album"
       },
@@ -69,16 +73,19 @@
     },
     "mixed": {
       "section_id": "mixed",
+      "role": "mixed",
       "card_block": "preview",
       "stream": true
     },
     "rundown": {
       "section_id": "rundown",
+      "role": "rundown",
       "head_block": "rundown-head",
       "stream": true
     },
     "end": {
       "section_id": "end",
+      "role": "end",
       "head_block": "end-panel",
       "stream": false
     }

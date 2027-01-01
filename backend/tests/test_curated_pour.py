@@ -27,14 +27,14 @@ from tests.curated_fixture import EDITIONS, load_editions, load_facts
 #: The frame the baseline was drawn in: 646 px of content in two 306 px columns.
 A4 = "a4"
 
-#: The rundown's one block (`magazine.html`'s `.groups{max-width:520px}`), which the mockup's
-#: 58 px row is measured at (§5, §8.0).
-RUNDOWN_BLOCK_PX = 520
-
 
 @cache
 def style():
     return load_style()
+
+
+# why: read the block width from the style token, never a literal · C1 section owner dedupe
+RUNDOWN_BLOCK_PX = load_style().tokens.block_px
 
 
 @cache

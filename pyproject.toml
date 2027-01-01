@@ -495,6 +495,15 @@ tests = [
 ]
 why = "test_plugin_fact_s1_witness copies and loads the fixture through PluginHost by path and runs ext check_folder; no import names the fixture's __init__.py"
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/recipe_procedure_demo/**"
+tests = [
+  "backend/tests/test_plugin_fact_s2_witness.py",
+  "backend/tests/test_plugin_identity_contract_db.py",
+  "backend/tests/test_source_preview.py",
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_plugin_fact_s2_witness copies and loads the fixture through PluginHost by path and runs ext check_folder; test_plugin_identity_contract_db, test_source_preview and test_source_settings_db discover every fixture plugin by path, so no import names this fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/fixtures/plugins/secretdemo/**"
 tests = [
   "backend/tests/test_source_settings_db.py",

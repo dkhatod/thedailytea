@@ -39,7 +39,7 @@ from .column_items import (
 from .columns import Item
 from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
-from .exhibit import FRAMES, WIDE_MIN_PX, leaves_body, story_exhibit, story_head
+from .exhibit import FRAMES, leaves_body, story_exhibit, story_head
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .makeup_row import preview_grid
@@ -63,11 +63,6 @@ from .section_types import (
     make_section,
     record_drawn,
 )
-
-#: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
-#: where its 58 px row is measured (a title stands on one line there; at a 306 px column it
-#: wraps and the row grows). A narrower frame pours the block at its own width (§5, §8.0).
-RUNDOWN_BLOCK_PX = 520
 
 
 def _ordered(plan: EditorialPlan) -> list[Feature]:
@@ -224,7 +219,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )
-        if state.frame_width >= WIDE_MIN_PX and not leaves_body(
+        if state.frame_width >= state.style.tokens.block_px and not leaves_body(
             state.style, state.frame_width, head
         ):
             exhibit = None
@@ -352,7 +347,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             cut=feature.cut,
             end_block=state.cut_ends.get(item.item_id) if feature.cut is not None else None,
         )
-        if state.frame_width >= WIDE_MIN_PX and not leaves_body(
+        if state.frame_width >= state.style.tokens.block_px and not leaves_body(
             state.style, state.frame_width, candidate
         ):
             exhibit = None
@@ -417,6 +412,7 @@ def _stream_of(
     where they print as rows, so the block is not lost and never shares the piece's page.
     """
     style = state.style
+    gap_px = style.tokens.spacing_px[1]
     items: list[Item] = []
     # A preview's tail states the minutes (`preview-tail`): the card above must not repeat
     # them (§15 rules 7 and 11; DK0411's two "52 min read" lines).
@@ -477,7 +473,7 @@ def _stream_of(
                 last -= 1
             if last >= 0:
                 items[last] = replace(items[last], keep_with=(last - last) + 2)
-            items.append(gap(12))
+            items.append(gap(gap_px))
             items.append(
                 block_item(
                     style,
@@ -494,9 +490,9 @@ def _stream_of(
             )
     note_items = _note_items(state, notes)
     if notes_first:
-        items = [*[part for note in note_items for part in (gap(12), note)], *items]
+        items = [*[part for note in note_items for part in (gap(gap_px), note)], *items]
     else:
-        items = _with_notes(items, note_items)
+        items = _with_notes(style, items, note_items)
     # A reading page carries only its own article (owner D59, am.29 §13): its paired items
     # and its ALSO members are another story's words, so this shape does not ask for them.
     # They fall to the printed-id authority: `printed_ids` -> `collect_more` puts the ones no
@@ -543,7 +539,7 @@ def _preview_items(state: Built, feature: Feature) -> list[Item]:
     if not ids:
         return []
     return [
-        gap(12),
+        gap(state.style.tokens.spacing_px[1]),
         preview_grid(
             state.style,
             state.cuts,
@@ -613,10 +609,13 @@ def _card_of(state: Built, item: ItemFacts, block_name: str, *, length: bool = T
     keep = column_rule(style, "title_block").keep_with
     # The card belongs to its story even though it is not a body block or rundown row.
     # Page ownership needs that identity to keep it off the preceding story's page.
-    return [box_of(parts, keep_with=keep, item_id=item.item_id, group_id="card"), gap(12)]
+    return [
+        box_of(parts, keep_with=keep, item_id=item.item_id, group_id="card"),
+        gap(style.tokens.spacing_px[1]),
+    ]
 
 
-def _with_notes(items: list[Item], notes: Sequence[Item]) -> list[Item]:
+def _with_notes(style: Style, items: list[Item], notes: Sequence[Item]) -> list[Item]:
     """A feature's notes follow its last lines and stay in their column (`withNotes`).
 
     The last non-gap item takes the notes into its keep, and the `tie` that lets them open
@@ -631,7 +630,7 @@ def _with_notes(items: list[Item], notes: Sequence[Item]) -> list[Item]:
         tied = last - 1 if items[last].kind == "line" and items[last].first_line > 0 else last
         items[tied] = replace(items[tied], keep_with=(last - tied) + len(notes), tie=True)
     for note in notes:
-        items.append(gap(12))
+        items.append(gap(style.tokens.spacing_px[1]))
         items.append(note)
     return items
 

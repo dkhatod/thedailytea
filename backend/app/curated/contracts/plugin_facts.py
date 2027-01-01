@@ -11,22 +11,59 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import get_args
+from typing import TypeIs, get_args
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .blocks import CreditLabel, PictureKind
 from .common import CuratedModel, Reason
+from .form import Form
 from .ordered_rows import OrderedRow
 from .procedural_section import SectionEvent
+from .shapes import MAX_DURATION_S, SHAPE_NAMES, Makes, Metric, Score, Shape
 
 FACTS_CONTRACT_VERSION = "facts@1"
-FACT_CAPABILITIES = ("ordered_rows", "start_times", "picture", "prose")
-FACT_CAPABILITY_ORDER = ("ordered_rows", "start_times", "prose", "picture")
+FACT_CAPABILITIES = (
+    "ordered_rows",
+    "start_times",
+    "picture",
+    "prose",
+    "form",
+    "shape",
+    "procedure",
+)
+FACT_CAPABILITY_ORDER = (
+    "ordered_rows",
+    "start_times",
+    "prose",
+    "picture",
+    "form",
+    "shape",
+    "procedure",
+)
 BEHAVIOURS = ("own_channel", "group_rows")
+FORM_VALUES = frozenset(get_args(Form))
+SHAPE_VALUES = frozenset(SHAPE_NAMES)
 
 _FIELD_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
-_FACT_KEYS = frozenset({"zone", "prose", "ordered_rows", "start_times", "picture"})
+_FACT_KEYS = frozenset(
+    {
+        "zone",
+        "prose",
+        "ordered_rows",
+        "start_times",
+        "picture",
+        "form",
+        "shape",
+        "procedure",
+        "ordinal",
+        "of",
+        "score",
+        "metrics",
+    }
+)
+_SHAPE_KEYS = frozenset({"ordinal", "of", "score", "metrics"})
+_PROCEDURE_KEYS = ("steps", "ingredients", "tools", "makes", "duration_s")
 _START_KEYS = frozenset(SectionEvent.model_fields)
 _PROSE_KEYS = ("title", "meta", "deck", "byline", "reading_minutes", "body", "credits")
 _PICTURE_KEYS = ("url", "kind", "label", "credit", "caption", "alt", "credit_label")
@@ -79,6 +116,16 @@ class PictureBlock(CuratedModel):
     credit_label: CreditLabel | None = None
 
 
+class ProcedureBlock(CuratedModel):
+    """A source-declared method: ordered steps plus its optional panel and total time."""
+
+    steps: tuple[str, ...]
+    ingredients: tuple[str, ...] = ()
+    tools: tuple[str, ...] = ()
+    makes: Makes | None = None
+    duration_s: int | None = None
+
+
 class DeclaredFacts(CuratedModel):
     """The closed blocks one declared item states; omitted blocks are None."""
 
@@ -87,6 +134,13 @@ class DeclaredFacts(CuratedModel):
     ordered_rows: tuple[OrderedRow, ...] | None = None
     start_times: tuple[SectionEvent, ...] | None = None
     picture: PictureBlock | None = None
+    form: Form | None = None
+    shape: Shape | None = None
+    procedure: ProcedureBlock | None = None
+    ordinal: int | None = None
+    of: int | None = None
+    score: Score | None = None
+    metrics: tuple[Metric, ...] | None = None
 
     def capabilities(self) -> tuple[str, ...]:
         return tuple(
@@ -278,6 +332,138 @@ def _picture(raw: object) -> PictureBlock:
     )
 
 
+def _is_form(raw: object) -> TypeIs[Form]:
+    return isinstance(raw, str) and raw in FORM_VALUES
+
+
+def _form(raw: object) -> Form:
+    if not _is_form(raw):
+        raise _refuse("facts_invalid", "form", "value")
+    return raw
+
+
+def _is_shape(raw: object) -> TypeIs[Shape]:
+    return isinstance(raw, str) and raw in SHAPE_VALUES
+
+
+def _shape(raw: object) -> Shape:
+    if not _is_shape(raw):
+        raise _refuse("facts_invalid", "shape", "value")
+    return raw
+
+
+def _text_list(raw: object, block: str, field: str) -> tuple[str, ...]:
+    if not isinstance(raw, (list, tuple)) or any(
+        not isinstance(one, str) or not one.strip() for one in raw
+    ):
+        raise _refuse("facts_invalid", block, field)
+    return tuple(raw)
+
+
+def _makes(raw: object) -> Makes:
+    if not isinstance(raw, Mapping):
+        raise _refuse("facts_invalid", "procedure", "makes")
+    extra = sorted(set(raw) - {"value", "unit"})
+    if extra:
+        raise _refuse("facts_invalid", "procedure", _field(extra[0]))
+    value = raw.get("value")
+    unit = raw.get("unit")
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or value <= 0
+        or not isinstance(unit, str)
+        or not unit.strip()
+    ):
+        raise _refuse("facts_invalid", "procedure", "makes")
+    return Makes(value=value, unit=unit)
+
+
+def _procedure(raw: object) -> ProcedureBlock:
+    if not isinstance(raw, Mapping):
+        raise _refuse("facts_invalid", "procedure", "object")
+    extra = sorted(set(raw) - set(_PROCEDURE_KEYS))
+    if extra:
+        raise _refuse("facts_invalid", "procedure", _field(extra[0]))
+    steps = _text_list(raw.get("steps"), "procedure", "steps")
+    if len(steps) < 2:
+        raise _refuse("facts_invalid", "procedure", "steps")
+    ingredients = (
+        _text_list(raw["ingredients"], "procedure", "ingredients") if "ingredients" in raw else ()
+    )
+    tools = _text_list(raw["tools"], "procedure", "tools") if "tools" in raw else ()
+    makes = _makes(raw["makes"]) if "makes" in raw else None
+    duration = raw.get("duration_s")
+    if duration is not None and (
+        not isinstance(duration, int)
+        or isinstance(duration, bool)
+        or not 0 < duration <= MAX_DURATION_S
+    ):
+        raise _refuse("facts_invalid", "procedure", "duration_s")
+    return ProcedureBlock(
+        steps=steps,
+        ingredients=ingredients,
+        tools=tools,
+        makes=makes,
+        duration_s=duration,
+    )
+
+
+def _positive_int(raw: object, field: str) -> int:
+    if not isinstance(raw, int) or isinstance(raw, bool) or raw < 1:
+        raise _refuse("facts_invalid", "shape", field)
+    return raw
+
+
+def _number(raw: object) -> TypeIs[int | float]:
+    return isinstance(raw, (int, float)) and not isinstance(raw, bool)
+
+
+def _score(raw: object) -> Score:
+    if not isinstance(raw, Mapping):
+        raise _refuse("facts_invalid", "shape", "score")
+    extra = sorted(set(raw) - {"value", "label", "of"})
+    if extra:
+        raise _refuse("facts_invalid", "shape", "score")
+    value = raw.get("value")
+    label = raw.get("label")
+    of = raw.get("of")
+    if not _number(value) or not isinstance(label, str) or not label.strip():
+        raise _refuse("facts_invalid", "shape", "score")
+    if of is not None and not _number(of):
+        raise _refuse("facts_invalid", "shape", "score")
+    return Score(value=value, label=label, of=of)
+
+
+def _metrics(raw: object) -> tuple[Metric, ...]:
+    if not isinstance(raw, (list, tuple)) or not raw:
+        raise _refuse("facts_invalid", "shape", "metrics")
+    kept: list[Metric] = []
+    for entry in raw:
+        if not isinstance(entry, Mapping):
+            raise _refuse("facts_invalid", "shape", "metrics")
+        extra = sorted(set(entry) - {"metric", "value", "unit", "as_of"})
+        if extra:
+            raise _refuse("facts_invalid", "shape", _field(extra[0]))
+        name = entry.get("metric")
+        value = entry.get("value")
+        unit = entry.get("unit")
+        as_of = _aware(entry.get("as_of"))
+        if not isinstance(name, str) or not name.strip() or as_of is None:
+            raise _refuse("facts_invalid", "shape", "metrics")
+        if isinstance(value, bool):
+            pass
+        elif isinstance(value, (int, float)):
+            if not isinstance(unit, str) or not unit.strip():
+                raise _refuse("facts_invalid", "shape", "unit")
+        elif not isinstance(value, str):
+            raise _refuse("facts_invalid", "shape", "value")
+        if unit is not None and not isinstance(unit, str):
+            raise _refuse("facts_invalid", "shape", "unit")
+        kept.append(Metric(metric=name, value=value, unit=unit, as_of=as_of))
+    return tuple(kept)
+
+
 def validate_payload_facts(
     payload: Mapping[str, object],
     *,
@@ -309,8 +495,9 @@ def validate_payload_facts(
     for key in raw:
         if key == "zone":
             continue
-        if key not in declared_set:
-            raise _refuse("facts_undeclared", key)
+        needed = "shape" if key in _SHAPE_KEYS else key
+        if needed not in declared_set:
+            raise _refuse("facts_undeclared", needed)
         if raw[key] is None:
             raise _refuse("facts_invalid", key, "null")
     zone = _check_zone(raw["zone"]) if "zone" in raw else None
@@ -318,9 +505,50 @@ def validate_payload_facts(
     rows = _rows(raw["ordered_rows"]) if "ordered_rows" in raw else None
     events = _start_times(raw["start_times"]) if "start_times" in raw else None
     picture = _picture(raw["picture"]) if "picture" in raw else None
+    form = _form(raw["form"]) if "form" in raw else None
+    shape = _shape(raw["shape"]) if "shape" in raw else None
+    procedure = _procedure(raw["procedure"]) if "procedure" in raw else None
+    ordinal = _positive_int(raw["ordinal"], "ordinal") if "ordinal" in raw else None
+    of = _positive_int(raw["of"], "of") if "of" in raw else None
+    score = _score(raw["score"]) if "score" in raw else None
+    metrics = _metrics(raw["metrics"]) if "metrics" in raw else None
     if events is not None and zone is None:
         raise _refuse("facts_invalid", "start_times", "zone")
-    if all(one is None for one in (prose, rows, events, picture)):
+    if procedure is not None and shape != "procedure":
+        raise _refuse("facts_invalid", "procedure", "shape")
+    if shape == "procedure" and procedure is None:
+        raise _refuse("facts_invalid", "procedure", "steps")
+    if shape == "ranking":
+        if ordinal is None:
+            raise _refuse("facts_invalid", "shape", "ordinal")
+        if of is not None and ordinal is not None and of < ordinal:
+            raise _refuse("facts_invalid", "shape", "of")
+    elif ordinal is not None:
+        raise _refuse("facts_invalid", "shape", "ordinal")
+    if score is not None and shape != "ranking":
+        raise _refuse("facts_invalid", "shape", "score")
+    if of is not None and shape != "ranking":
+        raise _refuse("facts_invalid", "shape", "of")
+    if shape == "data" and not metrics:
+        raise _refuse("facts_invalid", "shape", "metrics")
+    if metrics is not None and shape != "data":
+        raise _refuse("facts_invalid", "shape", "metrics")
+    if all(
+        one is None
+        for one in (
+            prose,
+            rows,
+            events,
+            picture,
+            form,
+            shape,
+            procedure,
+            ordinal,
+            of,
+            score,
+            metrics,
+        )
+    ):
         raise _refuse("facts_invalid", "facts", "empty")
     return DeclaredFacts(
         zone=zone,
@@ -328,6 +556,13 @@ def validate_payload_facts(
         ordered_rows=rows,
         start_times=events,
         picture=picture,
+        form=form,
+        shape=shape,
+        procedure=procedure,
+        ordinal=ordinal,
+        of=of,
+        score=score,
+        metrics=metrics,
     )
 
 
@@ -336,9 +571,12 @@ __all__ = [
     "FACTS_CONTRACT_VERSION",
     "FACT_CAPABILITIES",
     "FACT_CAPABILITY_ORDER",
+    "FORM_VALUES",
+    "SHAPE_VALUES",
     "DeclaredFacts",
     "DeclaredFactsError",
     "PictureBlock",
+    "ProcedureBlock",
     "ProseBlock",
     "validate_payload_facts",
 ]

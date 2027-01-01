@@ -13,6 +13,7 @@ from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, Primitive
+from app.curated.contracts.sections import section_by_role
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
@@ -117,6 +118,8 @@ def _back_cover(
     dy = box.top_px - frame.margin_top_px
     if len(chunks) > 1:
         _park_end(chunks[-1][0], frame, dy)
+    end = section_by_role(style.sections, "end")
+    section = end.section_id if end is not None else "end"
     pages = []
     for index, (primitives, field_px) in enumerate(chunks):
         if len(chunks) == 1:
@@ -156,7 +159,7 @@ def _back_cover(
             Page(
                 n=body[-1].n + index + 1,
                 role="back-cover",
-                section="end",
+                section=section,
                 stock=True,
                 air=True,
                 slack_px=0,

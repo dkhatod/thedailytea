@@ -33,6 +33,8 @@ class Space(CuratedModel):
     """The spacing scale, the two floors, and the reading measure: one owner each."""
 
     scale_px: list[float] = Field(min_length=1)
+    # why: one named owner for the 520 block width and wide-frame floor · C1 section owner dedupe
+    block_px: float = Field(default=520, gt=0)
     read_floor_px: float = Field(gt=0)
     furniture_floor_px: float = Field(gt=0)
     cap_height_px: float = Field(gt=0)

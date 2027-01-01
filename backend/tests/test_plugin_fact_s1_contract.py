@@ -75,14 +75,30 @@ def refused(doc: dict[str, object], declared: tuple[str, ...] = ALL) -> Declared
 
 def test_constants_are_the_closed_sets() -> None:
     assert FACTS_CONTRACT_VERSION == "facts@1"
-    assert set(FACT_CAPABILITIES) == {"ordered_rows", "start_times", "picture", "prose"}
-    assert FACT_CAPABILITY_ORDER == ("ordered_rows", "start_times", "prose", "picture")
+    assert set(FACT_CAPABILITIES) == {
+        "ordered_rows",
+        "start_times",
+        "picture",
+        "prose",
+        "form",
+        "shape",
+        "procedure",
+    }
+    assert FACT_CAPABILITY_ORDER == (
+        "ordered_rows",
+        "start_times",
+        "prose",
+        "picture",
+        "form",
+        "shape",
+        "procedure",
+    )
     assert BEHAVIOURS == ("own_channel", "group_rows")
 
 
 def test_valid_blocks_project_to_typed_facts_in_canonical_order() -> None:
     declared = validate(payload())
-    assert declared.capabilities() == FACT_CAPABILITY_ORDER
+    assert declared.capabilities() == ("ordered_rows", "start_times", "prose", "picture")
     assert declared.zone == "Europe/London"
     assert declared.prose is not None and declared.prose.deck == "Three days on the quay."
     assert [row.title for row in declared.ordered_rows or ()] == ["Opening concert", "Late set"]
@@ -102,7 +118,7 @@ def test_capability_order_does_not_follow_json_key_order() -> None:
     facts = doc["facts"]
     assert isinstance(facts, dict)
     doc["facts"] = dict(reversed(list(facts.items())))
-    assert validate(doc).capabilities() == FACT_CAPABILITY_ORDER
+    assert validate(doc).capabilities() == ("ordered_rows", "start_times", "prose", "picture")
 
 
 @pytest.mark.parametrize(

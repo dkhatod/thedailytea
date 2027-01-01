@@ -77,6 +77,7 @@ class Section:
     section_id: str
     items: tuple[Item, ...]
     head: tuple[Part, ...] = ()
+    role: str | None = None
     features: tuple[str, ...] = ()
     rids: tuple[str, ...] = ()
     label: str = ""

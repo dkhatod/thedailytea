@@ -71,8 +71,8 @@ def section_facts(facts: ItemFacts) -> SectionFacts:
     """The generic material facts one stored item states."""
     picture = facts.picture
     rows, complete = _rows(facts)
-    meta = tuple(one for one in (facts.outlet, facts.source_name) if one)
-    credits = tuple(one for one in (facts.creator.name, facts.studio) if one)
+    meta = facts.meta or tuple(one for one in (facts.outlet, facts.source_name) if one)
+    credits = facts.credits or tuple(one for one in (facts.creator.name, facts.studio) if one)
     return SectionFacts(
         title=facts.title,
         meta=meta,
