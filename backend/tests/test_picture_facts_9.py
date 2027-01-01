@@ -10,9 +10,11 @@ import random
 from io import BytesIO
 from typing import cast
 
+import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.core.picture_quality import measure
+from app.core.text_detect import available as text_available
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.adapters import anilist
 from app.curated.facts.body_pictures import split_credit
@@ -65,6 +67,7 @@ def smooth() -> Image.Image:
     return image
 
 
+@pytest.mark.skipif(not text_available(), reason="the text model or its runtime is not here")
 def test_a_drawn_title_states_a_baked_text_box() -> None:
     quality = measure(png(lettered()))
     assert quality is not None
