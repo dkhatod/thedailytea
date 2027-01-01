@@ -365,6 +365,9 @@ jobs:
         run: bash scripts/install_uv_ci.sh
       - name: Install
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
+      - name: Fetch pinned core picture models
+        timeout-minutes: 4
+        run: timeout 180 uv run python scripts/fetch_core_models.py
       - name: Start Postgres (DB shards)
         if: matrix.shard.needs_db == true
         timeout-minutes: 3
@@ -508,6 +511,9 @@ jobs:
         run: bash scripts/install_uv_ci.sh
       - name: Install
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
+      - name: Fetch pinned core picture models
+        timeout-minutes: 4
+        run: timeout 180 uv run python scripts/fetch_core_models.py
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database
@@ -1074,6 +1080,9 @@ jobs:
         run: bash scripts/install_uv_ci.sh
       - name: Install
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
+      - name: Fetch pinned core picture models
+        timeout-minutes: 4
+        run: timeout 180 uv run python scripts/fetch_core_models.py
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database
