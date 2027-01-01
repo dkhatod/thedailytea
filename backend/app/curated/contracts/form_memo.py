@@ -35,6 +35,7 @@ def _form_key(item: ItemFacts) -> tuple[object, ...]:
         item.source_id,
         None if length is None else (length.value, length.unit, length.source),
         item.url,
+        item.form,
     )
 
 
@@ -58,6 +59,7 @@ def form_of(item: ItemFacts) -> Form:
             platform=item.source_id,
             length=item.length,
             url=item.url,
+            declared_form=item.form,
         ).form
         if len(_FORMS) >= _FORM_MAX:
             _FORMS.clear()

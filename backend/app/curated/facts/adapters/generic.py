@@ -34,6 +34,7 @@ from app.curated.facts.body import Body, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.clean import prose
 from app.curated.facts.pictures import lead_picture
+from app.curated.facts.shape_facts import declared_procedure
 from app.curated.facts.values import mapping, positive, text
 
 #: The envelope types the contract already carries, and the kind each one prints as.
@@ -99,6 +100,12 @@ def declared_draft(version: StoredVersion, declared: DeclaredFacts) -> Draft:
         if picture is not None
         else None
     )
+    steps, ingredients, tools, makes, duration_s = (
+        declared_procedure(declared.procedure)
+        if declared.procedure is not None
+        else ([], [], [], None, None)
+    )
+    hint = length_hint(version.payload)
     return Draft(
         kind=kind,
         body=blocks,
@@ -106,7 +113,23 @@ def declared_draft(version: StoredVersion, declared: DeclaredFacts) -> Draft:
         text_extent=extent(Body(blocks=blocks), summary, whole=None),
         summary=summary,
         picture=lead,
+        stated_seconds=hint[1] if hint is not None and hint[0] == "duration" else None,
+        stated_words=hint[1] if hint is not None and hint[0] == "words" else None,
+        stated_reading_minutes=(prose_block.reading_minutes if prose_block is not None else None),
         stated_unit="listen" if kind in LISTENING_KINDS else "watch",
+        shape=declared.shape or "story",
+        form=declared.form,
+        meta=prose_block.meta if prose_block is not None else (),
+        credits=prose_block.credits if prose_block is not None else (),
+        ordinal=declared.ordinal,
+        of=declared.of,
+        score=declared.score,
+        steps=steps,
+        ingredients=ingredients,
+        tools=tools,
+        makes=makes,
+        duration_s=duration_s,
+        metrics=list(declared.metrics or ()),
     )
 
 

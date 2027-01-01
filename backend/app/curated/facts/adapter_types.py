@@ -27,6 +27,7 @@ from app.curated.contracts.facts import (
     TextExtent,
     When,
 )
+from app.curated.contracts.form_names import Form
 from app.curated.contracts.shapes import (
     Coverage,
     Ingredient,
@@ -97,6 +98,7 @@ class Draft:
     watched: int | None = None
     stated_seconds: int | None = None
     stated_words: int | None = None
+    stated_reading_minutes: int | None = None
     stated_unit: LengthUnit = "watch"
     picture: Picture | None = None
     entries: tuple[Entry, ...] = ()
@@ -104,6 +106,9 @@ class Draft:
     when: When | None = None
     place: str | None = None
     shape: Shape = "story"
+    form: Form | None = None
+    meta: tuple[str, ...] = ()
+    credits: tuple[str, ...] = ()
     ordinal: int | None = None
     score: Score | None = None
     steps: list[Step] = field(default_factory=list)

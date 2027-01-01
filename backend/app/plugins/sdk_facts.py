@@ -11,8 +11,24 @@ from __future__ import annotations
 from typing import Literal, NotRequired, TypedDict
 
 FACTS_CONTRACT_VERSION = "facts@1"
-FACT_CAPABILITIES: tuple[str, ...] = ("ordered_rows", "start_times", "picture", "prose")
-FACT_CAPABILITY_ORDER: tuple[str, ...] = ("ordered_rows", "start_times", "prose", "picture")
+FACT_CAPABILITIES: tuple[str, ...] = (
+    "ordered_rows",
+    "start_times",
+    "picture",
+    "prose",
+    "form",
+    "shape",
+    "procedure",
+)
+FACT_CAPABILITY_ORDER: tuple[str, ...] = (
+    "ordered_rows",
+    "start_times",
+    "prose",
+    "picture",
+    "form",
+    "shape",
+    "procedure",
+)
 BEHAVIOURS: tuple[str, ...] = ("own_channel", "group_rows")
 
 
@@ -57,6 +73,14 @@ class PictureBlockFact(TypedDict):
     ]
 
 
+class ProcedureBlockFact(TypedDict):
+    steps: tuple[str, ...]
+    ingredients: NotRequired[tuple[str, ...]]
+    tools: NotRequired[tuple[str, ...]]
+    makes: NotRequired[MakesFact | None]
+    duration_s: NotRequired[int | None]
+
+
 class SectionEventFact(TypedDict):
     id: NotRequired[str]
     label: NotRequired[str]
@@ -67,9 +91,39 @@ class SectionEventFact(TypedDict):
     credits: NotRequired[tuple[str, ...]]
 
 
+class MakesFact(TypedDict):
+    value: int
+    unit: str
+
+
+class ScoreFact(TypedDict):
+    value: int | float
+    label: str
+    of: NotRequired[int | float | None]
+
+
+class MetricFact(TypedDict):
+    metric: str
+    value: int | float | str | bool
+    unit: NotRequired[str | None]
+    as_of: str
+
+
 class DeclaredFactsFact(TypedDict):
     zone: NotRequired[str | None]
     prose: NotRequired[ProseBlockFact | None]
     ordered_rows: NotRequired[tuple[OrderedRowFact, ...] | None]
     start_times: NotRequired[tuple[SectionEventFact, ...] | None]
     picture: NotRequired[PictureBlockFact | None]
+    form: NotRequired[
+        Literal["article", "commerce", "transcript", "code", "notice", "event", "video", "audio"]
+        | None
+    ]
+    shape: NotRequired[
+        Literal["story", "programme", "listing", "ranking", "offer", "procedure", "data"] | None
+    ]
+    procedure: NotRequired[ProcedureBlockFact | None]
+    ordinal: NotRequired[int | None]
+    of: NotRequired[int | None]
+    score: NotRequired[ScoreFact | None]
+    metrics: NotRequired[tuple[MetricFact, ...] | None]
