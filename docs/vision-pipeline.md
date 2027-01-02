@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/matte.py backend/app/core/matte_image.py backend/app/core/matte_attempt.py backend/app/core/matte_process.py backend/app/core/matte_worker.py backend/app/core/supplied_alpha.py backend/app/core/subject_mask.py backend/app/core/text_detect.py backend/app/core/upscale.py backend/app/services/picture_admission.py backend/app/services/picture_budgets.py backend/app/services/cutout_store.py backend/app/api/v1/picture_cutout_route.py
-verified: 2026-12-31
+verified: 2027-01-02
 ---
 
 # Vision pipeline

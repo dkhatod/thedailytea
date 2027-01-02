@@ -495,6 +495,13 @@ tests = [
 ]
 why = "test_plugin_fact_s1_witness copies and loads the fixture through PluginHost by path and runs ext check_folder; no import names the fixture's __init__.py"
 [[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/recipe_demo/**"
+tests = [
+  "scripts/tests/test_ext.py",
+  "scripts/tests/test_ext_direct_http.py",
+]
+why = "test_ext and test_ext_direct_http copy and load the scaffolded recipe fixture by path and compare it to the recipe template; no import names its __init__.py"
+[[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/fixtures/plugins/recipe_procedure_demo/**"
 tests = [
   "backend/tests/test_plugin_fact_s2_witness.py",
