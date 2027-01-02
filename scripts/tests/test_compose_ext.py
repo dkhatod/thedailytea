@@ -27,7 +27,7 @@ from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
 from app.curated.contracts.page_plan import PagePlan  # noqa: E402
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
-from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
+from app.curated.probes.fixture_inputs import preview_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
 from tests.compose_pack_cache import compose_plans, stored_plans  # noqa: E402
@@ -68,7 +68,7 @@ def _fixture_edition(
     preset: str = "Weekend",
     day: date = date(2026, 12, 1),
 ) -> Edition:
-    facts = fixture_facts()
+    facts = preview_facts()
     return Edition(
         edition_id=edition_id,
         date=day,
@@ -81,7 +81,7 @@ def _fixture_edition(
 
 
 def _stored_a4(style: Style) -> str:
-    facts = fixture_facts()
+    facts = preview_facts()
     editorial = edit(_fixture_edition(), cut_rule=style.body_cut, style=style)
     plans = compose_plans(style=style, editorial=editorial, facts=facts, frames=("a4", "phone"))
     return json.dumps(stored_plans(plans)["a4"], sort_keys=True)
@@ -564,7 +564,7 @@ def test_longform_pack_previews_its_desk_pages() -> None:
 
 def test_longform_pack_changes_the_paper_data_only() -> None:
     style = load_style("longform")
-    facts = fixture_facts()
+    facts = preview_facts()
     house = load_style()
     house_plan = edit(_fixture_edition(), cut_rule=house.body_cut, style=house)
     base = compose_plans(style=house, editorial=house_plan, facts=facts, frames=("a4", "phone"))

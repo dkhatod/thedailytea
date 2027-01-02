@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.curated.contracts.page_plan import BlockRef, NativeFace, Palette, PrimitiveRef
+from app.curated.contracts.page_plan import BlockRef, FrameBox, NativeFace, Palette, PrimitiveRef
 from app.curated.contracts.page_roles import PageRole
 
 
@@ -44,6 +44,8 @@ class ReaderPagePlan(BaseModel):
     schema_version: str
     edition_id: str
     frame_id: str
+    frame_box: FrameBox | None = None
+    style_id: str | None = None
     palette: Palette
     print_palette: Palette | None = None
     pages: list[ReaderPage]

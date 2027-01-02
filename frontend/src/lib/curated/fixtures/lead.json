@@ -2,6 +2,11 @@
   "schema_version": "16",
   "edition_id": "days-reading",
   "frame_id": "a4",
+  "frame_box": {
+    "width_px": 794,
+    "height_px": 1123
+  },
+  "style_id": "magazine",
   "provenance": {
     "engine": "curated",
     "engine_version": "1",

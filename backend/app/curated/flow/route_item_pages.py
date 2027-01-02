@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
-from typing import Any, cast
+from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -13,6 +12,7 @@ from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page, PagePlan, PrimitiveRef
 from app.curated.contracts.style import Style
 
+from .page_filler_state import fresh_sections as _fresh_sections
 from .plan_assemble import desk_of_group
 from .section_types import Section
 
@@ -29,12 +29,7 @@ class RecipeResult:
 
 def fresh_sections(sections: Sequence[Section]) -> list[Section]:
     """A copy of sections whose page fillers start unspent for another pour."""
-    return [
-        replace(section, pages=replace(cast(Any, section.pages)))
-        if section.pages is not None
-        else section
-        for section in sections
-    ]
+    return _fresh_sections(sections)
 
 
 def mark_batch_items(

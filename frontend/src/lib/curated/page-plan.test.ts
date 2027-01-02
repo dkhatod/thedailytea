@@ -6,7 +6,9 @@ import {
 	headingLevel,
 	ruleTone,
 	textTone,
+	frameOf,
 	type Palette,
+	type ReaderPagePlan,
 	type ReaderPrimitive
 } from './page-plan';
 
@@ -194,5 +196,43 @@ describe('headingLevel', () => {
 		expect(headingLevel('label')).toBeNull();
 		expect(headingLevel('picture')).toBeNull();
 		expect(headingLevel('numeral')).toBeNull();
+	});
+});
+
+describe('frameOf', () => {
+	const plan = (over: Partial<ReaderPagePlan>): ReaderPagePlan => ({
+		schema_version: '16',
+		edition_id: 'fixture',
+		frame_id: 'a4',
+		palette: PAPER,
+		pages: [{ n: 1, role: 'body', primitives: [] }],
+		...over
+	});
+
+	it('reads the frame box the plan carries for a data-only frame', () => {
+		expect(
+			frameOf(plan({ frame_id: 'tabloid', frame_box: { width_px: 1000, height_px: 1414 } }))
+		).toEqual({ width_px: 1000, height_px: 1414 });
+	});
+
+	it('keeps a frozen plan at its style frame box from the generated export', () => {
+		expect(frameOf(plan({ frame_id: 'a4' }))).toEqual({ width_px: 794, height_px: 1123 });
+		expect(frameOf(plan({ frame_id: 'phone' }))).toEqual({ width_px: 390, height_px: 844 });
+	});
+
+	it('measures an unknown legacy frame from its primitives when no box is stated', () => {
+		const measured = plan({
+			frame_id: 'custom',
+			pages: [
+				{
+					n: 1,
+					role: 'body',
+					primitives: [
+						{ type: 'rule', x_px: 4, y_px: 6, w_px: 300, h_px: 2, role: 'rule' }
+					]
+				}
+			]
+		});
+		expect(frameOf(measured)).toEqual({ width_px: 304, height_px: 8 });
 	});
 });

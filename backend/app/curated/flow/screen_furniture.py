@@ -65,13 +65,13 @@ def cell_caption(
         if limit < 1:
             size -= 2
             continue
-        full = _lines(title, measure, size, cut, 0.0, limit=None)
-        lines = _lines(title, measure, size, cut, 0.0, limit=limit, ellipsis=True)
+        full = _lines(title, measure, size, cut, 0.0, limit=None, balanced=True)
+        lines = _lines(title, measure, size, cut, 0.0, limit=limit, ellipsis=True, balanced=True)
         if not lines:
             return 0, [], cut, "none"
         mode = "channel-cut" if len(full) > limit else "channel"
         return size, [one.text for one in lines], cut, mode
-    lines = _lines(title, measure, floor, cut, 0.0, limit=1, ellipsis=True)
+    lines = _lines(title, measure, floor, cut, 0.0, limit=1, ellipsis=True, balanced=True)
     if not lines:
         return 0, [], cut, "none"
     return floor, [one.text for one in lines], cut, "channel-cut"

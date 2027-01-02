@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 218
+ceiling = 219
 measured = "2026-12-28"
 
 [scripts]
@@ -64,6 +64,7 @@ check_tenant_scope = { role = "gate", owner = "product" }
 claim_kit = { role = "library", owner = "harness" }
 comment_git = { role = "library", owner = "harness" }
 compose_ext = { role = "gate", owner = "composition" }
+compose_ext_compare = { role = "library", owner = "composition" }
 compose_ext_core = { role = "library", owner = "composition" }
 compose_ext_names = { role = "library", owner = "composition" }
 compose_ext_preview = { role = "library", owner = "composition" }
@@ -288,6 +289,10 @@ why = "one owner for the @60 dead-code baseline ratchet (vulture lane)"
 [[raise]]
 date = "2026-12-18"
 why = "the recorded context-budget floor split out of context_budget.py (context-budget-floor lane)"
+
+[[raise]]
+date = "2027-01-02"
+why = "preview house-vs-pack comparison split out of compose_ext_preview.py for its size budget (PR #510 integration)"
 
 [[raise]]
 date = "2026-12-18"

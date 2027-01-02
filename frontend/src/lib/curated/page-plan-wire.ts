@@ -23,6 +23,8 @@ export interface ReaderPagePlan {
   schema_version: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15" | "16";
   edition_id: string;
   frame_id: string;
+  frame_box?: FrameBox | null;
+  style_id?: string | null;
   palette: Palette;
   print_palette?: Palette;
   pages: Array<ReaderPage>;
@@ -272,6 +274,11 @@ export interface FormPrimitiveMarks {
   art_area_pct?: number | null;
   bleed?: boolean;
   rhythm?: Array<string>;
+}
+
+export interface FrameBox {
+  width_px: number;
+  height_px: number;
 }
 
 export interface Ledger {
@@ -595,3 +602,8 @@ export interface Turn {
   options?: Record<string, string>;
   reason: StructuredReason;
 }
+
+export const LEGACY_FRAME_BOXES: Record<string, FrameBox> = {
+  "a4": { width_px: 794, height_px: 1123 },
+  "phone": { width_px: 390, height_px: 844 }
+};

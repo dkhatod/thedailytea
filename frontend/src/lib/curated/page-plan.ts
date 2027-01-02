@@ -7,6 +7,7 @@
  * shape, the frame lookup and the document order; it decides no geometry.
  */
 
+import { LEGACY_FRAME_BOXES } from './page-plan-wire';
 import type {
   BlockKind,
   BlockRef,
@@ -14,6 +15,7 @@ import type {
   Filter,
   FitCode,
   FormPrimitiveMarks,
+  FrameBox,
   LedgerNumber,
   NativeFace,
   Page,
@@ -41,6 +43,7 @@ export type {
   Filter,
   FitCode,
   FormPrimitiveMarks,
+  FrameBox,
   LedgerNumber,
   NativeFace,
   Page,
@@ -68,20 +71,13 @@ export interface Frame {
 }
 
 /**
- * Step 1 draws the A4 desktop frame only (page kit §2: 794 × 1123 px). A style
- * declares more frames at step 7; until the plan carries its own box, an
- * unknown id falls back to the extents the composer actually used.
+ * The frame's page box: the plan carries its own `frame_box` from the style's frame
+ * row. A frozen plan stored before that field keeps the style's declared box from the
+ * generated legacy export; a frame neither names is measured from its primitives.
  */
-const FRAMES: Record<string, Frame> = {
-  a4: { width_px: 794, height_px: 1123 },
-  // The phone frame the style declares (paper.json). A plan that names a frame this
-  // table does not know is measured from its own primitives, below.
-  phone: { width_px: 390, height_px: 844 },
-};
-
 export function frameOf(plan: ReaderPagePlan): Frame {
-  const known = FRAMES[plan.frame_id.toLowerCase()];
-  if (known) return known;
+  const box = plan.frame_box ?? LEGACY_FRAME_BOXES[plan.frame_id.toLowerCase()];
+  if (box) return { width_px: box.width_px, height_px: box.height_px };
   let width = 0;
   let height = 0;
   for (const page of plan.pages) {

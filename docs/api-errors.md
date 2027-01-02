@@ -1,6 +1,6 @@
 ---
 governs: backend/app/platform/errors/ openapi.json backend/app/main.py
-verified: 2026-12-30
+verified: 2027-01-02
 ---
 
 # API errors

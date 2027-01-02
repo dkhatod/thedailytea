@@ -293,7 +293,7 @@ describe("the whole-fit picture (F6)", () => {
     picture_scale: {
       basis: "css_px" as const,
       fit: "whole" as const,
-      native_px: [1200, 800] as [number, number],
+      native_px: [1200, 900] as [number, number],
       factor: 0.4
     }
   };
@@ -305,6 +305,21 @@ describe("the whole-fit picture (F6)", () => {
     expect(body).toContain('data-fit="whole"');
     expect(body).toContain("contain");
     expect(body).toContain("#eae2d4");
+  });
+
+  it("crops a bar-framed whole-fit file to its content box", () => {
+    const short = {
+      ...whole,
+      w_px: 66,
+      h_px: 118,
+      picture_scale: { ...whole.picture_scale, native_px: [1280, 720] as [number, number] }
+    };
+    const body = render(PrimitiveView, {
+      props: { primitive: short, palette: { ...palette, mat: "#eae2d4" } }
+    }).body;
+    expect(body).toContain('data-fit="whole"');
+    expect(body).toContain("cover");
+    expect(body).not.toContain("contain");
   });
 
   it("leaves a cover picture on its own object-fit and box", () => {

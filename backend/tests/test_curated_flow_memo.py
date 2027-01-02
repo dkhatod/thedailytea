@@ -320,7 +320,7 @@ def test_the_byte_weight_constants_are_pinned_to_their_contract_shapes() -> None
         "TextLine": ("5", "5c77ada49388ae63"),
         "Primitive": ("57", "4aeff35514880286"),
         "Page": ("17", "c6085d883f2b4076"),
-        "PagePlan": ("15", "3476286f5beae3da"),
+        "PagePlan": ("17", "091f7fae7afbee12"),
     }
     for name, (weight, fields) in shapes.items():
         count, digest = pinned[name]

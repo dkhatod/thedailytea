@@ -115,7 +115,12 @@ def fixture_file_ok(value: Any, style: Style) -> tuple[bool, str]:
         or any(not isinstance(one, str) or one not in known for one in frames)
         or len(set(frames)) != len(frames)
     ):
-        return False, f"preview.frames must be distinct frame ids in {sorted(known)}"
+        return (
+            False,
+            f"preview.frames names unknown or duplicate frame id(s) {frames!r}; allowed: "
+            f"{sorted(known)}; Fix: name the style's frame ids or add the missing frame row "
+            "to paper.json and its grid row to tokens.json.",
+        )
     return True, ""
 
 

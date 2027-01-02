@@ -18,6 +18,7 @@ def apply_overrides(
     where: str,
     *,
     allow_new_type_roles: bool = False,
+    allow_new_frames: bool = False,
 ) -> None:
     if not isinstance(overrides, dict):
         raise TokenError(
@@ -31,7 +32,14 @@ def apply_overrides(
             code="token_override_refused",
             fix="Override at least one existing colour, type or space leaf.",
         )
-    _merge_overrides(node, overrides, "", where, allow_new_type_roles=allow_new_type_roles)
+    _merge_overrides(
+        node,
+        overrides,
+        "",
+        where,
+        allow_new_type_roles=allow_new_type_roles,
+        allow_new_frames=allow_new_frames,
+    )
 
 
 def _merge_overrides(
@@ -41,15 +49,20 @@ def _merge_overrides(
     where: str,
     *,
     allow_new_type_roles: bool,
+    allow_new_frames: bool,
 ) -> None:
     for key, value in patch.items():
         name = f"{path}.{key}" if path else str(key)
+        if not path and key == "grid" and allow_new_frames:
+            _add_frame_grid_rows(node, value, where)
+            continue
         if not path and key not in OVERRIDE_NAMESPACES:
             raise TokenError(
                 f"{where}: token override {name!r} is outside colour, type and space",
                 code="token_override_refused",
                 fix="Override only colour, type or space leaves; edit the base style's "
-                "tokens.json for every other house value.",
+                "tokens.json for every other house value. A pack may add a new frame row "
+                "under a new grid id.",
             )
         if key not in node:
             if allow_new_type_roles and path == "type" and isinstance(value, dict):
@@ -74,10 +87,49 @@ def _merge_overrides(
                     code="token_override_shape",
                     fix=f"State a single value for {name!r} instead of an object.",
                 )
-            _merge_overrides(current, value, name, where, allow_new_type_roles=allow_new_type_roles)
+            _merge_overrides(
+                current,
+                value,
+                name,
+                where,
+                allow_new_type_roles=allow_new_type_roles,
+                allow_new_frames=allow_new_frames,
+            )
             continue
         _override_value(name, current, value, where)
         node[key] = value
+
+
+def _add_frame_grid_rows(node: dict[str, Any], value: Any, where: str) -> None:
+    """A pack adds a frame row by a new grid id; it never edits a base frame's geometry."""
+    if not isinstance(value, dict) or not value:
+        raise TokenError(
+            f"{where}: grid override must name a new frame id with its grid row",
+            code="token_override_shape",
+            fix="State grid.<new frame id> as a grid object; keep base frames out of a pack.",
+        )
+    grid = node.get("grid")
+    if not isinstance(grid, dict):
+        raise TokenError(
+            f"{where}: the base token sheet states no grid object",
+            code="token_override_refused",
+            fix="Add the frame grid row to the base style tokens.json instead.",
+        )
+    for frame_id, row in value.items():
+        if frame_id in grid:
+            raise TokenError(
+                f"{where}: grid frame {frame_id!r} already exists on the base sheet",
+                code="token_override_refused",
+                fix=f"Add a new frame id under grid instead of restating {frame_id!r}; "
+                "override existing colour, type or space leaves for base values.",
+            )
+        if not isinstance(row, dict) or not row:
+            raise TokenError(
+                f"{where}: grid frame {frame_id!r} must state a grid object",
+                code="token_override_shape",
+                fix=f"State width_px, height_px, margins and columns for grid.{frame_id}.",
+            )
+        grid[frame_id] = row
 
 
 def _override_value(name: str, current: Any, value: Any, where: str) -> None:

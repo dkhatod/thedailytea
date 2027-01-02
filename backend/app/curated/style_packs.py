@@ -268,6 +268,7 @@ def read_pack(pack_dir: Path) -> tuple[PackManifest, dict[str, bytes], dict[str,
 
 ID_FIELDS: tuple[str, ...] = (
     "id",
+    "frame_id",
     "look_id",
     "family_id",
     "route_id",
@@ -420,7 +421,8 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
             token_source,
             overrides=overrides,
             where=str(pack_dir / OVERRIDE_ROW),
-            allow_new_type_roles=manifest.kind == "section",
+            allow_new_type_roles=manifest.kind in ("style", "section"),
+            allow_new_frames=manifest.kind in ("style", "section"),
         )
     except TokenError as error:
         if error.code.startswith("token_override"):
@@ -429,6 +431,8 @@ def pack_style_document(pack_dir: Path) -> dict[str, Any]:
                 str(error),
                 error.fix or "Override an existing colour, type or space leaf.",
             ) from error
+        if error.fix:
+            raise PackError("style_invalid", str(error), error.fix) from error
         raise
 
 

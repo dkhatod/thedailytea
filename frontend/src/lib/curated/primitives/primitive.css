@@ -178,7 +178,7 @@
 		display: block;
 	}
 	.curated-picture--whole .curated-image {
-		object-fit: contain;
+		object-fit: cover;
 	}
 	.curated-play {
 		position: absolute;

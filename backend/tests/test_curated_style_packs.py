@@ -440,7 +440,7 @@ def test_the_installed_evening_style_pack_overrides_palette_type_and_space_token
     assert evening.pack is not None
     assert (evening.pack.id, evening.pack.version, evening.pack.schema_version) == (
         "evening_paper",
-        "1.0.0",
+        "1.1.0",
         SCHEMA_VERSION,
     )
     assert house.pack is None
@@ -455,6 +455,8 @@ def test_the_installed_evening_style_pack_overrides_palette_type_and_space_token
     assert evening.types["body"].size_px == 19
     assert evening.types["body"].line_px == 28
     assert evening.tokens.spacing_px == [6, 14, 26, 52]
+    assert "evening-deck" in evening.types
+    assert [frame.frame_id for frame in evening.frames] == ["a4", "phone", "tabloid"]
     check_style_fonts(evening)
     check_style_body_kinds(evening)
     check_style_sections(evening)

@@ -160,6 +160,8 @@ def test_the_projection_is_pinned_to_the_reader_wire_types() -> None:
 def test_the_projection_drops_the_judge_view_fields() -> None:
     """The ledger, findings, score and fit records stay on the server's judge view."""
     full = load_lead()
+    full.pop("frame_box", None)
+    full.pop("style_id", None)
     full["ledger"] = {"entries": [{"key": "value"}]}
     full["findings"] = [{"kind": "fit", "code": "hole", "params": {}}]
     full["score"] = {"flatplan": {"badness": 1.0}}
@@ -184,7 +186,14 @@ def test_the_projection_drops_the_judge_view_fields() -> None:
     projected = reader_plan.reader_plan(full)
 
     assert json.dumps(full, sort_keys=True) == before, "the projection mutates the stored plan"
-    assert set(projected) == set(reader_plan.READER_PLAN_FIELDS)
+    optional = {"frame_box", "style_id"}
+    assert set(projected) == set(reader_plan.READER_PLAN_FIELDS) - optional
+    full["frame_box"] = {"width_px": 794, "height_px": 1123}
+    full["style_id"] = "magazine"
+    carried = reader_plan.reader_plan(full)
+    assert set(carried) == set(reader_plan.READER_PLAN_FIELDS)
+    assert carried["frame_box"] == {"width_px": 794, "height_px": 1123}
+    assert carried["style_id"] == "magazine"
     assert projected["page_count"] == len(full["pages"])
     for dropped in reader_plan.DROPPED_PLAN_FIELDS:
         assert dropped not in projected, f"the reader wire leaked the judge field {dropped!r}"

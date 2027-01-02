@@ -16,6 +16,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from .band_counted import chosen_cause
 from .band_reason import form_reason
 from .page_end_band import KICKER_AIR_PX, BandChoice, _fitted, _refusal
 from .picture_moves import picture_treatment
@@ -86,9 +87,7 @@ def choose_band(
         if popping:
             score -= style.figure.band_bonus
         if best is None or score < best[0]:
-            cause_name = (
-                "chosen_figure" if popping else "chosen_repeat" if form.name in used else "chosen"
-            )
+            cause_name = chosen_cause(band, form.name, used, popping)
             best = (score, replace(band, cause=cause_name))
     if best is None:
         return None, reasons

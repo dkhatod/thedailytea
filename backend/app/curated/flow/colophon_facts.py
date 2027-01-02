@@ -453,28 +453,33 @@ def _figure(value: float) -> str:
 def _accents(
     style: Style, accents: Sequence[tuple[int, Reason]], inks: Sequence[ColophonInk] = ()
 ) -> tuple[ColophonRow, ...]:
-    """Every page's accent and why, one ruled row each: `p7 · blue — the article's own pictures`.
+    """Every page's accent and why, one row per page: `p7 · blue — the article's own pictures`.
 
     One writer for the printed clause (D132): the fact is the page's own `accent` reason and
     the words come from the style. A page whose accent is the house ink states no reason, so
     it prints no row: the colophon lists what the paper chose, never a default.
     """
     label = style.labels
-    rows: list[ColophonRow] = []
+    by_page: dict[int, list[str]] = {}
     for page_n, reason in accents:
+        words = ""
         if reason.kind == "layout":
             variant = reason.params.get("why") or reason.params.get("ground")
-            words = label.get(f"colophon.page.{reason.code}.{variant}") or label.get(
+            found = label.get(f"colophon.page.{reason.code}.{variant}") or label.get(
                 f"colophon.page.{reason.code}"
             )
-            if words:
-                rows.append(ColophonRow(label=f"p{page_n}", value=words.format_map(reason.params)))
-            continue
-        word, how = accent_words(reason)
-        if not word:
-            continue
-        why = label[f"colophon.accent.{how}"]
-        rows.append(ColophonRow(label=f"p{page_n}", value=f"{word} — {why}"))
+            if found:
+                words = found.format_map(reason.params)
+        else:
+            word, how = accent_words(reason)
+            if word:
+                words = f"{word} — {label[f'colophon.accent.{how}']}"
+        if words:
+            by_page.setdefault(page_n, []).append(words)
+    rows: list[ColophonRow] = []
+    for page_n, clauses in by_page.items():
+        for index, clause in enumerate(clauses):
+            rows.append(ColophonRow(label=f"p{page_n}" if index == 0 else "", value=clause))
     return tuple(rows)
 
 

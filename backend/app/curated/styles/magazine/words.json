@@ -325,6 +325,8 @@
     "more.row.min_title_px": "170",
     "more.row.title_max_lines": "4",
     "flow.min_text_px": "150",
+    "page_end.band.counted_rows": "fallback",
+    "page_end.band.unmarked_floor_share": "0.10",
     "pour.fill_floor": "0.25",
     "pour.max_trailing_slack_px": "220",
     "page.slack_max_share": "0.25",
@@ -403,6 +405,10 @@
     "layout.page_cap": {
       "says": "A desk prints its stories on {cap} pages at most, so this story ends at break {to_break} instead of {from_break} and continues in More.",
       "control": "Articles"
+    },
+    "page_end.band_title_duplicate": {
+      "says": "Story {item} is not printed in the page {page} band: its headline repeats story {matches} already on that page.",
+      "control": "Design"
     },
     "page_end.coda_refused": {
       "says": "The page's foot leaves {room_px} px and the coda needs {need_px} px more, so {item} closes on its end mark alone.",

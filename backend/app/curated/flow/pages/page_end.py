@@ -11,9 +11,7 @@ later pass: the printed end is the authority (`PrintedBody`), not the builder's 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from itertools import permutations
-from typing import NamedTuple
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -29,6 +27,7 @@ from ..band_pool import desk_offer_ids
 from ..band_rows import more_offers, printed_elsewhere
 from ..page_end_band import KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_end_balance import balance_fill_pages
+from .page_end_band_accept import BandPoolFilter, _Column, _Settled, listing_page, unmarked_floor
 from .page_end_column import column_holes
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_foot import foot_anchored
@@ -48,28 +47,6 @@ from .page_side_offer import side_picture
 
 # --------------------------------------------------------------------------- the read's close
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
-
-
-class _Column(NamedTuple):
-    """A vacant column's room: where it starts, how wide, and how tall the band may stand."""
-
-    left: int
-    width: int
-    top: int
-    px: int
-
-
-@dataclass
-class _Settled:
-    """One order of asking the pool: the bands it served and the air it left."""
-
-    choices: dict[int, BandChoice] = field(default_factory=dict)
-    sides: dict[int, tuple[int, int]] = field(default_factory=dict)
-    chosen: list[int] = field(default_factory=list)
-    taken: set[str] = field(default_factory=set)
-    forms: set[str] = field(default_factory=set)
-    reasons: list[Reason] = field(default_factory=list)
-    air: float = 0.0
 
 
 #: How many holes' orders are measured whole (4! = 24); more keep the sorted order.
@@ -103,7 +80,8 @@ def fill_last_page(
     # shape's `band_min_share`, is a hole even when no cut read closed on it. This measure only
     # answers "is there anything to do at all"; `page_hole_entries` below measures again on the
     # balanced paper, which is the one the ladder serves.
-    offered = page_holes(paper, frame, shape.band_min_share)
+    floor = unmarked_floor(style, shape)
+    offered = page_holes(paper, frame, floor)
     foot = frame.height_px - frame.margin_bottom_px
     if (
         not offered
@@ -267,9 +245,13 @@ def fill_last_page(
     #     the page keeps is stated like any other choice. What it may be offered is its own
     #     desk's unprinted material, and never a story the paper already prints.
     by_number = {one.n: one for one in paper.pages}
-    for number, hole in page_hole_entries(paper, plan, frame, shape.band_min_share, foot).items():
+    for number, hole in page_hole_entries(paper, plan, frame, floor, foot).items():
+        if listing_page(style, plan, by_number[number]):
+            continue
         holes.setdefault(number, hole)
     for number, (hole, column) in column_holes(paper, plan, frame, foot, set(holes), shape).items():
+        if listing_page(style, plan, by_number[number]):
+            continue
         holes[number] = hole
         room[number] = column
     # 4. The ration: every hole that can take a band is measured first, and the offers that
@@ -290,16 +272,19 @@ def fill_last_page(
         forms: set[str] | None = None,
     ) -> tuple[BandChoice | None, list[Reason]]:
         """The band this hole's page can take, from the stories no other band has taken."""
-        available = more_pool(
-            plan,
-            blocked,
-            shape.band_pool,
-            facts,  # type: ignore[arg-type]
-            min_blurb_chars=shape.blurb_min_chars,
-            words=words,
-            eligible_ids=holes[number]["offers"],
-        )
+        filt = BandPoolFilter(by_number[number], number, facts, avoid)
         eligible = holes[number]["offers"]
+        available = filt.accepted(
+            more_pool(
+                plan,
+                blocked,
+                shape.band_pool,
+                facts,  # type: ignore[arg-type]
+                min_blurb_chars=shape.blurb_min_chars,
+                words=words,
+                eligible_ids=eligible,
+            )
+        )
         if len(available) < shape.band_pool:
             extra = more_offers(
                 plan,
@@ -312,16 +297,18 @@ def fill_last_page(
                 shape.band_pool - len(available),
                 set(available),
             )
-            available = [*available, *extra]
+            available = filt.accepted([*available, *extra])
         if not available and eligible is not None:
-            available = more_pool(
-                plan,
-                blocked,
-                shape.band_pool,
-                facts,
-                min_blurb_chars=shape.blurb_min_chars,
-                words=words,
-                eligible_ids=None,
+            available = filt.accepted(
+                more_pool(
+                    plan,
+                    blocked,
+                    shape.band_pool,
+                    facts,
+                    min_blurb_chars=shape.blurb_min_chars,
+                    words=words,
+                    eligible_ids=None,
+                )
             )
             if len(available) < shape.band_pool:
                 extra = more_offers(
@@ -335,8 +322,8 @@ def fill_last_page(
                     shape.band_pool - len(available),
                     set(available),
                 )
-                available = [*available, *extra]
-        pool = [item_id for item_id in available if item_id in facts and item_id not in avoid]
+                available = filt.accepted([*available, *extra])
+        pool = available
         has_picture = column is not None or holes[number]["picture"]
 
         def ask(pool_ids: list[str]) -> tuple[BandChoice | None, list[Reason]]:
@@ -358,6 +345,7 @@ def fill_last_page(
             )
 
         choice, causes = ask(pool)
+        causes = [*causes, *filt.reasons]
         if choice is not None and eligible is not None and len(pool) > 1:
             gap = (
                 column.px - choice.height_px
@@ -374,18 +362,16 @@ def fill_last_page(
                     words=words,
                     eligible_ids=None,
                 )
-                merged = [
-                    one
-                    for one in dict.fromkeys([*pool, *wider])
-                    if one in facts and one not in avoid
-                ]
+                merged = filt.accepted(list(dict.fromkeys([*pool, *wider])))
                 alt, alt_causes = ask(merged)
                 if alt is not None and alt.height_px > choice.height_px:
-                    choice, causes = alt, alt_causes
+                    choice, causes = alt, [*alt_causes, *filt.reasons]
         return choice, causes
 
     for number in sorted(holes, key=lambda one: -holes[one]["share"]):
-        if by_number[number].air or number in room:
+        if number in room:
+            continue
+        if by_number[number].air and holes[number]["story"]:
             continue
         owner = str(holes[number]["owner"])
         share = holes[number]["share"]
@@ -394,8 +380,14 @@ def fill_last_page(
         if shape.band_max <= 0:
             reasons.append(_rationed(owner, number, share, shape, "no_family", name))
             continue
-        if share < shape.band_min_share:
-            reasons.append(_rationed(owner, number, share, shape, "hole_too_small", name))
+        page_floor = shape.band_min_share if holes[number]["story"] else floor
+        if share < page_floor:
+            gate = (
+                shape
+                if page_floor == shape.band_min_share
+                else shape.model_copy(update={"band_min_share": page_floor})
+            )
+            reasons.append(_rationed(owner, number, share, gate, "hole_too_small", name))
             continue
         if share > shape.band_max_share:
             reasons.append(_rationed(owner, number, share, shape, "hole_too_large", name))

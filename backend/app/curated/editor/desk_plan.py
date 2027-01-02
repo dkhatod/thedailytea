@@ -23,7 +23,6 @@ from app.curated.contracts.style import Style
 
 from .brief_stop import capped_briefs, seat_briefing_features
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
-from .dedup import merge_rule, without_repeats
 from .desk_listing import listing_rows, listing_spec, untimed_listings, with_listing
 from .desks import desk_for, open_desks
 from .ledger import build as build_ledger
@@ -41,6 +40,7 @@ from .order import (
     rundown,
     totals,
 )
+from .room_dedupe import merge_rule_with_title, room_pool_cut
 from .select import notice_cap, select, variety_penalties
 from .story_assembly import prepare
 from .types import EditError, Edition, Placement
@@ -266,9 +266,6 @@ def make_desk_plan(
     # One story prints once: the pool is cut before any desk decides, so a repeat cannot
     # split across a feature and a row, or across two desks (`editor.dedup`). The plan
     # still accounts for the merged item, on its desk's "N more" line.
-    cut, merged = without_repeats(edition.pool)
-    prepared = prepare(cut, day=edition.date)
-    selection = replace(edition, pool=cut)
     matches = {
         item.item_id: desk_for(
             item,
@@ -283,6 +280,9 @@ def make_desk_plan(
         for item in edition.pool
     }
     membership = {item_id: match[0] for item_id, match in matches.items()}
+    cut, merged = room_pool_cut(edition.pool, membership, style)
+    prepared = prepare(cut, day=edition.date)
+    selection = replace(edition, pool=cut)
     # Only principals reach the selector: one score and one print for each story. The
     # covered signal is passed with them and spent once, on that principal.
     # A desk whose format prints all it claims as rows (a wire) never features a story: the
@@ -542,7 +542,7 @@ def make_desk_plan(
                         "rule": ",".join(
                             sorted(
                                 {
-                                    merge_rule(
+                                    merge_rule_with_title(
                                         by_id[item_id],
                                         [by_id[merged[item_id]]]
                                         + [

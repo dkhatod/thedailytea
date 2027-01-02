@@ -353,6 +353,21 @@ class Style(CuratedModel):
         check_faces_hold(self)
         return self
 
+    @model_validator(mode="after")
+    def _presentation_sheet_frames_exist(self) -> Self:
+        """A sheet's frames are the style's own frame rows, never a closed list in code."""
+        frames = {frame.frame_id for frame in self.frames}
+        for sheet_name, sheet in sorted(self.presentation.sheets.items()):
+            unknown = sorted(set(sheet.frames) - frames)
+            if unknown:
+                raise ValueError(
+                    f"presentation sheet {sheet_name!r} names unknown frame(s) "
+                    f"{', '.join(unknown)}; declared frames: {', '.join(sorted(frames))}; "
+                    "Fix: spell a style frame id or add the frame row in paper.json and its "
+                    "grid row in tokens.json."
+                )
+        return self
+
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
         key = look_id.strip().lower()

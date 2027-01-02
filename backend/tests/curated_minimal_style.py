@@ -11,7 +11,7 @@ from __future__ import annotations
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.cover_families import CoverFamily
 from app.curated.contracts.desk_records import DeskRecord, FormatSpec
-from app.curated.contracts.faces import FACE_ROLES, Faces
+from app.curated.contracts.faces import Faces
 from app.curated.contracts.release_batches import ReleaseRules
 from app.curated.contracts.style import (
     Block,
@@ -36,6 +36,8 @@ from app.curated.contracts.style import (
 )
 from tests.frame_fixture import minimal_frame
 
+HOUSE_FACE_ROLES = ("display", "numeral", "billing", "native", "body", "furniture")
+
 
 def magazine_style() -> Style:
     """The smallest true style: one A4 frame, one cut, one section, one block."""
@@ -50,10 +52,13 @@ def magazine_style() -> Style:
             "Newsreader": Font(
                 file="newsreader-regular.woff2",
                 metrics_id="newsreader-400",
-                roles=FACE_ROLES,
+                roles=HOUSE_FACE_ROLES,
             )
         },
-        faces=Faces(roles={"house": dict.fromkeys(FACE_ROLES, "Newsreader")}),
+        faces=Faces(
+            role_names=HOUSE_FACE_ROLES,
+            roles={"house": dict.fromkeys(HOUSE_FACE_ROLES, "Newsreader")},
+        ),
         types={"body": TypeSpec(cut="Newsreader", size_px=15, line_px=24)},
         tokens=Tokens(colours={"ink": "#1b221f"}, spacing_px=[6, 12, 24, 48]),
         body_cut=HOUSE_RULE,

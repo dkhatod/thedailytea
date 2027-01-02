@@ -37,6 +37,8 @@ READER_PLAN_FIELDS = (
     "schema_version",
     "edition_id",
     "frame_id",
+    "frame_box",
+    "style_id",
     "palette",
     "print_palette",
     "pages",

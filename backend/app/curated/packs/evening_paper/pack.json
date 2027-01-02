@@ -1,12 +1,13 @@
 {
   "id": "evening_paper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "schema_version": "16",
   "kind": "style",
   "owner": "Edition/Compiler",
-  "description": "Evening prints the house paper on a warmer sheet with larger body type and roomier spacing.",
+  "description": "Evening prints the house paper on a warmer sheet with larger body type, roomier spacing, an additive evening-deck role and a tabloid frame row.",
   "base_style": "magazine",
   "rows": [
+    "paper.json",
     "tokens.json"
   ],
   "provides": [

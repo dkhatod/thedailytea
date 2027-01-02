@@ -312,6 +312,8 @@ def paginate(
     tail_limit: int | None = None,
     tail_top: int | None = None,
     floor: float = FLOOR_FILL,
+    first_limit: int | None = None,
+    cont_top: int | None = None,
 ) -> list[tuple[_Unit, list[list[_Unit]]]] | None:
     remaining = list(units)
     count = len(remaining)
@@ -395,24 +397,23 @@ def paginate(
         already = pages[start]
         if already is None:
             continue
+        page_limit = first_limit if start == 0 and first_limit is not None else nonlast_limit
+        page_top = column_top if start == 0 or cont_top is None else cont_top
         for end in range(start + 1, count):
             if fill_floor is not None and min_height > 0:
                 span_height = combined[end] - combined[start]
-                if (
-                    span_height + max_kicker < fill_floor
-                    and span_height + max_kicker <= nonlast_limit
-                ):
+                if span_height + max_kicker < fill_floor and span_height + max_kicker <= page_limit:
                     continue
-            state, tallest, used = measure(start, end, nonlast_limit)
+            state, tallest, used = measure(start, end, page_limit)
             if state == 0:
                 break
             if state == 1:
                 continue
-            fill = (column_top + tallest) / denom if denom > 0 else 1.0
+            fill = (page_top + tallest) / denom if denom > 0 else 1.0
             if fill < floor:
                 continue
             candidate_pages = already + 1
-            empty = max(nonlast_limit * columns - used, 0)
+            empty = max(page_limit * columns - used, 0)
             candidate_cost = costs[start] + float(empty * empty)
             known = pages[end]
             if (
@@ -458,7 +459,7 @@ def paginate(
         begin, end = bounds[index], bounds[index + 1]
         page_head = head if index == 0 else continued
         last = index == len(starts) - 1
-        limit = nonlast_limit
+        limit = first_limit if index == 0 and first_limit is not None else nonlast_limit
         if last:
             limit = last_limit if index == 0 or tail_limit is None else tail_limit
         cols, _overflow = _fit(remaining[begin:end], limit, columns, use_kicker)

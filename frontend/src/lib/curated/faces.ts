@@ -6,13 +6,16 @@
  * states one variable per role: `--curated-face-<role>` for the house hand and
  * `--curated-face-<scope>-<role>` for a movement's own faces.
  *
- * A page reads the roles its movement may bring — display, numeral, billing, native —
- * through the movement's scope, and the house hand as the fallback. `body` and `furniture`
- * are pinned to the house (art-direction §1), so they are printed here as constants and
- * never resolved per page: a movement cannot reach them.
+ * A page resolves the generated page face roles (the declared `faces.role_names` that are
+ * not house-pinned) through the movement's scope, and the house hand as the fallback.
+ * `body` and `furniture` are pinned to the house (art-direction §1), so they are printed
+ * here as constants and never resolved per page: a movement cannot reach them.
  */
 
-export type FaceRole = 'display' | 'numeral' | 'billing' | 'native' | 'body' | 'furniture';
+import { FACE_ROLES, PAGE_FACE_ROLES, type FaceRole } from './faces-wire';
+
+export { FACE_ROLES, PAGE_FACE_ROLES };
+export type { FaceRole };
 
 /**
  * The scopes a page's section resolves through, narrowest first.

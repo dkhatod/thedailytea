@@ -587,3 +587,25 @@ def test_the_colophon_desk_count_is_the_contents_edition_desks_number() -> None:
     row = next(one for one in record.paper if one.label == STYLE.labels["colophon.desks_sources"])
     assert row.value.startswith("2 · "), (row.value, len(plan.desks))
     assert any(number.key == "edition.desks" for number in row.numbers)
+
+
+def test_two_reasons_on_one_page_print_one_page_label() -> None:
+    """The colour ledger names each page once and keeps every clause in order (K1)."""
+    from app.curated.contracts.common import Reason
+    from app.curated.flow.colophon_facts import _accents
+
+    rows = _accents(
+        STYLE,
+        [
+            (
+                15,
+                Reason(kind="layout", code="room.tier", params={"tier": "quiet", "lead_weight": 2}),
+            ),
+            (15, Reason(kind="layout", code="room.ground.no_picture", params={})),
+        ],
+    )
+    assert [row.label for row in rows] == ["p15", ""]
+    assert [row.value for row in rows] == [
+        "a quiet night: the lead story's breadth is 2",
+        "no photograph tonight: the topic's word is the ground",
+    ]
