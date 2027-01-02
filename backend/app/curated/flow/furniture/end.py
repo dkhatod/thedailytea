@@ -565,13 +565,24 @@ def closed_slack(primitives: Sequence[Primitive], frame: Frame) -> int:
     return max(bottom - deepest, 0)
 
 
-def more_ending(style, frame, page: Page, goodbye: str) -> Page:
+def more_ending(
+    style,
+    frame,
+    page: Page,
+    goodbye: str,
+    *,
+    plan: EditorialPlan | None = None,
+    facts: Mapping[str, ItemFacts] | None = None,
+    cuts: Mapping[str, Cut] | None = None,
+) -> Page:
     """One mark and one goodbye on the last More page, without a separate end page.
 
     The mark stands at the box's foot margin and the sentence keeps its own gap above it
     (`END_MARK_GAP_PX`), the same foot the end panel gives them: the two read as one close.
-    The band between the page's last row and that close is measured and stated as
-    `fit.end_field`, the page's deliberate air (§12.4), so no reader has to guess it.
+    A thin More whose closing field would otherwise be empty air carries the end panel's
+    governed body (head, numbers, name) in that field, set as one block between the rows
+    and the close; the largest remaining gap is measured and stated as `fit.end_field`
+    (§12.4), so no reader has to guess it.
     """
     role = style.types.get("more-row-title")
     cut = role.cut if role is not None else "newsreader-400-opsz16"
@@ -588,6 +599,56 @@ def more_ending(style, frame, page: Page, goodbye: str) -> Page:
     )
     field_px = max(close_top - content, 0)
     primitives: list[Primitive] = []
+    if (
+        plan is not None
+        and facts is not None
+        and cuts is not None
+        and field_px > int(frame.height_px * 0.15)
+    ):
+        seen = {
+            " ".join(line.text.split()).lower()
+            for part in page.primitives
+            for line in part.lines
+            if line.text.strip()
+        }
+        panel = end_panel(style, plan, facts, cuts, frame, room_px=field_px, goodbye="")
+        body = []
+        paper_name = " ".join(str(style.labels.get("paper.name", style.name)).split()).lower()
+        for part in panel.primitives[: panel.close_start]:
+            words = " ".join(" ".join(line.text.split()) for line in part.lines).lower()
+            if part.lines and words and (words in seen or words == paper_name):
+                continue
+            if part.lines and words:
+                seen.add(words)
+            body.append(part)
+        if body:
+            body.sort(key=lambda part: part.y_px)
+            blocks: list[list[Primitive]] = []
+            edge = 0
+            for part in body:
+                if blocks and part.y_px - edge < 16:
+                    blocks[-1].append(part)
+                else:
+                    blocks.append([part])
+                edge = max(edge, part.y_px + part.h_px)
+            span = sum(
+                max(one.y_px + one.h_px for one in block) - min(one.y_px for one in block)
+                for block in blocks
+            )
+            if span <= field_px:
+                free = field_px - span
+                count = len(blocks) + 1
+                gaps = [
+                    free // count + (1 if index < free % count else 0) for index in range(count)
+                ]
+                y = content + gaps[0]
+                for index, block in enumerate(blocks):
+                    top = min(one.y_px for one in block)
+                    primitives.extend(
+                        one.model_copy(update={"y_px": one.y_px - top + y}) for one in block
+                    )
+                    y += max(one.y_px + one.h_px for one in block) - top + gaps[index + 1]
+                field_px = max(gaps)
     if goodbye:
         primitives.append(
             Primitive(
