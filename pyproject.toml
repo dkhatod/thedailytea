@@ -1457,7 +1457,7 @@ known-first-party = ["app", "thedailytea_sdk"]
 # file, not a distribution.
 # DEP002 `psycopg` - the SQLAlchemy driver is chosen by URL scheme
 # (`postgresql+psycopg://`), never imported. `trafilatura` - loaded lazily by
-# name via `importlib.import_module` in app/plugins/feedparse.py. `brotli` -
+# name via `importlib.import_module` in thedailytea_sdk/feedparse.py. `brotli` -
 # used by fontTools when it writes woff2 at compose time. None is dead.
 # DEP003 `starlette`, `dotenv`, `numpy` - REAL findings, recorded rather than
 # fixed because declaring a dependency is the owner's call: backend/app imports

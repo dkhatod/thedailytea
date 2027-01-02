@@ -1595,7 +1595,7 @@
   "backend/tests/test_portable_follows_consumers.py": 169,
   "backend/tests/test_proof3_api_db.py": 357,
   "backend/tests/test_proof3_clock.py": 165,
-  "backend/tests/test_proof3_clock_contract.py": 291,
+  "backend/tests/test_proof3_clock_contract.py": 298,
   "backend/tests/test_proof3_scheduler_db.py": 384,
   "backend/tests/test_proof3_zone_edit_db.py": 373,
   "backend/tests/test_publication_atomicity.py": 642,

@@ -140,8 +140,8 @@ async def test_text_csv_and_fake_adapter_produce_identical_rows_and_consumer_out
 
 def test_consumers_never_branch_on_adapter_provenance_or_provider() -> None:
     host_files = [
-        "backend/app/plugins/sdk.py",
-        "backend/app/plugins/manifest.py",
+        "backend/thedailytea_sdk/sdk.py",
+        "backend/thedailytea_sdk/manifest.py",
         "backend/app/services/ingest.py",
         "backend/app/services/ingest_context.py",
         "backend/app/services/music_follows.py",
