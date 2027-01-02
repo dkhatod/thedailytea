@@ -97,7 +97,7 @@ Nothing prunes automatically during compose. One plan pickle is ~305 MB, so pref
   uv run python scripts/wave_materialize.py --base <frozen-sha> --pr N=<head> ... \
     --preflight <merge_train.json> --review-dir <reviews> --receipt <path>
   ```
-  Prechecks source equivalence, runs codegen once, runs `size_pins.py --write --why`, runs `rederive --commit` (including disposable-DB `docs/schema.md` §3), rechecks equivalence, and writes a blob receipt. Exits `2` (`NOT MEASURED`) if codegen or DB is unavailable; never pushes or merges.
+  Prechecks source equivalence (exact, line/section hand-text, base-merge exact and manifest union hubs; legacy delta declarations fail closed), runs codegen once, runs `size_pins.py --write --why`, runs `rederive --commit` (including disposable-DB `docs/schema.md` §3), rechecks equivalence, and writes a blob receipt. Exits `2` (`NOT MEASURED`) if codegen or DB is unavailable; never pushes or merges.
 
 ## Size budgets and justified raises
 

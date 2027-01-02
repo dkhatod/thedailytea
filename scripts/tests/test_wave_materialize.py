@@ -651,7 +651,7 @@ def test_live_base_mismatch_refuses_before_building(tmp_path: Path) -> None:
     assert not receipt.exists()
 
 
-def test_source_equivalence_mismatch_refuses_and_declared_delta_passes(
+def test_source_equivalence_mismatch_refuses_and_declared_delta_cannot_rescue(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root, origin, base, prs, entries, reviews, receipt = _wave(
@@ -681,8 +681,8 @@ def test_source_equivalence_mismatch_refuses_and_declared_delta_passes(
         _materialize(
             root, origin, base, prs, entries, reviews, receipt, tmp_path, branch="wave/declared"
         )
-        == 0
+        == 1
     )
-    eq = json.loads(receipt.read_text())["source_equivalence"]
-    assert eq["prs"]["1"]["source_files"]["shared.py"]["status"] == "declared_delta"
-    assert eq["prs"]["2"]["source_files"]["shared.py"]["status"] == "declared_delta"
+    assert "legacy_delta_declarations_refused" in capsys.readouterr().err
+    assert not receipt.exists()
+    assert _run(root, "branch", "--list", "wave/declared") == ""

@@ -12,9 +12,9 @@ writes) and one canonical `rederive.py --commit` in a temporary worktree -- incl
 `docs/schema.md` section from a fresh disposable database migrated at the wave tip, failing closed
 when no database/migration is measurable -- rechecks equivalence at the wave tip and writes a
 receipt mapping each reviewed head source blob to the wave-tip blob with status exact,
-line_hand_exact, section_hand_exact, base_merge_exact or declared_delta. Any refusal removes a
-newly created wave branch/worktree/receipt and preserves pre-existing refs. Never pushes, merges or
-edits PR branches.
+line_hand_exact, section_hand_exact, base_merge_exact; legacy delta declarations fail closed. Any
+refusal removes a newly created wave branch/worktree/receipt and preserves pre-existing refs. Never
+pushes, merges or edits PR branches.
 
 Exit: 0 green + receipt · 1 refused · 2 NOT MEASURED (offline codegen/live base/preflight or
 unavailable database/migration for the schema doc)."""
@@ -96,21 +96,18 @@ def default_commands(why: str | None = None) -> Commands:
 
 def _delta_meta(data: dict[str, Any]) -> dict[str, Any]:
     nested = data.get("delta") if isinstance(data.get("delta"), dict) else {}
-    meta: dict[str, Any] = {}
-    for key in (
-        "reviewed_parent",
-        "delta_of",
-        "delta_files",
-        "delta_derived_files",
-        "delta_semantic_blobs",
-        "delta_evidence",
-        "delta_kind",
-    ):
-        value = data.get(key)
-        if value is None:
-            value = nested.get(key)
-        if value is not None:
-            meta[key] = value
+    meta = {
+        key: data.get(key) if data.get(key) is not None else nested.get(key)
+        for key in ws.STRICT_DELTA_KEYS
+        if data.get(key) is not None or nested.get(key) is not None
+    }
+    refused = ws.delta_meta_refusal(meta, data)
+    if refused:
+        raise Refusal(
+            REFUSED,
+            "legacy_delta_declarations_refused: delta metadata schema invalid: "
+            + ", ".join(refused),
+        )
     return meta
 
 

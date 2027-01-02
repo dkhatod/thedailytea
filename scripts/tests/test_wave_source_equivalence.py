@@ -146,8 +146,40 @@ def test_base_only_source_addition_is_preserved_as_base_merge_exact(tmp_path: Pa
     assert 'ext = { role = "gate" }' in tip and "compose_ext_names" in tip
 
 
-def test_stale_head_only_declared_delta_passes_when_base_merge_preserves_pr_hunks(
+@pytest.mark.parametrize(
+    ("delta", "refused"),
+    [
+        (
+            {
+                "reviewed_parent": "{head}",
+                "delta_kind": "declared-sync",
+                "delta_files": [],
+                "delta_derived_files": [],
+                "delta_semantic_blobs": {"pyproject.toml": "{blob}"},
+                "delta_evidence": "reviewed head blob only",
+            },
+            "legacy_delta_declarations_refused",
+        ),
+        ({"delta_of": "{head}"}, "legacy_delta_declarations_refused"),
+        (
+            {"reviewed_parent": "{head}", "delta_files": ["pyproject.toml"]},
+            "legacy_delta_declarations_refused",
+        ),
+        (
+            {
+                "reviewed_parent": "{head}",
+                "delta_files": ["pyproject.toml"],
+                "delta_receipt": {"schema": "delta-review/v1"},
+            },
+            "",
+        ),
+    ],
+)
+def test_delta_metadata_schema_strict_v1_and_base_merge_exact(
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    delta: dict[str, object],
+    refused: str,
 ) -> None:
     root, origin, base = _repo(tmp_path)
     head = _branch(
@@ -172,23 +204,19 @@ def test_stale_head_only_declared_delta_passes_when_base_merge_preserves_pr_hunk
         },
     )
     reviews = tmp_path / "reviews"
-    review = _review(
-        reviews,
-        211,
-        head,
-        delta={
-            "reviewed_parent": base,
-            "delta_kind": "declared-sync",
-            "delta_files": [],
-            "delta_derived_files": [],
-            "delta_semantic_blobs": {"pyproject.toml": head_blob},
-            "delta_evidence": "reviewed head blob only",
-        },
-    )
+    meta = json.loads(json.dumps(delta).replace("{head}", head).replace("{blob}", head_blob))
+    review = _review(reviews, 211, head, delta=meta)
     prs: list[dict[str, Any]] = [{"pr": 211, "head": head}]
     entries = [_entry(211, head, review)]
     receipt = tmp_path / "receipt.json"
-    assert _materialize(root, origin, new_base, prs, entries, reviews, receipt, tmp_path) == 0
+    code = _materialize(root, origin, new_base, prs, entries, reviews, receipt, tmp_path)
+    if refused:
+        assert code == 1
+        assert refused in capsys.readouterr().err
+        assert not receipt.exists()
+        assert _run(root, "branch", "--list", "wave/test") == ""
+        return
+    assert code == 0, capsys.readouterr()
     data = json.loads(receipt.read_text(encoding="utf-8"))
     row = data["source_equivalence"]["prs"]["211"]["source_files"]["pyproject.toml"]
     assert row["status"] == "base_merge_exact"
