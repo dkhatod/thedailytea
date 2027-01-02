@@ -25,8 +25,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from app.curated.contracts import kind_policy
 from app.curated.contracts.blocks import BodyBlock, Picture
-from app.curated.contracts.common import ItemKind
 from app.curated.contracts.picture_facts import facts_for
 from app.curated.contracts.plugin_facts import DeclaredFacts
 from app.curated.facts.adapter_types import Draft, StoredVersion
@@ -37,21 +37,6 @@ from app.curated.facts.pictures import lead_picture
 from app.curated.facts.shape_facts import declared_procedure
 from app.curated.facts.values import mapping, positive, text
 
-#: The envelope types the contract already carries, and the kind each one prints as.
-#: A type absent here is not guessed at (`ItemKind` is the closed set the paper draws).
-KINDS: Mapping[str, ItemKind] = {
-    "article": "article",
-    "video": "video",
-    "event": "event",
-    "album": "album",
-    "podcast": "podcast",
-    "track": "track",
-    "upcoming": "upcoming",
-}
-
-#: The kinds whose time is spent listening, so a stated duration in minutes is listening.
-LISTENING_KINDS = frozenset({"album", "podcast", "track"})
-
 #: The two shapes a `length_hint` is written in: the documented `{kind, value}` and the
 #: `{duration: seconds}` that the earlier composer read (`composition.facets`).
 HINT_KINDS = frozenset({"words", "duration"})
@@ -60,7 +45,8 @@ HINT_KINDS = frozenset({"words", "duration"})
 def draft(version: StoredVersion) -> Draft:
     """Whatever the envelope states about one item, and nothing it does not."""
     payload = version.payload
-    kind = KINDS.get(version.type, "article")
+    kind = kind_policy.kind_for_type(version.type)
+    rule = kind_policy.rule_for(kind)
     summary = summary_of(payload) or _description(payload)
     picture = lead_picture(payload)
     hint = length_hint(payload)
@@ -72,13 +58,14 @@ def draft(version: StoredVersion) -> Draft:
         picture=picture,
         stated_seconds=hint[1] if hint is not None and hint[0] == "duration" else None,
         stated_words=hint[1] if hint is not None and hint[0] == "words" else None,
-        stated_unit="listen" if kind in LISTENING_KINDS else "watch",
+        stated_unit=rule.editor.length_unit,
     )
 
 
 def declared_draft(version: StoredVersion, declared: DeclaredFacts) -> Draft:
     """The draft a manifest-declared item states through payload.facts."""
-    kind = KINDS.get(version.type, "article")
+    kind = declared.kind or kind_policy.kind_for_type(version.type)
+    rule = kind_policy.rule_for(kind)
     prose_block = declared.prose
     summary = prose_block.deck or "" if prose_block is not None else ""
     blocks = [
@@ -116,7 +103,7 @@ def declared_draft(version: StoredVersion, declared: DeclaredFacts) -> Draft:
         stated_seconds=hint[1] if hint is not None and hint[0] == "duration" else None,
         stated_words=hint[1] if hint is not None and hint[0] == "words" else None,
         stated_reading_minutes=(prose_block.reading_minutes if prose_block is not None else None),
-        stated_unit="listen" if kind in LISTENING_KINDS else "watch",
+        stated_unit=rule.editor.length_unit,
         shape=declared.shape or "story",
         form=declared.form,
         meta=prose_block.meta if prose_block is not None else (),

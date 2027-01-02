@@ -15,7 +15,7 @@ import {
 	type RuleMatch,
 	type ShelfRule
 } from './rules';
-import type { SectionRow, SourceRow } from './types';
+import { KIND_LABELS, type SectionRow, type SourceRow } from './types';
 
 
 
@@ -143,13 +143,6 @@ export function searchLibrary(
 }
 
 
-
-const KIND_LABELS: Record<string, string> = {
-	video: 'Video',
-	newsletter: 'Newsletter',
-	article: 'Writing',
-	podcast: 'Podcast'
-};
 
 export const kindLabel = (kind: string): string =>
 	KIND_LABELS[kind] ??

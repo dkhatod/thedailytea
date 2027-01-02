@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.curated.contracts import kind_policy
 from app.curated.contracts.facts import ItemKind
 
-COMING_UP_KINDS: tuple[ItemKind, ...] = ("upcoming",)
+COMING_UP_KINDS: tuple[ItemKind, ...] = kind_policy.coming_up_kinds()

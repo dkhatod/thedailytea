@@ -49,6 +49,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/tests/test_check_sizes_write_tree.py",
         "scripts/scripts_inventory.json",
         "frontend/src/lib/settingsV5/generated/styleRows.ts",
+        "frontend/src/lib/generated/kindPolicy.ts",
         "frontend/src/lib/curated/curated-fonts.css",
         "frontend/static/fonts/curated/shipped-assets-pins.json",
     }

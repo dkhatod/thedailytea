@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.core.facets import DEFAULT_ASPECT
-from app.core.item_kinds import KIND_WORDS
+from app.curated.contracts.kind_policy import KIND_WORDS
 from app.plugins.manifest import load_manifest
 from app.services.sources import kind_tags
 

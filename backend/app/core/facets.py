@@ -29,18 +29,14 @@ from datetime import datetime
 from typing import Literal
 
 from app.core.itemtime import event_time_key, parse_event_time
+from app.curated.contracts import kind_policy
 
 WhenKind = Literal["published", "starts", "airs"]
 
 # Aspect used when a picture carries no size: 16:9 reads as video, 1:1 as cover
 # art, 2:3 as a poster. A type absent here is 16:9.
 DEFAULT_ASPECT: Mapping[str, tuple[int, int]] = {
-    "audio": (1, 1),
-    "podcast": (1, 1),
-    "track": (1, 1),
-    "album": (1, 1),
-    "anime_episode": (2, 3),
-    "photo": (3, 2),
+    row.kind: row.facets.aspect for row in kind_policy.rows() if row.facets.aspect is not None
 }
 WIDE_ASPECT = (16, 9)
 
@@ -92,7 +88,7 @@ def _art(value: object, item_type: str) -> Art | None:
         return None
     wide = _count(value.get("width"))
     tall = _count(value.get("height"))
-    aspect = (wide, tall) if wide and tall else DEFAULT_ASPECT.get(item_type, WIDE_ASPECT)
+    aspect = (wide, tall) if wide and tall else (kind_policy.aspect_for(item_type) or WIDE_ASPECT)
     return Art(url=url, aspect=aspect)
 
 
@@ -219,9 +215,7 @@ def _generic(title: str | None, item_type: str, payload: Mapping[str, object]) -
     )
 
 
-# One adapter per first-party type. A type absent here reads the generic keys,
-# so a new plugin type prints without a code change (table in design §4.2).
-_ADAPTERS: Mapping[str, Callable[[str | None, Mapping[str, object]], Facets]] = {
+_FACET_ADAPTERS: Mapping[str, Callable[[str | None, Mapping[str, object]], Facets]] = {
     "article": _article,
     "event": _event,
     "video": _video,
@@ -245,8 +239,12 @@ def facets_of(
     *publication* time; it never supplies a start, so an event without
     `starts_at` stays undated instead of printing its fetch time as a start.
     """
-    adapter = _ADAPTERS.get(item_type)
-    facets = adapter(title, payload) if adapter is not None else _generic(title, item_type, payload)
+    adapter = kind_policy.rule_for(item_type).facets.adapter
+    facets = (
+        _generic(title, item_type, payload)
+        if adapter == "generic"
+        else _FACET_ADAPTERS[adapter](title, payload)
+    )
     if facets.when is None and facets.when_kind == "published" and published_at is not None:
         return replace(facets, when=published_at)
     return facets

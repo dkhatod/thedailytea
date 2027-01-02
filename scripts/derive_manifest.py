@@ -62,6 +62,7 @@ TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION = (
     "union",
 )
 STYLE_ROWS = rederive_docs.STYLE_ROWS
+KIND_ROWS = rederive_docs.KIND_ROWS
 CURATED_FONTS = rederive_docs.CURATED_FONTS
 CURATED_ASSET_PINS = rederive_docs.CURATED_ASSET_PINS
 CLASSES = (TREE, LINE, CODEGEN, COMMIT_CLASS, SECTION, HAND_CLASS, UNION)
@@ -232,6 +233,7 @@ def _owners() -> tuple[Owner, ...]:
         derived(CLI_IMPORTS_TEST, "script count", LINE, True, LINE_PIN_PATTERNS[CLI_IMPORTS_TEST]),
         derived(rederive.PINS, "reachable", TREE),
         derived(STYLE_ROWS, "style rows", TREE),
+        derived(KIND_ROWS, "style rows", TREE),
         derived(CURATED_FONTS, "face css", TREE),
         derived(CURATED_ASSET_PINS, "face css", TREE),
         derived(OPENAPI_JSON, "openapi codegen", CODEGEN),

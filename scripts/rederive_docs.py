@@ -21,9 +21,10 @@ SIZE_WRITER = "scripts/size_pins.py"
 SIZE_BUDGETS = "scripts/size_budgets.json"
 SIZE_PINS_TEST = "scripts/tests/test_check_sizes_write_tree.py"
 INVENTORY_WRITER = "scripts/scripts_inventory.py"
-STYLE_ROWS_WRITER, STYLE_ROWS = (
+STYLE_ROWS_WRITER, STYLE_ROWS, KIND_ROWS = (
     "scripts/export_style_rows.py",
     "frontend/src/lib/settingsV5/generated/styleRows.ts",
+    "frontend/src/lib/generated/kindPolicy.ts",
 )
 CURATED_FONTS_WRITER, CURATED_FONTS = (
     "scripts/export_faces.py",
@@ -40,6 +41,7 @@ PATHS = frozenset(
         SIZE_PINS_TEST,
         INVENTORY,
         STYLE_ROWS,
+        KIND_ROWS,
         CURATED_FONTS,
         CURATED_ASSET_PINS,
     }
@@ -50,7 +52,7 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
-    ("style rows", STYLE_ROWS_WRITER, (STYLE_ROWS,), ()),
+    ("style rows", STYLE_ROWS_WRITER, (STYLE_ROWS, KIND_ROWS), ()),
     ("face css", CURATED_FONTS_WRITER, (CURATED_FONTS, CURATED_ASSET_PINS), ()),
 )
 

@@ -111,6 +111,7 @@ class MetricFact(TypedDict):
 
 class DeclaredFactsFact(TypedDict):
     zone: NotRequired[str | None]
+    kind: NotRequired[str | None]
     prose: NotRequired[ProseBlockFact | None]
     ordered_rows: NotRequired[tuple[OrderedRowFact, ...] | None]
     start_times: NotRequired[tuple[SectionEventFact, ...] | None]
