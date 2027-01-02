@@ -20,9 +20,9 @@ from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import SourcePictures
 from app.curated.facts.source_names import host_of
 from app.curated.facts.values import text
-from app.plugins.manifest import PluginDeclarations, declarations_from_stored
 from app.repositories.editions import PoolCandidate
 from app.repositories.plugin_manifests import list_manifests
+from thedailytea_sdk.manifest import PluginDeclarations, declarations_from_stored
 
 #: How many built item facts one worker keeps: one issue's capped pool (`SOURCE_POOL_CAP`
 #: times the sources) plus a day's new items. Bounded so a long-lived worker's memory is a

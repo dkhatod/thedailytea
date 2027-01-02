@@ -16,9 +16,9 @@ from app.curated.contracts.composition_identity import (
     CHECK_NAMES,
     ReplayReason,
     ReplayReceipt,
-    build_editorial_identity,
 )
 from app.curated.flow.furniture.end import goodbye_words
+from app.curated.identity import build_editorial_identity
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
 from app.repositories.edition_pictures import EditionPictureRepo

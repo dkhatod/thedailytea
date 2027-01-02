@@ -31,8 +31,8 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import DEFAULT_POLICY, SchedulerPolicy
+from app.curated.contracts.schedule import compute_next_compose_at
 from app.services.jobs import COMPOSE, INGEST, JobEnqueue, enqueue_many
 
 logger = logging.getLogger("app.services.scheduler")

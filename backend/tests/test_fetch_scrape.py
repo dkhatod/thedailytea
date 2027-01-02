@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.fetch.scrape import ScrapeError, ScrapeService
-from app.plugins.sdk import RenderedPage, ScrapeField, ScrapeRecipe
+from thedailytea_sdk.sdk import RenderedPage, ScrapeField, ScrapeRecipe
 
 HTML = """
 <html><body>

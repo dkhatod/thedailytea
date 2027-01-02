@@ -5,9 +5,10 @@ states the rule on bytes the owner has looked at.
 
 from __future__ import annotations
 
-from app.core.picture_quality import _contrast_hex, measure
+from app.core.picture_quality import measure
 from app.curated.contracts.blocks import Picture
 from app.curated.contracts.picture_facts import PictureCapacity, PicturePalette
+from app.curated.contracts.picture_tones import _contrast_hex
 from app.curated.flow.accent import accent_of, accent_parameters, is_story, named_colour
 from app.curated.styles import load_style
 from tests.curated_picture_fixtures import stated_picture

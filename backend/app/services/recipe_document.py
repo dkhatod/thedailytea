@@ -13,8 +13,8 @@ from typing import Any
 
 from app.core.errors import AppError
 from app.core.nul import nul_errors
-from app.plugins.recipe import recipe_from_config
-from app.plugins.sdk import TypedFailure
+from thedailytea_sdk.recipe import recipe_from_config
+from thedailytea_sdk.sdk import TypedFailure
 
 RECIPE_NAME_MAX = 80
 

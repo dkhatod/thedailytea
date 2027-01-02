@@ -9,8 +9,8 @@ from app.curated.flow.column_items import body_items
 from app.curated.flow.measure.block_layout import height_of
 from app.curated.flow.table_part import table_items
 from app.curated.styles import load_style
-from app.plugins.blocks import html_to_blocks
 from tests.curated_fixture import load_facts
+from thedailytea_sdk.blocks import html_to_blocks
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)

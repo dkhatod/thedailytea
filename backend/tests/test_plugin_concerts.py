@@ -11,8 +11,8 @@ import httpx
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
+from thedailytea_sdk.sdk import TypedFailure
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "fixtures" / "concerts"

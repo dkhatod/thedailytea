@@ -15,11 +15,11 @@ from sqlalchemy import text
 
 from app.db import Database
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage
 from app.services.plugin_quality import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
 from tests.source_plugin_support import _listed, _post_with_worker
+from thedailytea_sdk.sdk import RenderedPage
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 

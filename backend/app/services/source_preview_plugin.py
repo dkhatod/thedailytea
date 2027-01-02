@@ -19,12 +19,6 @@ from app.core.sources.settings import secret_fields
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeError
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import (
-    PreviewKind,
-    SearchQuery,
-    TypedFailure,
-    UrlMatch,
-)
 from app.repositories.connections import ConnectionRepository
 from app.repositories.sources import SourceRepository
 from app.schemas.source_preview import (
@@ -54,6 +48,12 @@ from app.services.source_preview_support import (
     _text,
 )
 from app.services.throttle import check_rate
+from thedailytea_sdk.sdk import (
+    PreviewKind,
+    SearchQuery,
+    TypedFailure,
+    UrlMatch,
+)
 
 
 def _context(http: httpx.AsyncClient, now: dt.datetime) -> HostContext:

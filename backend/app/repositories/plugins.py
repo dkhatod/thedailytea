@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.plugins.manifest_credit import valid_credit_text, valid_credit_url
+from thedailytea_sdk.manifest_credit import valid_credit_text, valid_credit_url
 
 
 async def upsert_loaded(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from app.plugins.sdk import FetchContext, FetchResult, Item
+from thedailytea_sdk.sdk import FetchContext, FetchResult, Item
 
 PICTURE = (
     "https://owned-fixtures.thedailytea.invalid/section/festival_programme/quiet-poster-v1.png"

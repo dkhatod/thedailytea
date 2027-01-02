@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1631,
-  "inline": 1973,
-  "total": 3604
+  "shared": 1610,
+  "inline": 1932,
+  "total": 3542
  },
  "concepts": [
   {
@@ -718,16 +718,6 @@
    "lines": 16
   },
   {
-   "name": "compute_next_compose_at",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "compute_next_compose_at",
-   "area": "backend/core",
-   "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
-   "consumers": 7,
-   "lines": 13
-  },
-  {
    "name": "content_hash",
    "kind": "function",
    "path": "backend/app/core/ingest_versions.py",
@@ -976,16 +966,6 @@
    "purpose": "",
    "consumers": 4,
    "lines": 19
-  },
-  {
-   "name": "next_slot",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "next_slot",
-   "area": "backend/core",
-   "purpose": "The first slot strictly after `now`, in UTC.",
-   "consumers": 4,
-   "lines": 13
   },
   {
    "name": "normalize_username",
@@ -1288,26 +1268,6 @@
    "lines": 17
   },
   {
-   "name": "parse_schedule",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "parse_schedule",
-   "area": "backend/core",
-   "purpose": "A stored schedule, validated.",
-   "consumers": 3,
-   "lines": 9
-  },
-  {
-   "name": "parse_timezone",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "parse_timezone",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
    "name": "ramp_px",
    "kind": "function",
    "path": "backend/app/core/matte_image.py",
@@ -1536,16 +1496,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 5
-  },
-  {
-   "name": "Schedule",
-   "kind": "class",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "Schedule",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 12
   },
   {
    "name": "Subject",
@@ -3148,6 +3098,16 @@
    "lines": 16
   },
   {
+   "name": "json_digest",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/canonical.py",
+   "symbol": "json_digest",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 3
+  },
+  {
    "name": "keyed",
    "kind": "function",
    "path": "backend/app/curated/flow/keyed.py",
@@ -3234,6 +3194,16 @@
    "symbol": "Composed",
    "area": "backend/curated",
    "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
+   "consumers": 7,
+   "lines": 21
+  },
+  {
+   "name": "CompositionIdentity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "CompositionIdentity",
+   "area": "backend/curated",
+   "purpose": "",
    "consumers": 7,
    "lines": 21
   },
@@ -3370,7 +3340,7 @@
   {
    "name": "build_section_identity",
    "kind": "function",
-   "path": "backend/app/curated/contracts/composition_identity.py",
+   "path": "backend/app/curated/identity.py",
    "symbol": "build_section_identity",
    "area": "backend/curated",
    "purpose": "One closed identity over style, presentation, words, composition, materials and engine.",
@@ -3386,6 +3356,16 @@
    "purpose": "Whether this picture can hold half a page as a spread's dominant photograph.",
    "consumers": 7,
    "lines": 24
+  },
+  {
+   "name": "compute_next_compose_at",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/schedule.py",
+   "symbol": "compute_next_compose_at",
+   "area": "backend/curated",
+   "purpose": "The next slot of a stored schedule, or `None` if it is malformed.",
+   "consumers": 7,
+   "lines": 13
   },
   {
    "name": "content_size",
@@ -3406,16 +3386,6 @@
    "purpose": "The stated figure: floor to a quarter ONCE, so it never exceeds the raw cost.",
    "consumers": 7,
    "lines": 5
-  },
-  {
-   "name": "json_digest",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/canonical.py",
-   "symbol": "json_digest",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 7,
-   "lines": 3
   },
   {
    "name": "page_chrome",
@@ -3516,16 +3486,6 @@
    "purpose": "A style row's clip: what to cut by, and the shape when the row states one.",
    "consumers": 6,
    "lines": 15
-  },
-  {
-   "name": "CompositionIdentity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "CompositionIdentity",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 21
   },
   {
    "name": "EditError",
@@ -4185,7 +4145,7 @@
    "area": "backend/curated",
    "purpose": "The paper's forward-looking close, composed from its own schedule (round 10).",
    "consumers": 5,
-   "lines": 31
+   "lines": 29
   },
   {
    "name": "group_of_kind",
@@ -5108,6 +5068,16 @@
    "lines": 3
   },
   {
+   "name": "next_slot",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/schedule.py",
+   "symbol": "next_slot",
+   "area": "backend/curated",
+   "purpose": "The first slot strictly after `now`, in UTC.",
+   "consumers": 4,
+   "lines": 13
+  },
+  {
    "name": "offer_from_declared",
    "kind": "function",
    "path": "backend/app/curated/facts/material_offers.py",
@@ -5668,6 +5638,16 @@
    "lines": 63
   },
   {
+   "name": "PictureFactMaterial",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "PictureFactMaterial",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 5
+  },
+  {
    "name": "PictureQuietRegion",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -5766,6 +5746,16 @@
    "purpose": "The two style-owned thresholds for a dropped-together release.",
    "consumers": 3,
    "lines": 11
+  },
+  {
+   "name": "RenditionMaterial",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/composition_identity.py",
+   "symbol": "RenditionMaterial",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 5
   },
   {
    "name": "ReplayCheck",
@@ -5988,6 +5978,16 @@
    "lines": 10
   },
   {
+   "name": "_contrast_hex",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_tones.py",
+   "symbol": "_contrast_hex",
+   "area": "backend/curated",
+   "purpose": "Two hex colours' WCAG ratio; `_luminance` and `_ratio` state the one rule.",
+   "consumers": 3,
+   "lines": 3
+  },
+  {
    "name": "_desk",
    "kind": "function",
    "path": "backend/app/curated/flow/form_primitives.py",
@@ -6026,6 +6026,16 @@
    "purpose": "One band line from the typed batch, with the style's own words.",
    "consumers": 3,
    "lines": 33
+  },
+  {
+   "name": "_oklch",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_tones.py",
+   "symbol": "_oklch",
+   "area": "backend/curated",
+   "purpose": "OKLCH `(L, C, H)` of one sRGB colour, with L and H in 0..1 and 0..360.",
+   "consumers": 3,
+   "lines": 21
   },
   {
    "name": "_placed",
@@ -6150,7 +6160,7 @@
   {
    "name": "build_editorial_identity",
    "kind": "function",
-   "path": "backend/app/curated/contracts/composition_identity.py",
+   "path": "backend/app/curated/identity.py",
    "symbol": "build_editorial_identity",
    "area": "backend/curated",
    "purpose": "One closed editorial identity over style, presentation, frozen inputs and engine.",
@@ -6666,6 +6676,26 @@
    "purpose": "The colours one named Look prints in; a page may name its own department.",
    "consumers": 3,
    "lines": 27
+  },
+  {
+   "name": "parse_schedule",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/schedule.py",
+   "symbol": "parse_schedule",
+   "area": "backend/curated",
+   "purpose": "A stored schedule, validated.",
+   "consumers": 3,
+   "lines": 9
+  },
+  {
+   "name": "parse_timezone",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/schedule.py",
+   "symbol": "parse_timezone",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 7
   },
   {
    "name": "part_words",
@@ -7398,16 +7428,6 @@
    "lines": 14
   },
   {
-   "name": "PictureFactMaterial",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "PictureFactMaterial",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "PictureFloors",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_floors.py",
@@ -7588,16 +7608,6 @@
    "lines": 10
   },
   {
-   "name": "RenditionMaterial",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/composition_identity.py",
-   "symbol": "RenditionMaterial",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "Report",
    "kind": "class",
    "path": "backend/app/curated/critic/report.py",
@@ -7636,6 +7646,16 @@
    "purpose": "One rundown group: its id, in print order, and the item kinds it holds.",
    "consumers": 2,
    "lines": 5
+  },
+  {
+   "name": "Schedule",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/schedule.py",
+   "symbol": "Schedule",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "ScoreSpec",
@@ -7866,6 +7886,16 @@
    "purpose": "One band per canonical franchise, in the editor's stated order.",
    "consumers": 2,
    "lines": 21
+  },
+  {
+   "name": "_hex_rgb",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_tones.py",
+   "symbol": "_hex_rgb",
+   "area": "backend/curated",
+   "purpose": "Six hex digits behind a hash, as three channels.",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "_image_item",
@@ -10308,6 +10338,16 @@
    "lines": 226
   },
   {
+   "name": "tones_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/picture_tones.py",
+   "symbol": "tones_for",
+   "area": "backend/curated",
+   "purpose": "One colour's two printable tones: the vivid as printed, the deep that clears the paper.",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "totals",
    "kind": "function",
    "path": "backend/app/curated/editor/order.py",
@@ -10688,16 +10728,6 @@
    "lines": 9
   },
   {
-   "name": "next_check_after",
-   "kind": "function",
-   "path": "backend/app/fetch/budget.py",
-   "symbol": "next_check_after",
-   "area": "backend/fetch",
-   "purpose": "The longer of the response's own next-check signals, or `None`.",
-   "consumers": 2,
-   "lines": 4
-  },
-  {
    "name": "provider_api_http",
    "kind": "function",
    "path": "backend/app/fetch/client.py",
@@ -10828,16 +10858,6 @@
    "lines": 5
   },
   {
-   "name": "TypedFailure",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "TypedFailure",
-   "area": "backend/plugins",
-   "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 54,
-   "lines": 13
-  },
-  {
    "name": "LoadedPlugin",
    "kind": "class",
    "path": "backend/app/plugins/host.py",
@@ -10856,216 +10876,6 @@
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
    "consumers": 45,
    "lines": 74
-  },
-  {
-   "name": "Item",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "Item",
-   "area": "backend/plugins",
-   "purpose": "The open item envelope (§3).",
-   "consumers": 25,
-   "lines": 15
-  },
-  {
-   "name": "RenderedPage",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "RenderedPage",
-   "area": "backend/plugins",
-   "purpose": "The result of a stealth render (ADR-0036).",
-   "consumers": 18,
-   "lines": 10
-  },
-  {
-   "name": "http_failure",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "http_failure",
-   "area": "backend/plugins",
-   "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 18,
-   "lines": 22
-  },
-  {
-   "name": "PluginManifest",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "PluginManifest",
-   "area": "backend/plugins",
-   "purpose": "A parsed `plugin.toml` (§1).",
-   "consumers": 16,
-   "lines": 24
-  },
-  {
-   "name": "load_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "load_manifest",
-   "area": "backend/plugins",
-   "purpose": "Parse and validate `plugin.toml`.",
-   "consumers": 14,
-   "lines": 83
-  },
-  {
-   "name": "parse_feed",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "parse_feed",
-   "area": "backend/plugins",
-   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 14,
-   "lines": 65
-  },
-  {
-   "name": "ScrapeRecipe",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ScrapeRecipe",
-   "area": "backend/plugins",
-   "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
-   "consumers": 10,
-   "lines": 12
-  },
-  {
-   "name": "html_to_blocks",
-   "kind": "function",
-   "path": "backend/app/plugins/blocks.py",
-   "symbol": "html_to_blocks",
-   "area": "backend/plugins",
-   "purpose": "Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty.",
-   "consumers": 10,
-   "lines": 9
-  },
-  {
-   "name": "FollowedArtist",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "FollowedArtist",
-   "area": "backend/plugins",
-   "purpose": "",
-   "consumers": 9,
-   "lines": 4
-  },
-  {
-   "name": "SearchQuery",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "SearchQuery",
-   "area": "backend/plugins",
-   "purpose": "One typed provider-name query handed to a plugin's search entry.",
-   "consumers": 9,
-   "lines": 6
-  },
-  {
-   "name": "UrlMatch",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "UrlMatch",
-   "area": "backend/plugins",
-   "purpose": "A plugin's pure URL/handle detection result; no network was used.",
-   "consumers": 9,
-   "lines": 8
-  },
-  {
-   "name": "PluginDeclarations",
-   "kind": "class",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "PluginDeclarations",
-   "area": "backend/plugins",
-   "purpose": "The closed facts and behaviour declarations a loaded manifest records.",
-   "consumers": 8,
-   "lines": 6
-  },
-  {
-   "name": "ProviderCapabilities",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ProviderCapabilities",
-   "area": "backend/plugins",
-   "purpose": "Manifest-declared source-provider capabilities (docs/plugins.md §4).",
-   "consumers": 7,
-   "lines": 8
-  },
-  {
-   "name": "ScrapedPage",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ScrapedPage",
-   "area": "backend/plugins",
-   "purpose": "A resolved recipe, before the plugin turns it into item envelopes.",
-   "consumers": 7,
-   "lines": 6
-  },
-  {
-   "name": "ManifestError",
-   "kind": "class",
-   "path": "backend/app/plugins/errors.py",
-   "symbol": "ManifestError",
-   "area": "backend/plugins",
-   "purpose": "Why a manifest failed validation.",
-   "consumers": 6,
-   "lines": 14
-  },
-  {
-   "name": "recipe_from_config",
-   "kind": "function",
-   "path": "backend/app/plugins/recipe.py",
-   "symbol": "recipe_from_config",
-   "area": "backend/plugins",
-   "purpose": "The typed recipe in `config`, or the typed reason it is not usable.",
-   "consumers": 6,
-   "lines": 45
-  },
-  {
-   "name": "SearchCandidate",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "SearchCandidate",
-   "area": "backend/plugins",
-   "purpose": "One provider identity a plugin search returns for safe prefill.",
-   "consumers": 5,
-   "lines": 9
-  },
-  {
-   "name": "article_blocks",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "article_blocks",
-   "area": "backend/plugins",
-   "purpose": "The article, not the page around it: ads, nav and subscribe appeals go.",
-   "consumers": 5,
-   "lines": 68
-  },
-  {
-   "name": "FetchContext",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "FetchContext",
-   "area": "backend/plugins",
-   "purpose": "What a plugin sees at fetch time (§2).",
-   "consumers": 3,
-   "lines": 14
-  },
-  {
-   "name": "ScrapeField",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ScrapeField",
-   "area": "backend/plugins",
-   "purpose": "One field in a declarative scrape recipe.",
-   "consumers": 3,
-   "lines": 21
-  },
-  {
-   "name": "ScrapedItem",
-   "kind": "class",
-   "path": "backend/app/plugins/sdk.py",
-   "symbol": "ScrapedItem",
-   "area": "backend/plugins",
-   "purpose": "The fields one item selector matched.",
-   "consumers": 3,
-   "lines": 4
   },
   {
    "name": "manifest_declarations_for",
@@ -11118,16 +10928,6 @@
    "lines": 17
   },
   {
-   "name": "declarations_from_manifest",
-   "kind": "function",
-   "path": "backend/app/plugins/manifest.py",
-   "symbol": "declarations_from_manifest",
-   "area": "backend/plugins",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
    "name": "evaluate",
    "kind": "function",
    "path": "backend/app/plugins/quality.py",
@@ -11146,16 +10946,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 14
-  },
-  {
-   "name": "with_body_html",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "with_body_html",
-   "area": "backend/plugins",
-   "purpose": "The same item with its body rebuilt from a fuller copy of the post.",
-   "consumers": 2,
-   "lines": 30
   },
   {
    "name": "BaseRepository",
@@ -12113,7 +11903,7 @@
    "path": "backend/app/services/ingest_context.py",
    "symbol": "HostContext",
    "area": "backend/services",
-   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
+   "purpose": "The `FetchContext` the host hands a plugin (thedailytea_sdk.sdk).",
    "consumers": 5,
    "lines": 10
   },

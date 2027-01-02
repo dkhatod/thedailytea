@@ -352,7 +352,7 @@ def test_sibling_modules_are_scanned_and_sdk_package_imports_are_accepted(
     init = package / "__init__.py"
     original = init.read_text(encoding="utf-8")
     init.write_text(
-        "from app.plugins import feedparse, fullstory, recipe, sdk\n"
+        "from thedailytea_sdk import feedparse, fullstory, recipe, sdk\n"
         "from .helper import VALUE\n" + original,
         encoding="utf-8",
     )
@@ -363,8 +363,8 @@ def test_sibling_modules_are_scanned_and_sdk_package_imports_are_accepted(
     leak.write_text(
         "from app.services.sources import follow\n"
         "import psycopg\n"
-        "from app.plugins import story_pending\n"
-        "from app.plugins.host import PluginHost\n"
+        "from thedailytea_sdk import story_pending\n"
+        "from thedailytea_sdk.host import PluginHost\n"
         "from app import plugins\n",
         encoding="utf-8",
     )
@@ -377,8 +377,8 @@ def test_sibling_modules_are_scanned_and_sdk_package_imports_are_accepted(
     for module in (
         "app.services.sources",
         "psycopg",
-        "app.plugins.story_pending",
-        "app.plugins.host",
+        "thedailytea_sdk.story_pending",
+        "thedailytea_sdk.host",
         "app.plugins",
     ):
         assert module in messages, messages

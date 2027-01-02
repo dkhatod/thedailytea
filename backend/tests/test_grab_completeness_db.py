@@ -21,12 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.fetch import build_client
-from app.plugins import fullstory
 from app.plugins.host import LoadedPlugin
 from app.services.completeness import probe_debt, probe_scorecard
 from app.services.refresh import refresh_profile_sources
 from app.worker import work_tick
 from tests.feeds import PUBLIC, sign_up
+from thedailytea_sdk import fullstory
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 

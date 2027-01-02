@@ -21,9 +21,9 @@ from app.core.connections import NeedsReconnectError, ProviderApp, ProviderUnava
 from app.core.source_secrets import SecretsUnreadableError
 from app.fetch.client import provider_api_http
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import REFUSED_401_DETAIL, TypedFailure
 from app.repositories.errors import NotFoundError
 from app.services.connections import access_token
+from thedailytea_sdk.sdk import REFUSED_401_DETAIL, TypedFailure
 
 
 async def with_access_token(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.plugins.sdk import FetchResult, Item
+from thedailytea_sdk.sdk import FetchResult, Item
 
 
 def _item(external_id: str, url: str) -> Item:

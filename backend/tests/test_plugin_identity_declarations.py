@@ -9,7 +9,7 @@ from typing import Any
 
 from app.core.sources import config_hash, identity_config
 from app.core.sources.identity import identity_keys
-from app.plugins.manifest import load_manifest
+from thedailytea_sdk.manifest import load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_PLUGINS = Path(__file__).parent / "fixtures" / "plugins"

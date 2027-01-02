@@ -20,10 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.plugins.host import LoadedPlugin, PluginHost
-from app.plugins.sdk import PluginManifest
 from app.services.plugin_quality import record_loaded_plugins
 from tests.feeds import REPO_ROOT, FakeWeb, sign_up
 from tests.source_plugin_support import _listed, _post_with_worker
+from thedailytea_sdk.sdk import PluginManifest
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("pin_press_clock")]
 

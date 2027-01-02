@@ -26,7 +26,7 @@ import httpx
 
 from app.fetch import BlockedDestinationError, Resolver, check_destination, system_resolver
 from app.fetch.stealth import ScraplingBackend, StealthBackend, StealthUnavailable
-from app.plugins.sdk import FailureKind, RenderedPage
+from thedailytea_sdk.sdk import FailureKind, RenderedPage
 
 logger = logging.getLogger("app.fetch.render")
 

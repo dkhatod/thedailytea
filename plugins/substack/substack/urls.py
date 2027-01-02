@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
-from app.plugins.sdk import UrlMatch
+from thedailytea_sdk.sdk import UrlMatch
 
 from .archive import PROFILE_PREFIX
 

@@ -13,8 +13,8 @@ from app.curated.facts import build_facts
 from app.curated.facts.adapter_types import StoredVersion
 from app.curated.facts.adapters import ADAPTERS
 from app.plugins.host import PluginHost
-from app.plugins.sdk import FollowedArtist, TypedFailure
 from app.services.ingest import HostContext
+from thedailytea_sdk.sdk import FollowedArtist, TypedFailure
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NOW = dt.datetime(2026, 12, 25, 12, 0, tzinfo=dt.UTC)

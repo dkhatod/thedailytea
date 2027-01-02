@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from io import BytesIO
 
-from app.core.picture_quality import _contrast_hex, _hex_rgb, _oklch, measure
+from app.core.picture_quality import measure
+from app.curated.contracts.picture_tones import _contrast_hex, _hex_rgb, _oklch, tones_for
 from tests.private_study import bytes_of
 
 #: The eye study's two leads, at 100 % in `harness-local/review/eye-2026-12-01/`.
@@ -84,8 +85,6 @@ def test_a_white_sweep_states_its_share() -> None:
 
 def test_tones_for_states_the_two_tones_of_one_hue() -> None:
     """The resolver reuses one arithmetic: a hex in, its vivid and its deep out."""
-    from app.core.picture_quality import tones_for
-
     vivid, deep = tones_for("#6a96cd")
     assert _contrast_hex(deep, PAPER) >= 4.5
     assert _oklch(_hex_rgb(vivid))[1] > _oklch(_hex_rgb("#6a96cd"))[1]

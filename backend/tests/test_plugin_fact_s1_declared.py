@@ -214,8 +214,8 @@ def test_section_recipe_rebuild_carries_manifest_declarations(monkeypatch) -> No
         RecipeSectionOffer,
         RecipeSource,
     )
-    from app.plugins.manifest import PluginDeclarations
     from app.services import section_recipe
+    from thedailytea_sdk.manifest import PluginDeclarations
 
     offer = RecipeSectionOffer(
         id="offer-1",

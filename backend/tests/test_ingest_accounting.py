@@ -12,9 +12,9 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import ProviderCapabilities
 from app.services.ingest import run_ingest
 from app.services.ingest_context import HostContext
+from thedailytea_sdk.sdk import ProviderCapabilities
 
 
 async def test_a_plugins_pending_count_survives_into_the_ingest_result(monkeypatch) -> None:

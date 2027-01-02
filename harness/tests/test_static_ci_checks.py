@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 STATIC_STEPS = (
     (
         "Dead code at 100% confidence (vulture)",
-        "uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100",
+        "uv run vulture backend/app backend/thedailytea_sdk "
+        "backend/vulture_whitelist.py --min-confidence 100",
     ),
     ("PII scrub (harness scrub)", "uv run harness/bin/harness.py scrub"),
 )

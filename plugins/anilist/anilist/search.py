@@ -6,8 +6,8 @@ import json
 import re
 from urllib.parse import urlsplit
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import SearchCandidate, SearchQuery, TypedFailure, UrlMatch
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import SearchCandidate, SearchQuery, TypedFailure, UrlMatch
 
 API_URL = "https://graphql.anilist.co"
 _USERNAME = re.compile(r"^[a-z0-9_-]{1,20}$")

@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 
 import httpx
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import FailureKind, RenderedPage, ScrapedItem, ScrapedPage, ScrapeRecipe
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import FailureKind, RenderedPage, ScrapedItem, ScrapedPage, ScrapeRecipe
 
 if TYPE_CHECKING:  # the parser stays a lazy import; only a real read pays for it
     from scrapling import Selector

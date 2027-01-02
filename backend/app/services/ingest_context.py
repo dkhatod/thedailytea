@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from app.plugins.sdk import FollowedArtist, RenderedPage, ScrapedPage, ScrapeRecipe
 from app.services.clock import utcnow
+from thedailytea_sdk.sdk import FollowedArtist, RenderedPage, ScrapedPage, ScrapeRecipe
 
 logger = logging.getLogger("app.ingest")
 
@@ -53,7 +53,7 @@ def _plugin_log(source_id: uuid.UUID, plugin_id: str) -> Callable[..., None]:
 
 @dataclass
 class HostContext:
-    """The `FetchContext` the host hands a plugin (app.plugins.sdk)."""
+    """The `FetchContext` the host hands a plugin (thedailytea_sdk.sdk)."""
 
     http: httpx.AsyncClient
     render: Callable[[str], Awaitable[RenderedPage]] | None = None

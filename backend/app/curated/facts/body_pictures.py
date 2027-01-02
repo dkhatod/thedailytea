@@ -167,7 +167,7 @@ def lead_words(image: Mapping[str, Any]) -> dict[str, Any]:
     """The words a lead picture states, as the fields `facts.pictures.sized` reads.
 
     The lead's cutline is the figure's under the headline, kept by the SDK as `caption`
-    (`app.plugins.feedparse._image_card`); a source that states a credit of its own
+    (`thedailytea_sdk.feedparse._image_card`); a source that states a credit of its own
     (AniList) keeps it when the caption names none. An alt is never either.
     """
     caption, credit, label = split_credit(_text(image.get("caption")))

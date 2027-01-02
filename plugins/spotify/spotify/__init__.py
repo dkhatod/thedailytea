@@ -41,8 +41,8 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import REFUSED_401_DETAIL, FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import REFUSED_401_DETAIL, FetchResult, Item, TypedFailure
 
 API = "https://api.spotify.com/v1"
 SITE = "https://open.spotify.com/"

@@ -19,8 +19,8 @@ from app.fetch.budget import (
     HOST_RATE_PER_S,
     BudgetTransport,
     HostBudget,
-    next_check_after,
 )
+from thedailytea_sdk.budget import next_check_after
 
 
 class Clock:

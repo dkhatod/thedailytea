@@ -9,10 +9,10 @@ from __future__ import annotations
 import httpx
 
 from app.curated.facts import StoredVersion, build_facts
-from app.plugins.feedparse import parse_feed
 from app.plugins.host import PluginHost
 from app.services.ingest import HostContext
 from tests.feeds import REPO_ROOT
+from thedailytea_sdk.feedparse import parse_feed
 
 RSS_WITH_LANGUAGE = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>

@@ -24,6 +24,7 @@ from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
+from app.curated.contracts.schedule import next_slot, parse_schedule
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -66,11 +67,9 @@ def goodbye_words(schedule: object, now: datetime) -> str:
     same schedule. A missing or malformed schedule, or a time the sentence cannot state in
     the reader's words, is said honestly and never guessed: no schedule means no sentence, a
     half-hour opens as `06:30`, and the sentence drops the opening clause when the schedule
-    cannot state it. The schedule is read with the paper's own calendar (`app.core.schedule`,
-    a leaf module), never re-validated here.
+    cannot state it. The schedule is read with the paper's own calendar
+    (`app.curated.contracts.schedule`), never re-validated here.
     """
-    from app.core.schedule import next_slot, parse_schedule
-
     if not isinstance(schedule, Mapping):
         return ""
     try:

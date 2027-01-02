@@ -26,9 +26,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.plugins.story_pending import window_for_moments
 from app.repositories.source_defer import SourceDeferRepository
 from app.repositories.sources import LinkedSource
+from thedailytea_sdk.story_pending import window_for_moments
 
 logger = logging.getLogger("app.refresh")
 

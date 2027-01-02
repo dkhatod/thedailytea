@@ -32,7 +32,7 @@ Two layering rules shape this module:
   fallback), so an unset zone degrades to "may be a few hours off", never to a
   wrong item id.
 
-This module may import `app.plugins.sdk` and the standard library, nothing
+This module may import `thedailytea_sdk.sdk` and the standard library, nothing
 else (AGENTS.md hard invariant: plugin boundary). Parsing uses the standard
 library's HTMLParser; a card whose shape drifted is dropped and counted,
 not fatal.
@@ -49,8 +49,8 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 from .urls import match_url as match_url
 

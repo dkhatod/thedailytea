@@ -41,7 +41,7 @@ def mutate_example(
     source = path.read_text(encoding="utf-8")
     if imports:
         source = source.replace(
-            "from app.plugins.feedparse", f"{imports}\nfrom app.plugins.feedparse", 1
+            "from thedailytea_sdk.feedparse", f"{imports}\nfrom thedailytea_sdk.feedparse", 1
         )
     if call is not None:
         original = '    response = await ctx.http.get(url, headers={"Accept": FEED_ACCEPT})'

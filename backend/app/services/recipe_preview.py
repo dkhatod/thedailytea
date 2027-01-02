@@ -32,9 +32,9 @@ from app.fetch.scrape import (
     read_document,
     resolve_document,
 )
-from app.plugins.recipe import recipe_from_config
-from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 from app.services.text import squeeze
+from thedailytea_sdk.recipe import recipe_from_config
+from thedailytea_sdk.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 
 PREVIEW_LIMIT = 3
 PREVIEW_TIMEOUT_S = 20.0

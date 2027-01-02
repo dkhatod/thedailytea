@@ -25,7 +25,6 @@ from app.curated.flow.furniture.end import goodbye_words
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
-from app.plugins.manifest import PluginDeclarations
 from app.repositories.compose_scope import source_configs
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.editions import PoolCandidate, PoolRead, Profile, Source
@@ -47,6 +46,7 @@ from app.services.source_sections import (
     style_for_followed_sources,
     words_for_desks,
 )
+from thedailytea_sdk.manifest import PluginDeclarations
 
 if TYPE_CHECKING:
     from app.services.curated_compose import CuratedComposeService, CuratedRun

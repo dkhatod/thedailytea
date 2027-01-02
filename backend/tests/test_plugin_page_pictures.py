@@ -11,8 +11,8 @@ pictures it kept. These tests pin that its answer decides, and that its silence 
 
 from __future__ import annotations
 
-from app.plugins.blocks import html_to_blocks
-from app.plugins.feedparse import _picture_belongs, _picture_keys, article_blocks
+from thedailytea_sdk.blocks import html_to_blocks
+from thedailytea_sdk.feedparse import _picture_belongs, _picture_keys, article_blocks
 
 PAGE = """<!doctype html><html><head><title>Glasses</title></head><body>
 <nav><a href="/">Home</a><a href="/tech">Tech</a></nav>

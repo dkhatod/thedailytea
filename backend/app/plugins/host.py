@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from app.plugins.manifest import ManifestError, load_manifest
-from app.plugins.sdk import PluginManifest
+from thedailytea_sdk.manifest import ManifestError, load_manifest
+from thedailytea_sdk.sdk import PluginManifest
 
 _BUILTIN = "builtin"
 _PLUGINS_DIR = "plugins_dir"

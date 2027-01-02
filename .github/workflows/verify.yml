@@ -687,7 +687,7 @@ jobs:
       - name: Install
         run: timeout 25 uv sync --locked || timeout 25 uv sync --locked
       - name: Dead code at 100% confidence (vulture)
-        run: uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+        run: uv run vulture backend/app backend/thedailytea_sdk backend/vulture_whitelist.py --min-confidence 100
       - name: PII scrub (harness scrub)
         run: uv run harness/bin/harness.py scrub
       # OpenAPI/client drift needs Node only for npx -y openapi-typescript@7.13.0; the npm cache

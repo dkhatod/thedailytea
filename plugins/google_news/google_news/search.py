@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qs, quote, urlsplit
 
-from app.plugins.sdk import SearchCandidate, SearchQuery, TypedFailure, UrlMatch
+from thedailytea_sdk.sdk import SearchCandidate, SearchQuery, TypedFailure, UrlMatch
 
 from .related import SITE
 

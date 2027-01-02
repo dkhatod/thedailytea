@@ -1,6 +1,6 @@
 """The body block set and its converter: feed HTML to structured blocks.
 
-Split out of `app.plugins.feedparse` for its own reason (one responsibility per
+Split out of `thedailytea_sdk.feedparse` for its own reason (one responsibility per
 module: XML/feed parsing, extraction and the ad policy stay there; the block set and
 the HTML walk are here). `feedparse` imports `html_to_blocks` back, so the plugin SDK
 surface is unchanged (`docs/plugins.md` §2).
@@ -8,10 +8,10 @@ surface is unchanged (`docs/plugins.md` §2).
 The block set is closed (ADR-0010): paragraph, heading, image, list, quote, code, table.
 A table is a compound block (rows + header + caption), in the same system as a list:
 its cells' words travel under `header`/`rows`, never flattened into a paragraph. Its own
-state machine and grid live in `app.plugins.tables`; this module walks prose and hands
+state machine and grid live in `thedailytea_sdk.tables`; this module walks prose and hands
 the table the three callbacks. Two things are handed off the same way and live beside
-themselves: an anchor's state machine (`app.plugins.links`) and the reading-words
-traversal of a finished block (`app.plugins.words`, re-exported below as
+themselves: an anchor's state machine (`thedailytea_sdk.links`) and the reading-words
+traversal of a finished block (`thedailytea_sdk.words`, re-exported below as
 `block_word_texts`).
 Inline formatting flattens to text, except that an anchor's target is kept beside the
 text as evidence: `links: [{text, href, standalone, at}]` (ADR-0010 amendment 01). A
@@ -31,9 +31,9 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
-from app.plugins.links import LinkParse
-from app.plugins.tables import TableParse
-from app.plugins.words import block_word_texts as block_word_texts  # re-export: SDK name
+from thedailytea_sdk.links import LinkParse
+from thedailytea_sdk.tables import TableParse
+from thedailytea_sdk.words import block_word_texts as block_word_texts  # re-export: SDK name
 
 _HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
 

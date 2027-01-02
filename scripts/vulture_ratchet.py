@@ -54,6 +54,7 @@ def vulture_command() -> list[str]:
         "-m",
         "vulture",
         "backend/app",
+        "backend/thedailytea_sdk",
         "backend/vulture_whitelist.py",
         "--min-confidence",
         "60",

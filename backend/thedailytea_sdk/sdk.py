@@ -25,7 +25,7 @@ from typing import Literal, Protocol, TypedDict, get_args
 
 import httpx
 
-from app.plugins.sdk_facts import (
+from thedailytea_sdk.sdk_facts import (
     BEHAVIOURS,
     FACT_CAPABILITIES,
     FACT_CAPABILITY_ORDER,

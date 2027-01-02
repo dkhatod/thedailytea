@@ -21,8 +21,8 @@ from app.core.connections import ProviderApp
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeError
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import TypedFailure
 from app.services.plugin_auth import is_token_refused, with_access_token
+from thedailytea_sdk.sdk import TypedFailure
 
 
 async def call_plugin(

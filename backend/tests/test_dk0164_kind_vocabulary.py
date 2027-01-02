@@ -12,8 +12,8 @@ from pathlib import Path
 
 from app.core.facets import DEFAULT_ASPECT
 from app.core.item_kinds import KIND_WORDS
-from app.plugins.manifest import load_manifest
 from app.services.sources import kind_tags
+from thedailytea_sdk.manifest import load_manifest
 
 PLUGINS = Path(__file__).resolve().parents[2] / "plugins"
 

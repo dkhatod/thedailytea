@@ -16,8 +16,8 @@ off too: a reader who asked for summaries asked for no fetches.
 **Paged feeds backfill, never drop** (`paging.py`): `rel="next"` pages are followed up to
 `RSS_MAX_PAGES`, the page past the cap is queued and stated as `skipped_by_budget`.
 
-Parsing lives in the SDK (`app.plugins.feedparse`) so feed plugins share it.
-This module may import `app.plugins.sdk*` and the standard library, nothing
+Parsing lives in the SDK (`thedailytea_sdk.feedparse`) so feed plugins share it.
+This module may import `thedailytea_sdk.sdk*` and the standard library, nothing
 else (AGENTS.md hard invariant: plugin boundary). It does not import httpx
 either: network errors raised by `ctx.http` propagate, and the ingest service
 maps them to `timeout` / `unreachable`, so the mapping lives in one place for
@@ -26,9 +26,9 @@ every plugin.
 
 from __future__ import annotations
 
-from app.plugins.feedparse import parse_feed
-from app.plugins.fullstory import fetch_story
-from app.plugins.sdk import FetchResult, TypedFailure
+from thedailytea_sdk.feedparse import parse_feed
+from thedailytea_sdk.fullstory import fetch_story
+from thedailytea_sdk.sdk import FetchResult, TypedFailure
 
 from .paging import fetch_pages
 

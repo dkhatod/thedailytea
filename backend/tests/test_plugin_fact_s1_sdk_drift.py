@@ -11,10 +11,10 @@ from app.curated.contracts import plugin_facts as canonical
 from app.curated.contracts import plugin_facts_projection as projection
 from app.curated.contracts.ordered_rows import OrderedRow
 from app.curated.contracts.procedural_section import SectionEvent
-from app.plugins import sdk, sdk_facts
+from thedailytea_sdk import sdk, sdk_facts
 
 ROOT = Path(__file__).resolve().parents[2]
-GENERATED = ROOT / "backend" / "app" / "plugins" / "sdk_facts.py"
+GENERATED = ROOT / "backend" / "thedailytea_sdk" / "sdk_facts.py"
 
 
 def test_generated_projection_matches_the_canonical_contract() -> None:

@@ -2,7 +2,7 @@
 
 from typing import Any, cast
 
-from app.plugins.feedparse import parse_feed
+from thedailytea_sdk.feedparse import parse_feed
 
 
 def test_shared_feed_parser_drops_embedded_video_and_keeps_link_targets() -> None:

@@ -11,7 +11,6 @@ import datetime as dt
 
 import httpx
 
-from app.plugins.sdk import RenderedPage
 from app.services.ingest import HostContext
 from tests.test_plugin_all_events import (
     NOW as NOW,
@@ -23,6 +22,7 @@ from tests.test_plugin_all_events import (
 from tests.test_plugin_all_events import (
     all_events as all_events,
 )
+from thedailytea_sdk.sdk import RenderedPage
 
 LIVE_FIXTURE = REPO_ROOT / "backend/tests/fixtures/all_events/london-live-minimal.html"
 LIVE_NOW = dt.datetime(2026, 11, 28, 22, 49, 4, tzinfo=dt.UTC)

@@ -22,12 +22,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import PluginManifest
 from app.repositories.errors import NotFoundError
 from app.repositories.source_names import SourceNameRepository
 from app.services.ingest import run_ingest
 from tests.compose_fixtures import seed_source
 from tests.support import make_user
+from thedailytea_sdk.sdk import PluginManifest
 
 pytestmark = pytest.mark.slow
 
@@ -146,7 +146,7 @@ async def test_a_failed_run_lifts_nothing(session: AsyncSession, cleanup: list[u
     module = types.ModuleType("namesdemo")
 
     async def fetch(ctx, config) -> object:
-        from app.plugins.sdk import TypedFailure
+        from thedailytea_sdk.sdk import TypedFailure
 
         return TypedFailure("unreachable", "host down")
 

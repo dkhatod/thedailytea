@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.job_digest import valid_idempotency_key
 from app.core.job_errors import IdempotencyKeyMismatchError, InvalidIdempotencyKeyError
-from app.curated.contracts.composition_identity import build_section_identity
 from app.curated.contracts.edition_replay import (
     RecipeSection,
     RecipeSectionInput,
@@ -25,6 +24,7 @@ from app.curated.contracts.paper_sections import PaperSectionSpec
 from app.curated.contracts.procedural_section import SectionContract, SectionInput
 from app.curated.contracts.style import Style
 from app.curated.flow.section_engine import compose_sections
+from app.curated.identity import build_section_identity
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 from app.repositories.compose_scope import next_edition_number, read_profile
 from app.repositories.edition_pool import PoolRead

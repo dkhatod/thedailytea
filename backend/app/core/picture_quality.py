@@ -39,24 +39,16 @@ import math
 from collections import Counter
 from dataclasses import dataclass
 
-from .picture_frame import _bands
-from .picture_text import text_boxes
-
-#: The palette and its two printable tones: colour arithmetic, one responsibility, split out
-#: so this module stays the picture desk's own measurements (ADR-0113 §1). The private names
-#: are re-exported here because callers and tests have always read them from the desk.
-from .picture_tones import (  # noqa: F401
-    PALETTE_FLOOR,
+from app.curated.contracts.picture_tones import (
     PALETTE_MIN_SHARE,
-    PAPER_HEX,
-    _contrast_hex,
-    _hex_rgb,
     _luminance,
     _oklch,
     _palette_of,
     _ratio,
-    tones_for,
 )
+
+from .picture_frame import _bands
+from .picture_text import text_boxes
 
 #: The long side a picture is analysed at: smaller is faster and coarser, larger is noise.
 ANALYSIS_PX = 256

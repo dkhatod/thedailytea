@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import PluginManifest
+from thedailytea_sdk.sdk import PluginManifest
 
 Tier = Literal["none", "bronze", "silver", "gold"]
 RuleCode = Literal[

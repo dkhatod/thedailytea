@@ -21,8 +21,8 @@ import pytest
 from app.curated.contracts.form import judge_form
 from app.curated.facts import adapters, build_facts
 from app.curated.facts.adapter_types import Draft, StoredVersion
-from app.plugins.manifest import declarations_from_manifest, load_manifest
 from tests.test_curated_facts import anilist, version
+from thedailytea_sdk.manifest import declarations_from_manifest, load_manifest
 
 ENGINE = Path(__file__).resolve().parents[1] / "app/curated"
 

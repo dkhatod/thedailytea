@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.plugins.manifest import SDK_VERSION, ManifestError, load_manifest
+from thedailytea_sdk.manifest import SDK_VERSION, ManifestError, load_manifest
 
 BASE = """
 id = "rss"

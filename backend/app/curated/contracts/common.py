@@ -208,7 +208,7 @@ def printable_tones(swatch: str) -> tuple[str, str]:
     see; the deep walks the same hue down until it clears 4.5:1 against the house paper, so
     a drop cap, a rule or a word in the article's colour is readable wherever it lands. The
     recipe lives here because two readers need it: the decode that measures a picture
-    (`core/picture_tones.py`) and the judge that proves an accent came from one.
+    (`curated/contracts/picture_tones.py`) and the judge that proves an accent came from one.
     """
     red, green, blue = (int(swatch[at : at + 2], 16) / 255 for at in (1, 3, 5))
     hue, lightness, saturation = colorsys.rgb_to_hls(red, green, blue)

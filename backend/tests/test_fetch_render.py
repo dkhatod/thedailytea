@@ -12,7 +12,7 @@ import asyncio
 import pytest
 
 from app.fetch.render import RenderError, RenderService
-from app.plugins.sdk import RenderedPage
+from thedailytea_sdk.sdk import RenderedPage
 
 PUBLIC = "93.184.215.14"
 

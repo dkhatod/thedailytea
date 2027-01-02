@@ -2,7 +2,7 @@
 
 Reads one publication's RSS feed (`config["url"]`, `https://<host>/feed`)
 through `ctx.http` and returns one `article@1` item per post, parsed by the
-SDK's shared feed parser (`app.plugins.feedparse`).
+SDK's shared feed parser (`thedailytea_sdk.feedparse`).
 
 **Paid posts.** A Substack feed lists paid-only posts as truncated previews,
 with nothing in the feed that tells them apart (a paid preview runs to several
@@ -53,7 +53,7 @@ profile, or one with no publication, is `not_found`.
 Settings: `include_paid` (default `false`), `session_cookie` (optional,
 secret), and `full_text` / `include_images` as for RSS (docs/plugins.md).
 
-This module may import `app.plugins.sdk*` and the standard library, nothing
+This module may import `thedailytea_sdk.sdk*` and the standard library, nothing
 else (AGENTS.md hard invariant: plugin boundary).
 """
 
@@ -65,8 +65,8 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
-from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed, with_body_html
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import FEED_ACCEPT, http_failure, parse_feed, with_body_html
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 from .archive import (
     ARCHIVE_LIMIT,

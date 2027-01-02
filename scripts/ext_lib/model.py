@@ -31,9 +31,9 @@ FIXES: dict[str, str] = {
         "with no other required parameters"
     ),
     "forbidden_import": (
-        "import only the plugin SDK (app.plugins.sdk, app.plugins.feedparse, "
-        "app.plugins.feedpages, app.plugins.fullstory, app.plugins.recipe), relative sibling "
-        "modules and the standard library; drop other app modules and DB drivers"
+        "import only the plugin SDK (thedailytea_sdk.sdk, thedailytea_sdk.feedparse, "
+        "thedailytea_sdk.feedpages, thedailytea_sdk.fullstory, thedailytea_sdk.recipe), "
+        "relative sibling modules and the standard library; drop other app modules and DB drivers"
     ),
     "direct_http": (
         "use ctx.http for network requests (for example await ctx.http.get(url)), remove direct "

@@ -8,7 +8,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from app.plugins.errors import ManifestError
+from thedailytea_sdk.errors import ManifestError
 
 
 def load_config_schema(path: Path) -> dict[str, object]:

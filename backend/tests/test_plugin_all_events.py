@@ -15,8 +15,8 @@ import httpx
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.sdk import RenderedPage, TypedFailure
 from app.services.ingest import HostContext
+from thedailytea_sdk.sdk import RenderedPage, TypedFailure
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = REPO_ROOT / "backend/tests/fixtures/all_events/listing.html"

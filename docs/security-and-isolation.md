@@ -16,7 +16,7 @@ flowchart LR
     B["Browser"] --> SK["SvelteKit proxy<br/>(Origin + httpOnly cookie)"]
     SK -->|internal only, no CORS| API["FastAPI<br/>(require_same_origin, user_id scope)"]
     API --> REPO["Repositories<br/>(foreign resource → 404)"]
-    P["Plugins<br/>(app.plugins.sdk only)"] --> HTTP["ctx.http / ctx.render"]
+    P["Plugins<br/>(thedailytea_sdk.sdk only)"] --> HTTP["ctx.http / ctx.render"]
     HTTP --> G["Fetch guard<br/>(DNS pin + 5 MiB + 5 redirects)"]
     G --> NET["Public Internet only"]
 ```
@@ -42,9 +42,9 @@ Proof tests: `backend/tests/test_fetch_ssrf.py`.
 
 ## Plugin SDK and module import boundaries
 
-Static architectural boundaries are enforced by **16 `[[tool.importlinter.contracts]]`** in `pyproject.toml` (`root_packages = ["app", "tools", "harness"]`):
+Static architectural boundaries are enforced by **20 `[[tool.importlinter.contracts]]`** in `pyproject.toml` (`root_packages = ["app", "tools", "harness", "thedailytea_sdk"]`), including the seven-package DAG in [architecture](ARCHITECTURE.md#logical-packages-split-ready):
 
-- **Plugin isolation:** `app.plugins` cannot import `app.{services,repositories,models,api,core,db,config}`. Network access goes exclusively through `ctx.http` (checked statically by `make ext ARGS="check"` as `direct_http`).
+- **Plugin isolation:** `app.plugins` (the host) cannot import `app.{services,repositories,models,api,core,db,config}`; the standalone SDK `thedailytea_sdk` imports no `app`, `tools` or `harness`; plugin folders import only the SDK public modules. Network access goes exclusively through `ctx.http` (checked statically by `make ext ARGS="check"` as `direct_http`).
 - **Entry-point layering:** `app.api`, `app.main`, and `app.worker` cannot directly import `repositories` or `models`; routes call services, and services call repositories.
 - **Invisible dynamic edges:** `tools/test_visibility/tests/test_seam_paths.py` complements `import-linter` by scanning the visibility library for filesystem-path loading and product imports that have no `import` statement.
 

@@ -15,9 +15,9 @@ import pytest
 
 from app.core.paywall import BodyState, PaywallState, Verdict, classify, verdict
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
 from tests.feeds import REPO_ROOT, feed
+from thedailytea_sdk.sdk import TypedFailure
 
 FEED_URL = "https://demo.substack.com/feed"
 POSTS = (("free-post", "Free post"), ("paid-post", "Paid post"), ("founders", "Founders"))

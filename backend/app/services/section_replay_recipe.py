@@ -14,10 +14,10 @@ from app.curated.contracts.composition_identity import (
     CHECK_NAMES,
     ReplayReason,
     ReplayReceipt,
-    build_section_identity,
 )
 from app.curated.contracts.edition_replay import ReplayRecipe
 from app.curated.flow.section_engine import compose_sections
+from app.curated.identity import build_section_identity
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 from app.repositories.edition_pictures import EditionPictureRepo
 from app.services.artifact_contract import sha256_digest, shipped_assets

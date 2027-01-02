@@ -131,7 +131,8 @@ def test_normalize_strips_the_line_and_confidence_suffix() -> None:
 
 
 def test_the_command_is_the_one_the_baseline_header_documents() -> None:
-    """One owner of the argv: backend/app, the whitelist, and --min-confidence 60."""
+    """One owner of the argv: backend/app + SDK, the whitelist, and --min-confidence 60."""
     cmd = vulture_ratchet.vulture_command()
     assert "--min-confidence" in cmd and cmd[cmd.index("--min-confidence") + 1] == "60"
-    assert "backend/app" in cmd and "backend/vulture_whitelist.py" in cmd
+    assert "backend/app" in cmd and "backend/thedailytea_sdk" in cmd
+    assert "backend/vulture_whitelist.py" in cmd

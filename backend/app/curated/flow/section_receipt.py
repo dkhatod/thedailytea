@@ -20,12 +20,12 @@ from app.curated.contracts.composition_identity import (
     ReplayReceipt,
     ReplayScope,
     ReplayStage,
-    build_section_identity,
 )
 from app.curated.contracts.procedural_section import SectionContract, SectionInput
 from app.curated.contracts.style import Style
 from app.curated.flow.section_engine import compose_sections
 from app.curated.flow.section_result import SectionResult
+from app.curated.identity import build_section_identity
 
 SKIPPED_STORED = frozenset({"wire", "manifest", "assets", "inclusions", "shipped"})
 SKIPPED_TODO = frozenset({"strategy", "proposal"})

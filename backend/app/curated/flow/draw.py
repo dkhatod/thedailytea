@@ -19,8 +19,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from app.core.subject_mask import MASK_COLUMNS
-
 from ..contracts.common import Reason
 from ..contracts.facts import ItemFacts, Picture
 from ..contracts.page_draw import (
@@ -32,6 +30,7 @@ from ..contracts.page_draw import (
     TransformRow,
 )
 from ..contracts.picture_facts import of
+from ..contracts.picture_mask import MASK_COLUMNS
 from ..contracts.style import Style
 
 #: The tone a shape draws in when its row states none: the page's ink.

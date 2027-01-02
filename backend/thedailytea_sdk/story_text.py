@@ -12,7 +12,7 @@ from typing import Any
 from unicodedata import category as _category
 from urllib.parse import urljoin
 
-from app.plugins.sdk import Item
+from thedailytea_sdk.sdk import Item
 
 
 def _tidy(item: Item, base: str) -> Item:

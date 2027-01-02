@@ -26,7 +26,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-logger = logging.getLogger("app.core.schedule")
+logger = logging.getLogger(__name__)
 
 SCHEDULE_SCHEMA = 1
 

@@ -33,8 +33,8 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
-from app.plugins.feedparse import http_failure, language_tag
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import http_failure, language_tag
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 from .related import SITE, Related, outlet_name, related_coverage
 from .search import (

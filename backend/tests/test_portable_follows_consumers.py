@@ -14,10 +14,10 @@ from app.core.music_follows import (
     merge_follows,
 )
 from app.plugins.host import LoadedPlugin, PluginHost
-from app.plugins.sdk import FollowedArtist
 from app.services.ingest import HostContext
 from app.services.music_follows import resolve_import
 from app.services.musicbrainz import ArtistCandidate, ArtistRecord
+from thedailytea_sdk.sdk import FollowedArtist
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONCERTS = Path(__file__).parent / "fixtures" / "concerts"

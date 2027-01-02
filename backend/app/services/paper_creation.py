@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.papers import DEFAULT_PAPER_NAME, default_schedule
-from app.core.schedule import compute_next_compose_at
+from app.curated.contracts.schedule import compute_next_compose_at
 from app.repositories.profiles import Profile, ProfileRepository
 from app.services.paper_errors import PaperCreateError as PaperCreateError
 

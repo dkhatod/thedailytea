@@ -6,7 +6,7 @@ import asyncio
 from pathlib import Path
 
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
+from thedailytea_sdk.sdk import TypedFailure
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

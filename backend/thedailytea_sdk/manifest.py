@@ -15,11 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from app.plugins.config_schema import load_config_schema
-from app.plugins.errors import ManifestError
-from app.plugins.manifest_auth import read_auth
-from app.plugins.manifest_credit import read_credit
-from app.plugins.sdk import (
+from thedailytea_sdk.config_schema import load_config_schema
+from thedailytea_sdk.errors import ManifestError
+from thedailytea_sdk.manifest_auth import read_auth
+from thedailytea_sdk.manifest_credit import read_credit
+from thedailytea_sdk.sdk import (
     BEHAVIOURS,
     FACT_CAPABILITIES,
     FACTS_CONTRACT_VERSION,

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from app.plugins.sdk import ScrapeField, ScrapeRecipe, TypedFailure
+from thedailytea_sdk.sdk import ScrapeField, ScrapeRecipe, TypedFailure
 
 RECIPE_FIELDS = frozenset(
     {"title", "url", "external_id", "body", "summary", "published_at", "author", "image"}

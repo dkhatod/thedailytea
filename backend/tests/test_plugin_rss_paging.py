@@ -39,7 +39,7 @@ def paged_atom(*, base: str, next_href: str | None) -> bytes:
 
 
 def test_a_next_link_is_read_from_atom_and_rss_documents(rss) -> None:
-    from app.plugins import feedpages
+    from thedailytea_sdk import feedpages
 
     atom = paged_atom(base="page-2", next_href="/feed?page=3")
     assert (

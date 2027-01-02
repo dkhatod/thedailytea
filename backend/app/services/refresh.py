@@ -30,7 +30,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.connections import ProviderApp
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage
 from app.repositories.source_defer import SourceDeferRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
@@ -38,6 +37,7 @@ from app.services.ingest_result import IngestResult
 from app.services.refresh_batch import run_with_backfill
 from app.services.refresh_defer import due_source_ids
 from app.services.refresh_wait import TaskWait
+from thedailytea_sdk.sdk import RenderedPage
 
 DEFAULT_DEADLINE_S = 20.0
 

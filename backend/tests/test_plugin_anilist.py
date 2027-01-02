@@ -15,9 +15,9 @@ import httpx
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
 from tests.feeds import REPO_ROOT
+from thedailytea_sdk.sdk import TypedFailure
 
 NOW = datetime(2026, 11, 5, 12, 0, tzinfo=UTC)
 

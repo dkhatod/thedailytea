@@ -31,7 +31,6 @@ from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.material_offers import section_facts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow.section_result import Resolution, SectionResult
-from app.plugins.manifest import PluginDeclarations
 from app.repositories.edition_pool import PoolCandidate
 from app.services.curated_facts import facts_with_memo
 from app.services.curated_recipe import (
@@ -42,6 +41,7 @@ from app.services.curated_recipe import (
 )
 from app.services.picture_facts_resolve import with_stored_facts
 from app.services.replay_materials import material_error
+from thedailytea_sdk.manifest import PluginDeclarations
 
 
 @dataclass(frozen=True)

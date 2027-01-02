@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from app.plugins.manifest import ManifestError, load_manifest
 from tests.test_plugins_manifest import (
     VALID,
     write,
@@ -18,6 +17,7 @@ from tests.test_plugins_manifest import (
 from tests.test_plugins_manifest import (
     p as p,  # the shared manifest fixture, re-exported for pytest
 )
+from thedailytea_sdk.manifest import ManifestError, load_manifest
 
 
 def test_a_plugin_without_auth_has_no_provider(p: Path) -> None:

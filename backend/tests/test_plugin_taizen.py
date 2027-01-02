@@ -16,9 +16,9 @@ import pytest
 
 from app.core.ingest_versions import content_hash
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
 from tests.feeds import REPO_ROOT
+from thedailytea_sdk.sdk import TypedFailure
 
 FIXTURE = Path(REPO_ROOT) / "backend/tests/fixtures/taizen/anime-195516.json"
 CAPTURE = json.loads(FIXTURE.read_text(encoding="utf-8"))

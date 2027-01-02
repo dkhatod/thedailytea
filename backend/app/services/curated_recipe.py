@@ -17,7 +17,6 @@ from app.curated.contracts.canonical import json_digest
 from app.curated.contracts.composition_identity import (
     PictureFactMaterial,
     RenditionMaterial,
-    build_editorial_identity,
 )
 from app.curated.contracts.edition_replay import (
     EditionTrigger,
@@ -35,6 +34,7 @@ from app.curated.contracts.edition_replay import (
 )
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
+from app.curated.identity import build_editorial_identity
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.edition_pool import PoolCandidate
 from app.repositories.edition_sources import Source

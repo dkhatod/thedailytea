@@ -19,9 +19,7 @@ from app.core.sources import InvalidSourceError
 from app.core.sources.feed import normalize_feed
 from app.core.sources.settings import InvalidConfigError, validate_create
 from app.plugins.builtin import BUILTIN_PLUGINS_DIR
-from app.plugins.feedparse import parse_feed
 from app.plugins.host import LoadedPlugin, PluginHost
-from app.plugins.sdk import TypedFailure, UrlMatch
 from app.repositories.plugins import list_loaded
 from app.schemas.source_preview import (
     SourceCapabilityOut,
@@ -55,6 +53,8 @@ from app.services.source_preview_support import (
     _text,
     _web_recipe_draft,
 )
+from thedailytea_sdk.feedparse import parse_feed
+from thedailytea_sdk.sdk import TypedFailure, UrlMatch
 
 logger = logging.getLogger("app.source_preview")
 

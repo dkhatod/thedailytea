@@ -16,9 +16,9 @@ import pytest
 
 from app.core.ingest_versions import content_hash
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
 from tests.feeds import REPO_ROOT
+from thedailytea_sdk.sdk import TypedFailure
 
 FIXTURES = Path(__file__).parent / "fixtures" / "youtube"
 FEED = (FIXTURES / "channel_feed.xml").read_bytes()

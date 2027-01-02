@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from app.plugins.blocks import block_word_texts, html_to_blocks
+from thedailytea_sdk.blocks import block_word_texts, html_to_blocks
 
 FIXTURES = Path(__file__).parent / "fixtures" / "tables"
 

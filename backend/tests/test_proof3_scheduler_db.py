@@ -12,8 +12,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.services.jobs as jobs_module
-from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import SchedulerPolicy
+from app.curated.contracts.schedule import compute_next_compose_at
 from app.db import Database
 from app.services.compose import ComposeService
 from app.services.jobs import COMPOSE, enqueue, enqueue_compose

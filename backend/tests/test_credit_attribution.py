@@ -18,12 +18,12 @@ from pydantic import ValidationError
 
 from app.config import MIN_SECRETS_KEY_BYTES, Settings
 from app.config_profiles import ConfigRefused
-from app.plugins.manifest import ManifestError, load_manifest
 from app.repositories.curated_history import CuratedMemory
 from app.repositories.edition_sources import Source
 from app.repositories.editions import PoolRead, Profile
 from app.services import curated_compose, curated_inputs
 from app.services.edition_counts import frozen_sources
+from thedailytea_sdk.manifest import ManifestError, load_manifest
 
 VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
 VALID_URL = "postgresql://user:pw@localhost:5432/dailytea"
