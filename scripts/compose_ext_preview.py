@@ -18,6 +18,7 @@ for _path in (str(SCRIPTS), str(ROOT), str(ROOT / "backend"), str(SCRIPTS / "pro
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from compose_ext_compare import comparison  # noqa: E402  # pyrefly: ignore[missing-import]
 from compose_ext_core import (  # noqa: E402  # pyrefly: ignore[missing-import]
     ExtError,
     finding,
@@ -37,7 +38,7 @@ from app.curated.contracts.pack import PackError  # noqa: E402
 from app.curated.editor import PRESETS, EditError, Edition, edit  # noqa: E402
 from app.curated.errors import Refusal  # noqa: E402
 from app.curated.probes import review  # noqa: E402
-from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
+from app.curated.probes.fixture_inputs import preview_facts  # noqa: E402
 from app.curated.probes.pack_cache import compose_cached as compose_plans  # noqa: E402
 from app.curated.style_packs import pack_style, read_pack, read_section_pack  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
@@ -65,7 +66,7 @@ def _measures(
         facts = {item.item_id: item for item in one.pool}
         source = f"corpus:{day}"
     else:
-        facts = fixture_facts()
+        facts = preview_facts()
         edition = Edition(
             edition_id="curated-fixture",
             date=date.fromisoformat(str(fixture["date"])),
@@ -131,99 +132,6 @@ def _measures(
     return source, measures, edited, composed
 
 
-def _diff_values(left: Any, right: Any, path: str) -> list[dict[str, Any]]:
-    if isinstance(left, dict) and isinstance(right, dict):
-        rows: list[dict[str, Any]] = []
-        for key in sorted(set(left) | set(right)):
-            child = f"{path}.{key}" if path else str(key)
-            if key not in left:
-                rows.append({"path": child, "house": None, "pack": right[key]})
-            elif key not in right:
-                rows.append({"path": child, "house": left[key], "pack": None})
-            else:
-                rows.extend(_diff_values(left[key], right[key], child))
-        return rows
-    if isinstance(left, list) and isinstance(right, list) and len(left) == len(right):
-        rows = []
-        for index, (one, two) in enumerate(zip(left, right, strict=True)):
-            rows.extend(_diff_values(one, two, f"{path}[{index}]"))
-        return rows
-    if left != right:
-        return [{"path": path, "house": left, "pack": right}]
-    return []
-
-
-def _style_changes(house: Any, pack: Any) -> list[dict[str, Any]]:
-    return [
-        *_diff_values(
-            house.tokens.model_dump(mode="json"),
-            pack.tokens.model_dump(mode="json"),
-            "tokens",
-        ),
-        *_diff_values(
-            {role: spec.model_dump(mode="json") for role, spec in house.types.items()},
-            {role: spec.model_dump(mode="json") for role, spec in pack.types.items()},
-            "types",
-        ),
-        *_diff_values(
-            [look.model_dump(mode="json") for look in house.looks],
-            [look.model_dump(mode="json") for look in pack.looks],
-            "looks",
-        ),
-    ]
-
-
-def _summary(row: Mapping[str, Any]) -> dict[str, Any]:
-    return {
-        "pages": row.get("pages"),
-        "desks": row.get("desks"),
-        "slack_px": row.get("slack_px"),
-        "foot_px": row.get("foot_px"),
-        "air_px": row.get("air_px"),
-        "hole_px": row.get("hole_px"),
-        "reasons": row.get("reasons"),
-    }
-
-
-def _comparison(
-    base_style: str,
-    house: Any,
-    pack: Any,
-    house_measures: Mapping[str, Any],
-    pack_measures: Mapping[str, Any],
-) -> dict[str, Any]:
-    frames: dict[str, Any] = {}
-    for frame_id, row in pack_measures.items():
-        house_row = house_measures.get(frame_id) or {}
-        house_slack = (house_row.get("slack_px") or {}).get("median")
-        pack_slack = (row.get("slack_px") or {}).get("median")
-        house_foots = house_row.get("foot_px") or []
-        pack_foots = row.get("foot_px") or []
-        delta = {
-            "pages": int(row.get("pages") or 0) - int(house_row.get("pages") or 0),
-            "slack_px_median": (
-                round(float(pack_slack) - float(house_slack), 1)
-                if pack_slack is not None and house_slack is not None
-                else None
-            ),
-            "foot_px_min": (
-                min(pack_foots) - min(house_foots) if pack_foots and house_foots else None
-            ),
-            "air_px": (row.get("air_px") or 0) - (house_row.get("air_px") or 0),
-            "hole_px": (row.get("hole_px") or 0) - (house_row.get("hole_px") or 0),
-        }
-        frames[frame_id] = {
-            "house": _summary(house_row),
-            "pack": _summary(row),
-            "delta": delta,
-        }
-    return {
-        "base_style": base_style,
-        "changed": _style_changes(house, pack),
-        "frames": frames,
-    }
-
-
 def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
     manifest, style, fixture = _read_validated(pack_dir)
     desks = _desk_names(manifest)
@@ -242,7 +150,7 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
         source, measures, edited, composed = _measures(style, fixture, day, desks)
     except (Refusal, CuratedFailure, ValidationError) as error:
         raise _preview_refused("composer", error) from error
-    comparison = None
+    comparison_rows: dict[str, Any] | None = None
     if style_pack:
         house = load_style(manifest.base_style)
         house_frames = {frame.frame_id for frame in house.frames}
@@ -253,7 +161,7 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
         _house_source, house_measures, _house_edit, _house_compose = _measures(
             house, house_fixture, day, []
         )
-        comparison = _comparison(manifest.base_style, house, style, house_measures, measures)
+        comparison_rows = comparison(manifest.base_style, house, style, house_measures, measures)
     result = {
         "pack": manifest.id,
         "version": manifest.version,
@@ -270,9 +178,9 @@ def preview(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             "total": round(time.perf_counter() - started, 3),
         },
     }
-    if comparison is not None:
+    if comparison_rows is not None:
         result["style_pack"] = True
-        result["comparison"] = comparison
+        result["comparison"] = comparison_rows
     return result
 
 
@@ -402,7 +310,7 @@ def station_bundle(pack_dir: Path, *, day: str | None = None) -> dict[str, Any]:
             if value is not None
         }
     else:
-        facts = fixture_facts()
+        facts = preview_facts()
         edition = Edition(
             edition_id="curated-fixture",
             date=date.fromisoformat(str(fixture["date"])),
