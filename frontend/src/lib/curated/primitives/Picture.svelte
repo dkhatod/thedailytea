@@ -49,9 +49,8 @@
 	const mask = $derived(maskSrc(primitive, pictures));
 	const ground = $derived(primitive.role === 'ground');
 	const whole = $derived(primitive.picture_scale?.fit === 'whole');
-	// Whole-fit draws the content frame: a file whose aspect diverges from its content box
-	// (Shorts pillarbox, letterbox still) is cropped to the content; a bar-less whole fit
-	// keeps contain (box and file aspect already agree).
+	// why: whole-fit crops a file whose aspect diverges from its content box (Shorts/letterbox); a bar-less whole fit keeps contain · owner captain-pr510
+	// why: a bar-less whole fit box and file aspect already agree so contain draws the content frame · owner captain-pr510
 	const wholeFit = $derived.by(() => {
 		if (!whole) return undefined;
 		const native = primitive.picture_scale?.native_px;
