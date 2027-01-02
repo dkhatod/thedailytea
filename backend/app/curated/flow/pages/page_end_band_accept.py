@@ -35,6 +35,17 @@ class _Settled:
     air: float = 0.0
 
 
+def listing_page(style: Style, plan: object, page: object) -> bool:
+    """A listing desk's page negotiates its own reach; the band leaves its air to that pour."""
+    desk_id = getattr(page, "desk", "")
+    desks = getattr(plan, "desks", ()) or ()
+    desk = next((one for one in desks if getattr(one, "desk_id", "") == desk_id), None)
+    if desk is None:
+        return False
+    fmt = style.formats.get(getattr(desk, "format", ""))
+    return fmt is not None and (fmt.listing_days is not None or fmt.listing_reach_days is not None)
+
+
 def unmarked_floor(style: Style, shape: object) -> float:
     """The share a reading page's unmarked hole needs before a band may bid.
 

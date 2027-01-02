@@ -27,7 +27,7 @@ from ..band_pool import desk_offer_ids
 from ..band_rows import more_offers, printed_elsewhere
 from ..page_end_band import KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_end_balance import balance_fill_pages
-from .page_end_band_accept import BandPoolFilter, _Column, _Settled, unmarked_floor
+from .page_end_band_accept import BandPoolFilter, _Column, _Settled, listing_page, unmarked_floor
 from .page_end_column import column_holes
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_foot import foot_anchored
@@ -246,8 +246,12 @@ def fill_last_page(
     #     desk's unprinted material, and never a story the paper already prints.
     by_number = {one.n: one for one in paper.pages}
     for number, hole in page_hole_entries(paper, plan, frame, floor, foot).items():
+        if listing_page(style, plan, by_number[number]):
+            continue
         holes.setdefault(number, hole)
     for number, (hole, column) in column_holes(paper, plan, frame, foot, set(holes), shape).items():
+        if listing_page(style, plan, by_number[number]):
+            continue
         holes[number] = hole
         room[number] = column
     # 4. The ration: every hole that can take a band is measured first, and the offers that
