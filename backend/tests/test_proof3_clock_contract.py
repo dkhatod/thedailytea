@@ -36,7 +36,7 @@ DECISION_MODULES = (
     "services/jobs.py",
     "services/sources.py",
     "core/paper_status.py",
-    "core/schedule.py",
+    "curated/contracts/schedule.py",
     "core/scheduler_policy.py",
     "repositories/editions.py",
     "repositories/edition_lookup.py",
@@ -50,7 +50,6 @@ AUDITED_WALL_CLOCKS = frozenset(
     {
         "core/auth/sessions.py",
         "core/auth/provider.py",
-        "plugins/fullstory.py",
         "repositories/connections.py",
         "services/connections.py",
         "services/throttle.py",
@@ -59,26 +58,31 @@ AUDITED_WALL_CLOCKS = frozenset(
         "curated/probes/review.py",
         "curated/probes/editors_read.py",
         "fetch/budget.py",
+        "thedailytea_sdk/fullstory.py",
     }
 )
 
 
-def _wall_calls(relative: str) -> list[str]:
-    tree = ast.parse((APP / relative).read_text(encoding="utf-8"))
+def _wall_calls_in(path: Path, label: str) -> list[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     found: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
         if isinstance(func, ast.Name) and func.id == "utcnow":
-            found.append(f"{relative}:{node.lineno} utcnow()")
+            found.append(f"{label}:{node.lineno} utcnow()")
         elif isinstance(func, ast.Attribute) and func.attr in {"now", "today"}:
             owner = func.value
             if isinstance(owner, ast.Name) and owner.id in {"datetime", "date"}:
-                found.append(f"{relative}:{node.lineno} {owner.id}.{func.attr}()")
+                found.append(f"{label}:{node.lineno} {owner.id}.{func.attr}()")
             elif isinstance(owner, ast.Attribute) and owner.attr == "datetime":
-                found.append(f"{relative}:{node.lineno} {owner.attr}.{func.attr}()")
+                found.append(f"{label}:{node.lineno} {owner.attr}.{func.attr}()")
     return found
+
+
+def _wall_calls(relative: str) -> list[str]:
+    return _wall_calls_in(APP / relative, relative)
 
 
 CLOCK_CALLS = frozenset(
@@ -233,13 +237,16 @@ def test_decision_modules_never_read_the_wall_clock() -> None:
 
 
 def test_wall_clock_reads_survive_only_in_the_audited_non_press_modules() -> None:
+    sdk = APP.parent / "thedailytea_sdk"
     offenders: set[str] = set()
-    for path in sorted(APP.rglob("*.py")):
-        relative = path.relative_to(APP).as_posix()
-        if relative in DECISION_MODULES or relative == "services/clock.py":
-            continue
-        if _wall_calls(relative):
-            offenders.add(relative)
+    for root, prefix in ((APP, ""), (sdk, "thedailytea_sdk/")):
+        for path in sorted(root.rglob("*.py")):
+            relative = path.relative_to(root).as_posix()
+            if root is APP and (relative in DECISION_MODULES or relative == "services/clock.py"):
+                continue
+            label = f"{prefix}{relative}"
+            if _wall_calls_in(path, label):
+                offenders.add(label)
     assert offenders <= AUDITED_WALL_CLOCKS, sorted(offenders - AUDITED_WALL_CLOCKS)
 
 

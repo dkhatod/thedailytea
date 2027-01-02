@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.plugins.feedparse import parse_feed
+from thedailytea_sdk.feedparse import parse_feed
 
 MEDIA = "http://search.yahoo.com/mrss/"
 ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"

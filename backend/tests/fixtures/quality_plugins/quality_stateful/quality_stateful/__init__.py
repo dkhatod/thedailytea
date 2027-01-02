@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import FetchResult, Item
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import FetchResult, Item
 
 
 def _item(external_id: str, url: str) -> Item:

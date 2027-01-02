@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.plugins.sdk import FetchResult, SearchQuery, TypedFailure
+from thedailytea_sdk.sdk import FetchResult, SearchQuery, TypedFailure
 
 
 async def search(ctx, query: SearchQuery) -> list[dict]:

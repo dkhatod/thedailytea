@@ -15,13 +15,6 @@ from app.core.sources.identity import identity_keys
 from app.core.sources.settings import InvalidConfigError, validate_create
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeError
-from app.plugins.sdk import (
-    PreviewKind,
-    RenderedPage,
-    ScrapedPage,
-    ScrapeRecipe,
-    TypedFailure,
-)
 from app.schemas.source_preview import (
     PreviewItemOut,
     PreviewReason,
@@ -30,6 +23,13 @@ from app.schemas.source_preview import (
     SourceCapabilityOut,
     SourcePreviewOut,
     SourcePreviewRequest,
+)
+from thedailytea_sdk.sdk import (
+    PreviewKind,
+    RenderedPage,
+    ScrapedPage,
+    ScrapeRecipe,
+    TypedFailure,
 )
 
 logger = logging.getLogger("app.source_preview")
@@ -225,8 +225,8 @@ def _web_recipe_draft(
 ) -> tuple[dict[str, Any], list[PreviewItemOut], int] | None:
     try:
         from app.fetch.scrape import read_document, resolve_document
-        from app.plugins.recipe import recipe_from_config
         from app.services.recipe_outline import field_picks, item_candidates
+        from thedailytea_sdk.recipe import recipe_from_config
     except Exception:
         return None
     try:

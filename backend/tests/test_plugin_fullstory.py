@@ -15,8 +15,8 @@ from typing import Any, cast
 import httpx
 import pytest
 
-from app.plugins import fullstory
-from app.plugins.sdk import Item
+from thedailytea_sdk import fullstory
+from thedailytea_sdk.sdk import Item
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "stories"
 
@@ -349,7 +349,7 @@ SUMMARY_ONLY_FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 def test_an_entry_the_feed_only_summarises_survives_the_parser() -> None:
     """Without this, BBC's feed is 33 entries dropped before anyone can fetch them."""
-    from app.plugins.feedparse import parse_feed
+    from thedailytea_sdk.feedparse import parse_feed
 
     items = parse_feed(SUMMARY_ONLY_FEED, stories=True)
     assert isinstance(items, list) and len(items) == 1
@@ -359,7 +359,7 @@ def test_an_entry_the_feed_only_summarises_survives_the_parser() -> None:
 
 def test_an_entry_that_states_only_a_label_is_still_dropped() -> None:
     """Negative control: "Comments" is a label, not something to fetch a story for."""
-    from app.plugins.feedparse import parse_feed
+    from thedailytea_sdk.feedparse import parse_feed
 
     label = SUMMARY_ONLY_FEED.replace(
         b"One line of the story, which is all the feed states.", b"Comments"
@@ -369,7 +369,7 @@ def test_an_entry_that_states_only_a_label_is_still_dropped() -> None:
 
 def test_without_a_story_fetch_the_summary_only_entry_is_still_dropped() -> None:
     """Negative control: ADR-0010 §2 still holds for a source that will not fetch."""
-    from app.plugins.feedparse import parse_feed
+    from thedailytea_sdk.feedparse import parse_feed
 
     assert parse_feed(SUMMARY_ONLY_FEED) == []
 
@@ -446,7 +446,7 @@ async def test_fetched_page_without_an_extract_keeps_the_feed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unreadable page must not replace an excerpt with unknown site chrome."""
-    from app.plugins import feedparse
+    from thedailytea_sdk import feedparse
 
     monkeypatch.setattr(feedparse, "_extract_html", lambda *_args, **_kwargs: None)
     url = "https://example.test/news/ferry"

@@ -11,9 +11,9 @@ from __future__ import annotations
 from datetime import datetime
 from urllib.parse import urljoin
 
-from app.plugins.feedparse import html_to_blocks
-from app.plugins.recipe import field_value, recipe_from_config
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import html_to_blocks
+from thedailytea_sdk.recipe import field_value, recipe_from_config
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 
 def _published(value: str | None) -> datetime | None:

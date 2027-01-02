@@ -1,6 +1,6 @@
 ---
 governs: Makefile harness/harness.toml scripts/check_sizes.py
-verified: 2026-12-31
+verified: 2027-01-02
 ---
 
 # Instructions for The Daily Tea
@@ -29,7 +29,7 @@ Read the directory `AGENTS.md` first; the [task map](docs/README.md#start-by-tas
 
 - Every repository query takes `user_id`; another reader's resource returns 404, not 403.
 - `editions` and `item_versions` are append-only; never update either. Corrections append a version or a new edition.
-- Plugins import only the SDK (`app.plugins.sdk`); no internal services or database; network via `ctx.http`.
+- Plugins import only the SDK (`thedailytea_sdk.sdk`); no internal services or database; network via `ctx.http`.
 - Browser → SvelteKit → internal FastAPI. Never log secrets or item content; no private paths in docs or code.
 - Reasons are `{kind, code, params}`, never prose; every ranking, choice or refusal states its reason.
 - Owner unavailable: choose the most reversible in-scope option and note the durable assumption in its owning live doc. Silence is never approval for intent, contracts, scope, dependencies, security or money.

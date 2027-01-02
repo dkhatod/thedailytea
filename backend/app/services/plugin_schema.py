@@ -7,9 +7,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.builtin import BUILTIN_PLUGINS_DIR
-from app.plugins.manifest import ManifestError, load_manifest
 from app.repositories.plugins import get_manifest
 from app.services.plugins import SettingsUnavailableError
+from thedailytea_sdk.manifest import ManifestError, load_manifest
 
 
 def _builtin_config_schema(plugin_id: str) -> dict[str, Any] | None:

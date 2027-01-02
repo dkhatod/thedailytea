@@ -8,7 +8,8 @@ import io
 import pytest
 from PIL import Image, ImageDraw
 
-from app.core.subject_mask import MASK_COLUMNS, MIN_COVERAGE, available, subject_of
+from app.core.subject_mask import MIN_COVERAGE, available, subject_of
+from app.curated.contracts.picture_mask import MASK_COLUMNS
 
 pytestmark = pytest.mark.heavy
 

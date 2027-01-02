@@ -36,8 +36,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.plugins.feedparse import html_to_blocks
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import html_to_blocks
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 from .search import _USERNAME, _query
 from .search import match_url as match_url

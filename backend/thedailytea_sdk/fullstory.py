@@ -55,12 +55,12 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app.fetch.budget import next_check_after
-from app.plugins import story_pending
-from app.plugins.blocks import block_word_texts
-from app.plugins.feedparse import article_blocks, with_body_html
-from app.plugins.sdk import Item
-from app.plugins.story_text import _clean_block, _tidy, _with
+from thedailytea_sdk import story_pending
+from thedailytea_sdk.blocks import block_word_texts
+from thedailytea_sdk.budget import next_check_after
+from thedailytea_sdk.feedparse import article_blocks, with_body_html
+from thedailytea_sdk.sdk import Item
+from thedailytea_sdk.story_text import _clean_block, _tidy, _with
 
 #: When a feed body counts as a summary rather than the story.
 EXCERPT_WORDS = 300

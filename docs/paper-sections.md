@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/contracts/paper_sections.py backend/app/curated/contracts/procedural_section.py backend/app/curated/flow/section_routing.py backend/app/curated/facts/material_offers.py backend/app/plugins/materials.py backend/app/repositories/paper_sections.py backend/app/services/paper_sections.py backend/app/api/v1/paper_sections.py
-verified: 2027-01-01
+verified: 2027-01-02
 ---
 
 # Paper sections and routing

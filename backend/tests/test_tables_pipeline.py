@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.plugins.blocks import block_word_texts, html_to_blocks
-from app.plugins.feedparse import article_blocks
-from app.plugins.fullstory import _body_words, _clean_block
+from thedailytea_sdk.blocks import block_word_texts, html_to_blocks
+from thedailytea_sdk.feedparse import article_blocks
+from thedailytea_sdk.fullstory import _body_words, _clean_block
 
 FIXTURES = Path(__file__).parent / "fixtures" / "tables"
 LATENT_WORDS = 141  # stated fixture number: header + cells, counted below

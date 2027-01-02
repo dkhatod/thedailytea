@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from app.curated.contracts.composition_identity import build_section_identity
 from app.curated.contracts.presentation import presentation_digest
 from app.curated.contracts.procedural_section import (
     SectionConstraints,
@@ -15,6 +14,7 @@ from app.curated.contracts.procedural_section import (
 )
 from app.curated.flow.section_engine import compose_section
 from app.curated.flow.section_receipt import preview_receipt
+from app.curated.identity import build_section_identity
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 
 

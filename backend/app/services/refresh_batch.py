@@ -20,11 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.connections import ProviderApp
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage
 from app.services.ingest import run_ingest
 from app.services.ingest_result import IngestResult
 from app.services.refresh_defer import record_deferrals
 from app.services.refresh_wait import TaskWait, wait_for_sources
+from thedailytea_sdk.sdk import RenderedPage
 
 logger = logging.getLogger("app.refresh")
 

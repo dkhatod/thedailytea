@@ -103,7 +103,7 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 # The app is a backend package, not a PyPI distribution. This only exists so
 # `uv run` and Pyrefly resolve `app.*` imports from backend/.
-packages = ["backend/app"]
+packages = ["backend/app", "backend/thedailytea_sdk"]
 
 
 # =============================================================================
@@ -494,6 +494,13 @@ tests = [
   "backend/tests/test_plugin_fact_s1_witness.py",
 ]
 why = "test_plugin_fact_s1_witness copies and loads the fixture through PluginHost by path and runs ext check_folder; no import names the fixture's __init__.py"
+[[tool.tdt.visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/recipe_demo/**"
+tests = [
+  "scripts/tests/test_ext.py",
+  "scripts/tests/test_ext_direct_http.py",
+]
+why = "test_ext and test_ext_direct_http copy and load the scaffolded recipe fixture by path and compare it to the recipe template; no import names its __init__.py"
 [[tool.tdt.visibility.data_edges]]
 glob = "backend/tests/fixtures/plugins/recipe_procedure_demo/**"
 tests = [
@@ -1440,7 +1447,7 @@ ignore = [
 "harness/scenarios/run.py" = ["T20"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app"]
+known-first-party = ["app", "thedailytea_sdk"]
 
 
 [tool.deptry]
@@ -1457,14 +1464,14 @@ known-first-party = ["app"]
 # file, not a distribution.
 # DEP002 `psycopg` - the SQLAlchemy driver is chosen by URL scheme
 # (`postgresql+psycopg://`), never imported. `trafilatura` - loaded lazily by
-# name via `importlib.import_module` in app/plugins/feedparse.py. `brotli` -
+# name via `importlib.import_module` in thedailytea_sdk/feedparse.py. `brotli` -
 # used by fontTools when it writes woff2 at compose time. None is dead.
 # DEP003 `starlette`, `dotenv`, `numpy` - REAL findings, recorded rather than
 # fixed because declaring a dependency is the owner's call: backend/app imports
 # each directly while it arrives only through FastAPI, pydantic-settings and
 # onnxruntime, so a parent upgrade may take it away. The fix is one line per
 # package in [project].dependencies; deleting its entry below is the proof.
-known_first_party = ["app"]
+known_first_party = ["app", "thedailytea_sdk"]
 
 [tool.deptry.per_rule_ignores]
 DEP001 = ["compose_days"]
@@ -1549,7 +1556,7 @@ ignore-missing-imports = [
 
 
 [tool.importlinter]
-root_packages = ["app", "tools", "harness"]
+root_packages = ["app", "tools", "harness", "thedailytea_sdk"]
 
 # Architecture contracts (docs/ARCHITECTURE.md §5). Enforced by
 # `make verify-fast`. Each contract guards an invariant that is cheap to hold
@@ -1636,12 +1643,14 @@ forbidden_modules = [
   "app.curated.styles",
 ]
 
-# The engine's stages reach no app layer. `app.curated.probes` is deliberately not a source module:
-# the dev fixtures read `app.config` and `app.db` (`backend/app/curated/probes/outcomes.py`), the one
-# documented exception. The three `app.core` edges are the flow's measured imports, named so a new
-# edge reds; the private names among them are pinned in `backend/tests/test_curated_naming.py`.
-# The `Settings.compose_workers` width the app layer declares (`TDT_COMPOSE_WORKERS`) reaches
-# curated through `app.compose_families`, so no curated module imports `app.config`.
+# The engine's stages reach no app layer and no SDK. `app.curated.probes` is deliberately not a
+# source module: the dev fixtures read `app.config` and `app.db`
+# (`backend/app/curated/probes/outcomes.py`), the one documented exception. The three former
+# `app.core` edges now read the pure contracts (`contracts/schedule.py`, `contracts/picture_tones.py`,
+# `contracts/picture_mask.py`), so the contracts carry no `ignore_imports`; the private-name ratchet
+# is pinned in `backend/tests/test_curated_naming.py`. The `Settings.compose_workers` width the app
+# layer declares (`TDT_COMPOSE_WORKERS`) reaches curated through `app.compose_families`, so no
+# curated module imports `app.config`.
 [[tool.importlinter.contracts]]
 name = "The curated engine imports no app layer"
 type = "forbidden"
@@ -1665,11 +1674,6 @@ forbidden_modules = [
   "app.plugins",
   "app.repositories",
   "app.services",
-]
-ignore_imports = [
-  "app.curated.flow.accent -> app.core.picture_quality",
-  "app.curated.flow.draw -> app.core.subject_mask",
-  "app.curated.flow.furniture.end -> app.core.schedule",
 ]
 
 # The editor reads facts and contracts and states the editorial plan, nothing else: it knows no
@@ -1781,8 +1785,8 @@ forbidden_modules = [
 ]
 
 # §2.8: the flow pours with the typesetter. It reads the style as a validated contract,
-# never as data or code, and it never reaches facts, the editor or an app layer. The three
-# `app.core` edges are named exceptions on the same rule (see the engine contract above).
+# never as data or code, and it never reaches facts, the editor or an app layer. The pure
+# schedule, picture-tone and mask helpers live in `app.curated.contracts` (see the engine contract).
 [[tool.importlinter.contracts]]
 name = "The curated flow pours with the typesetter only"
 type = "forbidden"
@@ -1801,11 +1805,6 @@ forbidden_modules = [
   "app.curated.editor",
   "app.curated.critic",
   "app.curated.styles",
-]
-ignore_imports = [
-  "app.curated.flow.accent -> app.core.picture_quality",
-  "app.curated.flow.draw -> app.core.subject_mask",
-  "app.curated.flow.furniture.end -> app.core.schedule",
 ]
 
 # The compose job's recorders are bound at the entry points (`worker.py`, `main.py`,
@@ -1854,3 +1853,171 @@ ignore_imports = [
   "tools.test_visibility.route_map -> app.main",
   "tools.test_visibility.tests.test_visibility_home -> app.config",
 ]
+
+# --- The seven logical packages (split-readiness) ---------------------------
+# The repo stays one tree; the seven split-ready packages and their one-way dependencies are
+# declared here and in docs/ARCHITECTURE.md "Logical packages":
+#
+#   contracts  app.curated.contracts                 -> stdlib + pydantic only
+#   compiler   app.curated.{facts,editor,typeset,flow,critic,styles,runtime} -> contracts
+#   sdk        thedailytea_sdk                       -> stdlib + allowed libraries, no app layer
+#   backend    app.{api,services,repositories,models,core,fetch,platform,...} -> contracts, compiler, sdk
+#   plugins    plugins/*                             -> sdk only (scripts/ext.py check + package DAG tests)
+#   packs      backend/app/curated/packs             -> contracts data only (no Python modules)
+#   web        frontend/                             -> contract artifacts/HTTP only (no Python modules)
+#
+# These contracts enforce the Python edges a future split would otherwise discover at move time.
+[[tool.importlinter.contracts]]
+name = "Logical package DAG: contracts depends on nothing"
+type = "forbidden"
+source_modules = ["app.curated.contracts"]
+forbidden_modules = ["app.**", "thedailytea_sdk", "tools", "harness"]
+broken_contract_guidance = "Move the shared fact into app.curated.contracts; a contract imports stdlib and pydantic only."
+
+[[tool.importlinter.contracts]]
+name = "Logical package DAG: compiler depends only on contracts"
+type = "forbidden"
+broken_contract_guidance = "Move the pure helper into app.curated.contracts or the compiler; the compiler imports contracts only."
+source_modules = [
+  "app.curated.critic",
+  "app.curated.editor",
+  "app.curated.errors",
+  "app.curated.facts",
+  "app.curated.flow",
+  "app.curated.identity",
+  "app.curated.runtime",
+  "app.curated.style_pack_checks",
+  "app.curated.style_packs",
+  "app.curated.styles",
+  "app.curated.typeset",
+]
+forbidden_modules = [
+  "app.api",
+  "app.compose_families",
+  "app.config",
+  "app.config_backup",
+  "app.config_caps",
+  "app.config_connections",
+  "app.config_credit",
+  "app.config_env",
+  "app.config_policy",
+  "app.config_profiles",
+  "app.config_schedule",
+  "app.config_secrets",
+  "app.config_telemetry",
+  "app.core",
+  "app.curated.packs",
+  "app.curated.probes",
+  "app.db",
+  "app.db_targets",
+  "app.export_openapi",
+  "app.fetch",
+  "app.health_support",
+  "app.http_caching",
+  "app.http_compression",
+  "app.http_telemetry",
+  "app.log_redaction",
+  "app.logging_utils",
+  "app.main",
+  "app.migrations",
+  "app.models",
+  "app.onboarding",
+  "app.openapi_contract",
+  "app.ops",
+  "app.ops_admin",
+  "app.ops_jobs",
+  "app.platform",
+  "app.plugins",
+  "app.repositories",
+  "app.request_ids",
+  "app.schemas",
+  "app.services",
+  "app.telemetry",
+  "app.telemetry_boot",
+  "app.telemetry_cli",
+  "app.telemetry_kinds",
+  "app.telemetry_report",
+  "app.telemetry_retention",
+  "app.telemetry_stages",
+  "app.worker",
+  "app.worker_boot",
+  "app.worker_cli",
+  "app.worker_ingest",
+  "app.worker_jobs",
+  "app.worker_refresh",
+  "app.worker_source_telemetry",
+  "app.worker_telemetry",
+  "app.worker_turn",
+  "harness",
+  "thedailytea_sdk",
+  "tools",
+]
+
+[[tool.importlinter.contracts]]
+name = "Logical package DAG: the plugin SDK stands alone"
+type = "forbidden"
+source_modules = ["thedailytea_sdk"]
+forbidden_modules = ["app", "tools", "harness"]
+broken_contract_guidance = "Keep the SDK standalone: no app, tools or harness imports; backend and plugins consume thedailytea_sdk."
+
+[[tool.importlinter.contracts]]
+name = "Logical package DAG: backend depends only on contracts, compiler and sdk"
+type = "forbidden"
+broken_contract_guidance = "Backend depends on contracts, compiler and sdk; keep tooling and dev probes outside app."
+source_modules = [
+  "app.api",
+  "app.compose_families",
+  "app.config",
+  "app.config_backup",
+  "app.config_caps",
+  "app.config_connections",
+  "app.config_credit",
+  "app.config_env",
+  "app.config_policy",
+  "app.config_profiles",
+  "app.config_schedule",
+  "app.config_secrets",
+  "app.config_telemetry",
+  "app.core",
+  "app.db",
+  "app.db_targets",
+  "app.export_openapi",
+  "app.fetch",
+  "app.health_support",
+  "app.http_caching",
+  "app.http_compression",
+  "app.http_telemetry",
+  "app.log_redaction",
+  "app.logging_utils",
+  "app.main",
+  "app.migrations",
+  "app.models",
+  "app.onboarding",
+  "app.openapi_contract",
+  "app.ops",
+  "app.ops_admin",
+  "app.ops_jobs",
+  "app.platform",
+  "app.plugins",
+  "app.repositories",
+  "app.request_ids",
+  "app.schemas",
+  "app.services",
+  "app.telemetry",
+  "app.telemetry_boot",
+  "app.telemetry_cli",
+  "app.telemetry_kinds",
+  "app.telemetry_report",
+  "app.telemetry_retention",
+  "app.telemetry_stages",
+  "app.worker",
+  "app.worker_boot",
+  "app.worker_cli",
+  "app.worker_ingest",
+  "app.worker_jobs",
+  "app.worker_refresh",
+  "app.worker_source_telemetry",
+  "app.worker_telemetry",
+  "app.worker_turn",
+]
+forbidden_modules = ["tools", "harness", "app.curated.probes"]

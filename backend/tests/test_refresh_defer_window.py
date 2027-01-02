@@ -14,8 +14,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, cast
 
-from app.plugins import story_pending
 from app.services import refresh_defer
+from thedailytea_sdk import story_pending
 
 NOW = dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.UTC)
 

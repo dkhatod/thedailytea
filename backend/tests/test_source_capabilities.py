@@ -9,11 +9,11 @@ import httpx
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.manifest import ManifestError, load_manifest
-from app.plugins.sdk import SearchQuery, TypedFailure
 from app.schemas.source_preview import SourcePreviewRequest
 from app.services.source_capabilities import capabilities_from_manifest
 from app.services.source_preview_support import PreviewCache, _reason, _response
+from thedailytea_sdk.manifest import ManifestError, load_manifest
+from thedailytea_sdk.sdk import SearchQuery, TypedFailure
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "backend" / "tests" / "fixtures"

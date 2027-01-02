@@ -23,12 +23,12 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
-from app.plugins.manifest import PluginDeclarations
 from app.services.accessible_twin import TwinExportError, TwinProvenance
 from app.services.accessible_twin_epub import linear_edition_epub
 from app.services.artifact_verify import verify_inclusions
 from app.services.curated_facts import load_plugin_declarations
 from app.services.edition_artifacts import EditionArtifactUnavailable, open_edition
+from thedailytea_sdk.manifest import PluginDeclarations
 
 _EDITION = text(
     "SELECT id, number, local_date, composed_at, composition_plan, source_snapshot"

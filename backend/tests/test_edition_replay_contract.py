@@ -18,13 +18,13 @@ from app.curated.contracts.composition_identity import (
     RenditionMaterial,
     ReplayReason,
     ReplayReceipt,
-    build_section_identity,
 )
 from app.curated.contracts.edition_replay import (
     ReplayRecipe,
     recipe_digest,
     recipe_digest_of,
 )
+from app.curated.identity import build_section_identity
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 from app.repositories.edition_pool import PoolCandidate
 

@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from app.plugins.sdk import (
+from thedailytea_sdk.sdk import (
     FailureKind,
     FetchContext,
     FetchResult,

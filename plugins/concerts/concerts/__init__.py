@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.plugins.sdk import FetchResult, TypedFailure
+from thedailytea_sdk.sdk import FetchResult, TypedFailure
 
 from .calendar import fetch_calendar, match_calendar_url
 from .common import MAX_LOCATIONS, Location, collapse

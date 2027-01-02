@@ -8,12 +8,12 @@ that votes for it, and the page states why. Three answers, in order:
 - **from the picture** — otherwise the strongest chromatic swatch, by `chroma² · share^.3`,
   where only a picture that votes may enter (a story photograph; never a head shot, an icon,
   a logotype, a title card or an animation). A large low-chroma blue in the upper third is
-  sky and takes no part (the eye study, rule 2; `core.picture_quality`);
+  sky and takes no part (the eye study, rule 2; `contracts.picture_tones`);
 - **ink** — no chromatic winner: the page prints the house ink and says so.
 
 `vivid` is the swatch as printed (marks, rules, a ring); `deep` is the same hue walked down
 until it clears 4.5:1 on the house paper (a drop cap, a word, a numeral). Both come from one
-arithmetic (`core.picture_quality.tones_for`), so every scope states one pair.
+arithmetic (`contracts.picture_tones.tones_for`), so every scope states one pair.
 
 No consumer but the News read yet: the scopes are here so a show's poster, a channel's
 kicker and the day's mood all read one resolver rather than three.
@@ -26,11 +26,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.core.picture_quality import PAPER_HEX, _contrast_hex, _hex_rgb, _oklch, tones_for
-
 from ..contracts.blocks import Picture
 from ..contracts.common import Reason
 from ..contracts.picture_facts import PaletteCluster, PictureFacts
+from ..contracts.picture_tones import PAPER_HEX, _contrast_hex, _hex_rgb, _oklch, tones_for
 from ..contracts.style import Style
 
 #: Where the accent is spoken for: the piece, its show, its channel, or the whole day.

@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.curated.contracts.composition_identity import build_section_identity, identity_body_digest
+from app.curated.contracts.composition_identity import identity_body_digest
 from app.curated.contracts.edition_replay import (
     RecipeSection,
     RecipeSectionInput,
@@ -24,6 +24,7 @@ from app.curated.contracts.procedural_section import (
     SectionInput,
 )
 from app.curated.flow.section_engine import compose_sections
+from app.curated.identity import build_section_identity
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
 from app.services.composer_record import ComposerBindingError, check_binding
 from app.services.curated_recipe import sha256_prefixed
@@ -235,13 +236,13 @@ def test_section_compose_uses_real_edition_id_and_no_placeholder() -> None:
 
 
 def test_old_editorial_recipe_body_keeps_shape_without_section_key() -> None:
-    from app.curated.contracts.composition_identity import build_editorial_identity
     from app.curated.contracts.edition_replay import (
         RecipeEditionIdentity,
         RecipeEditorial,
         RecipeHistory,
         RecipeProfile,
     )
+    from app.curated.identity import build_editorial_identity
 
     _manifest, _contract, _preview, style = _loaded()
     editorial_identity = build_editorial_identity(

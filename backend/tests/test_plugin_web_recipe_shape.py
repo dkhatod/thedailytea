@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.sdk import ScrapedItem, ScrapedPage
+from thedailytea_sdk.sdk import ScrapedItem, ScrapedPage
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

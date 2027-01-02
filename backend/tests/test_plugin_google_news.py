@@ -16,9 +16,9 @@ import httpx
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext
 from tests.feeds import REPO_ROOT
+from thedailytea_sdk.sdk import TypedFailure
 
 FIXTURES = Path(__file__).parent / "fixtures" / "google_news"
 TOPIC = (FIXTURES / "topic.xml").read_bytes()

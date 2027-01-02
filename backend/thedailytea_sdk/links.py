@@ -1,6 +1,6 @@
 """An anchor is evidence, not a block kind: the link half of the HTML walk.
 
-Split out of `app.plugins.blocks`, which walks prose and owns the block set. A link is not
+Split out of `thedailytea_sdk.blocks`, which walks prose and owns the block set. A link is not
 a kind — nothing here scores, excludes or labels a block — it is a fact a block can carry
 beside its text: `links: [{text, href, standalone, at}]` (ADR-0010 amendment 01). So the
 anchor's own state machine (the open anchor, the text it wraps, the anchors seen since the

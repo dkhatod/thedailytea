@@ -1,6 +1,6 @@
 """A plugin's body blocks as contract blocks, and the two facts the set decides.
 
-A plugin emits the closed block set of `app/plugins/blocks.py` (ADR-0010):
+A plugin emits the closed block set of `thedailytea_sdk/blocks.py` (ADR-0010):
 paragraph, heading, quote, list, image, code. The contract's `BodyBlock` is that
 set with its own refusals, so the mapping is a rename, not a rule. Two rules are
 not a rename and live here:

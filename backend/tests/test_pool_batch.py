@@ -19,11 +19,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import PluginManifest
 from app.repositories.pool import PoolRepository
 from app.services.ingest import run_ingest
 from tests.compose_fixtures import seed_source
 from tests.support import app_settings, make_user
+from thedailytea_sdk.sdk import PluginManifest
 
 pytestmark = pytest.mark.slow
 

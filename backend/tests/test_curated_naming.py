@@ -5,10 +5,8 @@ Three facts about `backend/app/curated/` are cheap to hold now and silent when l
 - **one stem, one stage at a time**: a new duplicate module basename means a reader cannot tell
   from a traceback or an import line which stage owns the role. The table below is a ratchet — a
   new duplicate reds, and a removal lowers the list in the same commit.
-- **stages do not import private names from `app.core`**: `flow/accent.py` reaches three
-  underscore helpers from `app.core.picture_quality` today. The exception is named, and the count
-  may only fall; a new private edge reds. Public name imports stay allowed (the flow contract with
-  its three named ignores owns the `app.core` boundary in `pyproject.toml`).
+- **stages do not import private names from `app.core`**: the allow-list is empty now; a new
+  private edge reds, and the flow contract in `pyproject.toml` owns the `app.core` boundary.
 - **every stage is in the layers table or the named baseline**: the stages a reader has to be
   routed through (`flow`, `contracts`, `facts`) have a `CONTEXT.md` row in
   `docs/agent-context/README.md`; the remaining four are the baseline a new stage cannot join
@@ -47,9 +45,7 @@ NON_STAGE_DIRS = {"probes", "runtime"}
 ALLOWED_DUPLICATE_STEMS: dict[str, int] = {}
 
 #: Private `app.core` names a stage imports today: stage, module, names. Shrink-only.
-ALLOWED_PRIVATE_CORE: dict[tuple[str, str], tuple[str, ...]] = {
-    ("flow/accent.py", "app.core.picture_quality"): ("_contrast_hex", "_hex_rgb", "_oklch"),
-}
+ALLOWED_PRIVATE_CORE: dict[tuple[str, str], tuple[str, ...]] = {}
 
 #: Stages with no `CONTEXT.md` row in the layers table yet (the three most-confused stages got
 #: one first). A new stage cannot join this baseline; removing one lowers it.

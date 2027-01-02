@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.core.job_keys import dedupe_key
-from app.core.schedule import Schedule, next_slot, parse_schedule, parse_timezone
+from app.curated.contracts.schedule import Schedule, next_slot, parse_schedule, parse_timezone
 from app.repositories.profiles import ProfileRepository
 from app.repositories.scheduled_jobs import ActiveJob, ScheduledJobRepo
 from app.services.jobs import COMPOSE, INGEST

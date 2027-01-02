@@ -14,7 +14,13 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.schedule import Schedule, next_slot, parse_days, parse_time, parse_timezone
+from app.curated.contracts.schedule import (
+    Schedule,
+    next_slot,
+    parse_days,
+    parse_time,
+    parse_timezone,
+)
 from app.repositories.profiles import Profile, ProfileRepository
 from app.services.clock import resolve_now
 from app.services.paper_schedule import PaperSchedule as PaperSchedule

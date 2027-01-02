@@ -4,8 +4,8 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from app.plugins.sdk import ProviderCapabilities
 from app.services.ingest import run_ingest
+from thedailytea_sdk.sdk import ProviderCapabilities
 
 
 async def test_ingest_emits_fetch_and_storage_timings(monkeypatch):

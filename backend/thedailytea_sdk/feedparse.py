@@ -9,7 +9,7 @@ Moved here from the `rss` plugin unchanged (docs/plugins.md) so the `substack`
 plugin can share it: plugins may import the SDK, never each other.
 
 Like every SDK module, this imports the standard library and
-`app.plugins.sdk` only (`trafilatura` is loaded lazily, as before).
+`thedailytea_sdk.sdk` only (`trafilatura` is loaded lazily, as before).
 
 Parsing uses the standard library's ElementTree. Python's bundled expat
 refuses entity-expansion attacks, and ElementTree never fetches external
@@ -28,17 +28,17 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.parse import urlsplit
 
-from app.plugins import feedpicture
-from app.plugins.blocks import block_word_texts, html_to_blocks
-from app.plugins.feedads import (
+from thedailytea_sdk import feedpicture
+from thedailytea_sdk.blocks import block_word_texts, html_to_blocks
+from thedailytea_sdk.feedads import (
     AD_IMAGE_ALT,
     drop_orphan_images,
     prune_ads,
 )
-from app.plugins.feedads import (
+from thedailytea_sdk.feedads import (
     is_ad_marker as is_ad_marker,
 )
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 DC = "{http://purl.org/dc/elements/1.1/}"
@@ -177,7 +177,7 @@ def _summary(raw: str) -> str:
 
 # --- Extraction and the ad policy (ADR-0010) --------------------------------
 #
-# The block conversion itself is `app.plugins.blocks` (block set, the HTML walk, and the
+# The block conversion itself is `thedailytea_sdk.blocks` (block set, the HTML walk, and the
 # anchor's evidence beside the text). This module keeps the feed parsing, the extraction
 # that decides which text belongs to the article, and the policies on top of it.
 
@@ -374,7 +374,7 @@ def _belongs(block: dict[str, object], article_text: str) -> bool | None:
     """Whether a plain block is part of the article the extractor found.
 
     `None` means undecided: images are not decided here. Text membership never
-    auto-keeps a picture; the image policy (``app.plugins.feedads.drop_orphan_images``)
+    auto-keeps a picture; the image policy (``thedailytea_sdk.feedads.drop_orphan_images``)
     is the gate for pictures. A list belongs only when a majority of its items appear
     in the extracted article — one matching item no longer smuggles a promo
     list through. An empty or unreadable block is kept (fail open) so
@@ -480,7 +480,7 @@ def _image_card(body: list[dict[str, object]]) -> dict[str, object] | None:
     """The item card's picture: its address, its alt, and the figure's own words.
 
     A page prints the cutline and the credit in the figure under the headline, and the
-    harvest keeps them as `figcaption` (`app.plugins.blocks`). The card carries them on so
+    harvest keeps them as `figcaption` (`thedailytea_sdk.blocks`). The card carries them on so
     the lead picture states what the page states (`docs/picture-facts.md` §1). The alt is
     not one of them: an alt describes the picture, it never credits its maker.
     """

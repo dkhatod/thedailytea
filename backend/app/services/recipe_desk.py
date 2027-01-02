@@ -24,8 +24,6 @@ from typing import Any
 
 from app.core.errors import AppError
 from app.fetch.scrape import FetchedPage, ScrapeError, read_document, resolve_document
-from app.plugins.recipe import page_mode, page_url
-from app.plugins.sdk import TypedFailure
 from app.services.recipe_outline import field_picks, item_candidates
 from app.services.recipe_preview import (
     RecipePreviewError,
@@ -35,6 +33,8 @@ from app.services.recipe_preview import (
 )
 from app.services.recipe_tabs import TABS
 from app.services.text import squeeze
+from thedailytea_sdk.recipe import page_mode, page_url
+from thedailytea_sdk.sdk import TypedFailure
 
 # A probe resolves more than it shows: the per-field counts have to be true for
 # the first page of stories, not only for the ones in the clipping strip.

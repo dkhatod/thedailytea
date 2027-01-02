@@ -21,15 +21,15 @@ from app.fetch.policy import (
 )
 from app.fetch.render import RenderError, RenderService
 from app.fetch.stealth import ScraplingBackend, StealthUnavailable
-from app.plugins.sdk import (
+from app.services.fetch_policy import state_from_row
+from app.services.ingest import _render_for_policy
+from app.services.ingest_context import HostContext
+from thedailytea_sdk.sdk import (
     PluginManifest,
     ProviderCapabilities,
     RenderedPage,
     ScrapeRecipe,
 )
-from app.services.fetch_policy import state_from_row
-from app.services.ingest import _render_for_policy
-from app.services.ingest_context import HostContext
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = "93.184.215.14"

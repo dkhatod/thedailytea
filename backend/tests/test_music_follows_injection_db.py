@@ -14,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.music_follows import ArtistSnapshot
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import FollowedArtist, PluginManifest
 from app.services.ingest import run_ingest
 from app.services.music_follows import replace_follows
 from tests.compose_fixtures import seed_source
 from tests.support import make_user
+from thedailytea_sdk.sdk import FollowedArtist, PluginManifest
 
 pytestmark = pytest.mark.slow
 

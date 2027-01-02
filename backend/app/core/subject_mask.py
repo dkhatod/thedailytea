@@ -30,6 +30,8 @@ from pathlib import Path
 
 import numpy as np
 
+from app.curated.contracts.picture_mask import MASK_COLUMNS
+
 from .image_decode import decode_rgb
 from .subject_inference import infer
 
@@ -37,9 +39,6 @@ MODEL = Path(__file__).resolve().parent / "models" / "u2netp.onnx"
 
 #: The size the model reads. U-2-Net states 320x320, and the mask is resized back to the file.
 MODEL_PX = 320
-
-#: The mask a picture stores: this many columns, the rows its own shape asks for.
-MASK_COLUMNS = 32
 
 #: How many figures one picture may state. A poster layers type behind *the* figure; more than four
 #: is a crowd, and a crowd is a ground, not a subject.

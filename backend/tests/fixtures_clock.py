@@ -17,8 +17,8 @@ from itertools import count
 import pytest
 
 from app.core.papers import default_schedule
-from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import DEFAULT_POLICY
+from app.curated.contracts.schedule import compute_next_compose_at
 
 
 def _pinned_now() -> datetime:

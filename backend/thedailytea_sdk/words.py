@@ -1,11 +1,11 @@
 """The words of a block, every kind: one traversal, asked after the walk has finished.
 
-Split out of `app.plugins.blocks`, which walks HTML and owns the block set. What counts as
+Split out of `thedailytea_sdk.blocks`, which walks HTML and owns the block set. What counts as
 a block's reading words is not a property of the walk: the walk is over by the time anything
 asks, and two consumers ask the same question of the finished dict blocks — feed filtering
 (`feedparse`, three call sites) and full-story word counting (`fullstory`) — as do the table
 tests. So the traversal lives here, next to the closed list of keys it reads, and `blocks.py`
-re-exports it: `app.plugins.blocks.block_word_texts` is the name the SDK and both callers
+re-exports it: `thedailytea_sdk.blocks.block_word_texts` is the name the SDK and both callers
 already use (`docs/plugins.md` §2).
 
 A compound kind is one whose words live under a key of their own — a table's `header`, `rows`

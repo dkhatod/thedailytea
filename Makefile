@@ -286,7 +286,7 @@ ifeq ($(strip $(FILES)),)
 # NEW vs backend/vulture_baseline.txt (497 lines, 482 findings; data, shrinkable
 # by deleting code). 1.4 s warm, measured 16 Dec: a new unused def reds at
 # commit time, not the next night.
-	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+	uv run vulture backend/app backend/thedailytea_sdk backend/vulture_whitelist.py --min-confidence 100
 	uv run python scripts/vulture_ratchet.py
 # On failure, name the checker. On 15 Dec a laptop printed 60 errors from this line and CI printed
 # 57 from the same tree, and neither log said which pyrefly produced the count, so "the tree got
@@ -303,11 +303,11 @@ else
 # only when a changed file is under backend/app; a docs/scripts-only lane is told it was skipped,
 # never handed a bare green. Kept out of SCOPED_STATIC so sabotage discovery reads the linters
 # there unchanged.
-	@if [ -n "$(filter backend/app/%,$(FILES))" ]; then \
-		echo "verify-static (scoped): vulture @60 ratchet (FILES touches backend/app)"; \
+	@if [ -n "$(filter backend/app/%,backend/thedailytea_sdk/%,$(FILES))" ]; then \
+		echo "verify-static (scoped): vulture @60 ratchet (FILES touches backend/app or backend/thedailytea_sdk)"; \
 		uv run python scripts/vulture_ratchet.py; \
 	else \
-		echo "verify-static (scoped): vulture @60 ratchet skipped — no file in FILES is under backend/app"; \
+		echo "verify-static (scoped): vulture @60 ratchet skipped — no file in FILES is under backend/app or backend/thedailytea_sdk"; \
 	fi
 	@$(CONTRACT_CHECK) $(CALLER_BASE_ARG)
 endif
@@ -377,7 +377,7 @@ verify-contracts:
 # was swallowed in the python-changed arm and the gate fell through to `check_sizes` (the only
 # exit code), so every red ahead of this snippet stopped reddening the gate. Inside braces the
 # whole snippet is one command in the chain: a red ahead of it stops it.
-VULTURE_RATCHET_SCOPED = { touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi; }
+VULTURE_RATCHET_SCOPED = { touched="$$(git diff --name-only "$$base" -- backend/app backend/thedailytea_sdk)"; case " $$* " in *" backend/app/"*|*" backend/thedailytea_sdk/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app or backend/thedailytea_sdk)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app or backend/thedailytea_sdk"; fi; }
 LAYOUT_INVARIANTS_GATE = { touched="$$(git diff --name-only "$$base")"; if printf '%s\n' "$$touched" | grep -Eq '^(backend/app/curated/|styles/|scripts/layout_invariants.py|backend/tests/curated_layout_invariants_fixtures.py)'; then echo "verify-static-changed: layout-invariant calibration (curated/style diff)"; uv run python scripts/layout_invariants.py --fixtures || exit $$?; else echo "verify-static-changed: layout-invariant calibration skipped — no curated/style file changed"; fi; }
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \

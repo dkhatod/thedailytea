@@ -14,7 +14,6 @@ import pytest
 
 from app.core.paywall import BodyState, PaywallState, Verdict, verdict
 from app.plugins.host import PluginHost
-from app.plugins.sdk import TypedFailure
 from tests.feeds import REPO_ROOT, feed
 from tests.test_plugin_substack import (
     FEED_URL,
@@ -25,6 +24,7 @@ from tests.test_plugin_substack import (
 from tests.test_plugin_substack import (
     substack as substack,  # the shared fixture; also a re-export for pytest
 )
+from thedailytea_sdk.sdk import TypedFailure
 
 # --- Signed in: the reader's own login reads paid posts in full (ADR-0044) ---------
 

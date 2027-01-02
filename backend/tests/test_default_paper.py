@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.papers import default_schedule
-from app.core.schedule import compute_next_compose_at
+from app.curated.contracts.schedule import compute_next_compose_at
 
 
 @pytest.mark.parametrize("timezone", ["UTC", "America/New_York", "Asia/Kolkata"])

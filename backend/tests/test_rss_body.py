@@ -1,6 +1,6 @@
 """The feed HTML-to-blocks converter (ADR-0010). No network.
 
-It moved from the RSS plugin into the SDK (`app.plugins.feedparse`,
+It moved from the RSS plugin into the SDK (`thedailytea_sdk.feedparse`,
 docs/plugins.md) unchanged; these tests did not change with it.
 """
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.plugins import feedparse
+from thedailytea_sdk import feedparse
 
 
 @pytest.fixture(scope="module")

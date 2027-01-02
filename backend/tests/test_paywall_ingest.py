@@ -28,12 +28,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.paywall import Verdict, classify, verdict
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import PluginManifest
 from app.repositories.editions import EditionReadRepo
 from app.services.ingest import run_ingest
 from app.services.ingest_store import CONTENT_HASH_VERSION
 from tests.compose_fixtures import link_source, seed_profile, seed_source
 from tests.support import make_user
+from thedailytea_sdk.sdk import PluginManifest
 
 pytestmark = pytest.mark.slow
 

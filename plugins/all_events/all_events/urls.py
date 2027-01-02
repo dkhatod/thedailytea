@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
-from app.plugins.sdk import UrlMatch
+from thedailytea_sdk.sdk import UrlMatch
 
 _CITY = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _HOST = re.compile(r"^(?:www\.)?(?:[a-z0-9-]+\.)*allevents\.in$")

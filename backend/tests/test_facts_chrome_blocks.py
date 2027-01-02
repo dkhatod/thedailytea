@@ -409,7 +409,7 @@ def test_a_page_written_in_divs_keeps_its_paragraph_breaks() -> None:
     digest line landed in the middle of the writer's sentences and the whole paragraph
     was furniture.
     """
-    from app.plugins.blocks import html_to_blocks
+    from thedailytea_sdk.blocks import html_to_blocks
 
     raw = html_to_blocks(
         "<div><div>The city woke to sirens, and the airport closed its western runway "
@@ -435,7 +435,7 @@ def test_a_page_written_in_divs_keeps_its_paragraph_breaks() -> None:
 
 def test_a_div_inside_a_list_item_does_not_split_the_item() -> None:
     """A list item is one item whatever divs it holds."""
-    from app.plugins.blocks import html_to_blocks
+    from thedailytea_sdk.blocks import html_to_blocks
 
     raw = html_to_blocks("<ul><li><div>Atlanta</div></li><li><div>Austin</div></li></ul>")
     assert [(block["kind"], block.get("items")) for block in raw] == [

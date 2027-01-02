@@ -14,10 +14,10 @@ from app.core.music_follows import (
     merge_follows,
 )
 from app.plugins.host import LoadedPlugin, PluginHost
-from app.plugins.sdk import FollowedArtist
 from app.services.ingest import HostContext
 from app.services.music_follows import resolve_import
 from app.services.musicbrainz import ArtistCandidate, ArtistRecord
+from thedailytea_sdk.sdk import FollowedArtist
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONCERTS = Path(__file__).parent / "fixtures" / "concerts"
@@ -140,8 +140,8 @@ async def test_text_csv_and_fake_adapter_produce_identical_rows_and_consumer_out
 
 def test_consumers_never_branch_on_adapter_provenance_or_provider() -> None:
     host_files = [
-        "backend/app/plugins/sdk.py",
-        "backend/app/plugins/manifest.py",
+        "backend/thedailytea_sdk/sdk.py",
+        "backend/thedailytea_sdk/manifest.py",
         "backend/app/services/ingest.py",
         "backend/app/services/ingest_context.py",
         "backend/app/services/music_follows.py",

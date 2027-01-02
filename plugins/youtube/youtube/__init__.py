@@ -43,8 +43,8 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 from .durations import DURATION_CONCURRENCY as DURATION_CONCURRENCY
 from .durations import DURATION_SOURCE as DURATION_SOURCE

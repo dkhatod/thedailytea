@@ -14,8 +14,8 @@ from typing import Any, cast
 
 import httpx
 
-from app.plugins import fullstory
-from app.plugins.sdk import Item
+from thedailytea_sdk import fullstory
+from thedailytea_sdk.sdk import Item
 
 AT = dt.datetime(2026, 12, 17, 7, 0, tzinfo=dt.UTC)
 

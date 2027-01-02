@@ -21,7 +21,6 @@ from app.core.music_follows import (
     replace_follows as replace_core,
 )
 from app.core.music_import import parse_import_text
-from app.plugins.sdk import FollowedArtist
 from app.repositories.music_follows import (
     MusicFollowsReadRepository,
     MusicFollowsWriteRepository,
@@ -31,6 +30,7 @@ from app.services.musicbrainz import (
     ArtistDirectory,
     ArtistRecord,
 )
+from thedailytea_sdk.sdk import FollowedArtist
 
 
 class InvalidMusicFollowsError(AppError):

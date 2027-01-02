@@ -13,8 +13,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from app.plugins.errors import ManifestError
-from app.plugins.manifest import (
+from thedailytea_sdk.errors import ManifestError
+from thedailytea_sdk.manifest import (
     PluginDeclarations,
     declarations_from_manifest,
     load_manifest,

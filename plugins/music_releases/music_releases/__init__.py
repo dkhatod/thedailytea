@@ -7,8 +7,8 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import FetchResult, FollowedArtist, Item, TypedFailure
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import FetchResult, FollowedArtist, Item, TypedFailure
 
 LISTENBRAINZ_FRESH = "https://api.listenbrainz.org/1/explore/fresh-releases/"
 MUSICBRAINZ_GROUPS = "https://musicbrainz.org/ws/2/release-group"

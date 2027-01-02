@@ -18,8 +18,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from app.plugins.sdk import ScrapeField
 from app.services.text import squeeze
+from thedailytea_sdk.sdk import ScrapeField
 
 if TYPE_CHECKING:  # the parser is a lazy import everywhere in the host
     from scrapling import Selector

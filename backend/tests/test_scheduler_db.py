@@ -20,8 +20,8 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.schedule import compute_next_compose_at
 from app.core.scheduler_policy import SchedulerPolicy
+from app.curated.contracts.schedule import compute_next_compose_at
 from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.services.jobs import INGEST, enqueue

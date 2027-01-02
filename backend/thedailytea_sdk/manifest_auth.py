@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from app.plugins.errors import ManifestError
+from thedailytea_sdk.errors import ManifestError
 
 _VALID_AUTH_PROVIDERS = ("spotify",)
 _KNOWN_AUTH_FIELDS = frozenset({"provider", "label", "benefit", "help"})

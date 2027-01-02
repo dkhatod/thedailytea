@@ -12,12 +12,12 @@ import pytest
 from app.fetch import build_client
 from app.fetch.policy import SAFE, STEALTH, WARNING_VERSION, effective_policy
 from app.fetch.render import RenderError
-from app.plugins.manifest import ManifestError, load_manifest
-from app.plugins.sdk import PluginManifest, ProviderCapabilities
 from app.services.feed_discovery import InvalidDiscoveryUrlError, discover_feeds
 from app.services.fetch_policy import decision_for_source, state_from_row
 from app.services.ingest import _client_for_policy, _render_for_policy
 from app.services.source_capabilities import capabilities_from_manifest
+from thedailytea_sdk.manifest import ManifestError, load_manifest
+from thedailytea_sdk.sdk import PluginManifest, ProviderCapabilities
 
 PUBLIC = "93.184.215.14"
 RSS = b"""<rss version="2.0"><channel><title>T</title>

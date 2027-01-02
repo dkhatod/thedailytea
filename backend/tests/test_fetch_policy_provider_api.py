@@ -13,8 +13,8 @@ from app.fetch import build_client
 from app.fetch.client import rebuild_client
 from app.fetch.scope import PROVIDER_API, is_provider_api
 from app.plugins.host import PluginHost
-from app.plugins.sdk import FollowedArtist
 from app.services.ingest import HostContext
+from thedailytea_sdk.sdk import FollowedArtist
 
 PUBLIC = "93.184.215.14"
 NOW = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)

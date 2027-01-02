@@ -1,7 +1,7 @@
 """`next_compose_at` owner (docs/composition-engine.md; TASK-0006 rule L).
 
 **Written before the implementation** (TDD, TASK-DK0003). One function owns
-the computation (`app.core.schedule`): the scheduler and every schedule write call
+the computation (`app.curated.contracts.schedule`): the scheduler and every schedule write call
 it. Schedules are stored in the owner's timezone ("7am on weekdays" means
 their 7am). A bad timezone is skipped and logged, not a crash (principle 4:
 fail small) — the function returns `None` and the caller records why.
@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.core.schedule import compute_next_compose_at
+from app.curated.contracts.schedule import compute_next_compose_at
 
 
 def schedule(**overrides: object) -> dict[str, object]:

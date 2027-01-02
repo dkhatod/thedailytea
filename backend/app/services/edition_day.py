@@ -13,7 +13,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core.errors import AppError
-from app.core.schedule import parse_timezone
+from app.curated.contracts.schedule import parse_timezone
 
 
 class EditionDateUnavailable(AppError):

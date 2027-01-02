@@ -12,8 +12,8 @@ import json
 import re
 from urllib.parse import quote, urlsplit
 
-from app.plugins.feedparse import http_failure
-from app.plugins.sdk import Item, TypedFailure
+from thedailytea_sdk.feedparse import http_failure
+from thedailytea_sdk.sdk import Item, TypedFailure
 
 # A feed lists about 20 posts; the archive's newest 50 always covers them.
 # The host accepts at most 25 and refuses an `offset` at all (checked

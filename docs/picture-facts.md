@@ -20,7 +20,7 @@ All vision passes run locally on CPU via `onnxruntime` and Pillow (no cloud visi
   - `of(picture).affordance`: first refusal, whether the picture was measured, and why it states no numbers.
   - A `Picture` carries its identity fields and one `facts: PictureFacts` record; a measurement is never a top-level key on `Picture`.
   - `picture.kind` (`photograph`, `video still`, `key art`, ...), `picture.caption` (credit stripped), `picture.credit`, and `picture.credit_label`. All three text fields are `None` when the source states none; `alt` never supplies them.
-- **Body pictures:** The plugin SDK preserves `<figcaption>` as `figcaption` (`app/plugins/blocks.py`). `facts.body_pictures.essay_pictures(blocks, lead)` returns `BodyPicture` records (`picture`, `caption`, `credit`, `position`, `dedupe_key`, `unmeasured_reason`).
+- **Body pictures:** The plugin SDK preserves `<figcaption>` as `figcaption` (`backend/thedailytea_sdk/blocks.py`). `facts.body_pictures.essay_pictures(blocks, lead)` returns `BodyPicture` records (`picture`, `caption`, `credit`, `position`, `dedupe_key`, `unmeasured_reason`).
 - **Deduplication:** One photograph states one record — a lead copy or repeat at another size or host width form (`?w=640`, `,w_1456,`, `-640x427`) shares `photo_key` and creates no second record.
 - **`unmeasured_reason` values:** `refused` (cost), `skipped` (already read), or `absent` (no file).
 

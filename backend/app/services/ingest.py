@@ -30,7 +30,6 @@ from app.fetch.policy import STEALTH, FetchPolicyDecision
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage, TypedFailure
 from app.repositories.errors import NotFoundError
 from app.repositories.pool import PoolRepository
 from app.repositories.source_defer import SourceDeferRepository
@@ -45,6 +44,7 @@ from app.services.music_follows import plugin_follows
 from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
+from thedailytea_sdk.sdk import RenderedPage, TypedFailure
 
 logger = logging.getLogger("app.ingest")
 _DETAIL_MAX = 200

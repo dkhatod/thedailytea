@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from asyncio import to_thread
 
-from app.plugins.feedpages import next_page_url
-from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed
-from app.plugins.sdk import FetchResult, Item, TypedFailure
+from thedailytea_sdk.feedpages import next_page_url
+from thedailytea_sdk.feedparse import FEED_ACCEPT, http_failure, parse_feed
+from thedailytea_sdk.sdk import FetchResult, Item, TypedFailure
 
 #: Pages one run reads of a paged feed; the rest stays queued in `ctx.state["paging_next"]`.
 RSS_MAX_PAGES = 3

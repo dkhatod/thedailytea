@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed
-from app.plugins.sdk import (
+from thedailytea_sdk.feedparse import FEED_ACCEPT, http_failure, parse_feed
+from thedailytea_sdk.sdk import (
     FetchResult,
     SearchCandidate,
     SearchQuery,

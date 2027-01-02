@@ -22,8 +22,8 @@ from app.plugins.quality import (
     observe_plugin,
     valid_config_schema,
 )
-from app.plugins.sdk import PluginManifest
 from app.repositories.plugins import upsert_loaded
+from thedailytea_sdk.sdk import PluginManifest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 

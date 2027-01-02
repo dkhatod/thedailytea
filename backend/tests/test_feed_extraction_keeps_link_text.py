@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 from typing import Any, cast
 
-from app.plugins.feedparse import _links_as_text, article_blocks
+from thedailytea_sdk.feedparse import _links_as_text, article_blocks
 
 FILLER = "<p>" + "The story runs long enough to read as an article, " * 8 + "</p>"
 LINK_ONLY = '<p><a href="https://longreads.example/the-vanishing-river">The Vanishing River</a></p>'

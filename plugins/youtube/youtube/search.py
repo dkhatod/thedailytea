@@ -6,7 +6,7 @@ import json
 import re
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from app.plugins.sdk import SearchCandidate, SearchQuery, TypedFailure, UrlMatch
+from thedailytea_sdk.sdk import SearchCandidate, SearchQuery, TypedFailure, UrlMatch
 
 SITE = "https://www.youtube.com"
 API = "https://www.googleapis.com/youtube/v3"

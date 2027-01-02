@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.manifest import ManifestError, load_manifest
 from app.services.plugin_schema import plugin_config_schema
+from thedailytea_sdk.manifest import ManifestError, load_manifest
 
 VALID = """
 id = "demo"

@@ -20,7 +20,7 @@ import colorsys
 import math
 from collections import Counter
 
-from app.curated.contracts.common import printable_tones
+from .common import printable_tones
 
 #: The side of the palette thumbnail and the number of buckets it is quantised to. A small
 #: copy of the whole frame, not a crop: a night colour must come from every pixel of the art.

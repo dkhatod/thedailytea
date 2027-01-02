@@ -34,8 +34,8 @@ from ext_lib.model import (  # noqa: E402  # pyrefly: ignore[missing-import]
     finding,
 )
 
-from app.plugins.errors import ManifestError  # noqa: E402
-from app.plugins.manifest import load_manifest  # noqa: E402
+from thedailytea_sdk.errors import ManifestError  # noqa: E402
+from thedailytea_sdk.manifest import load_manifest  # noqa: E402
 
 RECIPE_REL = Path("scripts/ext_recipe/source")
 EXAMPLE_REL = Path("backend/tests/fixtures/plugins/recipe_demo")
@@ -44,11 +44,11 @@ RECIPE_DIR = ROOT / RECIPE_REL
 EXAMPLE_DIR = ROOT / EXAMPLE_REL
 PLUGIN_ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 PLUGIN_SDK_MODULES = (
-    "app.plugins.sdk",
-    "app.plugins.feedparse",
-    "app.plugins.feedpages",
-    "app.plugins.fullstory",
-    "app.plugins.recipe",
+    "thedailytea_sdk.sdk",
+    "thedailytea_sdk.feedparse",
+    "thedailytea_sdk.feedpages",
+    "thedailytea_sdk.fullstory",
+    "thedailytea_sdk.recipe",
 )
 DB_MODULES = ("sqlalchemy", "psycopg", "psycopg2", "asyncpg", "alembic")
 DIRECT_HTTP_SYMBOLS: dict[str, str] = {
@@ -119,13 +119,14 @@ def _forbidden_import(module: str) -> str | None:
     root = module.split(".", 1)[0]
     if root in DB_MODULES:
         return f"imports {module!r}, a database driver"
+    allowed = any(
+        module == permitted or module.startswith(f"{permitted}.")
+        for permitted in PLUGIN_SDK_MODULES
+    )
     if module == "app" or module.startswith("app."):
-        allowed = any(
-            module == permitted or module.startswith(f"{permitted}.")
-            for permitted in PLUGIN_SDK_MODULES
-        )
-        if not allowed:
-            return f"imports {module!r}, outside the plugin SDK"
+        return f"imports {module!r}, outside the plugin SDK"
+    if (module == "thedailytea_sdk" or module.startswith("thedailytea_sdk.")) and not allowed:
+        return f"imports {module!r}, outside the plugin SDK"
     return None
 
 

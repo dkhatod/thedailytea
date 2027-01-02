@@ -1,6 +1,6 @@
 """The table kind: parse a `<table>` to one compound block, and lay out its grid.
 
-Split out of `app.plugins.blocks`, which walks prose. A table is a kind with its own
+Split out of `thedailytea_sdk.blocks`, which walks prose. A table is a kind with its own
 state machine (open table, rows, cells, spans, bands) and its own materialisation onto
 the grid, so the prose walk should not carry it: `blocks.py` mixes `TableParse` in and
 hands it the three parser callbacks (`_table_data`, `_table_start`, `_table_end`), each
@@ -11,7 +11,7 @@ Nested tables flatten: an inner table's cell words join the outer cell (with the
 kept, never dropped) — the nested shape is the stated refusal, the words are not.
 
 The words a table holds travel under `header`/`rows`/`cells`, never flattened into a
-paragraph, so `block_word_texts` in `app.plugins.words` (the traversal `feedparse` filtering
+paragraph, so `block_word_texts` in `thedailytea_sdk.words` (the traversal `feedparse` filtering
 and `fullstory` counting use) sees them.
 """
 
@@ -26,7 +26,7 @@ class TableParse:
     A table and a paragraph are two states of **one** walk: the same `handle_*`
     callbacks, the same bold and anchor counters. So this is a mixin, not a
     collaborator: the walk's four inline counters (`_bold`, `_bold_chars`, `_href`,
-    `_link_text` — the last two owned by `app.plugins.links`) are read and moved by
+    `_link_text` — the last two owned by `thedailytea_sdk.links`) are read and moved by
     both states, and a separate object would need a host protocol to hand each of them
     over. Every attribute below is table-scoped, so mixing it in cannot collide with a
     counter that belongs to the walk or to the anchors.

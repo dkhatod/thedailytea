@@ -19,8 +19,8 @@ from typing import Any
 import pytest
 import trafilatura
 
-from app.plugins import feedparse
-from app.plugins.blocks import html_to_blocks
+from thedailytea_sdk import feedparse
+from thedailytea_sdk.blocks import html_to_blocks
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 STORIES = {

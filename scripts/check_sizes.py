@@ -70,6 +70,7 @@ BUDGETS = ROOT / "scripts" / "size_budgets.json"
 #: Product code only. Each entry is (root, suffix, ceiling).
 SCOPES = (
     ("backend/app", ".py", 700),
+    ("backend/thedailytea_sdk", ".py", 700),
     ("backend/tests", ".py", 700),
     ("backend/migrations", ".py", 700),
     ("frontend/src", ".svelte", 1900),

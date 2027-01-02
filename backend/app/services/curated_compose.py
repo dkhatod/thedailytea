@@ -43,7 +43,6 @@ from app.curated.flow.picture_binding import require_proven_pictures
 from app.curated.flow.placement_errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
-from app.plugins.manifest import PluginDeclarations
 from app.repositories.curated_history import CuratedHistoryRepo, CuratedMemory
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.repositories.profile_desks import DeskChoice, ProfileDeskRepository
@@ -58,6 +57,7 @@ from app.services.curated_record import (
     stored_plans,
 )
 from app.services.paper_desks import editor_choices
+from thedailytea_sdk.manifest import PluginDeclarations
 
 if TYPE_CHECKING:
     from app.services.curated_recipe import EditorialRecipeBasis

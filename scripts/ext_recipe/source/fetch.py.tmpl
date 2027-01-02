@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed
-from app.plugins.sdk import FetchResult, TypedFailure
+from thedailytea_sdk.feedparse import FEED_ACCEPT, http_failure, parse_feed
+from thedailytea_sdk.sdk import FetchResult, TypedFailure
 
 
 async def fetch(ctx, config: dict[str, object]) -> FetchResult:

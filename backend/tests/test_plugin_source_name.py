@@ -16,10 +16,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.plugins.feedparse import parse_feed
 from app.plugins.host import PluginHost
-from app.plugins.sdk import Item, TypedFailure
 from app.services.ingest import HostContext
+from thedailytea_sdk.feedparse import parse_feed
+from thedailytea_sdk.sdk import Item, TypedFailure
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)

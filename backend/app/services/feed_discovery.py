@@ -26,11 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.fetch import STEALTH, build_client
 from app.fetch.render import RenderService
 from app.fetch.robots import robots_rules
-from app.plugins.feedparse import parse_feed
-from app.plugins.sdk import TypedFailure
 from app.services.discovery_url import InvalidDiscoveryUrlError as InvalidDiscoveryUrlError
 from app.services.discovery_url import normalize_discovery_url
 from app.services.fetch_policy import resolve_effective_policy
+from thedailytea_sdk.feedparse import parse_feed
+from thedailytea_sdk.sdk import TypedFailure
 
 MAX_PROBES = 10
 MAX_SAMPLES = 5

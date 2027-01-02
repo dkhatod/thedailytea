@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from app.plugins.host import PluginHost
-from app.plugins.recipe import recipe_from_config
-from app.plugins.sdk import ScrapedItem, ScrapedPage, TypedFailure
+from thedailytea_sdk.recipe import recipe_from_config
+from thedailytea_sdk.sdk import ScrapedItem, ScrapedPage, TypedFailure
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

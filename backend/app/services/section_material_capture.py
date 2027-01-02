@@ -25,7 +25,6 @@ from app.curated.facts import FactsError, StoredVersion
 from app.curated.facts.material_offers import offer_from_declared, offer_from_facts
 from app.curated.flow.section_routing import route_materials
 from app.plugins.builtin import BUILTIN_PLUGINS_DIR
-from app.plugins.manifest import PluginDeclarations
 from app.plugins.materials import (
     MaterialDeclarationError,
     declaration_for,
@@ -35,6 +34,7 @@ from app.repositories.edition_pool import PoolRead
 from app.repositories.editions import EditionReadRepo
 from app.repositories.paper_sections import PaperSourceLink
 from app.services.curated_facts import facts_with_memo
+from thedailytea_sdk.manifest import PluginDeclarations
 
 
 @dataclass(frozen=True)

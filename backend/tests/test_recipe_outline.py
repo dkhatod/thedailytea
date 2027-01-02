@@ -12,9 +12,9 @@ import pathlib
 import pytest
 
 from app.fetch.scrape import read_document, resolve_document
-from app.plugins.recipe import recipe_from_config
-from app.plugins.sdk import ScrapeRecipe, TypedFailure
 from app.services.recipe_outline import field_picks, item_candidates
+from thedailytea_sdk.recipe import recipe_from_config
+from thedailytea_sdk.sdk import ScrapeRecipe, TypedFailure
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "recipes"
 

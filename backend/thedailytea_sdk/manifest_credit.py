@@ -12,8 +12,8 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
-from app.plugins.errors import ManifestError
-from app.plugins.sdk import PluginCredit
+from thedailytea_sdk.errors import ManifestError
+from thedailytea_sdk.sdk import PluginCredit
 
 _MAX_TEXT = 200
 _MAX_URL = 500

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.plugins.manifest import (
+from thedailytea_sdk.manifest import (
     SDK_VERSION,
     ManifestError,
     load_manifest,

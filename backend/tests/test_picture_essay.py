@@ -12,7 +12,7 @@ from app.curated.facts.body import cleaned
 from app.curated.facts.body_pictures import essay_pictures, rung_of
 from app.curated.facts.pictures import sized
 from app.curated.styles import load_style
-from app.plugins.blocks import html_to_blocks
+from thedailytea_sdk.blocks import html_to_blocks
 
 LEAD = "https://cdn.example.test/photos/tehran-320x214.jpg"
 
@@ -202,7 +202,7 @@ Credit: United Launch Alliance</figcaption>
 
 def test_the_lead_picture_states_the_caption_and_credit_the_page_prints() -> None:
     from app.curated.facts.pictures import lead_picture
-    from app.plugins.feedparse import _image_card
+    from thedailytea_sdk.feedparse import _image_card
 
     card = _image_card(html_to_blocks(LEAD_HTML))
     assert card is not None

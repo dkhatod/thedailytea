@@ -8,9 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.curated.facts.adapters import ADAPTERS as FACT_ADAPTERS
-from app.plugins.errors import ManifestError
 from app.plugins.host import LoadedPlugin, PluginHost
-from app.plugins.manifest import load_manifest
 from app.plugins.quality import (
     RULES,
     SHARED_WORKER_TRUST_BOUNDARY,
@@ -20,6 +18,8 @@ from app.plugins.quality import (
     observe_plugin,
 )
 from app.services.plugin_quality import source_quality
+from thedailytea_sdk.errors import ManifestError
+from thedailytea_sdk.manifest import load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 QUALITY_PLUGINS = Path(__file__).resolve().parent / "fixtures" / "quality_plugins"
@@ -183,8 +183,8 @@ def test_a_new_plugin_earns_tiers_from_its_own_files(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (package / "__init__.py").write_text(
-        "from app.plugins.feedparse import http_failure\n"
-        "from app.plugins.sdk import FetchResult\n"
+        "from thedailytea_sdk.feedparse import http_failure\n"
+        "from thedailytea_sdk.sdk import FetchResult\n"
         "async def fetch(ctx, config: dict[str, object]) -> FetchResult:\n"
         "    ctx.state['cursor'] = 'next'\n"
         "    response = await ctx.http.get(str(config['url']))\n"
