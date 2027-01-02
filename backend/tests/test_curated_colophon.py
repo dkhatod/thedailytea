@@ -597,7 +597,10 @@ def test_two_reasons_on_one_page_print_one_page_label() -> None:
     rows = _accents(
         STYLE,
         [
-            (15, Reason(kind="layout", code="room.tier", params={"tier": "quiet", "lead_weight": 2})),
+            (
+                15,
+                Reason(kind="layout", code="room.tier", params={"tier": "quiet", "lead_weight": 2}),
+            ),
             (15, Reason(kind="layout", code="room.ground.no_picture", params={})),
         ],
     )

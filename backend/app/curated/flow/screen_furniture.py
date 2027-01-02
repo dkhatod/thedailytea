@@ -66,9 +66,7 @@ def cell_caption(
             size -= 2
             continue
         full = _lines(title, measure, size, cut, 0.0, limit=None, balanced=True)
-        lines = _lines(
-            title, measure, size, cut, 0.0, limit=limit, ellipsis=True, balanced=True
-        )
+        lines = _lines(title, measure, size, cut, 0.0, limit=limit, ellipsis=True, balanced=True)
         if not lines:
             return 0, [], cut, "none"
         mode = "channel-cut" if len(full) > limit else "channel"
