@@ -102,7 +102,7 @@ def hole_depth(page: Page, frame: Frame, ended: set[int], min_share: float) -> i
     whether the page is empty. `unserved` is that refusal named as data.
     """
     foot = frame.height_px - frame.margin_bottom_px
-    if page.air or page.n not in ended:
+    if page.n not in ended:
         return None
     if any(one.end_mark is not None for one in page.primitives):
         return None
