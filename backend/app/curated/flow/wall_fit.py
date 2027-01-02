@@ -9,10 +9,9 @@ while a line is still free. The procedure in `flow/wall.py` keeps the layout and
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from math import ceil
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import content_size, of
@@ -28,16 +27,6 @@ from .screen_furniture import CHANNEL_PX, PAD_PX, cut_of, size_of
 from .screen_furniture import at as place_at
 from .screen_picture import at as screen_at
 from .stills import weight_of
-
-
-@dataclass(frozen=True)
-class _Slot:
-    """A crop slot's box, as `whole_fit` reads it: origin, width and height."""
-
-    x: int
-    y: int
-    w: int
-    h: int
 
 
 def _picture(
@@ -63,8 +52,8 @@ def _picture(
     reason.extend(screen.reasons)
     drawn = (screen.x, screen.y, screen.w, screen.h)
     scale = screen.scale
-    slot = _Slot(0, 0, drawn[2], drawn[3])
-    whole = whole_fit(picture, slot, None)  # type: ignore[arg-type]
+    slot = Box(0, 0, drawn[2], drawn[3])
+    whole = whole_fit(picture, slot, None)
     if whole is not None:
         (whole_x, whole_y, whole_w, whole_h) = whole.box
         drawn = (

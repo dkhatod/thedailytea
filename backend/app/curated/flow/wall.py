@@ -196,7 +196,7 @@ def wall(
                 band_floor_px=band_floor,
             )
 
-        def row_summary(indices: list[int], legacy_frames):
+        def row_summary(indices: list[int], legacy_frames: list[tuple[int, int, int, int] | None]):
             rows: dict[int, list[int]] = {}
             for local, frame_box in enumerate(legacy_frames):
                 if frame_box is not None:
@@ -218,10 +218,11 @@ def wall(
                         )
                     ),
                 )
-                actual = max(
-                    legacy_frames[local][3]
-                    for local in locals_in_row  # type: ignore[index]
-                )
+                actual = 0
+                for local in locals_in_row:
+                    frame = legacy_frames[local]
+                    if frame is not None:
+                        actual = max(actual, frame[3])
                 if actual < expected - 1:
                     full_ok = False
                 else:
@@ -366,10 +367,9 @@ def wall(
     if measured:
         assignment = {index: index for index, one in enumerate(frames) if one is not None}
     else:
-        order = sorted(
-            (index for index, one in enumerate(frames) if one is not None),
-            key=lambda index: -(frames[index][2] * frames[index][3]),  # type: ignore[index]
-        )
+        seated = [(index, one) for index, one in enumerate(frames) if one is not None]
+        seated.sort(key=lambda pair: -(pair[1][2] * pair[1][3]))
+        order = [index for index, _one in seated]
         taken: set[int] = set()
         for index, still in enumerate(stills):
             if frames[index] is None:
