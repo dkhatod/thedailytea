@@ -55,7 +55,6 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "scripts/tests/test_script_cli_imports.py",
         "scripts/reachable_pins.json",
         "frontend/src/lib/settingsV5/generated/styleRows.ts",
-        "frontend/src/lib/generated/kindPolicy.ts",
         "frontend/src/lib/curated/curated-fonts.css",
         "frontend/static/fonts/curated/shipped-assets-pins.json",
         "openapi.json",
@@ -80,7 +79,6 @@ def test_manifest_is_canonical_and_covers_every_writer() -> None:
         "union",
     }
     assert classes[derive_manifest.STYLE_ROWS] == "tree"
-    assert classes[derive_manifest.KIND_ROWS] == "tree"
     assert classes[derive_manifest.CURATED_FONTS] == "tree"
     assert classes[derive_manifest.CURATED_ASSET_PINS] == "tree"
     assert classes[derive_manifest.SCHEMA_DOC] == "section"

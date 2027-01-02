@@ -79,7 +79,7 @@ Nothing prunes automatically during compose. One plan pickle is ~305 MB, so pref
 
 | Class | Examples | Who writes it |
 |---|---|---|
-| `tree` | Concepts, inventory, reachable pins, size budgets, `styleRows.ts`, `kindPolicy.ts`, `curated-fonts.css`, `shipped-assets-pins.json` | `rederive.py` (integration) |
+| `tree` | Concepts, inventory, reachable pins, size budgets, `styleRows.ts`, `curated-fonts.css`, `shipped-assets-pins.json` | `rederive.py` (integration) |
 | `line` | `PINNED_*` / `EXPECTED` lines in the two pin tests | `rederive.py` (hand lines stay source-owned) |
 | `codegen` | `openapi.json`, `frontend/src/lib/api/generated/client.ts` | `make docs-openapi` (checked by `make docs-drift`) |
 | `section` | `docs/schema.md` §3 (`GENERATED-DDL` markers) | `scripts/gen_schema_doc.py` (DB at Alembic head; exit `2` if unreachable) |
