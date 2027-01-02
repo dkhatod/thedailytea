@@ -294,7 +294,7 @@
   "backend/tests/test_curated_procedural_section.py": "capability-based section contract, plugin dynamic capabilities, blocker fixes and capability tests",
   "backend/tests/test_curated_procedural_section_capabilities.py": "reason coverage behavior test asserts plan non-null for typed access",
   "backend/tests/test_curated_procedural_section_layout.py": "section packs add shared front-door helpers and section contract rows",
-  "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: ground collision and hidden-word contract tests (F-005/F-006)",
+  "backend/tests/test_curated_room.py": "fix-composer-layout-followup-1: ground collision and hidden-word contract tests (F-005/F-006) | K1 L1/C1/K1 wave: colophon page-label grouping witness within the 700-line ceiling",
   "backend/tests/test_curated_room_identity.py": "fix-composer-layout-followup-1: room printed-id and full-headline regression (F-001/F-002)",
   "backend/tests/test_curated_screen_print.py": "Picture flat-key legacy cull: canonical PictureFacts/PictureCapacity/facts_for fixtures replace flat-key construction and model_copy remapping | fix-composer-layout-followup-5: wall strip label gap/prefix and content-aspect witness",
   "backend/tests/test_curated_screening_still.py": "Picture flat-key legacy cull: canonical PictureFacts/PictureCapacity/facts_for fixtures replace flat-key construction and model_copy remapping",
