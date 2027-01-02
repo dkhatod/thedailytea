@@ -612,7 +612,9 @@ def _compose_at(
     more = more_pages(style, display, facts, owed, frame, tables, first=first_more)
     if more:
         if plan.desks:
-            closing = more_ending(style, frame, more[-1], goodbye)
+            closing = more_ending(
+                style, frame, more[-1], goodbye, plan=display, facts=facts, cuts=tables
+            )
             more = [*more[:-1], closing]
         else:
             pages, closing = move_close(pages, more[-1], frame)

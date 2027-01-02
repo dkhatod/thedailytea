@@ -151,6 +151,8 @@ def _build_more_pages(
     cue_parts, cue_owners = more_cue(style, work, cuts, colophon_page, thin=thin)
     cue = _Unit(tuple(cue_parts), tuple(cue_owners))
     continued = _continued(style, work, cuts)
+    head_top = head.height()
+    cont_top = continued.height()
     show_coming = bool(plan.coming_up) and bool(plan.desks)
     coming_parts, coming_owners = (
         more_coming(style, plan, facts, work, cuts) if show_coming else ((), ())
@@ -173,8 +175,8 @@ def _build_more_pages(
             - _px_label(style, "more.colophon.gap_px")
         )
 
-    room = room_for(head.height())
-    continued_room = room_for(continued.height())
+    room = room_for(head_top)
+    continued_room = room_for(cont_top)
     why = next(
         (
             entry.reason.params.get("why")
@@ -201,14 +203,10 @@ def _build_more_pages(
     left = _units(style, plan, facts, entries, work, cuts, thin=thin)
     if note is not None:
         left.append(note)
-    full_room = (
-        work.height_px
-        - work.margin_top_px
-        - work.margin_bottom_px
-        - max(head.height(), continued.height())
-    )
+    first_full = work.height_px - work.margin_top_px - work.margin_bottom_px - head_top
+    cont_full = work.height_px - work.margin_top_px - work.margin_bottom_px - cont_top
     width = work.columns_px[0] if len(work.columns_px) > 1 else work.content_px
-    column_top = max(head.height(), continued.height())
+    column_top = cont_top
     kickers: dict[str, _Unit] = {}
 
     def kicker_of(source: str) -> _Unit:
@@ -220,14 +218,16 @@ def _build_more_pages(
         left,
         head,
         continued,
-        full_room,
+        cont_full,
         room,
         len(work.columns_px),
         work.height_px - work.margin_bottom_px - END_FOOT_AIR_PX - work.margin_top_px,
-        column_top,
+        head_top,
         kicker_of=kicker_of,
         tail_limit=continued_room,
-        tail_top=continued.height(),
+        tail_top=cont_top,
+        first_limit=first_full,
+        cont_top=cont_top,
     )
     if planned is not None:
         return [
@@ -240,9 +240,7 @@ def _build_more_pages(
                 n=first + index,
                 cue=cue if index == len(planned) - 1 else None,
                 coming=coming if index == len(planned) - 1 else None,
-                column_top=(
-                    continued.height() if index > 0 and index == len(planned) - 1 else column_top
-                ),
+                column_top=cont_top if index > 0 else head_top,
             )
             for index, (page_head, columns_parts) in enumerate(planned)
         ]
@@ -251,11 +249,11 @@ def _build_more_pages(
         page_head = head if not pages else _continued(style, work, cuts)
         columns_parts, carried = _pour(left, room, len(work.columns_px))
         if not any(columns_parts) or (carried and len(carried) == len(left)):
-            full_parts, full_carry = _pour(left, full_room, len(work.columns_px))
+            full_parts, full_carry = _pour(left, cont_full, len(work.columns_px))
             if full_carry and any(full_parts) and len(full_carry) < len(left):
                 columns_parts, carried = full_parts, full_carry
         elif carried:
-            full_parts, full_carry = _pour(left, full_room, len(work.columns_px))
+            full_parts, full_carry = _pour(left, cont_full, len(work.columns_px))
             if full_carry and any(full_parts) and len(full_carry) < len(carried):
                 columns_parts, carried = full_parts, full_carry
         if not any(columns_parts) or (carried and len(carried) == len(left)):
@@ -264,7 +262,7 @@ def _build_more_pages(
             need = unit.height() + _held_height(left[1:], unit.hold if unit.starts else 0)
             raise FlowError(
                 f"nothing fits More page {first + len(pages)}: row {item} needs {need}px, "
-                f"column has {full_room}px"
+                f"column has {cont_full}px"
             )
         left = carried
         pages.append(
