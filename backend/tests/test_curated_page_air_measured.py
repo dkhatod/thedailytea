@@ -110,13 +110,9 @@ REASON = "the measured corpus is absent; harness-local/corpus/measured is not ca
 MEASURED = {
     # The page-end band fill (PR #510 wave tip) closed all but one undeclared-air body page on
     # this night (before: pages 14, 21, 22, 29); the numbers are re-read after the fill.
-    "day-2026-12-01-refetched": (
-        (34, 0.262, 190),
-    ),
+    "day-2026-12-01-refetched": ((34, 0.262, 190),),
     # All but one page closed here too (before: pages 6, 15, 23, 29, 30).
-    "day-2026-11-30-refetched": (
-        (7, 0.398, 343),
-    ),
+    "day-2026-11-30-refetched": ((7, 0.398, 343),),
 }
 
 
