@@ -34,12 +34,13 @@ from app.curated.typeset import Cut
 from . import column_fill, spine
 from .block_parts import Part
 from .cell_parts import already_on_a_page, render_block, shift
-from .column_items import box_of, item_words, picture_aspect, quote_of, src_key
+from .column_items import box_of, item_words, picture_aspect, quote_of
 from .columns import Item
 from .desk_format import has_still
 from .makeup_row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .makeup_row import _sentences as sentences_of
 from .measure.block_layout import height_of
+from .page_filler_state import note_drawn
 from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 from .placement_errors import FlowError
 from .spine import FOOT_RULE_PX, Measured, foot_rule, moved, without_tail_rule
@@ -132,6 +133,7 @@ class PageFiller:
         self.remaining: list[str] = [one for one in self.ids if one in self.facts]
         self.page = 0
         self.printed: list[str] = []
+        self._added_drawn: set[str] = set()
 
     # --- what the pour asks ---------------------------------------------------------------
 
@@ -489,9 +491,7 @@ class PageFiller:
 
     def note_drawn(self, parts: Sequence[Part]) -> None:
         """Note the pictures this cell draws, so no cell on a later page draws one again."""
-        for part in parts:
-            if part.type == "picture" and part.src:
-                self.drawn.add(src_key(part.src))
+        note_drawn(self, parts)
 
     def _close(self, room_px: int, seen: Sequence[str] = ()) -> Measured | None:
         """The band that closes the foot: a row whose standfirst fills the room in sentences."""

@@ -61,10 +61,8 @@ def _restore_filler(filler: PageFiller, state: tuple) -> None:
     filler.printed = list(printed)
     filler.page = page
     filler.still_refused = list(refused)
-    filler.drawn.clear()
-    filler.drawn.update(drawn)
-    filler.fill_lines.clear()
-    filler.fill_lines.update(fill_lines)
+    filler.drawn = set(drawn)
+    filler.fill_lines = dict(fill_lines)
     if isinstance(filler, CrownedFiller):
         filler.crowned = list(crowned or [])
         filler.companions = list(companions or [])
