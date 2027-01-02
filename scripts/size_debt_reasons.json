@@ -574,5 +574,6 @@
   "backend/tests/test_plugin_fact_s2_contract.py": "A1 contract tests cover declared form/shape/procedure and ranking/data refusals within the 700-line ceiling",
   "backend/app/curated/contracts/wall_spec.py": "Measured wall fit fields: frame-keyed caption height and portrait floor, strip label tracking/short word/title fit; defaults preserve page.covers",
   "backend/app/curated/flow/contact_sheet.py": "Measured wall fit: portrait-floor row check and caption-height-aware row scaling with readable floor, legacy path preserved",
-  "backend/app/curated/flow/stills.py": "Still carries content_px so the board reads the content frame whole_fit prints (pillarbox/letterbox); direct Still default keeps legacy"
+  "backend/app/curated/flow/stills.py": "Still carries content_px so the board reads the content frame whole_fit prints (pillarbox/letterbox); direct Still default keeps legacy",
+  "backend/app/curated/flow/wall.py": "Measured wall fit split left wall.py 545 lines (base 667) with wall_fit.py new module; import re-export seam keeps _content_aspect on wall for tests"
 }
