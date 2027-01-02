@@ -14409,28 +14409,6 @@
         ],
         "title": "FieldStatusOut"
       },
-      "FrameBox": {
-        "properties": {
-          "width_px": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0,
-            "title": "Width Px"
-          },
-          "height_px": {
-            "type": "integer",
-            "exclusiveMinimum": 0.0,
-            "title": "Height Px"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "width_px",
-          "height_px"
-        ],
-        "title": "FrameBox",
-        "description": "The page box of the frame this plan belongs to, in the plan's own pixels.\n\nA style names its frames as data rows (paper.json and the token sheet grid); a plan\ncarries the measured box so the reader draws a new frame without a hardcoded table.\nAbsent on frozen plans stored before the field existed, which the reader measures from\ntheir primitives."
-      },
       "HexColour": {
         "type": "string"
       },
@@ -17428,27 +17406,6 @@
           "frame_id": {
             "type": "string",
             "title": "Frame Id"
-          },
-          "frame_box": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FrameBox"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "style_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Style Id"
           },
           "palette": {
             "$ref": "#/components/schemas/Palette"
