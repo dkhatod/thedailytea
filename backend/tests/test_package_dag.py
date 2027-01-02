@@ -165,6 +165,47 @@ def test_the_seven_logical_packages_are_declared_and_existing_contracts_kept() -
     assert rows == set(PACKAGES), rows
 
 
+def _app_package_names() -> set[str]:
+    app = ROOT / "backend" / "app"
+    return {
+        "app." + (path.stem if path.suffix == ".py" else path.name)
+        for path in app.iterdir()
+        if path.name not in ("__init__.py", "__pycache__", "curated")
+        and (path.is_dir() or path.suffix == ".py")
+    }
+
+
+def _compiler_source_names() -> set[str]:
+    curated = ROOT / "backend" / "app" / "curated"
+    return {
+        "app.curated." + (path.stem if path.suffix == ".py" else path.name)
+        for path in curated.iterdir()
+        if path.name not in ("__init__.py", "__pycache__", "contracts", "packs", "probes")
+        and (path.is_dir() or path.suffix == ".py")
+    }
+
+
+def test_dag_contracts_cover_every_app_module_from_the_tree() -> None:
+    contracts = {row["name"]: row for row in _contracts()}
+    compiler = contracts["Logical package DAG: compiler depends only on contracts"]
+    backend = contracts["Logical package DAG: backend depends only on contracts, compiler and sdk"]
+    backend_sources = _app_package_names()
+    compiler_sources = _compiler_source_names()
+    assert set(compiler["source_modules"]) == compiler_sources
+    assert set(backend["source_modules"]) == backend_sources
+    compiler_forbidden = set(compiler["forbidden_modules"])
+    expected_forbidden = backend_sources | {
+        "app.curated.packs",
+        "app.curated.probes",
+        "thedailytea_sdk",
+        "tools",
+        "harness",
+    }
+    assert expected_forbidden <= compiler_forbidden, sorted(expected_forbidden - compiler_forbidden)
+    assert not (compiler_forbidden & (compiler_sources | {"app.curated.contracts"}))
+    assert {"tools", "harness", "app.curated.probes"} <= set(backend["forbidden_modules"])
+
+
 def test_curated_stages_import_no_app_core_or_sdk_layer() -> None:
     stages = ("facts", "editor", "typeset", "flow", "critic", "styles", "runtime")
     bad: list[tuple[str, str]] = []
