@@ -157,7 +157,7 @@ def _label_word(spec: WallSpec, item: ItemFacts, channels: Mapping[str, int]) ->
 
 def _wrapped_label(style: Style, word: str, width: int, size: int, spec: WallSpec) -> list:
     cut = cut_of(style, spec.meta_type, fallback="row-meta")
-    return _lines(word, max(1, width), max(1, size), cut, 0.0, limit=None)
+    return _lines(word, max(1, width), max(1, size), cut, 0.0, limit=None, balanced=True)
 
 
 def _strip(
@@ -246,6 +246,7 @@ def _strip(
                 0.0,
                 limit=title_rows,
                 ellipsis=True,
+                balanced=True,
             )
             for item, cell_w in zip(items, cell_ws, strict=True)
         ]

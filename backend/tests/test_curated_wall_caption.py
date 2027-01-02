@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.curated.flow.screen_furniture import cell_caption
 from app.curated.flow.wall import wall
 from tests.wall_fixtures import FORM_DESK, videos, walled_style
 
@@ -39,3 +40,20 @@ def test_every_wall_screen_prints_its_title_at_the_read_floor() -> None:
     assert not missing, f"{len(missing)} wall screens print no title"
     assert all(one.size_px is not None and one.size_px >= floor for one in titles)
     assert all(" ".join(line.text for line in one.lines).strip() for one in titles)
+
+
+def test_a_wall_caption_never_strands_a_one_word_last_line() -> None:
+    """Balanced caption wrapping keeps every tail with a word beside it (C1)."""
+    style = walled_style(FORM_DESK)
+    row = style.desk_row("clips")
+    assert row is not None and row.wall is not None
+    item = videos(1)[0].model_copy(
+        update={"title": "Couple\u2019s DIY-Renovated 40sqm/431sqft Amsterdam Home"}
+    )
+    tails = []
+    for width in range(120, 320, 8):
+        for height in (100, 118, 130):
+            _size, lines, _cut, mode = cell_caption(style, item, width, height, row.wall)
+            if mode == "channel" and len(lines) > 1 and len(lines[-1].split()) == 1:
+                tails.append((width, height, lines))
+    assert not tails, tails

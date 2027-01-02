@@ -49,6 +49,18 @@
 	const mask = $derived(maskSrc(primitive, pictures));
 	const ground = $derived(primitive.role === 'ground');
 	const whole = $derived(primitive.picture_scale?.fit === 'whole');
+	// Whole-fit draws the content frame: a file whose aspect diverges from its content box
+	// (Shorts pillarbox, letterbox still) is cropped to the content; a bar-less whole fit
+	// keeps contain (box and file aspect already agree).
+	const wholeFit = $derived.by(() => {
+		if (!whole) return undefined;
+		const native = primitive.picture_scale?.native_px;
+		if (!native || !native[0] || !native[1]) return 'contain';
+		const fileAspect = native[0] / native[1];
+		const boxAspect = primitive.h_px > 0 ? primitive.w_px / primitive.h_px : fileAspect;
+		const divergence = Math.abs(fileAspect - boxAspect) / Math.max(fileAspect, boxAspect);
+		return divergence > 0.02 ? 'cover' : 'contain';
+	});
 	const groundFit = $derived(primitive.picture_scale?.fit ?? 'cover');
 	const groundPosition = $derived.by(() => {
 		const focal = marks?.focal ?? marks?.fill_focal ?? null;
@@ -136,7 +148,7 @@
 		<img
 			class="curated-image"
 			style:object-position={focal}
-			style:object-fit={whole ? 'contain' : undefined}
+			style:object-fit={wholeFit}
 			src={imageSrc ?? ''}
 			alt={primitive.alt ?? ''}
 			loading={eager ? 'eager' : 'lazy'}
