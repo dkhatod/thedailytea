@@ -1598,7 +1598,21 @@
         "mullion_px": 3,
         "caption": "lower_third",
         "timecode": true,
-        "size_floor": 0.4
+        "size_floor": 0.4,
+        "caption_fit_share": 1.0,
+        "caption_px_by_frame": {
+          "a4": 64,
+          "phone": 64
+        },
+        "portrait_floor_px": {
+          "a4": 65,
+          "phone": 36
+        },
+        "label_gap_px": 4,
+        "strip_label_lines": 1,
+        "strip_label_tracking_px": -0.4,
+        "strip_fit_title": true,
+        "strip_short_word": "CH {number:02d}"
       },
       "feature": {
         "plane": "plane.watch",

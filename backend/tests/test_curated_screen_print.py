@@ -602,9 +602,9 @@ def test_a_strip_meets_its_style_floor_fills_its_measure_and_wraps_labels_in_two
         tape,
         foot_px=11,
         channels=channel_numbers(tape),
-        box=(22, 701, 346, 83),
+        box=(22, 701, 346, 120),
         top=701,
-        height_px=83,
+        height_px=120,
         spec=spec,
         reason=reasons,
     )
@@ -624,7 +624,7 @@ def test_a_strip_meets_its_style_floor_fills_its_measure_and_wraps_labels_in_two
     ]
     assert len(labels) == 3
     for one in labels:
-        assert len(one.lines) <= 2, (one.lines, one.w_px)
+        assert len(one.lines) == 1, (one.lines, one.w_px)
     ordered = sorted(labels, key=lambda one: one.x_px)
     span = ordered[-1].x_px + ordered[-1].w_px - ordered[0].x_px
     assert span >= 344, f"strip cells span {span} of the 346px measure"
