@@ -20,8 +20,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
 REFUSED, NOT_MEASURED = 1, 2
-DELTA_EXPLICIT_KINDS = frozenset({"declared-sync", "explicit"})
-BLOB_RE = re.compile(r"^[0-9a-f]{7,40}$")
+STRICT_DELTA_KEYS = ("reviewed_parent", "delta_files", "delta_receipt")
+LEGACY_DELTA_KEYS = ("files", "derived_files", "semantic_blobs", "kind")
 PIN_KEY_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=")
 
 
@@ -301,26 +301,29 @@ def _strip_pins(path: str, text: str) -> str:
     )
 
 
-def _declared_delta(meta: dict[str, Any], path: str, tip_blob: str | None) -> dict[str, Any] | None:
-    semantic = meta.get("delta_semantic_blobs")
-    declared = meta.get("delta_files")
-    evidence = meta.get("delta_evidence")
-    kind = str(meta.get("delta_kind") or "").strip()
-    if isinstance(semantic, dict) and path in semantic and tip_blob:
-        value = str(semantic[path]).strip().lower()
-        if BLOB_RE.match(value) and (
-            tip_blob.lower() == value or (len(value) >= 7 and tip_blob.lower().startswith(value))
-        ):
-            return {"kind": "semantic_blob", "declared_blob": value, "delta_kind": kind or None}
-    if (
-        isinstance(declared, list)
-        and path in {str(x).strip() for x in declared}
-        and isinstance(evidence, str)
-        and evidence.strip()
-        and kind in DELTA_EXPLICIT_KINDS
+def delta_meta_refusal(meta: Any, review: dict[str, Any] | None = None) -> list[str]:
+    if not isinstance(meta, dict):
+        return ["delta"]
+    nested = (review or {}).get("delta")
+    if nested is not None and not isinstance(nested, dict):
+        return ["delta"]
+    nested = nested or {}
+    bad = {key for key in meta | nested if key not in STRICT_DELTA_KEYS}
+    if review is not None:
+        bad |= {
+            key
+            for key in review
+            if key != "delta"
+            and (key.startswith("delta_") or key in LEGACY_DELTA_KEYS)
+            and key not in STRICT_DELTA_KEYS
+        }
+    if meta and not (
+        isinstance(meta.get("reviewed_parent"), str)
+        and meta["reviewed_parent"].strip()
+        and isinstance(meta.get("delta_receipt"), dict)
     ):
-        return {"kind": kind, "evidence": evidence.strip()[:200]}
-    return None
+        bad.add("delta_receipt")
+    return sorted(bad)
 
 
 def _line_diff_is_pinned(root: Path, base: str, head: str, path: str) -> bool:
@@ -405,9 +408,9 @@ def source_equivalence(
                 continue
             paths.append(path)
         paths = sorted(set(paths))
-        meta = gates[num].get("delta") or {}
+        refused = delta_meta_refusal(gates[num].get("delta") or {})
         files: dict[str, Any] = {}
-        preserved = True
+        preserved = not refused
         for path in paths:
             reviewed = blob(root, head, path)
             tip = blob(root, final_tip, path)
@@ -416,6 +419,11 @@ def source_equivalence(
                 "wave_tip_blob": tip,
                 "status": "exact" if reviewed == tip else "mismatch",
             }
+            if refused:
+                entry["status"] = "mismatch"
+                entry["reason"] = "legacy_delta_declarations_refused"
+                files[path] = entry
+                continue
             if reviewed != tip:
                 kind = derive_manifest.ownership_class(path)
                 head_text = show_text(root, head, path)
@@ -448,21 +456,16 @@ def source_equivalence(
                 if entry["status"] == "mismatch" and kind == derive_manifest.UNION:
                     preserved = False
                 elif entry["status"] == "mismatch":
-                    declared = _declared_delta(meta, path, tip)
-                    if declared is not None:
-                        entry["status"] = "declared_delta"
-                        entry["declaration"] = declared
+                    merged = _base_merge_blob(root, base, head, path, merge_cache)
+                    if merged is not None and merged == tip:
+                        entry["status"] = "base_merge_exact"
+                        entry["base_merge_blob"] = merged
+                        entry["note"] = (
+                            "merge-tip blob equals clean base+PR merge; "
+                            "PR hunks preserved with base-only changes"
+                        )
                     else:
-                        merged = _base_merge_blob(root, base, head, path, merge_cache)
-                        if merged is not None and merged == tip:
-                            entry["status"] = "base_merge_exact"
-                            entry["base_merge_blob"] = merged
-                            entry["note"] = (
-                                "merge-tip blob equals clean base+PR merge; "
-                                "PR hunks preserved with base-only changes"
-                            )
-                        else:
-                            preserved = False
+                        preserved = False
             files[path] = entry
         report["prs"][str(num)] = {
             **{

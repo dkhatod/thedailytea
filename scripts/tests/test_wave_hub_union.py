@@ -479,7 +479,7 @@ def test_wave_build_refuses_hub_union_ledger_conflicts(
     assert rel in caught.value.message
 
 
-def test_union_mismatch_is_not_covered_by_declared_delta(tmp_path: Path) -> None:
+def test_union_mismatch_refused_with_legacy_delta_metadata(tmp_path: Path) -> None:
     root, origin, _base = twm._repo(tmp_path)
     base = tse._advance_base(root, origin, {"docs/composition-packs.md": COMP_BASE})
     h1 = twm._branch(
@@ -541,4 +541,4 @@ def test_union_mismatch_is_not_covered_by_declared_delta(tmp_path: Path) -> None
     for num in ("1", "2"):
         row = eq["prs"][num]["source_files"]["docs/composition-packs.md"]
         assert row["status"] == "mismatch"
-        assert "declaration" not in row and "base_merge_blob" not in row
+        assert row["reason"] == "legacy_delta_declarations_refused"
