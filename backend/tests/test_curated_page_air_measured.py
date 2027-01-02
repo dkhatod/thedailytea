@@ -108,18 +108,14 @@ REASON = "the measured corpus is absent; harness-local/corpus/measured is not ca
 #: (the pour fills its foot or the page declares its air) leaves this table in the same commit
 #: that closes the reds row, so the assertion below reds until both move together.
 MEASURED = {
+    # The page-end band fill (PR #510 wave tip) closed all but one undeclared-air body page on
+    # this night (before: pages 14, 21, 22, 29); the numbers are re-read after the fill.
     "day-2026-12-01-refetched": (
-        (14, 0.278, 208),
-        (21, 0.519, 479),
-        (22, 0.332, 269),
-        (29, 0.66, 637),
+        (34, 0.262, 190),
     ),
+    # All but one page closed here too (before: pages 6, 15, 23, 29, 30).
     "day-2026-11-30-refetched": (
-        (6, 0.503, 461),
-        (15, 0.346, 285),
-        (23, 0.264, 192),
-        (29, 0.573, 539),
-        (30, 0.66, 637),
+        (7, 0.398, 343),
     ),
 }
 
@@ -148,17 +144,17 @@ def _night(name: str) -> tuple[dict[str, Any], int]:
 def test_the_measure_reads_the_real_night_and_names_the_pages_the_floor_finds(night: str) -> None:
     """The guard on material, not on a fixture: which pages the floor finds, by page and share.
 
-    This is the arm the fixture plans could not be. Both nights print body pages over the floor
-    with no air declared, and one page on each night is *only* over the floor at the frame's own
-    height: page 14 reads 0.232 at the old 1056 px literal and 0.278 at the real 1123 px, so the
-    fallback was the difference between a page and no page.
+    This is the arm the fixture plans could not be. The band fill closed all but one
+    undeclared-air body page on each night; the surviving page's share still differs between
+    the real 1123 px frame and the old 1056 px literal, so the height remains the fact read.
     """
     plan, height = _night(night)
     found = unstated_air(plan["pages"], height, law_share())
     at_literal = unstated_air(plan["pages"], 1056, law_share())
     found_rows = [(n, share, slack) for n, (share, slack) in found.items()]
     assert found_rows == list(MEASURED[night]), f"{night}: {found_rows} at {height} px"
-    assert len(found) > len(at_literal), (
-        f"{night}: a {height} px page and the old 1056 px literal find the same pages "
-        f"({found}): the height is not the fact this test reads"
+    literal_rows = [(n, share, slack) for n, (share, slack) in at_literal.items()]
+    assert found_rows != literal_rows, (
+        f"{night}: the {height} px frame and the old 1056 px literal find the same rows "
+        f"({found_rows}): the height is not the fact this test reads"
     )
