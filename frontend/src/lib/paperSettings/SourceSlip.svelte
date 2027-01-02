@@ -10,7 +10,7 @@
 
 	import { cx } from './cloth';
 	import { IC } from './icons';
-	import { essentialsOf, KIND_LABELS, type SectionRow, type SourceRow } from './types';
+	import { essentialsOf, kindLabelFor, type SectionRow, type SourceRow } from './types';
 
 	interface Props {
 		source: SourceRow;
@@ -37,7 +37,7 @@
 	const ck = $derived(clothOf(s.desk));
 	const essential = $derived(essentialsOf(s));
 	const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
-	const kindText = $derived(s.kinds.map((k) => KIND_LABELS[k] ?? k).join(' · ') || 'Source');
+	const kindText = $derived(s.kinds.map(kindLabelFor).join(' · ') || 'Source');
 
 	let tagDraft = $state('');
 	const dotStyle = $derived(s.desk ? cx(clothOf(s.desk)) : '');

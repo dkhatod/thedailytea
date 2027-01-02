@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from app.core.paywall import printable
+from app.curated.contracts.kind_policy import kind_word
 from app.schemas.edition_item import EditionItemEntry
 from app.services.edition_source_facts import source_id_of as source_id_of
 from app.services.edition_source_facts import source_name as source_name
@@ -46,10 +47,18 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     # Curated detail projects this small fact without fetching the full article body;
     # preview has the payload already. Sources which make no claim stay in the reader.
     open_at = r.get("open_at", payload.get("open_at"))
+    raw_type = r["type"]
+    declared = r.get("declared_kind")
+    if isinstance(declared, str) and kind_word(declared) is not None:
+        entry_type = declared
+    elif isinstance(raw_type, str):
+        entry_type = raw_type.split("@", 1)[0]
+    else:
+        entry_type = raw_type
     entry = EditionItemEntry(
         section_key=cast("str", r.get("section_key", r.get("rundown_group"))),
         position=cast("int", r["position"]),
-        type=r["type"],
+        type=entry_type,
         title=r["title"],
         url=r["url"],
         open_at="source" if open_at == "source" else "reader",

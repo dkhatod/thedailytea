@@ -10,13 +10,18 @@ import asyncio
 import copy
 import json
 import shutil
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from app.api.v1.edition_entries import item_entry
 from app.core.facets import facets_of
 from app.curated.contracts import kind_policy, kind_policy_export
 from app.curated.contracts.form import judge_form
+from app.curated.contracts.plugin_facts import DeclaredFactsError, validate_payload_facts
 from app.curated.contracts.procedural_section import (
     SectionConstraints,
     SectionInput,
@@ -27,7 +32,8 @@ from app.curated.contracts.sections import (
     default_rundown_groups,
     group_of_kind,
 )
-from app.curated.facts import StoredVersion, build_facts
+from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts.adapters import generic
 from app.curated.facts.material_offers import offer_from_declared
 from app.curated.flow.section_engine import compose_sections
 from app.curated.style_packs import PACKS, pack_style, read_section_pack
@@ -215,6 +221,22 @@ def test_row_change_moves_group_words_facet_renderer_and_form_without_code(
         published_at=AT,
     )
     assert base_facets.when_kind == "starts"
+    assert _aspect("festival") == (16, 9)
+    assert kind_policy.renderer_for("festival@1") == "photo"
+    assert kind_policy.label_for("festival@1") == "Festival"
+
+    aspect_doc = copy.deepcopy(base_doc)
+    aspect_festival = next(row for row in aspect_doc["kinds"] if row["kind"] == "festival")
+    aspect_festival["facets"]["aspect"] = [4, 5]
+    aspect_path = _write_registry(tmp_path / "aspect.json", aspect_doc)
+    monkeypatch.setattr(kind_policy, "TABLE", aspect_path)
+    assert _aspect("festival") == (4, 5)
+    measured = facets_of(
+        "festival",
+        "Harbour",
+        {"image": {"url": "https://x.test/a.png", "width": 1200, "height": 1500}},
+    )
+    assert measured.art is not None and measured.art.aspect == (1200, 1500)
 
     changed_doc = copy.deepcopy(base_doc)
     festival = next(row for row in changed_doc["kinds"] if row["kind"] == "festival")
@@ -231,6 +253,7 @@ def test_row_change_moves_group_words_facet_renderer_and_form_without_code(
     assert "festival" in changed_groups["listen"]
     assert changed_groups["watch"].count("festival") == 0
     assert kind_policy.rule_for("festival").form == "notice"
+    assert kind_policy.renderer_for("festival@1") == "release"
     changed_facets = facets_of(
         "festival",
         "Harbour",
@@ -259,8 +282,11 @@ def test_declared_festival_kind_builds_judges_plans_and_composes_from_data_only(
         for item in items
     ]
     assert all(item["payload"]["facts"]["kind"] == "festival" for item in items)
-    facts = build_facts(_version(plugin, items[0]))
+    version = _version(plugin, items[0])
+    facts = build_facts(version)
     assert facts.kind == "festival"
+    assert kind_policy.renderer_for(version.type) == "photo"
+    assert kind_policy.label_for(version.type) == "Festival"
     assert facts.form is None
     judged = judge_form(
         title=facts.title,
@@ -288,7 +314,7 @@ def test_declared_festival_kind_builds_judges_plans_and_composes_from_data_only(
     back_path = _write_registry(tmp_path / "kind_policy_back.json", document)
     monkeypatch.setattr(kind_policy, "TABLE", back_path)
     offer = offer_from_declared(
-        _version(plugin, items[0]),
+        version,
         source_key="harbour",
         picture_facts=drawn_picture(
             url=PICTURE_URL,
@@ -321,6 +347,7 @@ def test_declared_festival_kind_builds_judges_plans_and_composes_from_data_only(
         frames=("a4", "phone"),
         page_id=pack.name,
     )
+    assert offer.kind == "festival"
     a4 = result["a4"]
     assert not a4.refused, a4.reasons
     assert a4.plan is not None
@@ -332,3 +359,89 @@ def test_declared_festival_kind_builds_judges_plans_and_composes_from_data_only(
         for line in primitive.lines
     )
     assert "Opening Recital" in text
+
+
+def test_declared_kind_with_no_row_keeps_its_word_and_uses_fallback_policy(
+    tmp_path: Path,
+) -> None:
+    plugin, items = _loaded(tmp_path)
+    item = items[0]
+    payload = {
+        **item["payload"],
+        "facts": {**item["payload"]["facts"], "kind": "package_delivery"},
+    }
+    version = _version(plugin, {**item, "payload": payload})
+    declared = validate_payload_facts(
+        version.payload,
+        declared_capabilities=version.facts_capabilities,
+        declared_contract=version.facts_contract or "facts@1",
+    )
+    assert declared.kind == "package_delivery"
+    draft = generic.declared_draft(version, declared)
+    assert draft.kind == "package_delivery"
+    assert draft.stated_unit == kind_policy.fallback().editor.length_unit
+    facts = build_facts(version)
+    assert facts.kind == "package_delivery"
+    assert kind_policy.rule_for(facts.kind) == kind_policy.fallback()
+    assert kind_policy.label_for(facts.kind) == "Package_delivery"
+    assert facts.form is None
+    judged = judge_form(
+        title=facts.title,
+        deck=facts.deck,
+        body=facts.body,
+        kind=facts.kind,
+        declared_form=facts.form,
+    )
+    assert (judged.form, judged.basis) == ("article", "default")
+    assert offer_from_declared(version, source_key="harbour").kind == "package_delivery"
+
+    different_type = replace(version, type="event@1")
+    assert generic.declared_draft(different_type, declared).kind == "package_delivery"
+    assert build_facts(different_type).kind == "package_delivery"
+    assert offer_from_declared(different_type, source_key="harbour").kind == "package_delivery"
+
+
+@pytest.mark.parametrize("bad", ["Bad Kind", "9bad", "", None, 123])
+def test_invalid_payload_facts_kind_refuses_scalar_facts_kind(bad: object) -> None:
+    payload = {"facts": {"kind": bad, "prose": {"body": ["One paragraph."]}}}
+    with pytest.raises(DeclaredFactsError) as error:
+        validate_payload_facts(
+            payload, declared_capabilities=("prose",), declared_contract="facts@1"
+        )
+    assert (error.value.code, error.value.block, error.value.field) == (
+        "facts_invalid",
+        "facts",
+        "kind",
+    )
+    assert error.value.reason().params == {"block": "facts", "field": "kind"}
+    assert "Bad Kind" not in str(error.value)
+    assert "9bad" not in str(error.value)
+
+
+def test_reader_entry_serializes_the_kind_word_and_prefers_a_declared_kind() -> None:
+    row: dict[str, Any] = {
+        "section_key": "read",
+        "position": 1,
+        "type": "festival@1",
+        "title": "Harbour Festival",
+        "url": "https://example.invalid/festival",
+        "published_at": None,
+        "reasons": [],
+        "frozen_sources": {},
+    }
+    assert item_entry(row).type == "festival"
+    assert item_entry({**row, "type": "event@1", "declared_kind": "festival"}).type == "festival"
+    assert item_entry({**row, "type": "event@1", "declared_kind": "Bad Kind"}).type == "event"
+
+
+def test_build_facts_refuses_invalid_declared_kind_scalar(tmp_path: Path) -> None:
+    plugin, items = _loaded(tmp_path)
+    item = items[0]
+    payload = {
+        **item["payload"],
+        "facts": {**item["payload"]["facts"], "kind": "9bad"},
+    }
+    with pytest.raises(FactsError) as error:
+        build_facts(_version(plugin, {**item, "payload": payload}))
+    assert "facts_invalid" in str(error.value)
+    assert "9bad" not in str(error.value)

@@ -10,7 +10,7 @@
 	import { vigKey } from './room';
 	import { TERMS } from './terms';
 	import {
-		essentialsOf, KIND_LABELS,
+		essentialsOf, kindLabelFor,
 		type AddNewResult, type SectionRow, type SourceRow
 	} from './types';
 	import { conditionLine, sweepUnsorted, type RuleMatch, type ShelfRule } from './rules';
@@ -227,7 +227,7 @@
 		const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
 		if (toks.length) {
 			v = v.filter((s) => {
-				const hay = `${s.name} ${s.alias ?? ''} ${s.kinds.join(' ')} ${s.kinds.map((k) => KIND_LABELS[k] ?? '').join(' ')} ${s.tags.join(' ')} ${sectionPath(s.desk)}`.toLowerCase();
+				const hay = `${s.name} ${s.alias ?? ''} ${s.kinds.join(' ')} ${s.kinds.map(kindLabelFor).join(' ')} ${s.tags.join(' ')} ${sectionPath(s.desk)}`.toLowerCase();
 				return toks.every((t) => hay.includes(t));
 			});
 		}
@@ -1276,7 +1276,7 @@
 								</div>
 								{#if filtered}
 									<div class="chips" aria-label="Active filters">
-										{#each kindFilters as k (k)}<button class="chip on" aria-label="Remove filter {KIND_LABELS[k] ?? k}" onclick={() => { kindFilters = kindFilters.filter((x) => x !== k); }}>{KIND_LABELS[k] ?? k} {@html IC.x}</button>{/each}
+										{#each kindFilters as k (k)}<button class="chip on" aria-label="Remove filter {kindLabelFor(k)}" onclick={() => { kindFilters = kindFilters.filter((x) => x !== k); }}>{kindLabelFor(k)} {@html IC.x}</button>{/each}
 										{#each tagFilters as t (t)}<button class="chip on" aria-label="Remove filter {t}" onclick={() => { tagFilters = tagFilters.filter((x) => x !== t); }}>{t} {@html IC.x}</button>{/each}
 										{#if attentionOnly}<button class="chip on" aria-label="Remove filter Needs a look" onclick={() => { attentionOnly = false; }}>Needs a look {@html IC.x}</button>{/if}
 									</div>
@@ -1562,7 +1562,7 @@
 						<h4 style="margin:0 0 .5rem;font:600 .6875rem var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)">Kind</h4>
 						<div class="chips">
 							{#each allKinds as k (k)}
-								<button class="chip" class:on={kindFilters.includes(k)} aria-pressed={kindFilters.includes(k)} onclick={() => { kindFilters = kindFilters.includes(k) ? kindFilters.filter((x) => x !== k) : [...kindFilters, k]; }}>{KIND_LABELS[k] ?? k}</button>
+								<button class="chip" class:on={kindFilters.includes(k)} aria-pressed={kindFilters.includes(k)} onclick={() => { kindFilters = kindFilters.includes(k) ? kindFilters.filter((x) => x !== k) : [...kindFilters, k]; }}>{kindLabelFor(k)}</button>
 							{/each}
 						</div>
 					</div>

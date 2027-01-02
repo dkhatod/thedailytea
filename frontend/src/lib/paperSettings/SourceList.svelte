@@ -12,11 +12,11 @@
 
 	import { cx } from './cloth';
 	import { IC } from './icons';
-	import { essentialsOf, KIND_LABELS, type SourceRow } from './types';
+	import { essentialsOf, kindLabelFor, type SourceRow } from './types';
 	const kindLabel = (s: SourceRow) => {
 		const k = s.kinds[0];
 		if (!k) return 'Source';
-		const base = KIND_LABELS[k] ?? k.replace(/^\w/, (c) => c.toUpperCase());
+		const base = kindLabelFor(k);
 		return s.kinds.length > 1 ? `${base} · +${s.kinds.length - 1}` : base;
 	};
 	const kindIcon = (s: SourceRow) => IC[s.kinds[0]] ?? IC.article;

@@ -126,14 +126,14 @@ def _badge(payload: Mapping[str, object]) -> str | None:
     return _text(payload.get("badge"))
 
 
-def _article(title: str | None, payload: Mapping[str, object]) -> Facets:
+def _article(title: str | None, item_type: str, payload: Mapping[str, object]) -> Facets:
     when, when_kind = _when("article", payload)
     tags = payload.get("tags")
     longform = isinstance(tags, list) and "longform" in tags
     return Facets(
         title=title or "",
         subtitle=_text(payload.get("byline")) or _text(payload.get("author")),
-        art=_art(payload.get("image"), "article"),
+        art=_art(payload.get("image"), item_type),
         when=when,
         when_kind=when_kind,
         # A label the design fixes (§4.2), printed only when the item says so.
@@ -142,35 +142,35 @@ def _article(title: str | None, payload: Mapping[str, object]) -> Facets:
     )
 
 
-def _event(title: str | None, payload: Mapping[str, object]) -> Facets:
+def _event(title: str | None, item_type: str, payload: Mapping[str, object]) -> Facets:
     when, when_kind = _when("event", payload)
     return Facets(
         title=title or "",
-        art=_art(payload.get("image"), "event"),
+        art=_art(payload.get("image"), item_type),
         when=when,
         when_kind=when_kind,
         place=_text(payload.get("location")),
     )
 
 
-def _video(title: str | None, payload: Mapping[str, object]) -> Facets:
+def _video(title: str | None, item_type: str, payload: Mapping[str, object]) -> Facets:
     when, when_kind = _when("video", payload)
     return Facets(
         title=title or "",
         subtitle=_text(payload.get("channel")),
-        art=_art(payload.get("image") or payload.get("thumbnail"), "video"),
+        art=_art(payload.get("image") or payload.get("thumbnail"), item_type),
         when=when,
         when_kind=when_kind,
         duration_s=_duration(payload),
     )
 
 
-def _audio(title: str | None, payload: Mapping[str, object]) -> Facets:
+def _audio(title: str | None, item_type: str, payload: Mapping[str, object]) -> Facets:
     when, when_kind = _when("audio", payload)
     return Facets(
         title=title or "",
         subtitle=_text(payload.get("show")),
-        art=_art(payload.get("image"), "audio"),
+        art=_art(payload.get("image"), item_type),
         when=when,
         when_kind=when_kind,
         duration_s=_duration(payload),
@@ -178,7 +178,7 @@ def _audio(title: str | None, payload: Mapping[str, object]) -> Facets:
     )
 
 
-def _release(title: str | None, payload: Mapping[str, object]) -> Facets:
+def _release(title: str | None, item_type: str, payload: Mapping[str, object]) -> Facets:
     when, when_kind = _when("release", payload)
     return Facets(
         title=title or "",
@@ -189,7 +189,7 @@ def _release(title: str | None, payload: Mapping[str, object]) -> Facets:
     )
 
 
-def _status(title: str | None, payload: Mapping[str, object]) -> Facets:
+def _status(title: str | None, item_type: str, payload: Mapping[str, object]) -> Facets:
     when, when_kind = _when("status_event", payload)
     return Facets(
         title=title or "",
@@ -215,7 +215,8 @@ def _generic(title: str | None, item_type: str, payload: Mapping[str, object]) -
     )
 
 
-_FACET_ADAPTERS: Mapping[str, Callable[[str | None, Mapping[str, object]], Facets]] = {
+# why: apply the requested row kind's aspect when the picture states no size · docs/plugins.md
+_FACET_ADAPTERS: Mapping[str, Callable[[str | None, str, Mapping[str, object]], Facets]] = {
     "article": _article,
     "event": _event,
     "video": _video,
@@ -243,7 +244,7 @@ def facets_of(
     facets = (
         _generic(title, item_type, payload)
         if adapter == "generic"
-        else _FACET_ADAPTERS[adapter](title, payload)
+        else _FACET_ADAPTERS[adapter](title, item_type, payload)
     )
     if facets.when is None and facets.when_kind == "published" and published_at is not None:
         return replace(facets, when=published_at)

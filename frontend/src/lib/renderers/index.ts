@@ -1,12 +1,12 @@
 /**
  * Renderer choices and their generated kind defaults (docs/composition-engine.md §4).
  *
- * The kind-to-renderer table is generated from the backend kind-policy registry; an
- * unknown type renders through the fallback renderer, so a new plugin type needs no
- * frontend rebuild.
+ * The kind-to-renderer table is generated from the backend kind-policy registry; a
+ * versioned stored type (`festival@1`) normalizes to its kind word, and an unknown
+ * type renders through the fallback renderer, so a new plugin type needs no frontend rebuild.
  */
 import type { Component } from 'svelte';
-import { KIND_FALLBACK_RENDERER, KIND_ROWS } from '../generated/kindPolicy';
+import { rendererForType } from '../generated/kindPolicy';
 import Article from './Article.svelte';
 import Photo from './Photo.svelte';
 import Release from './Release.svelte';
@@ -22,11 +22,7 @@ const RENDERERS: Record<string, Component<ItemProps>> = {
 	status_event: StatusEvent
 };
 
-const RENDERER_BY_KIND: Record<string, string> = Object.fromEntries(
-	KIND_ROWS.map((row) => [row.kind, row.renderer])
-);
-
 export function rendererFor(type: string): Component<ItemProps> {
-	const renderer = RENDERER_BY_KIND[type] ?? KIND_FALLBACK_RENDERER;
+	const renderer = rendererForType(type);
 	return RENDERERS[renderer] ?? Article;
 }

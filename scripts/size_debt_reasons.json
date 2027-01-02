@@ -1,5 +1,6 @@
 {
   "backend/app/api/v1/edition_bundle.py": "PR #230 accessible twin: add owner-scoped GET /v1/editions/{id}/epub beside the portable bundle download within the 700-line ceiling (80 lines)",
+  "backend/app/api/v1/edition_entries.py": "PR #516 kind-policy fixer B2: normalize reader entry type to the declared/versioned kind word within the 700-line ceiling (76 lines)",
   "backend/app/api/v1/editions.py": "R1 replay shell: register the owner-scoped edition replay route beside existing edition endpoints within the 700-line ceiling",
   "backend/app/api/v1/paper_desks_shapes.py": "Reader-desk contract regressions: preserved-topic ghost, required parent row, composite SET NULL detach, regex anchoring",
   "backend/app/api/v1/paper_library.py": "PR #448 source follow route restores a removed paper link with saved choices within the 700-line ceiling",
@@ -142,7 +143,7 @@
   "backend/app/plugins/manifest.py": "S1a manifest facts/behaviours: closed [facts]/[behaviours] parsing and stored declarations within the 700-line ceiling",
   "backend/app/plugins/materials.py": "S1a declared facts: manifest_declarations_for resolves closed plugin declarations from plugin folders within the 700-line ceiling",
   "backend/app/plugins/sdk.py": "A1 SDK re-exports generated ProcedureBlockFact/MakesFact/ScoreFact/MetricFact within the 700-line ceiling",
-  "backend/app/repositories/edition_detail.py": "edition detail open fold: select the manifest and renderer columns once for the open path so detail validates the row it already read within the 700-line ceiling (118 lines)",
+  "backend/app/repositories/edition_detail.py": "edition detail open fold: select the manifest and renderer columns once for the open path so detail validates the row it already read within the 700-line ceiling; PR #516 kind-policy fixer B2 projects the declared facts kind beside the stored type (119 lines)",
   "backend/app/repositories/edition_lookup.py": "edition lookup counts: replace correlated item and cut subqueries with grouped aggregates over selected ids within the 700-line ceiling (84 lines)",
   "backend/app/repositories/edition_pool.py": "R1 replay shell: carry stored content_hash/content_hash_version on PoolCandidate for frozen material refs within the 700-line ceiling",
   "backend/app/repositories/edition_source_rows.py": "PR #230 accessible twin: select frozen source plugin_id with edition source rows for fact-derived EPUB facts within existing ceilings (62 lines)",
@@ -192,6 +193,7 @@
   "backend/app/services/pictures.py": "PR #242 source-picture seam synced onto post-#315 base 59f476521: expected_digest refusal beside #245 derived plates within the 700-line ceiling",
   "backend/app/services/plugin_auth.py": "PR #265 robots-exempt provider_api OAuth token refresh beside existing plugin auth flow within the 700-line ceiling (123 lines)",
   "backend/app/services/plugins.py": "fix PR #255 blockers: truthful API on-demand plugin loading docstrings (B2)",
+  "backend/app/services/preview_wire.py": "PR #516 kind-policy fixer B2: project the declared facts kind in the preview item query beside the stored type within the 700-line ceiling (107 lines)",
   "backend/app/services/reader_plan.py": "bounded render-receipt side reads: one pre-indexed PlanSlicer builds page slices without rescanning pages or reading-order refs within the 700-line ceiling (391 lines)",
   "backend/app/services/recipe_desk.py": "PR #265 fetch-policy propagation in recipe desk probes within the 700-line ceiling (152 lines)",
   "backend/app/services/recipe_preview.py": "stealth opt-out default: recipe preview selects safe/stealth guarded client from the account policy within the 700-line ceiling (167 lines)",

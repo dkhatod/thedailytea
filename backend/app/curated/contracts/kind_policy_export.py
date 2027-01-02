@@ -21,6 +21,26 @@ ROW_TYPE = """export interface KindRow {
 	renderer: string;
 }"""
 
+HELPERS = """export function kindKey(type: string): string {
+	return type.split('@', 1)[0] ?? type;
+}
+
+export function kindRowFor(type: string): KindRow | undefined {
+	const key = kindKey(type);
+	return KIND_ROWS.find((row) => row.kind === key);
+}
+
+export function rendererForType(type: string): string {
+	return kindRowFor(type)?.renderer ?? KIND_FALLBACK_RENDERER;
+}
+
+export function labelForType(type: string): string {
+	const row = kindRowFor(type);
+	if (row) return row.label;
+	const word = kindKey(type);
+	return word ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+}"""
+
 __all__ = ["TARGET", "export"]
 
 
@@ -47,5 +67,5 @@ def export(policy: KindTable | None = None) -> str:
     return (
         f"{HEADER}\n\n{ROW_TYPE}\n\nexport const KIND_ROWS: readonly KindRow[] = [\n"
         f"{rows}\n];\n\nexport const KIND_FALLBACK_RENDERER: string = "
-        f"{_quote(current.fallback.renderer)};\n"
+        f"{_quote(current.fallback.renderer)};\n\n{HELPERS}\n"
     )

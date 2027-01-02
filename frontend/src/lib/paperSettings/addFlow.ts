@@ -15,7 +15,7 @@ import {
 	type RuleMatch,
 	type ShelfRule
 } from './rules';
-import { KIND_LABELS, type SectionRow, type SourceRow } from './types';
+import { kindLabelFor, type SectionRow, type SourceRow } from './types';
 
 
 
@@ -144,9 +144,7 @@ export function searchLibrary(
 
 
 
-export const kindLabel = (kind: string): string =>
-	KIND_LABELS[kind] ??
-	(kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : kind);
+export const kindLabel = (kind: string): string => kindLabelFor(kind);
 
 
 export const initialOf = (name: string): string =>

@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from app.curated.contracts.editorial import Preset
-from app.curated.editor.coming_up import COMING_UP_KINDS as COMING_UP_KINDS
 
 #: The three sittings, in reading minutes (owner, plan §8.0: "5, 20 and 60").
 SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}

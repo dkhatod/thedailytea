@@ -28,3 +28,23 @@ export const KIND_ROWS: readonly KindRow[] = [
 ];
 
 export const KIND_FALLBACK_RENDERER: string = 'article';
+
+export function kindKey(type: string): string {
+	return type.split('@', 1)[0] ?? type;
+}
+
+export function kindRowFor(type: string): KindRow | undefined {
+	const key = kindKey(type);
+	return KIND_ROWS.find((row) => row.kind === key);
+}
+
+export function rendererForType(type: string): string {
+	return kindRowFor(type)?.renderer ?? KIND_FALLBACK_RENDERER;
+}
+
+export function labelForType(type: string): string {
+	const row = kindRowFor(type);
+	if (row) return row.label;
+	const word = kindKey(type);
+	return word ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+}

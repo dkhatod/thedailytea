@@ -77,3 +77,13 @@ def test_the_committed_kind_rows_are_exactly_what_the_registry_exports() -> None
         )
     assert "export const KIND_ROWS" in committed
     assert "export const KIND_FALLBACK_RENDERER" in committed
+
+
+def test_the_generated_type_helpers_normalize_versioned_types() -> None:
+    committed = GENERATED.read_text(encoding="utf-8")
+    assert "export function kindKey(type: string): string" in committed
+    assert "return type.split('@', 1)[0] ?? type;" in committed
+    assert "export function rendererForType(type: string): string" in committed
+    assert "kindRowFor(type)?.renderer ?? KIND_FALLBACK_RENDERER" in committed
+    assert "export function labelForType(type: string): string" in committed
+    assert "{ kind: 'photo', label: 'Photo', renderer: 'photo' }" in committed

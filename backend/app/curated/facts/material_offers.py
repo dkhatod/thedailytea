@@ -169,7 +169,7 @@ def offer_from_declared(
     )
     return SectionOffer(
         id=offer_id(source_key, version.item_id),
-        kind=version.type.split("@", 1)[0],
+        kind=declared.kind or version.type.split("@", 1)[0],
         capabilities=declared.capabilities(),
         priority=priority,
         facts=facts,
