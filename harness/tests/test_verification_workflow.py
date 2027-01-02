@@ -546,7 +546,9 @@ def test_vulture_baseline_is_sorted_unique_and_normalized() -> None:
     assert findings, "baseline must record the known-dead set, not be empty"
     assert findings == sorted(set(findings))
     for line in findings:
-        assert re.fullmatch(r"backend/(?:app|thedailytea_sdk)/\S+\.py: unused [\w ]+ '.+'", line), line
+        assert re.fullmatch(r"backend/(?:app|thedailytea_sdk)/\S+\.py: unused [\w ]+ '.+'", line), (
+            line
+        )
 
 
 FRONTEND_OBSERVED = (
