@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from app.curated.contracts import kind_policy
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.facts import BodyBlock, Length
 from app.curated.contracts.form_names import Form as Form
@@ -110,7 +111,7 @@ def judge_form(
             (FormEvidence("declared_form", {"form": declared_form}),),
             "source",
         )
-    source = _media_form(kind)
+    source = kind_policy.form_for_kind(kind)
     if source is not None:
         return FormJudgement(source, (FormEvidence("source_kind", {"kind": source}),), "source")
 
@@ -133,19 +134,6 @@ def judge_form(
         return FormJudgement("commerce", tuple(commerce), "body")
 
     return FormJudgement("article", (), "default")
-
-
-def _media_form(kind: str | None) -> Literal["video", "audio"] | None:
-    """The source's own media kind, before any body is read.
-
-    The kind is the fact the adapter stated (`facts/adapters`), so no source's name reaches this
-    rule: a new video source that declares `kind="video"` gets the video form with no engine line.
-    """
-    if kind == "video":
-        return "video"
-    if kind in ("audio", "podcast"):
-        return "audio"
-    return None
 
 
 def _commerce_evidence(

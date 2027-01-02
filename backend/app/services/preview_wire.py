@@ -80,8 +80,9 @@ async def entries(
         return []
     rows = await session.execute(
         text(
-            "SELECT v.id, v.item_id, v.title, v.url, v.type, v.published_at,"
-            " v.payload->>'open_at' AS open_at, i.source_id"
+            "SELECT v.id, v.item_id, v.title, v.url, v.type,"
+            " v.payload->>'open_at' AS open_at,"
+            " v.payload->'facts'->>'kind' AS declared_kind, v.published_at, i.source_id"
             " FROM item_versions v"
             " JOIN items i ON i.id = v.item_id AND i.user_id = :u"
             " WHERE v.id = ANY(:ids) AND v.user_id = :u"

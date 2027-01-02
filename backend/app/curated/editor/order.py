@@ -18,17 +18,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts import kind_policy
 from app.curated.contracts.bid_terms import BidTerm
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
-from app.curated.contracts.sections import DEFAULT_RUNDOWN_GROUPS, RundownGroupRow
+from app.curated.contracts.rundown_groups import RundownGroupRow, default_rundown_groups
 
 from .batches import aired_by
 from .constants import (
-    COMING_UP_KINDS,
     FAST_MINUTES,
     PAIRING_ITEMS,
     SITTING_MINUTES,
@@ -37,6 +37,7 @@ from .eligibility_rule import eligibility_of
 from .lead import LeadChoice as LeadChoice
 from .lead import eligible_leads as eligible_leads
 from .modes import minutes, printed_cost
+from .rundown_rows import grouped_rows
 from .signals import pool_cadence, score
 from .treatment import may_feature, row_reason
 from .types import Edition, Placement
@@ -64,7 +65,7 @@ def reading_order(features: Sequence[Placement], lead: str) -> list[str]:
 
 def is_slow(item: ItemFacts) -> bool:
     """A long article is a slow item; everything else is fast to read or to scan."""
-    return item.kind == "article" and minutes(item) > FAST_MINUTES
+    return kind_policy.rule_for(item.kind).editor.reading and minutes(item) > FAST_MINUTES
 
 
 def pairings(
@@ -133,15 +134,8 @@ def rundown(
     placed = {placement.item.item_id for placement in features}
     placed |= {item_id for pairing in pairing_list for item_id in pairing.item_ids}
     placed |= set(coming_up)
-    registry = groups if groups is not None else DEFAULT_RUNDOWN_GROUPS
-    found: list[RundownGroup] = []
-    for group in registry:
-        rows = [
-            item.item_id for item in pool if item.item_id not in placed and item.kind in group.kinds
-        ]
-        if rows:
-            found.append(RundownGroup(group_id=group.group_id, item_ids=rows))
-    return found
+    registry = groups if groups is not None else default_rundown_groups()
+    return grouped_rows(registry, pool, placed)
 
 
 def row_reasons(
@@ -305,7 +299,7 @@ def coming_up_items(
     return [
         item.item_id
         for item in pool
-        if item.kind in COMING_UP_KINDS
+        if kind_policy.rule_for(item.kind).editor.coming_up
         and item.item_id not in featured
         and may_feature(item, edition)
     ]

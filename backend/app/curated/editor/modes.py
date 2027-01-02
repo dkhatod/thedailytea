@@ -22,9 +22,9 @@ from app.curated.contracts.editorial import (
     printed_minutes,
 )
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.kind_policy import is_feature, is_reading
 from app.curated.contracts.minutes import printed_words as printed_words
 
-from .constants import COMING_UP_KINDS
 from .cut import choose_cut
 
 #: The composed text classes that count as reading (owner ruling 23 Nov): headline,
@@ -75,7 +75,7 @@ def enough_to_read(item: ItemFacts, cut_rule: CutRule) -> bool:
     reading is measured, so a video or a track keeps its notice: its length is
     watching time, and a notice costs the sitting no minutes.
     """
-    if item.kind != "article" or item.length is None or item.length.unit != "read":
+    if not is_reading(item.kind) or item.length is None or item.length.unit != "read":
         return True
     return item.length.value >= cut_rule.short_max_minutes
 
@@ -88,7 +88,7 @@ def may_print(item: ItemFacts) -> bool:
     rundown row, which is where the reader still finds it. An upcoming item is
     announced in the end panel, so it is never a feature either.
     """
-    if item.kind == "event" or item.kind in COMING_UP_KINDS:
+    if not is_feature(item.kind):
         return False
     if item.text_extent == "excerpt":
         return item.picture is not None
@@ -126,7 +126,7 @@ def mode_of(item: ItemFacts, preset: Preset | None = None) -> Mode:
     How much of that body prints is the editor's `BodyCut`; a sitting's room can
     change the arrangement, not the prose (ADR amendment 13 §4).
     """
-    if item.unrecoverable is not None or item.kind != "article" or not item.body:
+    if item.unrecoverable is not None or not is_reading(item.kind) or not item.body:
         return "notice"
     if item.text_extent != "full":
         return "notice"

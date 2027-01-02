@@ -24,11 +24,11 @@ from app.curated.contracts.common import Mode, Reason
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
+from app.curated.contracts.kind_policy import is_coming_up
 
 from .constants import (
     CARRY_OVER_DAYS,
     CATCH_UP_FEATURE_SHARE,
-    COMING_UP_KINDS,
     FEATURES_PER_SITTING,
     NOTICES_PER_SITTING,
     SITTING_MINUTES,
@@ -277,7 +277,7 @@ def _one_brief(
         and may_print(item)
         and may_feature(item, edition)
         and can_trust_length(item)
-        and item.kind not in COMING_UP_KINDS
+        and not is_coming_up(item.kind)
         and (edition.source_desks is None or item.text_extent != "excerpt")
     ]
     scored = []

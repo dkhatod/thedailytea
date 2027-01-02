@@ -21,9 +21,9 @@ from app.curated.contracts.desk_records import FormatSpec
 from app.curated.contracts.editorial import RundownGroup
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import stated_instant
+from app.curated.contracts.kind_policy import is_coming_up
 from app.curated.contracts.style import Style
 
-from .constants import COMING_UP_KINDS
 from .desk_listing_clock import (
     listing_window,
     rank_claim,
@@ -70,7 +70,7 @@ def listing_rows(
         claimed = [
             item
             for item in pool
-            if membership.get(item.item_id) == desk and item.kind not in COMING_UP_KINDS
+            if membership.get(item.item_id) == desk and not is_coming_up(item.kind)
         ]
         if spec is not None and spec.prints_all:
             if spec.rank_by is not None:

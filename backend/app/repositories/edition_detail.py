@@ -43,7 +43,8 @@ _EDITION_OPEN = text(
 
 _ITEMS = text(
     "SELECT ei.rundown_group AS section_key, ei.position, ei.reasons, v.title, v.url,"
-    " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id,"
+    " v.payload->>'open_at' AS open_at, v.payload->'facts'->>'kind' AS declared_kind,"
+    " v.type, v.published_at, v.item_id,"
     " ei.item_version_id, i.source_id AS item_source_id"
     " FROM edition_items ei"
     " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"

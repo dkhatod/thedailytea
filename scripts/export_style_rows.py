@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""Emit the settings rows from the style's own rows.
-
-    uv run python scripts/export_style_rows.py           # write the file
-    uv run python scripts/export_style_rows.py --check   # fail when it is stale
-
-The sections and Looks the settings page draws used to be hand-mirrored in TypeScript, which
-meant a new row needed a component edit. They are generated now, from desks.json, words.json
-and looks.json, so a change is data: edit the row, run this script, and make faces-check plus
-backend/tests/test_curated_style_exports.py prove the committed output matches the style.
-"""
+"""Emit the frontend settings and kind rows from their data owners."""
 
 from __future__ import annotations
 
@@ -21,6 +12,7 @@ TARGET = ROOT / "frontend" / "src" / "lib" / "settingsV5" / "generated" / "style
 
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app.curated.contracts import kind_policy_export  # noqa: E402
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
 
@@ -122,19 +114,26 @@ def export(style: Style) -> str:
 
 
 def main(argv: list[str]) -> int:
-    text = export(load_style())
-    relative = TARGET.relative_to(ROOT)
-    if "--check" in argv:
-        committed = TARGET.read_text() if TARGET.exists() else ""
-        if committed != text:
-            print(f"{relative} is stale — run scripts/export_style_rows.py")
-            return 1
-        print(f"{relative} is current")
-        return 0
-    TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(text)
-    print(f"wrote {relative} ({len(text.splitlines())} lines)")
-    return 0
+    outputs = (
+        (TARGET, export(load_style())),
+        (kind_policy_export.TARGET, kind_policy_export.export()),
+    )
+    check = "--check" in argv
+    status = 0
+    for target, text in outputs:
+        relative = target.relative_to(ROOT)
+        if check:
+            committed = target.read_text() if target.exists() else ""
+            if committed != text:
+                print(f"{relative} is stale — run scripts/export_style_rows.py")
+                status = 1
+            else:
+                print(f"{relative} is current")
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+            print(f"wrote {relative} ({len(text.splitlines())} lines)")
+    return status
 
 
 if __name__ == "__main__":

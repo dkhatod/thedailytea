@@ -1,0 +1,338 @@
+{
+  "schema_version": 1,
+  "fallback": {
+    "kind": "article",
+    "words": {
+      "label": "Article",
+      "selectable": true
+    },
+    "editor": {
+      "feature": true,
+      "reading": true,
+      "coming_up": false,
+      "length_unit": "watch"
+    },
+    "rundown_group": "read",
+    "facets": {
+      "adapter": "generic",
+      "aspect": null
+    },
+    "renderer": "article",
+    "form": null,
+    "envelope": true
+  },
+  "kinds": [
+    {
+      "kind": "article",
+      "words": {
+        "label": "Writing",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": true,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": "read",
+      "facets": {
+        "adapter": "article",
+        "aspect": null
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": true
+    },
+    {
+      "kind": "episode",
+      "words": {
+        "label": "Episode",
+        "selectable": false
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": "watch",
+      "facets": {
+        "adapter": "generic",
+        "aspect": null
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": false
+    },
+    {
+      "kind": "video",
+      "words": {
+        "label": "Video",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": "watch",
+      "facets": {
+        "adapter": "video",
+        "aspect": null
+      },
+      "renderer": "video",
+      "form": "video",
+      "envelope": true
+    },
+    {
+      "kind": "album",
+      "words": {
+        "label": "Album",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "listen"
+      },
+      "rundown_group": "listen",
+      "facets": {
+        "adapter": "generic",
+        "aspect": [
+          1,
+          1
+        ]
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": true
+    },
+    {
+      "kind": "track",
+      "words": {
+        "label": "Track",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "listen"
+      },
+      "rundown_group": "listen",
+      "facets": {
+        "adapter": "generic",
+        "aspect": [
+          1,
+          1
+        ]
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": true
+    },
+    {
+      "kind": "podcast",
+      "words": {
+        "label": "Podcast",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "listen"
+      },
+      "rundown_group": "listen",
+      "facets": {
+        "adapter": "generic",
+        "aspect": [
+          1,
+          1
+        ]
+      },
+      "renderer": "article",
+      "form": "audio",
+      "envelope": true
+    },
+    {
+      "kind": "upcoming",
+      "words": {
+        "label": "Upcoming",
+        "selectable": false
+      },
+      "editor": {
+        "feature": false,
+        "reading": false,
+        "coming_up": true,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "generic",
+        "aspect": null
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": true
+    },
+    {
+      "kind": "event",
+      "words": {
+        "label": "Event",
+        "selectable": true
+      },
+      "editor": {
+        "feature": false,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": "read",
+      "facets": {
+        "adapter": "event",
+        "aspect": null
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": true
+    },
+    {
+      "kind": "anime_episode",
+      "words": {
+        "label": "Anime_episode",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "generic",
+        "aspect": [
+          2,
+          3
+        ]
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": false
+    },
+    {
+      "kind": "audio",
+      "words": {
+        "label": "Audio",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "audio",
+        "aspect": [
+          1,
+          1
+        ]
+      },
+      "renderer": "article",
+      "form": "audio",
+      "envelope": false
+    },
+    {
+      "kind": "newsletter",
+      "words": {
+        "label": "Newsletter",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": true,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "generic",
+        "aspect": null
+      },
+      "renderer": "article",
+      "form": null,
+      "envelope": false
+    },
+    {
+      "kind": "photo",
+      "words": {
+        "label": "Photo",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "generic",
+        "aspect": [
+          3,
+          2
+        ]
+      },
+      "renderer": "photo",
+      "form": null,
+      "envelope": false
+    },
+    {
+      "kind": "release",
+      "words": {
+        "label": "Release",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "release",
+        "aspect": null
+      },
+      "renderer": "release",
+      "form": null,
+      "envelope": false
+    },
+    {
+      "kind": "status_event",
+      "words": {
+        "label": "Status_event",
+        "selectable": true
+      },
+      "editor": {
+        "feature": true,
+        "reading": false,
+        "coming_up": false,
+        "length_unit": "watch"
+      },
+      "rundown_group": null,
+      "facets": {
+        "adapter": "status_event",
+        "aspect": null
+      },
+      "renderer": "status_event",
+      "form": null,
+      "envelope": false
+    }
+  ]
+}

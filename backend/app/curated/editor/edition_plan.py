@@ -33,7 +33,7 @@ from .cut import refusal as cut_refusal
 from .direction import build_direction, printed_items, text_run
 from .ledger import build as build_ledger
 from .longread import long_read_reason, paced_items, pacing
-from .modes import printed_cut
+from .modes import is_reading, printed_cut
 from .order import (
     by_weight,
     capped_rows,
@@ -268,7 +268,7 @@ def _cut_features(
     kept: list[Placement] = []
     for placement in placements:
         item = placement.item
-        if item.kind != "article" or item.text_extent != "full":
+        if not is_reading(item.kind) or item.text_extent != "full":
             kept.append(placement)
             continue
         role = "lead" if item.item_id == lead_id else "featured"
@@ -302,7 +302,7 @@ def _recut_roles(
     by_id = {placement.item.item_id: placement for placement in remaining}
     for item_id in dict.fromkeys((from_lead, to_lead)):
         placement = by_id.get(item_id)
-        if placement is None or placement.item.kind != "article":
+        if placement is None or not is_reading(placement.item.kind):
             continue
         role = "lead" if item_id == to_lead else "featured"
         cut = choose_cut(placement.item, cut_rule.for_role(role), words_per_minute, role=role)

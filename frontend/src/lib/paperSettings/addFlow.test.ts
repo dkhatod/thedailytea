@@ -219,6 +219,8 @@ describe('kindLabel', () => {
 		expect(kindLabel('article')).toBe('Writing');
 		expect(kindLabel('podcast')).toBe('Podcast');
 		expect(kindLabel('blog')).toBe('Blog');
+		expect(kindLabel('article@1')).toBe('Writing');
+		expect(kindLabel('festival@1')).toBe('Festival');
 		expect(kindLabel('')).toBe('');
 	});
 });

@@ -1,3 +1,4 @@
+import { labelForType } from '../generated/kindPolicy';
 import type { Room } from '../settingsV5/deskChoices';
 import type { LibrarySource } from '../settingsV5/types';
 import type { components } from '../api/generated/client';
@@ -50,9 +51,7 @@ export interface SourceRow {
 
 export const essentialsOf = (s: SourceRow): boolean => s.treatment === 'always_feature';
 
-export const KIND_LABELS: Record<string, string> = {
-	video: 'Video', newsletter: 'Newsletter', article: 'Writing', podcast: 'Podcast'
-};
+export const kindLabelFor = (kind: string): string => labelForType(kind);
 
 export function sourceFromApi(row: LibrarySource): SourceRow {
 	return {

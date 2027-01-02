@@ -34,10 +34,7 @@ type Index = Annotated[int, Field(strict=True, ge=0)]
 #: A count of pixels on a page. The page frame is A4 at 96 dpi in the magazine.
 type Dpi = Literal[96]
 
-#: The kinds of thing the paper prints. `upcoming` is a notice of a later item.
-type ItemKind = Literal[
-    "article", "episode", "video", "album", "track", "podcast", "upcoming", "event"
-]
+type ItemKind = Annotated[str, Field(min_length=1, pattern=r"^[a-z][a-z0-9_]*$")]
 
 #: The kinds of body block a source can carry (design §11, page kit §5).
 type BlockKind = Literal[

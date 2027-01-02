@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .contracts import block_rows
+from .contracts import block_rows, kind_policy
 from .contracts.form_route import passes_predicate
 from .contracts.primitive_walk import walk_primitives
 from .contracts.rules import (
@@ -19,7 +19,6 @@ from .contracts.rules import (
     check_style_sections,
 )
 from .contracts.style import Style
-from .editor.coming_up import COMING_UP_KINDS
 from .flow.cut_tables import cut_table_gaps
 
 
@@ -39,6 +38,7 @@ def check_block_roles(style: Style) -> None:
 
 
 def check_listing_claims(style: Style) -> None:
+    coming_up = kind_policy.coming_up_kinds()
     for row in style.desks:
         spec = style.formats.get(row.format)
         if spec is None or (spec.listing_days is None and not spec.prints_all):
@@ -46,7 +46,7 @@ def check_listing_claims(style: Style) -> None:
         for predicate in row.claim:
             if predicate.path != "facts.kind":
                 continue
-            if not any(passes_predicate(predicate, kind) for kind in COMING_UP_KINDS):
+            if not any(passes_predicate(predicate, kind) for kind in coming_up):
                 continue
             where = (
                 f"prints_all format {row.format!r}"
@@ -54,7 +54,7 @@ def check_listing_claims(style: Style) -> None:
                 else f"format {row.format!r} with listing_days={spec.listing_days}"
             )
             raise ValueError(
-                f"desks[{row.id!r}].claim matches kind(s) {', '.join(COMING_UP_KINDS)} on "
+                f"desks[{row.id!r}].claim matches kind(s) {', '.join(coming_up)} on "
                 f"{where}; those kinds print in the end panel's Coming up, never as desk "
                 "rows; allowed: claim a lawful kind such as facts.kind == 'event' on a dated "
                 "listing or 'article' on a prints_all format, or drop the listing format "

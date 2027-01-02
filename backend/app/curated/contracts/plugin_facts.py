@@ -8,7 +8,6 @@ offer builder read the same field names from here.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import TypeIs, get_args
@@ -16,9 +15,13 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .blocks import CreditLabel, PictureKind
-from .common import CuratedModel, Reason
+from .common import CuratedModel
 from .form import Form
+from .kind_policy import kind_word
 from .ordered_rows import OrderedRow
+from .plugin_facts_refusal import DeclaredFactsError as DeclaredFactsError
+from .plugin_facts_refusal import field_name as _field
+from .plugin_facts_refusal import refuse as _refuse
 from .procedural_section import SectionEvent
 from .shapes import MAX_DURATION_S, SHAPE_NAMES, Makes, Metric, Score, Shape
 
@@ -45,10 +48,10 @@ BEHAVIOURS = ("own_channel", "group_rows")
 FORM_VALUES = frozenset(get_args(Form))
 SHAPE_VALUES = frozenset(SHAPE_NAMES)
 
-_FIELD_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
 _FACT_KEYS = frozenset(
     {
         "zone",
+        "kind",
         "prose",
         "ordered_rows",
         "start_times",
@@ -69,27 +72,6 @@ _PROSE_KEYS = ("title", "meta", "deck", "byline", "reading_minutes", "body", "cr
 _PICTURE_KEYS = ("url", "kind", "label", "credit", "caption", "alt", "credit_label")
 _PICTURE_KINDS = frozenset(get_args(PictureKind))
 _CREDIT_LABELS = frozenset(get_args(CreditLabel))
-
-
-class DeclaredFactsError(ValueError):
-    """A payload.facts refusal with a closed code, block and field; never item content."""
-
-    def __init__(self, code: str, *, block: str = "facts", field: str = "") -> None:
-        self.code = code
-        self.block = block
-        self.field = field
-        where = f"{block}.{field}" if field else block
-        super().__init__(f"{code}: {where}")
-
-    @property
-    def params(self) -> dict[str, str]:
-        values = {"block": self.block}
-        if self.field:
-            values["field"] = self.field
-        return values
-
-    def reason(self) -> Reason:
-        return Reason(kind="facts", code=self.code, params=self.params)
 
 
 class ProseBlock(CuratedModel):
@@ -130,6 +112,7 @@ class DeclaredFacts(CuratedModel):
     """The closed blocks one declared item states; omitted blocks are None."""
 
     zone: str | None = None
+    kind: str | None = None
     prose: ProseBlock | None = None
     ordered_rows: tuple[OrderedRow, ...] | None = None
     start_times: tuple[SectionEvent, ...] | None = None
@@ -148,14 +131,6 @@ class DeclaredFacts(CuratedModel):
             for capability in FACT_CAPABILITY_ORDER
             if getattr(self, capability) is not None
         )
-
-
-def _field(value: object) -> str:
-    return value if isinstance(value, str) and _FIELD_RE.fullmatch(value) else "unknown"
-
-
-def _refuse(code: str, block: str, field: str = "") -> DeclaredFactsError:
-    return DeclaredFactsError(code, block=block, field=field)
 
 
 def _aware(raw: object) -> datetime | None:
@@ -493,7 +468,7 @@ def validate_payload_facts(
         raise _refuse("facts_invalid", "facts", "unknown")
     declared_set = frozenset(declared)
     for key in raw:
-        if key == "zone":
+        if key in ("zone", "kind"):
             continue
         needed = "shape" if key in _SHAPE_KEYS else key
         if needed not in declared_set:
@@ -501,6 +476,9 @@ def validate_payload_facts(
         if raw[key] is None:
             raise _refuse("facts_invalid", key, "null")
     zone = _check_zone(raw["zone"]) if "zone" in raw else None
+    kind = kind_word(raw.get("kind")) if "kind" in raw else None
+    if "kind" in raw and kind is None:
+        raise _refuse("facts_invalid", "facts", "kind")
     prose = _prose(raw["prose"]) if "prose" in raw else None
     rows = _rows(raw["ordered_rows"]) if "ordered_rows" in raw else None
     events = _start_times(raw["start_times"]) if "start_times" in raw else None
@@ -552,6 +530,7 @@ def validate_payload_facts(
         raise _refuse("facts_invalid", "facts", "empty")
     return DeclaredFacts(
         zone=zone,
+        kind=kind,
         prose=prose,
         ordered_rows=rows,
         start_times=events,
