@@ -453,7 +453,7 @@ def _figure(value: float) -> str:
 def _accents(
     style: Style, accents: Sequence[tuple[int, Reason]], inks: Sequence[ColophonInk] = ()
 ) -> tuple[ColophonRow, ...]:
-    """Every page's accent and why, one ruled row per page: `p7 · blue — the article's own pictures`.
+    """Every page's accent and why, one row per page: `p7 · blue — the article's own pictures`.
 
     One writer for the printed clause (D132): the fact is the page's own `accent` reason and
     the words come from the style. A page whose accent is the house ink states no reason, so
