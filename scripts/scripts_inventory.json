@@ -334,7 +334,7 @@
     "check_sizes": {
       "role": "gate",
       "owner": "sizes",
-      "lines": 423,
+      "lines": 422,
       "callers": {
         "make": [
           "check-sizes",
@@ -1791,7 +1791,7 @@
     "ext": {
       "role": "gate",
       "owner": "product",
-      "lines": 663,
+      "lines": 662,
       "callers": {
         "make": [
           "ext"
@@ -1802,7 +1802,6 @@
           "scripts/tests/test_ext_direct_http.py"
         ],
         "docs": [
-          "docs/ARCHITECTURE.md",
           "docs/extension-seams.md"
         ],
         "ci": []
@@ -5428,7 +5427,7 @@
     "vulture_ratchet": {
       "role": "gate",
       "owner": "product",
-      "lines": 174,
+      "lines": 173,
       "callers": {
         "make": [
           "verify-static"
