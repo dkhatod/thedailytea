@@ -23,7 +23,7 @@ import compose_ext_preview  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.common import SCHEMA_VERSION  # noqa: E402
 from app.curated.editor import PRESETS, Edition, edit  # noqa: E402
-from app.curated.probes.fixture_inputs import fixture_facts  # noqa: E402
+from app.curated.probes.fixture_inputs import preview_facts  # noqa: E402
 from app.curated.style_packs import PACKS  # noqa: E402
 
 ESSAYS = PACKS / "essays"
@@ -356,7 +356,7 @@ def test_prints_all_listing_desk_non_kind_claim_matching_upcoming_stays_clean(
     result = compose_ext.preview(pack)
     assert result["frames"]["a4"]["desks"].get("witness_wire_title")
     _manifest, loaded, fixture = compose_ext_preview._read_validated(pack)
-    facts = fixture_facts()
+    facts = preview_facts()
     edition = Edition(
         edition_id="truth-wire",
         date=date.fromisoformat(str(fixture["date"])),

@@ -78,13 +78,13 @@ def test_a_pool_as_shallow_as_the_band_is_the_old_paper(monkeypatch) -> None:
 
 
 def test_a_longer_frame_takes_the_ration_at_the_print_frames_density() -> None:
-    """The phone prints 45 pages for the A4's 25: two bands per 25 pages is four per 45."""
+    """The phone prints 45 pages for the A4's 25: the ration scales with the page target."""
     shape = STYLE.pages.shape("long")
     print_frame = STYLE.frames[0].frame_id
     assert shape.band_ration(print_frame, print_frame) == shape.band_max_per_edition
     assert shape.band_ration("phone", print_frame) > shape.band_max_per_edition
     # Data only: the same style row with a bigger ration scales with it.
-    more = shape.model_copy(update={"band_max_per_edition": 4})
+    more = shape.model_copy(update={"band_max_per_edition": shape.band_max_per_edition + 4})
     assert more.band_ration("phone", print_frame) > shape.band_ration("phone", print_frame)
 
 

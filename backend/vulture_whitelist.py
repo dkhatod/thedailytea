@@ -34,6 +34,8 @@ _ = _origin_states_its_provenance  # why: pydantic model validator callback · v
 # test-facing API has no caller in its scan set. Import-boundary false positive.
 style_issues = None
 _ = style_issues  # why: pack front door imports this entry · vulture
+preview_facts = None
+_ = preview_facts  # why: compose_ext preview front door imports this entry · vulture
 law_share = None
 _ = law_share  # unused function (backend/app/curated/flow/page_air.py:64)
 unstated_air = None
