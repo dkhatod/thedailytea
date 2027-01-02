@@ -21,17 +21,15 @@ from app.curated.contracts.desk_records import RoomSpec, RoomTier
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Frame, Style
-from app.curated.contracts.title_key import display_title
-from app.curated.typeset.lines import fit_lines
+from app.curated.contracts.title_key import title_key
 
-from .form_primitives import _cut, _lines, _text, _width, line_px_for
+from .form_primitives import _text, _width
 from .room_axis import _axis
-from .room_monument import _monument
+from .room_lead import lead as _lead
 from .room_photo import photo_ground
-from .room_rows import _restates as _restates
 from .room_rows import _row_height as _row_height
 from .room_rows import _rows as _rows
-from .room_support import _bars, _day, _row, _shape, weight_of
+from .room_support import _row, weight_of
 from .screen_furniture import cut_of
 
 #: How many rows' worth of "+ N more" the room keeps room for under its last row.
@@ -47,6 +45,28 @@ class Room:
     left: list[str] = field(default_factory=list)
     reasons: list[Reason] = field(default_factory=list)
     height_px: int = 0
+
+
+def _unique_titles(items: Sequence[ItemFacts], reasons: list[Reason]) -> list[ItemFacts]:
+    """One normalized title per room: keep the first (highest-ranked) and state the drop."""
+    kept: list[ItemFacts] = []
+    seen: dict[str, str] = {}
+    for one in items:
+        key = title_key(one.title, byline=one.creator.name)
+        winner = seen.get(key) if key else None
+        if winner is not None:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="room.title_duplicate",
+                    params={"dropped": one.item_id, "kept": winner, "parameter": "title_key"},
+                )
+            )
+            continue
+        if key:
+            seen[key] = one.item_id
+        kept.append(one)
+    return kept
 
 
 def tier_of(spec: RoomSpec, weight: int) -> RoomTier:
@@ -85,6 +105,7 @@ def room(
             first=len(set(seated)) + 1, box=box, topic=topic, frame=frame,
             total=ledger_total,
         )  # fmt: skip
+    items = _unique_titles(items, reasons)
     lead, rest = items[0], items[1:]
     tier = tier_of(spec, weight_of(lead, spec.weight))
     reasons.append(
@@ -105,7 +126,9 @@ def room(
     y = 0
     y += _head(out, style, spec, items, topic, x0=x0, w=w, y=y, frame=frame)
     y += spec.gap_px
-    y += _lead(out, style, spec, tier, lead, x0=x0, w=w, y=y, reasons=reasons, frame=frame)
+    y += _lead(
+        out, style, spec, tier, lead, x0=x0, w=w, y=y, limit_y=h, reasons=reasons, frame=frame
+    )
     y += spec.gap_px
 
     # The lead leaves the rows (at least `min_rows`) first, then the dated axis; a drop says why.
@@ -146,22 +169,33 @@ def room(
         findings=reasons,
     )
     if left:
-        out.append(
-            _text(
-                "label",
-                (style.labels.get("room.more", "+ {n} more").format(n=len(left))),
-                x=x0,
-                y=min(y + 9, h - int(label_size) - 4),  # never below the content foot
-                w=w,
-                h=int(label_size) + 4,
-                size=label_size,
-                cut=label_cut,
-                tone="soft",
-                caps=True,
-                tracking=1.6,
+        label_h = int(label_size) + 4
+        label_y = y + 9
+        if label_y + label_h <= h:
+            out.append(
+                _text(
+                    "label",
+                    (style.labels.get("room.more", "+ {n} more").format(n=len(left))),
+                    x=x0,
+                    y=label_y,
+                    w=w,
+                    h=label_h,
+                    size=label_size,
+                    cut=label_cut,
+                    tone="soft",
+                    caps=True,
+                    tracking=1.6,
+                )
             )
-        )
-        y += _MORE_PX
+            y += _MORE_PX
+        else:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="room.block_dropped",
+                    params={"block": "more", "why": "no_room", "parameter": "box_height"},
+                )
+            )
         reasons.append(
             Reason(
                 kind="layout",
@@ -374,131 +408,6 @@ def _head(
     return int(size) + 11
 
 
-def _lead(
-    out: list[Primitive],
-    style: Style,
-    spec: RoomSpec,
-    tier: RoomTier,
-    lead: ItemFacts,
-    *,
-    x0: int,
-    w: int,
-    y: int,
-    reasons: list[Reason],
-    frame: Frame,
-) -> int:
-    """The headline, its summary, and the small gauge: one tick for every newsroom that filed."""
-    top = y
-    k_size, _, k_cut = _row(style, spec.label_type, "label", frame=frame)
-    kicker = style.labels.get("room.kicker", "Lead · published {day}").format(day=_day(lead))
-    out.append(
-        _text(
-            "label", kicker, x=x0, y=y, w=w, h=int(k_size) + 4, size=k_size, cut=k_cut,
-            tone="accent", caps=True, tracking=1.6,
-        )
-    )  # fmt: skip
-    y += int(k_size) + 12
-    outlets = lead.coverage.outlets if lead.coverage else ()
-    monument = False
-    if tier.numeral_type and len(outlets) >= 2:
-        spent, arranged = _monument(
-            out, style, spec, tier.numeral_type, outlets, x0=x0, w=w, y=y, frame=frame
-        )
-        monument = spent > 0
-        y += spent
-        if monument:
-            reasons.append(
-                Reason(
-                    kind="layout",
-                    code="room.monument",
-                    params={
-                        "arrangement": arranged,
-                        "ticks": len(outlets),
-                        "parameter": "monument_arrangements",
-                    },
-                )
-            )
-        else:
-            reasons.append(
-                Reason(
-                    kind="layout",
-                    code="room.block_dropped",
-                    params={
-                        "block": "monument",
-                        "why": "no_room",
-                        "parameter": "monument_min_pitch_px",
-                    },
-                )
-            )
-    h_size, _, h_cut = _row(style, tier.headline_type, "title", frame=frame)
-    title_text = display_title(lead.title)
-    fitted, _ = fit_lines(
-        title_text, _cut(h_cut), float(h_size), float(w), floor_share=0.55, findings=reasons
-    )
-    base_size = max(24, int(fitted))
-    fit_size = base_size
-    lines = _lines(title_text, w, fit_size, h_cut, balanced=True)
-    while len(lines) > 8 and fit_size > max(24, int(base_size * 0.55)):
-        fit_size -= 2
-        lines = _lines(title_text, w, fit_size, h_cut, balanced=True)
-    h_size = fit_size
-    h_line = max(1, round(line_px_for("title", fit_size)))
-    headline_h = h_line * len(lines)
-    headline = _text(
-        "title", display_title(lead.title), x=x0, y=y, w=w, h=headline_h,
-        size=h_size, cut=h_cut, tone="chalk", lines=lines, slot="lead",
-    )  # fmt: skip
-    out.append(headline.model_copy(update={"item_id": lead.item_id, "group_id": "room:item"}))
-    y += headline_h + 14
-    if _restates(lead):
-        reasons.append(
-            Reason(kind="layout", code="room.summary_dropped", params={"why": "restates_title"})
-        )
-    else:
-        s_size, s_line, s_cut = _row(style, spec.summary_type, "row-summary", frame=frame)
-        sm = _lines((lead.brief or ""), int(w * 0.8), int(s_size), s_cut, limit=3, ellipsis=True)
-        deck_h = round(s_line * len(sm))
-        out.append(
-            _text(
-                "deck", lead.brief or "", x=x0, y=y, w=int(w * 0.8), h=deck_h,
-                size=s_size, cut=s_cut, tone="soft", lines=sm,
-            )
-        )  # fmt: skip
-        y += deck_h + 14
-    if outlets:
-        if not monument:
-            n = len(outlets)
-            pitch = spec.tick_px + spec.tick_gap_px
-            out.append(
-                _shape(
-                    _bars(n, tick=spec.tick_px, gap=spec.tick_gap_px, high=spec.gauge_px),
-                    x=x0, y=y, w=n * pitch, h=spec.gauge_px, group="room:gauge",
-                )
-            )  # fmt: skip
-            said = style.labels.get("room.reported", "reported by {n}").format(n=n)
-            out.append(
-                _text(
-                    "label", said, x=x0 + n * pitch + 12, y=y + 5, w=w - n * pitch - 12,
-                    h=int(k_size) + 4, size=k_size, cut=k_cut, tone="soft", caps=True,
-                    tracking=1.6,
-                )
-            )  # fmt: skip
-            y += spec.gauge_px + 10
-        m_size, m_line, m_cut = _row(style, spec.meta_type, "row-meta", frame=frame)
-        names = _lines(
-            " · ".join(outlets), int(w * 0.9), int(m_size), m_cut, limit=2, ellipsis=True
-        )
-        names_h = round(m_line * len(names))
-        out.append(
-            _text(
-                "note", " · ".join(outlets), x=x0, y=y, w=int(w * 0.9), h=names_h,
-                size=m_size, cut=m_cut, tone="soft", lines=names,
-            )
-        )  # fmt: skip
-        y += names_h
-    return y - top
-
-
 def _ledger(
     style: Style,
     spec: RoomSpec,
@@ -519,8 +428,10 @@ def _ledger(
     x0, top, w, h = box
     if not items:
         return Room(primitives=[], reasons=[])
+    dropped: list[Reason] = []
+    items = _unique_titles(list(items), dropped)
     out: list[Primitive] = []
-    remaining = len(items) if total is None else total
+    remaining = len(items) if total is None else max(len(items), total - len(dropped))
     count = _counted(style, "room.ledger.head", remaining, "{n} more stories")
     y = (
         _head(out, style, spec, items, topic, x0=x0, w=w, y=0, counts=count, frame=frame)
@@ -560,7 +471,8 @@ def _ledger(
                 "fill": round((y + used) / h, 2),
                 "parameter": "tiers",
             },
-        )
+        ),
+        *dropped,
     ]
     y += _rows(
         out,
@@ -579,13 +491,24 @@ def _ledger(
     )
     if left:
         l_size, _, l_cut = _row(style, spec.label_type, "label", frame=frame)
-        out.append(
-            _text(
-                "label", style.labels.get("room.more", "+ {n} more").format(n=len(left)),
-                x=x0, y=y + 9, w=w, h=int(l_size) + 4, size=l_size, cut=l_cut, tone="soft",
-                caps=True, tracking=1.6,
+        label_h = int(l_size) + 4
+        label_y = y + 9
+        if label_y + label_h <= h:
+            out.append(
+                _text(
+                    "label", style.labels.get("room.more", "+ {n} more").format(n=len(left)),
+                    x=x0, y=label_y, w=w, h=label_h, size=l_size, cut=l_cut, tone="soft",
+                    caps=True, tracking=1.6,
+                )
+            )  # fmt: skip
+        else:
+            reasons.append(
+                Reason(
+                    kind="layout",
+                    code="room.block_dropped",
+                    params={"block": "more", "why": "no_room", "parameter": "box_height"},
+                )
             )
-        )  # fmt: skip
         reasons.append(
             Reason(
                 kind="layout",

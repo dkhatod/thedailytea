@@ -52,7 +52,7 @@ OUTLETS = ("Reuters", "AP", "BBC", "Al Jazeera", "The Guardian", "CNN", "NPR", "
 
 
 def _story(n: int, breadth: int, *, topic: str = "world"):
-    one = facts(f"w{n:02d}", title=TITLES[n % len(TITLES)], source="wire", minutes=None, words=12)
+    one = facts(f"w{n:02d}", title=f"{TITLES[n % 14]}·{n}", source="wire", minutes=None, words=12)
     return one.model_copy(
         update={
             "topics": (topic,),
