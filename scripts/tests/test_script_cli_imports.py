@@ -45,7 +45,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 #: plus `scripts/check_sizes_paths.py` (169 since `lane/test-taxonomy-subset` added
 #: `scripts/test_redundancy.py`; 168: `lane/config-explain`'s `config_explain.py`; 167:
 #: `lane/followups-2`'s `check_sizes_guard.py`; 166: `lane/pin-collapse`'s `rederive.py`).
-EXPECTED = 217
+EXPECTED = 218
 _MAX_WORKERS = min(8, os.cpu_count() or 1)
 
 #: Run the module body (not `__main__`) in a fresh child whose `sys.path[0]` is its own directory.

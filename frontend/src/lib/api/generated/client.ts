@@ -2564,6 +2564,21 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * FrameBox
+         * @description The page box of the frame this plan belongs to, in the plan's own pixels.
+         *
+         *     A style names its frames as data rows (paper.json and the token sheet grid); a plan
+         *     carries the measured box so the reader draws a new frame without a hardcoded table.
+         *     Absent on frozen plans stored before the field existed, which the reader measures from
+         *     their primitives.
+         */
+        FrameBox: {
+            /** Width Px */
+            width_px: number;
+            /** Height Px */
+            height_px: number;
+        };
         HexColour: string;
         /** HighlightCreate */
         HighlightCreate: {
@@ -3725,6 +3740,9 @@ export interface components {
             edition_id: string;
             /** Frame Id */
             frame_id: string;
+            frame_box?: components["schemas"]["FrameBox"] | null;
+            /** Style Id */
+            style_id?: string | null;
             palette: components["schemas"]["Palette"];
             print_palette?: components["schemas"]["Palette"] | null;
             /** Pages */

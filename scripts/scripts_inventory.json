@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 218,
+  "count": 219,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -597,10 +597,30 @@
         "via": "make compose-ext"
       }
     },
+    "compose_ext_compare": {
+      "role": null,
+      "owner": null,
+      "lines": 103,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/compose_ext_preview.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/compose_ext_preview.py"
+      }
+    },
     "compose_ext_core": {
       "role": "library",
       "owner": "composition",
-      "lines": 545,
+      "lines": 550,
       "callers": {
         "make": [],
         "scripts": [
@@ -645,7 +665,7 @@
     "compose_ext_preview": {
       "role": "library",
       "owner": "composition",
-      "lines": 613,
+      "lines": 526,
       "callers": {
         "make": [],
         "scripts": [
@@ -1719,7 +1739,7 @@
     "export_faces": {
       "role": "gate",
       "owner": "product",
-      "lines": 217,
+      "lines": 247,
       "callers": {
         "make": [
           "faces-check"
@@ -1936,7 +1956,7 @@
     "gen_reader_wire": {
       "role": "probe",
       "owner": "product",
-      "lines": 351,
+      "lines": 378,
       "callers": {
         "make": [],
         "scripts": [],
@@ -1945,6 +1965,7 @@
           "scripts/tests/test_gen_reader_wire.py"
         ],
         "docs": [
+          "docs/composition-packs.md",
           "docs/extension-seams.md"
         ],
         "ci": []
