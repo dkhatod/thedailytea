@@ -43,6 +43,7 @@ def test_preview_pool_gives_every_item_a_coherent_printable_deck() -> None:
     assert len(raw) == 95
     assert not raw["d-heavy-he1"].deck
     assert len(raw["d-heavy-h6"].deck or "") < 80
+    assert pool["d-heavy-hm1"].brief and pool["d-heavy-hm1"].brief != pool["d-heavy-hm1"].deck
 
 
 def test_house_band_shape_rows_fill_real_edition_holes() -> None:

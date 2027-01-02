@@ -51,6 +51,12 @@ def _preview_decks() -> dict[str, str]:
     return {str(key): str(value) for key, value in raw["decks"].items()}
 
 
+def _preview_briefs() -> dict[str, str]:
+    """The short preview briefs that keep a row's deck from echoing itself as its label."""
+    raw = json.loads((MATERIAL / "preview_decks.json").read_text())
+    return {str(key): str(value) for key, value in (raw.get("briefs") or {}).items()}
+
+
 def preview_facts() -> dict[str, ItemFacts]:
     """The coherent preview pool: duplicate titles collapsed, preview decks supplied.
 
@@ -69,12 +75,16 @@ def preview_facts() -> dict[str, ItemFacts]:
         if current is None or _preview_rank(item) < _preview_rank(current):
             kept[key] = item
     decks = _preview_decks()
-    return {
-        item.item_id: item.model_copy(update={"deck": decks[item.item_id]})
-        if item.item_id in decks
-        else item
-        for item in sorted(kept.values(), key=lambda one: one.item_id)
-    }
+    briefs = _preview_briefs()
+    out: dict[str, ItemFacts] = {}
+    for item in sorted(kept.values(), key=lambda one: one.item_id):
+        update: dict[str, object] = {}
+        if item.item_id in decks:
+            update["deck"] = decks[item.item_id]
+        if item.item_id in briefs:
+            update["brief"] = briefs[item.item_id]
+        out[item.item_id] = item.model_copy(update=update) if update else item
+    return out
 
 
 def fixture_editions() -> list[EditorialPlan]:
