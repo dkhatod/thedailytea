@@ -604,8 +604,8 @@ def test_two_reasons_on_one_page_print_one_page_label() -> None:
             (15, Reason(kind="layout", code="room.ground.no_picture", params={})),
         ],
     )
-    assert [row.label for row in rows] == ["p15"]
-    assert rows[0].value == (
-        "a quiet night: the lead story's breadth is 2 · "
-        "no photograph tonight: the topic's word is the ground"
-    )
+    assert [row.label for row in rows] == ["p15", ""]
+    assert [row.value for row in rows] == [
+        "a quiet night: the lead story's breadth is 2",
+        "no photograph tonight: the topic's word is the ground",
+    ]

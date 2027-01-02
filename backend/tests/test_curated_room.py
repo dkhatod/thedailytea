@@ -183,7 +183,14 @@ def test_the_colophon_states_the_room_s_reasons_by_page() -> None:
     paper = _paper(style, [8, 5, 3, 2, 1])
     page = _room_pages(paper)[0]
     rows = _accents(style, accents_of(paper.pages))
-    mine = [row for row in rows if row.label == f"p{page.n}"]
+    mine: list = []
+    current = ""
+    for row in rows:
+        if row.label:
+            current = row.label
+        if current == f"p{page.n}":
+            mine.append(row)
+    assert [row.label for row in mine] == [f"p{page.n}"] + [""] * (len(mine) - 1), mine
     assert any("night" in row.value for row in mine), rows
     assert any("is the ground" in row.value for row in mine), rows
     # A layout reason with no words (the wall's) prints no row: words are the only gate.

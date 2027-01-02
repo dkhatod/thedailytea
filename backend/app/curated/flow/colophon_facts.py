@@ -476,10 +476,11 @@ def _accents(
                 words = f"{word} — {label[f'colophon.accent.{how}']}"
         if words:
             by_page.setdefault(page_n, []).append(words)
-    return tuple(
-        ColophonRow(label=f"p{page_n}", value=" · ".join(clauses))
-        for page_n, clauses in by_page.items()
-    )
+    rows: list[ColophonRow] = []
+    for page_n, clauses in by_page.items():
+        for index, clause in enumerate(clauses):
+            rows.append(ColophonRow(label=f"p{page_n}" if index == 0 else "", value=clause))
+    return tuple(rows)
 
 
 def _reasons(
