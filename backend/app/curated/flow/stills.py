@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_crop_rules import mattering, subject_trust
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.picture_facts import content_size, of
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,7 @@ class Still:
     #: The smallest box that must survive a crop, as shares of the file: the subject and the
     #: words it must keep, plus the stated margin. An untrusted subject grows it to the frame.
     envelope: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
+    content_px: tuple[int, int] | None = None
 
 
 def envelope_of(
@@ -63,15 +64,20 @@ def envelope_of(
 
 
 def envelope_aspect(still: Still) -> float:
-    """The shape the still offers: its whole frame when its lettering must stay whole."""
-    if still.lettering and still.native_px is not None:
-        return still.native_px[0] / still.native_px[1]
+    """The shape the still offers: its content frame when its lettering must stay whole.
+
+    A pillarboxed or letterboxed file states its content frame separately (`content_px`): the
+    bars are not picture, so the board reads the content shape the whole-fit crop also reads.
+    """
+    frame_px = still.content_px or still.native_px
+    if still.lettering and frame_px is not None:
+        return frame_px[0] / frame_px[1]
     x0, y0, x1, y1 = still.envelope
     width = (x1 - x0) or 1.0
     height = (y1 - y0) or 1.0
-    if still.native_px is None:
+    if frame_px is None:
         return width / height
-    return (width * still.native_px[0]) / (height * still.native_px[1])
+    return (width * frame_px[0]) / (height * frame_px[1])
 
 
 def survives(cell: tuple[int, int, int, int], still: Still, tolerance: float) -> bool:
@@ -103,6 +109,10 @@ def still_of(item: ItemFacts, *, margin: float = 0.12) -> Still | None:
         if capacity.px_w is not None and capacity.px_h is not None
         else None
     )
+    content = content_size(capacity)
+    content_px = (
+        (content[0], content[1]) if content[0] is not None and content[1] is not None else None
+    )
     focus = tuple(capacity.focus) if capacity.focus is not None else None
     trust = subject_trust(picture)
     lettering = bool(mattering(picture))
@@ -110,6 +120,7 @@ def still_of(item: ItemFacts, *, margin: float = 0.12) -> Still | None:
         url=picture.url or "",
         native_px=native,
         sharpness=capacity.sharpness,
+        content_px=content_px,
         focus=focus,
         #: A picture whose words matter is printed whole; the crop law says so or it does not.
         lettering=lettering,

@@ -49,3 +49,42 @@ class WallSpec(CuratedModel):
     label_gap_px: int = Field(default=8, ge=4, le=32)
     caption_px: int = Field(default=52, ge=24, le=160)
     caption_fit_share: float = Field(default=0.86, gt=0.4, le=1.0)
+    caption_px_by_frame: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "The most room a frame gives its caption, keyed by frame id. Empty keeps one "
+            "caption box everywhere; a frame that states its height measures each row's "
+            "caption against the titles that row carries, so every title fits its lines."
+        ),
+    )
+    portrait_floor_px: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "The narrowest a portrait content frame may print, keyed by frame id. Empty keeps "
+            "the old board; a frame that states its floor sends portrait material the board "
+            "cannot give that width to the measured band instead of a sliver."
+        ),
+    )
+    strip_label_tracking_px: float = Field(
+        default=0.0,
+        ge=-2.0,
+        le=2.0,
+        description=(
+            "Letter tracking on the strip's channel label, in px: the row's own knob for the "
+            "narrowest cells a frame states, so a label prints one line and is never wrapped."
+        ),
+    )
+    strip_fit_title: bool = Field(
+        default=False,
+        description=(
+            "When true, a strip frame is chosen only where its whole title fits the lines left "
+            "under the label (no silent ellipsis); false keeps the old three-row cut."
+        ),
+    )
+    strip_short_word: str | None = Field(
+        default=None,
+        description=(
+            "The shorter channel word a narrow strip cell prints when its full label cannot "
+            "set one line, or null to keep the full word only."
+        ),
+    )

@@ -27,7 +27,17 @@ cell on the page's own ground, and the still's own burned-in lettering is never 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Callable, Sequence
+from typing import TypedDict
+
+
+class _Plan(TypedDict):
+    row: list[int]
+    desired: int
+    min_h: int
+    caption: int
+    columns: dict[int, tuple[int, int]]
 
 
 def _sheet(
@@ -41,6 +51,10 @@ def _sheet(
     caption_px: int,
     row_floor_share: float,
     lead: int = 0,
+    portrait_floor_px: int = 0,
+    caption_for: Callable[[int, int], int] | None = None,
+    row_cap: int | None = None,
+    scale_to_fit: bool = False,
 ) -> tuple[list[tuple[int, int, int, int] | None], int, int]:
     """One candidate sheet: `lead` frames in its first row, then `hold` a row, full rows only.
 
@@ -48,6 +62,11 @@ def _sheet(
     their own aspects, capped by the smallest copy in the row. A row the box cannot hold, or one
     whose frames would print narrower than `least_px` or shorter than `row_floor_share` of what
     the row asked for, is not laid: its frames print in the band at the foot.
+
+    A measured sheet (`caption_for` stated) keeps each row's full column widths for its captions
+    and pictures, measures the row's caption height from the titles it carries, and, when a band
+    below must be kept, scales the seated rows down together within the readable floor rather
+    than dropping a frame to a sliver.
     """
     x, y, width, height = box
     frames: list[tuple[int, int, int, int] | None] = [None for _one in aspects]
@@ -58,35 +77,155 @@ def _sheet(
     rows.extend(list(rest[at : at + hold]) for at in range(0, len(rest), hold))
     full = [lead, *(hold for _one in rows[1:])] if lead else [hold for _one in rows]
     rows = [row for row, want in zip(rows, full, strict=True) if len(row) == want]
-    top = y
-    count = 0
+    if caption_for is None:
+        top = y
+        count = 0
+        for row in rows:
+            room = height - (top - y)
+            total = sum(aspects[one] for one in row)
+            wanted = width / max(1e-6, total)
+            cap = min(caps[one] for one in row)
+            picture_h = max(1, round(min(wanted, cap)))
+            if room < picture_h + caption_px:
+                picture_h = max(1, min(round(room) - caption_px, round(cap)))
+                if (
+                    room < caption_px + 24
+                    or picture_h * max(aspects[one] for one in row) < least_px
+                ):
+                    break
+                if picture_h < min(wanted, cap) * row_floor_share:
+                    break
+            if picture_h * min(aspects[one] for one in row) < least_px:
+                # A row the floor refuses is not a row: its screens print in the band, where a small
+                # picture is a small picture and not a wall's only idea of a screen.
+                break
+            whole_row = picture_h >= wanted
+            taken = 0.0
+            for index in row:
+                left = (
+                    round(x + width * taken / total) if whole_row else round(x + picture_h * taken)
+                )
+                taken += aspects[index]
+                right = (
+                    round(x + width * taken / total) if whole_row else round(x + picture_h * taken)
+                )
+                frames[index] = (left, top, max(1, right - left), picture_h)
+                count += 1
+            top += picture_h + caption_px
+            if top - y >= height:
+                break
+        return frames, top - y, count
+
+    if row_cap is not None:
+        rows = rows[:row_cap]
+    if not rows:
+        return frames, 0, 0
+    plans: list[_Plan] = []
     for row in rows:
-        room = height - (top - y)
         total = sum(aspects[one] for one in row)
         wanted = width / max(1e-6, total)
         cap = min(caps[one] for one in row)
-        picture_h = max(1, round(min(wanted, cap)))
-        if room < picture_h + caption_px:
-            picture_h = max(1, min(round(room) - caption_px, round(cap)))
-            if room < caption_px + 24 or picture_h * max(aspects[one] for one in row) < least_px:
-                break
-            if picture_h < min(wanted, cap) * row_floor_share:
-                break
-        if picture_h * min(aspects[one] for one in row) < least_px:
-            # A row the floor refuses is not a row: its screens print in the band, where a small
-            # picture is a small picture and not a wall's only idea of a screen.
-            break
-        whole_row = picture_h >= wanted
+        desired = max(1, round(min(wanted, cap)))
         taken = 0.0
+        columns: dict[int, tuple[int, int]] = {}
         for index in row:
-            left = round(x + width * taken / total) if whole_row else round(x + picture_h * taken)
+            left = round(x + desired * taken)
             taken += aspects[index]
-            right = round(x + width * taken / total) if whole_row else round(x + picture_h * taken)
-            frames[index] = (left, top, max(1, right - left), picture_h)
-            count += 1
-        top += picture_h + caption_px
-        if top - y >= height:
+            right = round(x + desired * taken)
+            columns[index] = (left, max(1, right - left))
+        caption = max(caption_for(index, columns[index][1]) for index in row)
+        min_h = math.ceil(least_px / max(1e-6, min(aspects[one] for one in row)))
+        min_h = max(min_h, math.ceil(wanted * row_floor_share))
+        if portrait_floor_px > 0:
+            for index in row:
+                if aspects[index] < 1:
+                    min_h = max(min_h, math.ceil(portrait_floor_px / max(1e-6, aspects[index])))
+        min_h = min(min_h, max(1, round(cap)))
+        plans.append(
+            _Plan(
+                row=row,
+                desired=desired,
+                min_h=max(1, min_h),
+                caption=caption,
+                columns=columns,
+            )
+        )
+    for at, plan in enumerate(plans):
+        if int(plan["desired"]) < int(plan["min_h"]):
+            plans = plans[:at]
             break
+    if not plans:
+        return frames, 0, 0
+    if scale_to_fit:
+        k = 0
+        for candidate in range(len(plans), 0, -1):
+            needed = sum(int(p["min_h"]) + int(p["caption"]) for p in plans[:candidate])
+            if needed <= height:
+                k = candidate
+                break
+        if k == 0:
+            return frames, 0, 0
+    else:
+        used_room = 0
+        k = 0
+        for at, plan in enumerate(plans):
+            step = int(plan["desired"]) + int(plan["caption"])
+            if used_room + step > height:
+                room = height - used_room
+                if room >= int(plan["caption"]) + 24:
+                    shrink = min(
+                        int(plan["desired"]),
+                        round(room) - int(plan["caption"]),
+                    )
+                    if (
+                        shrink >= int(plan["min_h"])
+                        and shrink >= int(plan["desired"]) * row_floor_share
+                    ):
+                        plans[at] = _Plan(
+                            row=plan["row"],
+                            desired=shrink,
+                            min_h=plan["min_h"],
+                            caption=plan["caption"],
+                            columns=plan["columns"],
+                        )
+                        used_room += shrink + int(plan["caption"])
+                        k += 1
+                break
+            used_room += step
+            k += 1
+        if k == 0:
+            return frames, 0, 0
+    chosen = plans[:k]
+    captions = [int(p["caption"]) for p in chosen]
+    desired = [int(p["desired"]) for p in chosen]
+    mins = [int(p["min_h"]) for p in chosen]
+    if scale_to_fit and sum(desired) + sum(captions) > height:
+        available = max(0, height - sum(captions))
+        lo, hi = 0.0, 1.0
+        for _step in range(32):
+            mid = (lo + hi) / 2
+            trial = [max(mins[at], int(desired[at] * mid)) for at in range(k)]
+            if sum(trial) <= available:
+                lo = mid
+            else:
+                hi = mid
+        heights = [max(mins[at], int(desired[at] * lo)) for at in range(k)]
+        while sum(heights) > available:
+            for at in range(k):
+                if heights[at] > mins[at] and sum(heights) > available:
+                    heights[at] -= 1
+    else:
+        heights = list(desired)
+    top = y
+    count = 0
+    for at, plan in enumerate(chosen):
+        row = plan["row"]
+        columns = plan["columns"]
+        for index in row:
+            left, column_w = columns[index]
+            frames[index] = (left, top, column_w, heights[at])
+            count += 1
+        top += heights[at] + captions[at]
     return frames, top - y, count
 
 
@@ -117,6 +256,10 @@ def _board(
     size_floor: float = 0.0,
     gap_px: int = 0,
     band_floor_px: int = 1,
+    portrait_floor_px: int = 0,
+    caption_for: Callable[[int, int], int] | None = None,
+    row_cap: int | None = None,
+    scale_to_fit: bool = False,
 ) -> tuple[list[tuple[int, int, int, int] | None], int, int]:
     """The sheet: screens at their pictures' own shapes, filled to the page, one lead if it earns.
 
@@ -157,6 +300,10 @@ def _board(
                 caption_px=caption_px,
                 row_floor_share=row_floor_share,
                 lead=lead,
+                portrait_floor_px=portrait_floor_px,
+                caption_for=caption_for,
+                row_cap=row_cap,
+                scale_to_fit=scale_to_fit,
             )
             seated = [one for one in frames if one is not None]
             if not seated:
