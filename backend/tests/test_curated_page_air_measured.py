@@ -108,10 +108,10 @@ REASON = "the measured corpus is absent; harness-local/corpus/measured is not ca
 #: (the pour fills its foot or the page declares its air) leaves this table in the same commit
 #: that closes the reds row, so the assertion below reds until both move together.
 MEASURED = {
-    # The page-end band fill (PR #510 wave tip) closed all but one undeclared-air body page on
-    # this night (before: pages 14, 21, 22, 29); the numbers are re-read after the fill.
+    # why: PR #510 band fill closed all but one undeclared-air body page on this night · owner captain-pr510
+    # why: before the fill pages 14, 21, 22 and 29 stood over the floor · owner captain-pr510
     "day-2026-12-01-refetched": ((34, 0.262, 190),),
-    # All but one page closed here too (before: pages 6, 15, 23, 29, 30).
+    # why: before the fill pages 6, 15, 23, 29 and 30 stood over the floor · owner captain-pr510
     "day-2026-11-30-refetched": ((7, 0.398, 343),),
 }
 
