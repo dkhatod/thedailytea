@@ -16,11 +16,19 @@ from dataclasses import dataclass, replace
 from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.edition_shape import BandForm, EditionShape
 from app.curated.contracts.facts import ItemFacts, has_still
-from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..runtime import memo as memo_mod
+from .band_counted import (
+    bare_facts,
+    counted_allowed,
+    counted_rows,
+    label_parts,
+    parts_height,
+    title_rows,
+)
 from .column_items import block_item, item_words
 from .makeup_row import fit_brief, preview_grid
 from .page_primitives import item_primitives
@@ -113,6 +121,26 @@ def _fitted(
             <= hole_px
         ):
             return band, ""
+    if not form.picture and counted_allowed(style) and title_rows(style, facts, ids):
+        for rows in range(min(max(form.rows, 1), len(ids), shape.band_max), 0, -1):
+            band = _rendered_uncached(
+                style,
+                shape,
+                frame_id,
+                cuts,
+                facts,
+                ids,
+                form=form.model_copy(update={"rows": rows}),
+                story=story,
+                width=width,
+                type_scale=type_scale,
+                counted=True,
+            )
+            if isinstance(band, BandChoice) and (
+                band.height_px + KICKER_AIR_PX + (FOOT_AIR_PX if band.anchor == "foot" else 0)
+                <= hole_px
+            ):
+                return band, ""
     return None, "band_too_tall"
 
 
@@ -199,13 +227,14 @@ def _rendered_uncached(
     story: str,
     width: int,
     type_scale: TypeScale | None,
+    counted: bool = False,
 ) -> BandChoice | str:
     """The form's parts for this pool, or the cause that refused it."""
     grid = band_grid(style, form, shape, frame_id)
-    pool = printable(style, cuts, facts, ids, grid, width, type_scale)
-    if not pool:
-        return "no_line_fits"
+    pool = [] if counted else printable(style, cuts, facts, ids, grid, width, type_scale)
     if form.picture:
+        if not pool:
+            return "no_line_fits"
         return _spotlight(
             style,
             shape,
@@ -218,6 +247,12 @@ def _rendered_uncached(
             width=width,
             type_scale=type_scale,
         )
+    if counted:
+        pool = title_rows(style, facts, ids)
+    else:
+        counted = not pool
+        if counted:
+            pool = counted_rows(style, facts, ids)
     # Only printable stories spend the style's per-band story budget.
     pool = pool[: shape.band_max]
     if not pool:
@@ -237,11 +272,12 @@ def _rendered_uncached(
         rows = max(1, min(form.rows, -(-len(pool) // grid.columns)))
     grid = grid.model_copy(update={"rows": rows})
     printed = pool[: grid.columns * rows]
-    label = _label(style, len(printed), width)
+    label = label_parts(style, len(printed), width)
+    grid_facts = bare_facts(facts, printed) if counted else facts
     cells = _grid(
         style,
         cuts,
-        facts,
+        grid_facts,
         printed,
         grid,
         principal=f"band:{story}",
@@ -253,8 +289,9 @@ def _rendered_uncached(
         form=form.name,
         parts=parts,
         stories=tuple(printed),
-        height_px=_height(parts),
+        height_px=parts_height(parts),
         anchor=form.anchor,
+        cause="counted" if counted else "chosen",
     )
 
 
@@ -345,13 +382,13 @@ def _spotlight(
     # Only the stories the rows actually print are claimed: the label counts what a reader
     # can find, and a story the grid could not hold stays in More.
     printed = (first, *rest[:kept])
-    label = _label(style, len(printed), width)
+    label = label_parts(style, len(printed), width)
     parts = label + head + rows
     return BandChoice(
         form=form.name,
         parts=parts,
         stories=printed,
-        height_px=_height(parts),
+        height_px=parts_height(parts),
         anchor=form.anchor,
     )
 
@@ -383,45 +420,6 @@ def _grid(
     )
     primitives, _ = item_primitives(band, 0, top, width)
     return primitives
-
-
-def _label(style: Style, count: int, width: int) -> list[Primitive]:
-    """The band's hairline and kicker: 'From More · n' (owner, D172)."""
-    template = style.labels.get("reading.also", "From More · {count}")
-    text = template.format(count=count)
-    type_row = style.types["label"]
-    line = TextLine(text=text, width_px=min(width, max(40, len(text) * 7)))
-    return [
-        Primitive(
-            type="rule",
-            role="rule",
-            tone="soft",
-            x_px=0,
-            y_px=0,
-            w_px=width,
-            h_px=1,
-            cut=style.fonts[type_row.cut].metrics_id,
-            size_px=1,
-            line_px=1,
-        ),
-        Primitive(
-            type="text",
-            role="label",
-            x_px=0,
-            y_px=6,
-            w_px=width,
-            h_px=int(type_row.size_px) + 4,
-            cut=style.fonts[type_row.cut].metrics_id,
-            size_px=type_row.size_px,
-            line_px=int(type_row.size_px) + 4,
-            lines=[line],
-        ),
-    ]
-
-
-def _height(parts: Sequence[Primitive]) -> int:
-    """The band's own height, from its top rule to its lowest line."""
-    return max(one.y_px + one.h_px for one in parts) - min(one.y_px for one in parts)
 
 
 from .band_choose import choose_band as choose_band  # noqa: E402 - re-export
